@@ -5,9 +5,10 @@
 
 ENGINE_BUILD := engine/build
 ENGINE_WASM := $(ENGINE_BUILD)/engine.wasm
-# emsdk puts upstream/emscripten on PATH, and it holds a cmake/ directory that make's own PATH
-# lookup would try to execute; `which` skips directories.
-CMAKE := $(shell which cmake)
+# Every recipe goes through the shell. On the CI runner emsdk puts upstream/emscripten on PATH,
+# with cmake/ and docker/ directories in it; make's own lookup for simple commands tries to
+# execute those, the shell skips directories.
+SHELL := /bin/bash
 CXX_SOURCES := $(wildcard engine/src/*.h engine/src/*.cpp)
 PY_SOURCES := engine/bindings/python engine/tests
 PYTEST := uv run --no-project --with wasmtime==50.0.1 --with pytest pytest
@@ -25,7 +26,7 @@ install:
 # Builds engine.wasm and hands it to the frontend. The only build of the engine.
 engine:
 	@test -f $(ENGINE_BUILD)/Makefile || emcmake cmake -S engine -B $(ENGINE_BUILD) -G "Unix Makefiles"
-	$(CMAKE) --build $(ENGINE_BUILD) -j 8
+	cmake --build $(ENGINE_BUILD) -j 8
 	cp $(ENGINE_WASM) frontend/public/engine.wasm
 
 # The page needs the backend (login, API behind Vite's proxy): both run, Ctrl+C stops both.

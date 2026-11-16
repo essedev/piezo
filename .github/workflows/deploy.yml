@@ -1,4 +1,4 @@
-name: verify, build and deploy
+name: verify build deploy
 
 # The round of server-ops docs/NEW-APP.md: `make check` is the gate, then the two production images
 # go to GHCR, then terra runs `~/deploy.sh piezo <sha>`, which aligns ~/apps/piezo to deploy/manifest

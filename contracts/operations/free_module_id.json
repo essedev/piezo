@@ -1,0 +1,45 @@
+{
+  "subject": "free_module_id",
+  "cases": [
+    {
+      "name": "numbers after the existing instance",
+      "patch": "base",
+      "type": "osc",
+      "expect": {
+        "id": "cristallo-2"
+      }
+    },
+    {
+      "name": "starts at 1",
+      "patch": "base",
+      "type": "random",
+      "expect": {
+        "id": "dado-1"
+      }
+    },
+    {
+      "name": "takes the first gap",
+      "patch": "gaps",
+      "type": "random",
+      "expect": {
+        "id": "dado-2"
+      }
+    },
+    {
+      "name": "an unknown type is named after itself, accents dropped",
+      "patch": "base",
+      "type": "Città Nuova!",
+      "expect": {
+        "id": "citta-nuova-1"
+      }
+    },
+    {
+      "name": "a name with no ASCII letters falls back",
+      "patch": "base",
+      "type": "★★",
+      "expect": {
+        "id": "modulo-1"
+      }
+    }
+  ]
+}

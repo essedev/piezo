@@ -1,0 +1,141 @@
+{
+  "subject": "apply_operations",
+  "cases": [
+    {
+      "name": "a middle cable comes back with its color and index",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "disconnect",
+          "from": {
+            "module": "prisma-1",
+            "port": "out"
+          },
+          "to": {
+            "module": "altoparlante-1",
+            "port": "left"
+          }
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 1,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {}
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": 0
+              }
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 1000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "in"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "cables": {
+              "cristallo-1.out>prisma-1.in": 3,
+              "prisma-1.out>altoparlante-1.right": 4
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "connect",
+            "from": {
+              "module": "prisma-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            },
+            "color": 4,
+            "index": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "rejects a missing cable",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "disconnect",
+          "from": {
+            "module": "tastiera-1",
+            "port": "pitch"
+          },
+          "to": {
+            "module": "cristallo-1",
+            "port": "pitch"
+          }
+        }
+      ],
+      "expect": {
+        "error": "il cavo tastiera-1.pitch>cristallo-1.pitch non esiste"
+      }
+    }
+  ]
+}

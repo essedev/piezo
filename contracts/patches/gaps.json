@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "modules": [
+    {
+      "id": "dado-1",
+      "type": "random",
+      "params": {
+        "amount": 1,
+        "quantize": 1,
+        "seed": 1
+      }
+    },
+    {
+      "id": "dado-3",
+      "type": "random",
+      "params": {
+        "amount": 1,
+        "quantize": 0,
+        "seed": 7
+      }
+    }
+  ],
+  "cables": [],
+  "layout": {
+    "modules": {
+      "dado-1": {
+        "x": 0,
+        "y": 0
+      },
+      "dado-3": {
+        "x": 260,
+        "y": 0
+      }
+    },
+    "cables": {}
+  }
+}

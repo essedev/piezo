@@ -8,17 +8,20 @@ Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e c
 
 - `engine/`: C++20 + blocchi Faust; un solo build WASM (Emscripten), usato dal browser e dal backend (wasmtime)
 - `frontend/`: React + TS strict + Vite, AudioWorklet, Web MIDI
-- `backend/` (da M3): FastAPI + SQLAlchemy async + Alembic, account e login, server MCP (specifica 2026-07-28, OAuth 2.1, da M4), LLM via OpenRouter
-- DB: PostgreSQL + pgvector
+- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `users`). In arrivo: account e login, sessione dal vivo (M3), server MCP (specifica 2026-07-28, OAuth 2.1, da M4), LLM via OpenRouter
+- DB: PostgreSQL 17 + pgvector in Docker Compose (`docker-compose.yml`, credenziali in `.env.example`)
+- `contracts/`: casi di test condivisi fra TypeScript e Python (operazioni sulla patch)
 
 Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 
 ## Comandi
 
-- `make install`: controlla i tool del README, installa le dipendenze del frontend e Chromium per Playwright
+- `make install`: controlla i tool del README, installa le dipendenze del frontend (con Chromium per Playwright) e del backend
 - `make dev`: compila `engine.wasm`, lo copia in `frontend/public/` e avvia Vite
+- `make dev-be`: compila il motore, avvia Postgres, applica le migrazioni e avvia FastAPI con reload su 4691
 - `make engine`: solo il build del motore
-- `make test`: identità del motore (Node e wasmtime), test Vitest del frontend (operazioni, cronologia, modelli, schede Studio), E2E Playwright in Chromium
+- `make db-up`, `make db-migrate`, `make db-revision msg="..."`: Postgres in Docker, `alembic upgrade head`, nuova migrazione autogenerata
+- `make test`: identità del motore (Node e wasmtime), test Vitest del frontend, test pytest del backend, E2E Playwright in Chromium; `make test-backend` solo il backend
 - `make check`: format, lint, typecheck, build e test; prima di ogni push
 
 ## Convenzioni
@@ -30,6 +33,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Nessun DSP in JavaScript e nessun grafo Web Audio fra i blocchi: il grafo vive nel motore.
 - I pannelli si disegnano dalla definizione dei blocchi; stile solo nel tema.
 - Il canvas è derivato dalla patch: ogni modifica passa da un'operazione con il suo inverso (`frontend/src/features/patch/lib/operations.ts`), mai stato parallelo.
+- Le operazioni esistono in TypeScript e in Python (`backend/app/patch/operations.py`): si cambiano insieme, con un caso in `contracts/operations/` che gira in Vitest e in pytest.
 
 ## Gotcha
 
@@ -42,4 +46,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - La latenza mostrata viene dal dispositivo di uscita: con cuffie o casse Bluetooth sale intorno ai 240 ms, non è un problema del motore.
 - Gli id dei moduli sono ASCII minuscolo: il motore ordina calcoli e somme per id ordinati (rank), e l'ordine deve essere lo stesso in JS e in Python.
 - Nell'AudioWorklet mancano API comuni come `TextDecoder`: il binding JS (`engine/bindings/js`) usa solo ciò che c'è anche lì.
+- Il backend legge il catalogo dei moduli da `engine/build/engine.wasm` con il binding Python di `engine/bindings/python`: senza `make engine` non parte, e i suoi test nemmeno.
+- I test del backend droppano e ricreano il database `piezo_test` sul Postgres di Compose: un solo `pytest` alla volta.
+- In `backend/` la cartella `alembic/` delle migrazioni ombreggia il pacchetto per l'isort di ruff: è dichiarato `known-third-party` in `pyproject.toml`.
 - Le immagini di riferimento per la skin si generano con la skill `image` (API a pagamento: stima e conferma prima del batch).

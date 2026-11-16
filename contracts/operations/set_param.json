@@ -1,0 +1,458 @@
+{
+  "subject": "apply_operations",
+  "cases": [
+    {
+      "name": "sets a parameter and restores it",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_param",
+          "module": "prisma-1",
+          "param": "cutoff",
+          "value": 3000
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 1,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {}
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": 0
+              }
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 3000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "in"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "cables": {
+              "cristallo-1.out>prisma-1.in": 3,
+              "prisma-1.out>altoparlante-1.left": 4,
+              "prisma-1.out>altoparlante-1.right": 4
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "set_param",
+            "module": "prisma-1",
+            "param": "cutoff",
+            "value": 1000
+          }
+        ]
+      }
+    },
+    {
+      "name": "the top of the range is allowed",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_param",
+          "module": "altoparlante-1",
+          "param": "volume",
+          "value": 1
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 1,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {}
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": 0
+              }
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 1000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 1
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "in"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "cables": {
+              "cristallo-1.out>prisma-1.in": 3,
+              "prisma-1.out>altoparlante-1.left": 4,
+              "prisma-1.out>altoparlante-1.right": 4
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "set_param",
+            "module": "altoparlante-1",
+            "param": "volume",
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "name": "the bottom of the range is allowed",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_param",
+          "module": "cristallo-1",
+          "param": "tune",
+          "value": -24
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 1,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {}
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": -24
+              }
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 1000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "in"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "cables": {
+              "cristallo-1.out>prisma-1.in": 3,
+              "prisma-1.out>altoparlante-1.left": 4,
+              "prisma-1.out>altoparlante-1.right": 4
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "set_param",
+            "module": "cristallo-1",
+            "param": "tune",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "rejects a value above the range",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_param",
+          "module": "prisma-1",
+          "param": "resonance",
+          "value": 2
+        }
+      ],
+      "expect": {
+        "error": "\"prisma-1.resonance\" vale 2, fuori dall'intervallo 0..1"
+      }
+    },
+    {
+      "name": "rejects a fractional value just past the range",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_param",
+          "module": "prisma-1",
+          "param": "cutoff",
+          "value": 18000.5
+        }
+      ],
+      "expect": {
+        "error": "\"prisma-1.cutoff\" vale 18000.5, fuori dall'intervallo 20..18000"
+      }
+    },
+    {
+      "name": "prints catalog ranges as JavaScript does",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "add_module",
+          "id": "respiro-1",
+          "type": "env",
+          "position": {
+            "x": 0,
+            "y": 300
+          }
+        },
+        {
+          "op": "set_param",
+          "module": "respiro-1",
+          "param": "attack",
+          "value": 0
+        }
+      ],
+      "expect": {
+        "error": "\"respiro-1.attack\" vale 0, fuori dall'intervallo 0.00100000005..5"
+      }
+    },
+    {
+      "name": "prints tiny values as JavaScript does",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "add_module",
+          "id": "respiro-1",
+          "type": "env",
+          "position": {
+            "x": 0,
+            "y": 300
+          }
+        },
+        {
+          "op": "set_param",
+          "module": "respiro-1",
+          "param": "attack",
+          "value": 1e-07
+        }
+      ],
+      "expect": {
+        "error": "\"respiro-1.attack\" vale 1e-7, fuori dall'intervallo 0.00100000005..5"
+      }
+    },
+    {
+      "name": "rejects an unknown parameter",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_param",
+          "module": "prisma-1",
+          "param": "drive",
+          "value": 1
+        }
+      ],
+      "expect": {
+        "error": "\"prisma-1\" non ha il parametro \"drive\""
+      }
+    },
+    {
+      "name": "rejects a missing module",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_param",
+          "module": "nope",
+          "param": "cutoff",
+          "value": 1
+        }
+      ],
+      "expect": {
+        "error": "il modulo \"nope\" non esiste"
+      }
+    }
+  ]
+}

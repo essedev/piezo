@@ -1,0 +1,351 @@
+{
+  "subject": "apply_operations",
+  "cases": [
+    {
+      "name": "takes the module's cables, their colors and its position with it",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "remove_module",
+          "id": "prisma-1"
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 1,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {}
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": 0
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "cables": {}
+          }
+        },
+        "inverse": [
+          {
+            "op": "add_module",
+            "id": "prisma-1",
+            "type": "ladder",
+            "params": {
+              "cutoff": 1000,
+              "cv_amount": 0,
+              "resonance": 0.5
+            },
+            "position": {
+              "x": 260.5,
+              "y": -40
+            },
+            "index": 2
+          },
+          {
+            "op": "connect",
+            "from": {
+              "module": "cristallo-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "prisma-1",
+              "port": "in"
+            },
+            "color": 3,
+            "index": 0
+          },
+          {
+            "op": "connect",
+            "from": {
+              "module": "prisma-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            },
+            "color": 4,
+            "index": 1
+          },
+          {
+            "op": "connect",
+            "from": {
+              "module": "prisma-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "right"
+            },
+            "color": 4,
+            "index": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "a module without cables comes back at its index",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "remove_module",
+          "id": "tastiera-1"
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 1,
+          "modules": [
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": 0
+              }
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 1000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "in"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "cables": {
+              "cristallo-1.out>prisma-1.in": 3,
+              "prisma-1.out>altoparlante-1.left": 4,
+              "prisma-1.out>altoparlante-1.right": 4
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "add_module",
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {},
+            "position": {
+              "x": -260,
+              "y": 0
+            },
+            "index": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "leaves the other cables in order",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "remove_module",
+          "id": "cristallo-1"
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 1,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {}
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 1000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "cables": {
+              "prisma-1.out>altoparlante-1.left": 4,
+              "prisma-1.out>altoparlante-1.right": 4
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "add_module",
+            "id": "cristallo-1",
+            "type": "osc",
+            "params": {
+              "drift": 0,
+              "level": 0.5,
+              "shape": 0,
+              "tune": 0
+            },
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "index": 1
+          },
+          {
+            "op": "connect",
+            "from": {
+              "module": "cristallo-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "prisma-1",
+              "port": "in"
+            },
+            "color": 3,
+            "index": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "rejects a missing module",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "remove_module",
+          "id": "nope"
+        }
+      ],
+      "expect": {
+        "error": "il modulo \"nope\" non esiste"
+      }
+    }
+  ]
+}

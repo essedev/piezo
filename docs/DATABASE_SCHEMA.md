@@ -1,13 +1,15 @@
 # Database Schema
 
-Bozza: si consolida con la prima migrazione (milestone M3). Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti.
+`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
 
 ## Convenzioni
 
 - PostgreSQL con estensione `pgvector`
 - PK: `id` UUID
 - Timestamp: `created_at`, `updated_at`, `deleted_at` su tutte le tabelle entità
-- Soft delete con `deleted_at`, mai hard delete
+- Soft delete con `deleted_at`, mai hard delete; i vincoli di unicità su righe che si cancellano sono indici parziali (`WHERE deleted_at IS NULL`), così una riga cancellata non tiene il valore per sempre
+- Valori chiusi (`actor`, `origin`) come `TEXT` con un vincolo `CHECK`, non come ENUM di Postgres: aggiungere un valore è una migrazione banale
+- Nomi dei vincoli deterministici (`pk_`, `fk_`, `uq_`, `ck_`, `ix_`), dalla naming convention di `backend/app/core/db.py`
 - I blocchi DSP non stanno nel database: sono codice in `engine/`, con la loro definizione versionata insieme al motore
 - Segreti mai in chiaro: password con hash argon2, codici e token OAuth salvati come hash
 - Accessi che scadono o si revocano usano `expires_at` e `revoked_at`, non il soft delete
@@ -21,7 +23,7 @@ Chi usa piezo. La registrazione è chiusa: gli account si creano con un comando.
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
-| email | TEXT | unica, in minuscolo |
+| email | TEXT | in minuscolo (vincolo `CHECK`), unica fra gli utenti non cancellati |
 | password_hash | TEXT | argon2 |
 | display_name | TEXT | |
 
@@ -32,9 +34,11 @@ La patch dal vivo di un utente, quella che pagina e client MCP modificano insiem
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
-| user_id | UUID | FK user, unica: una patch dal vivo per utente |
+| user_id | UUID | FK user, unica fra le patch non cancellate: una patch dal vivo per utente |
 | patch | JSONB | la patch completa, suono e layout |
-| version | INT | cresce di uno a ogni modifica; serve a riallineare i client |
+| version | INT | parte da 0 e cresce di uno a ogni modifica; serve a riallineare i client |
+
+Una modifica blocca la riga (`SELECT ... FOR UPDATE`), applica le operazioni e scrive patch, versione e `patch_change` nella stessa transazione (`backend/app/patch/service.py`).
 
 ### patch_change
 
@@ -43,14 +47,15 @@ La cronologia della patch dal vivo: ogni gruppo di operazioni con il suo inverso
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
-| live_patch_id | UUID | FK live_patch |
-| version | INT | la versione della patch dopo questa modifica |
+| live_patch_id | UUID | FK live_patch, insieme a `user_id` |
+| user_id | UUID | il proprietario della patch: la FK composta (`live_patch_id`, `user_id`) verso `live_patch` impedisce che diverga |
+| version | INT | la versione della patch dopo questa modifica, da 1; unica per `live_patch_id`, anche fra le righe cancellate: un numero di versione non si riusa |
 | actor | TEXT | `user` o `llm` |
-| oauth_client_id | UUID | FK oauth_client, nullable: il client MCP che l'ha fatta |
+| oauth_client_id | UUID | nullable: il client MCP che l'ha fatta. La FK verso `oauth_client` arriva con M4, insieme alla tabella |
 | ops | JSONB | le operazioni applicate |
 | inverse | JSONB | le operazioni che la annullano |
 | undoes | UUID | FK patch_change, nullable: la modifica che questa annulla |
-| redoes | UUID | FK patch_change, nullable: la modifica che questa ripete |
+| redoes | UUID | FK patch_change, nullable: la modifica che questa ripete; mai insieme a `undoes` |
 
 ### oauth_client
 
@@ -99,7 +104,7 @@ Una patch salvata nella libreria dell'utente, comprese le copie fatte prima di c
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
-| user_id | UUID | FK user |
+| user_id | UUID | FK user, indicizzata fra le patch non cancellate |
 | name | TEXT | |
 | graph | JSONB | la patch JSON, contratto condiviso con motore, UI e LLM |
 | schema_version | INT | versione del formato di `graph` |
@@ -181,4 +186,4 @@ Quello che succede in una sessione con l'LLM fuori dalla patch dal vivo, che ha 
 
 ## Migrazioni
 
-Arrivano con il backend in `backend/alembic/versions/`.
+In `backend/alembic/versions/`, con Alembic in modalità async: `make db-migrate` le applica, `make db-revision msg="..."` ne genera una nuova dai modelli. Un test le porta su, giù e di nuovo su, e verifica che dai modelli non resti nulla da generare.

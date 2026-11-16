@@ -23,7 +23,8 @@ Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 - `make db-up`, `make db-migrate`, `make db-revision msg="..."`: Postgres in Docker, `alembic upgrade head`, nuova migrazione autogenerata
 - `make test`: identità del motore (Node e wasmtime), test Vitest del frontend, test pytest del backend, E2E Playwright in Chromium (avvia o riusa backend e Vite; il progetto `setup` crea l'utente `e2e@piezo.test` nel database di sviluppo e fa login); `make test-backend` solo il backend
 - `make check`: format, lint, typecheck, build e test; prima di ogni push
-- `make prod-up`, `make prod-logs`, `make prod-user-create email=... name="..."`: produzione con `docker-compose.prod.yml` (Caddy, backend, migrazioni, Postgres; immagini da `deploy/Dockerfile`); `make prod-smoke` la prova in locale su https://localhost:4694 (progetto `piezo-smoke`) e la smonta
+- `make prod-smoke`, `make prod-up`: lo stack di produzione in locale su https://localhost:4694, dietro un Caddy che fa le veci di quello di terra (immagini da `deploy/Dockerfile`)
+- Produzione su terra (`synth.esse.dev`): deploy automatico al push su `main` (`.github/workflows/deploy.yml`); `make terra-user-create email=... name="..."`, `make terra-logs`
 
 ## Convenzioni
 

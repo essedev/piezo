@@ -22,6 +22,19 @@ make check    # format, lint, typecheck, build e test
 
 Dal menu Modelli si parte da una patch già pronta, da un giro che suona da solo a un pad da suonare con i tasti. Si suona con la tastiera del computer (tasti bianchi su A S D F G H J K L, neri su W E T Y U O P, Z e X per l'ottava) o con una tastiera MIDI.
 
+## Produzione
+
+Su un server con Docker e un dominio che punta lì (porte 80 e 443 aperte), senza altri tool: il motore, la pagina e il backend si compilano dentro le immagini.
+
+```bash
+cp .env.example .env    # tieni solo il blocco Produzione: DOMAIN, POSTGRES_PASSWORD, ...
+make prod-up            # build, migrazioni, avvio; HTTPS automatico con Let's Encrypt
+make prod-user-create email=tu@example.com name="Il tuo nome"
+make prod-logs          # log di tutti i servizi
+```
+
+Caddy è l'unica porta d'ingresso: serve la pagina con gli header che servono all'audio e passa al backend `/api`, `/ws`, `/health` e le route di MCP e OAuth; Postgres non è esposto. Ogni `make prod-up` rifà le immagini e applica le migrazioni prima di avviare il backend. `make prod-smoke` prova tutto in locale su https://localhost:4694 e poi lo smonta.
+
 ## Documentazione
 
 - [Architettura](docs/ARCHITECTURE.md)

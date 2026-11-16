@@ -23,6 +23,7 @@ Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 - `make db-up`, `make db-migrate`, `make db-revision msg="..."`: Postgres in Docker, `alembic upgrade head`, nuova migrazione autogenerata
 - `make test`: identità del motore (Node e wasmtime), test Vitest del frontend, test pytest del backend, E2E Playwright in Chromium (avvia o riusa backend e Vite; il progetto `setup` crea l'utente `e2e@piezo.test` nel database di sviluppo e fa login); `make test-backend` solo il backend
 - `make check`: format, lint, typecheck, build e test; prima di ogni push
+- `make prod-up`, `make prod-logs`, `make prod-user-create email=... name="..."`: produzione con `docker-compose.prod.yml` (Caddy, backend, migrazioni, Postgres; immagini da `deploy/Dockerfile`); `make prod-smoke` la prova in locale su https://localhost:4694 (progetto `piezo-smoke`) e la smonta
 
 ## Convenzioni
 
@@ -51,4 +52,6 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Le richieste non sicure sotto `/api` vogliono `Origin` fra `ALLOWED_ORIGINS` e un corpo JSON, altrimenti 403 (difesa CSRF in `backend/app/auth/origin.py`); anche il logout manda `{}`. Una feature che usa l'utente corrente importa `current_user` (HTTP) o `websocket_user` (handshake WebSocket) da `backend/app/auth/deps.py`.
 - I test del backend droppano e ricreano il database `piezo_test` sul Postgres di Compose: un solo `pytest` alla volta.
 - In `backend/` la cartella `alembic/` delle migrazioni ombreggia il pacchetto per l'isort di ruff: è dichiarato `known-third-party` in `pyproject.toml`.
+- Una route nuova del backend fuori da `/api`, `/ws`, `/mcp`, `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` e `/health` va aggiunta anche a `deploy/Caddyfile`: altrimenti in produzione risponde la pagina.
+- Un file Python nuovo fuori da `backend/app` e `backend/alembic`, o un file del motore che il backend legge a runtime, va copiato anche in `deploy/Dockerfile`.
 - Le immagini di riferimento per la skin si generano con la skill `image` (API a pagamento: stima e conferma prima del batch).

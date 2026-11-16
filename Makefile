@@ -99,3 +99,29 @@ check: format-check lint typecheck build test
 
 clean:
 	rm -rf $(ENGINE_BUILD) frontend/dist frontend/public/engine.wasm
+
+# Production (docker-compose.prod.yml, deploy/): one origin behind Caddy, variables in .env.
+PROD := docker compose -f docker-compose.prod.yml
+.PHONY: prod-build prod-up prod-down prod-logs prod-user-create prod-smoke
+
+prod-build:
+	$(PROD) build
+
+# Builds, migrates (one-shot service) and starts, waiting until everything is healthy.
+prod-up:
+	$(PROD) up --detach --build --wait --wait-timeout 300
+
+prod-down:
+	$(PROD) down
+
+prod-logs:
+	$(PROD) logs --follow --tail 200
+
+prod-user-create:
+	@test -n "$(email)" -a -n "$(name)" || { echo 'uso: make prod-user-create email=... name="..."'; exit 1; }
+	$(PROD) exec backend python -m app.users.cli create --email "$(email)" --name "$(name)"
+
+# Builds and starts the production stack on localhost (project piezo-smoke, ports 4693 and
+# 4694), checks headers, routes and the shared engine.wasm, then removes it with its volumes.
+prod-smoke:
+	deploy/smoke.sh

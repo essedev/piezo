@@ -1,0 +1,50 @@
+# The one public origin of piezo: the built page as static files, and the backend behind it.
+# DOMAIN is a real host name (automatic HTTPS from Let's Encrypt) or localhost (Caddy's own
+# local CA, for the smoke test).
+
+{$DOMAIN} {
+	# Everything the backend serves. The OAuth and MCP routes arrive in M4 and are routed now,
+	# so M4 does not touch the proxy. /mcp goes through as is: any redirect (307, never 301/302,
+	# which turn the POST into a GET) is the backend's. The Host header goes through unchanged,
+	# with the port when the client sends one: the MCP allowed hosts need both host and host:*.
+	@backend path /api/* /ws/* /mcp /mcp/* /authorize /token /register /revoke /.well-known/* /health
+	handle @backend {
+		reverse_proxy backend:8000 {
+			# No buffering: MCP answers may stream (Server-Sent Events).
+			flush_interval -1
+		}
+	}
+
+	# Hashed by Vite: cached forever, and a missing one is a 404, never the page.
+	handle /assets/* {
+		root * /srv
+		encode zstd gzip
+		header {
+			Cache-Control "public, max-age=31536000, immutable"
+			Cross-Origin-Opener-Policy same-origin
+			Cross-Origin-Embedder-Policy require-corp
+			X-Content-Type-Options nosniff
+		}
+		file_server
+	}
+
+	# The page and its unhashed files (index.html, engine.wasm, favicon): always revalidated, so
+	# a deploy reaches the browser at once and the page never runs an engine older than the
+	# backend's. SharedArrayBuffer needs the page cross-origin isolated (COOP + COEP).
+	handle {
+		root * /srv
+		encode zstd gzip
+		header {
+			Cache-Control no-cache
+			Cross-Origin-Opener-Policy same-origin
+			Cross-Origin-Embedder-Policy require-corp
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+		}
+		# WebAssembly.compileStreaming accepts only this type.
+		@wasm path *.wasm
+		header @wasm Content-Type application/wasm
+		try_files {path} /index.html
+		file_server
+	}
+}

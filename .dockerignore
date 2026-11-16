@@ -1,0 +1,25 @@
+# Build context of deploy/Dockerfile (the repo root). Only sources go in: dependencies and the
+# engine are built inside the image, and secrets never enter the context.
+.git
+**/.DS_Store
+
+# Secrets and local state
+.env*
+**/.env*
+frontend/e2e/.auth
+
+# Built on the host: the image builds its own engine.wasm, node_modules and venv
+engine/build
+frontend/public/engine.wasm
+frontend/dist
+**/node_modules
+**/.venv
+
+# Caches and test output
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+frontend/test-results
+frontend/playwright-report

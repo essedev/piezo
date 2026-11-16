@@ -1,0 +1,99 @@
+# syntax=docker/dockerfile:1.7
+# Production images of piezo, built from the repo root (docker-compose.prod.yml):
+#   proxy    Caddy with the built page (static files, COOP/COEP) in front of the backend
+#   backend  FastAPI + uvicorn, also used one-shot for `alembic upgrade head`
+# Both take engine.wasm from the same `engine` stage: browser and backend must run the very
+# same binary (bit-identical sound), so the engine is built once, here, with a pinned toolchain.
+
+ARG EMSDK_VERSION=7.0.0
+ARG FAUST_VERSION=2.88.0
+ARG FAUST_SHA256=e4e175cf236924b5b7d4784cbb8c50cc01e211159e169655dd9e6d8f92b871d9
+ARG NODE_IMAGE=node:24.22.3-trixie-slim
+ARG PNPM_VERSION=11.17.0
+ARG PYTHON_IMAGE=python:3.14.10-slim-trixie
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.10.2
+ARG CADDY_IMAGE=caddy:2.11.9-alpine
+
+FROM ${UV_IMAGE} AS uv
+
+# Faust compiler, from the release tarball (checksum pinned). Only the C++ backend matters:
+# the DSP blocks become C++ that emcc compiles with the rest of the engine. The "regular" targets
+# minus the OSC and HTTP libraries, which piezo does not use and which want extra system packages.
+FROM emscripten/emsdk:${EMSDK_VERSION} AS faust
+ARG FAUST_VERSION
+ARG FAUST_SHA256
+RUN curl -fsSL -o /tmp/faust.tar.gz \
+      "https://github.com/grame-cncm/faust/releases/download/${FAUST_VERSION}/faust-${FAUST_VERSION}.tar.gz" \
+ && echo "${FAUST_SHA256}  /tmp/faust.tar.gz" | sha256sum -c - \
+ && mkdir /tmp/faust && tar xzf /tmp/faust.tar.gz -C /tmp/faust --strip-components=1 \
+ && sed -E 's/(INCLUDE_(OSC|HTTP) +)ON/\1OFF/' /tmp/faust/build/targets/regular.cmake \
+      > /tmp/faust/build/targets/compiler.cmake \
+ && make -C /tmp/faust/build cmake BACKENDS=light.cmake TARGETS=compiler.cmake \
+ && cmake --build /tmp/faust/build/faustdir -j"$(nproc)" \
+ && make -C /tmp/faust/build install PREFIX=/opt/faust \
+ && rm -rf /tmp/faust /tmp/faust.tar.gz \
+ && /opt/faust/bin/faust --version
+
+# engine.wasm: the same CMake build as `make engine`, with the same Emscripten as development.
+FROM emscripten/emsdk:${EMSDK_VERSION} AS engine
+COPY --from=faust /opt/faust /opt/faust
+ENV PATH=/opt/faust/bin:${PATH}
+WORKDIR /src
+COPY engine/CMakeLists.txt engine/
+COPY engine/src engine/src
+COPY engine/modules/*.dsp engine/modules/
+RUN emcmake cmake -S engine -B build -G "Unix Makefiles" \
+ && cmake --build build -j"$(nproc)" \
+ && sha256sum build/engine.wasm
+
+# The page: Vite build with the engine of the stage above in public/.
+FROM ${NODE_IMAGE} AS frontend
+ARG PNPM_VERSION
+RUN npm install --global "pnpm@${PNPM_VERSION}"
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
+COPY frontend/ ./
+COPY engine/bindings/js ../engine/bindings/js
+COPY engine/modules/docs ../engine/modules/docs
+COPY --from=engine /src/build/engine.wasm public/engine.wasm
+RUN pnpm build
+
+FROM ${CADDY_IMAGE} AS proxy
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=frontend /src/frontend/dist /srv
+
+# Backend dependencies in a venv, built apart so the runtime image carries no uv.
+FROM ${PYTHON_IMAGE} AS backend-deps
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
+WORKDIR /app
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
+
+FROM ${PYTHON_IMAGE} AS backend
+RUN groupadd --system --gid 10001 piezo \
+ && useradd --system --uid 10001 --gid piezo --no-create-home --home-dir /app piezo
+WORKDIR /app
+COPY --from=backend-deps /app/.venv /app/.venv
+COPY backend/alembic.ini ./
+COPY backend/alembic alembic
+COPY backend/app app
+COPY engine/bindings/python engine/bindings/python
+COPY --from=engine /src/build/engine.wasm engine/engine.wasm
+RUN /app/.venv/bin/python -m compileall -q app alembic engine/bindings/python
+ENV PATH=/app/.venv/bin:${PATH} \
+    PYTHONUNBUFFERED=1 \
+    ENGINE_WASM=/app/engine/engine.wasm \
+    ENGINE_BINDINGS=/app/engine/bindings/python \
+    FORWARDED_ALLOW_IPS=127.0.0.1
+USER piezo
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+# One worker on purpose: the live session hub lives in this process (docs/features/live-session.md).
+# --proxy-headers trusts X-Forwarded-* only from FORWARDED_ALLOW_IPS (the proxy network in compose).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", \
+     "--proxy-headers", "--timeout-graceful-shutdown", "10", "--no-server-header"]

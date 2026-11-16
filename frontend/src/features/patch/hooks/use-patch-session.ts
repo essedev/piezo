@@ -15,8 +15,10 @@ import {
   type LiveContext,
   type ServerMessage,
   type Step,
+  type TestNoteMessage,
 } from "../lib/live-session";
 import type { Operation } from "../lib/operations";
+import type { RemoteNotice } from "../lib/remote-notice";
 import { clearStoredPatch, storedPatch } from "../lib/storage";
 
 // Where the live patch lives and how edits reach it. The canvas and the menus only read
@@ -30,11 +32,18 @@ export interface PatchSession {
   notice: string | null;
   canUndo: boolean;
   canRedo: boolean;
+  // The newest change of an MCP client; undoable only while it is the newest change of all.
+  remote: RemoteNotice | null;
   // Consecutive edits with the same coalesceKey (a knob being turned) undo as one.
   apply: (ops: Operation[], coalesceKey?: string) => void;
   undo: () => void;
   redo: () => void;
+  // Test notes asked by MCP clients; returns the way to stop listening.
+  onTestNote: (listener: TestNoteListener) => () => void;
 }
+
+/** Plays a test note an MCP client asked for. */
+export type TestNoteListener = (note: TestNoteMessage) => void;
 
 /** The session once the first snapshot arrived; before that, what the page is waiting for. */
 export type PatchSessionState =
@@ -67,6 +76,7 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
   const endedRef = useRef(onSessionEnded);
   // A connection attempt failed before any snapshot: the loading screen says so.
   const [failed, setFailed] = useState(false);
+  const noteListeners = useRef(new Set<TestNoteListener>());
   const context = useMemo<LiveContext>(
     () => ({
       catalog,
@@ -108,7 +118,11 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
       const socket = new WebSocket(liveUrl());
       socketRef.current = socket;
       socket.onmessage = (event: MessageEvent<string>) => {
-        const message = JSON.parse(event.data) as ServerMessage;
+        const message = JSON.parse(event.data) as ServerMessage | TestNoteMessage;
+        if (message.type === "test_note") {
+          for (const listener of noteListeners.current) listener(message);
+          return;
+        }
         if (message.type === "snapshot") attempt = 0;
         run(receive(stateRef.current, message, context, Date.now()));
       };
@@ -148,6 +162,10 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
   );
   const undo = useCallback(() => run(request(stateRef.current, "undo", Date.now())), [run]);
   const redo = useCallback(() => run(request(stateRef.current, "redo", Date.now())), [run]);
+  const onTestNote = useCallback((listener: TestNoteListener) => {
+    noteListeners.current.add(listener);
+    return () => void noteListeners.current.delete(listener);
+  }, []);
 
   if (!state.view) {
     return { status: "loading", notice: failed ? UNREACHABLE : null };
@@ -160,9 +178,17 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
       notice: state.online ? null : OFFLINE,
       canUndo: canUndo(state),
       canRedo: canRedo(state),
+      remote: state.remote && {
+        ...state.remote,
+        undoable:
+          state.remote.undoable &&
+          state.remote.version === state.version &&
+          state.pending.length === 0,
+      },
       apply,
       undo,
       redo,
+      onTestNote,
     },
   };
 }

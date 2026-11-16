@@ -1,6 +1,6 @@
 # MCP con OAuth
 
-Stato: in corso in M4 (vedi [ROADMAP](../ROADMAP.md)). Il server di autorizzazione è fatto (`backend/app/oauth/`); server MCP e tool sono da fare. Il perché delle scelte di fondo è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave; qui stanno i requisiti di dettaglio, compresi quelli che la specifica dà per scontati e che i client veri mettono alla prova.
+Stato: realizzato in M4 (vedi [ROADMAP](../ROADMAP.md)): server di autorizzazione in `backend/app/oauth/`, server MCP e tool in `backend/app/mcp/`, avviso e nota di prova nella pagina (`frontend/src/features/patch/lib/remote-notice.ts`, `frontend/src/features/workspace/hooks/use-remote-notices.ts`). Il perché delle scelte di fondo è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave; qui stanno i requisiti di dettaglio, compresi quelli che la specifica dà per scontati e che i client veri mettono alla prova.
 
 ## Dove vive
 
@@ -55,16 +55,42 @@ Le implicazioni si espandono quando si emette il token. Il server pubblica l'ins
 
 ## Trasporto
 
-- `/mcp` deve rispondere esattamente su quel percorso. Se il routing lo monta come prefisso, la richiesta senza barra finale va rediretta con un 307, che conserva il POST; con 301 o 302 diventa una GET, e se la pagina ha un catch-all risponde con HTML.
-- Protezione dal DNS rebinding: l'elenco degli host ammessi contiene sia `host` sia `host:*`. Dietro un proxy che manda la porta esplicita, un elenco con il solo nome risponde 421 in testo semplice a ogni richiesta, e il client lo legge come un guasto del trasporto.
+- `/mcp` deve rispondere esattamente su quel percorso. Se il routing lo monta come prefisso, la richiesta senza barra finale va rediretta con un 307, che conserva il POST; con 301 o 302 diventa una GET, e se la pagina ha un catch-all risponde con HTML. Qui `/mcp` è una route esatta dell'app FastAPI e `/mcp/` risponde 307 verso l'URL canonico della risorsa.
+- Protezione dal DNS rebinding: l'elenco degli host ammessi contiene sia `host` sia `host:*`. Dietro un proxy che manda la porta esplicita, un elenco con il solo nome risponde 421 in testo semplice a ogni richiesta, e il client lo legge come un guasto del trasporto. L'host viene da `PUBLIC_URL`; le origini ammesse sono quella di piezo e `MCP_ALLOWED_ORIGINS` (di default MCP Inspector su `localhost:6274`). Anche il proxy di sviluppo passa l'`Host` com'è, come Caddy: con l'abbreviazione di Vite diventerebbe `127.0.0.1:4691` e ogni richiesta avrebbe 421.
+- Ordine dei controlli (`backend/app/mcp/endpoint.py`): host e origine, poi il token (401), poi i permessi (403), poi il trasporto dell'SDK. Il 403 si decide leggendo il corpo JSON-RPC: una `tools/call` di un tool di scrittura senza `patch:write` riceve `insufficient_scope` con tutti i permessi necessari, così il client può chiedere all'utente di allargare l'accesso invece di fallire dentro il tool. Il middleware di autenticazione dell'SDK non si usa: il suo 401 non ha `scope` e il suo 403 non sa quale tool chiama la richiesta. Lo stesso controllo si ripete dentro ogni tool.
+- Senza stato: l'SDK serve il protocollo 2026-07-28 una richiesta alla volta, e i client della stretta di mano precedente ricevono un trasporto nuovo per ogni richiesta (`stateless_http`), con risposte JSON. Un riavvio non fa cadere nessuna sessione MCP.
+- CORS su `/mcp` per MCP Inspector, che gira in una pagina: qualunque origine (il token viaggia nell'header, nessun cookie), qualunque header richiesto (il protocollo nuovo manda header `Mcp-Param-*` con il nome degli argomenti), ed esposti `WWW-Authenticate`, `Mcp-Session-Id`, `MCP-Protocol-Version`. Il corpo è limitato a 1 MiB (413).
 
 ## Tool
 
-- Argomenti sconosciuti rifiutati, con `additionalProperties: false` visibile in `tools/list`. Per un chiamante che è un modello, il caso peggiore è un argomento sbagliato ignorato in silenzio, con un risultato diverso da quello chiesto e nessun errore.
-- Ogni scrittura accetta una chiave di idempotenza scelta dal client: ripetuta dopo una risposta persa, l'operazione non si applica due volte.
+- Argomenti sconosciuti rifiutati, con `additionalProperties: false` visibile in `tools/list`. Per un chiamante che è un modello, il caso peggiore è un argomento sbagliato ignorato in silenzio, con un risultato diverso da quello chiesto e nessun errore. L'SDK di suo li ignora: `strict_tool` (`backend/app/mcp/server.py`) rifà il modello degli argomenti con `extra="forbid"` e ne ricava lo schema, e nelle operazioni il campo `op` è dichiarato obbligatorio.
+- Ogni scrittura accetta una chiave di idempotenza scelta dal client: ripetuta dopo una risposta persa, l'operazione non si applica due volte. La chiave finisce in `patch_change.request_id` con il prefisso del client OAuth (`mcp:<oauth_client.id>:<chiave>`), così due client che scelgono la stessa chiave non si toccano; vale anche per annulla e ripeti. La risposta a una ripetizione dice `already_applied` e riporta la versione della modifica originale.
 - Le scritture passano dalle stesse operazioni della UI, in gruppi che sono un solo passo di annulla, e restano nella cronologia con il client che le ha fatte.
 - Errori leggibili dal modello: cosa non va e cosa fare, con gli stessi messaggi delle operazioni.
 - Il testo di istruzioni del server spiega il modello mentale: patch, moduli, prese, operazioni, e che ogni modifica si vede e si annulla.
+
+**Elenco.** Lettura (`patch:read`):
+- `get_catalog`: i tipi di modulo con nome di carattere, tipo tecnico, gergo, famiglia, comportamento, parametri (intervallo, default, unità) e prese, più il significato di famiglie e segnali.
+- `get_patch`: la patch dal vivo, la sua versione, lo stato delle pile e un riassunto leggibile (moduli con il nome, cavi, se suona da sola o con la tastiera, se manca l'uscita).
+- `get_study_page`: la scheda Studio di un tipo, in Markdown italiano, la stessa della pagina.
+- `get_history`: le modifiche più recenti con tipo (modifica, annulla, ripeti), autore (la pagina o il client per nome), ora e operazioni, a pagine con `before_version`.
+
+Scrittura (`patch:write`):
+- `apply_operations`: le operazioni della UI, in ordine, tutto o niente, un passo di annulla; `expected_version` facoltativa per il confronto stretto.
+- `add_module`: un modulo, con l'id libero (`<carattere>-<n>`) e una posizione libera accanto a `near` o a destra della patch. Esiste perché un modello sbaglia facilmente proprio l'id libero e la posizione che non copre altri moduli; per collegare e regolare si usa `apply_operations`. Nessun'altra scorciatoia: sarebbero doppioni delle operazioni.
+- `undo`, `redo`: sulla pila unica della patch. Con `expected_version` l'annulla si rifiuta se dopo la modifica del client ne è arrivata un'altra: è il modo per togliere solo la propria.
+- `play_test_note`: chiede alle pagine aperte dell'utente di suonare una nota breve sulle tastiere della patch, come un tasto premuto. È un messaggio del canale dal vivo (`test_note`), non una modifica: non entra in cronologia e non ha chiave di idempotenza. Se nessuna pagina è aperta, o la patch non ha una tastiera, il risultato lo dice.
+
+**Patch che non c'è ancora.** Le letture rispondono con uno stato vuoto e una spiegazione. La prima scrittura crea la patch dal vivo da una patch vuota, nella stessa transazione, e le pagine aperte ricevono uno `snapshot`. Non dal primo modello: i modelli stanno nel frontend (vedi [live-session](live-session.md)), e chi arriva dall'MCP sta già costruendo qualcosa.
+
+**Scritture.** Passano dal servizio della pagina (`backend/app/mcp/live.py`): stesso lock del canale dal vivo, una riga di `patch_change` con `actor` `llm`, `client` `oauth:<client_id>` e `oauth_client_id`, poi la `change` a tutte le schede dell'utente con il nome del client (`client_name`).
+
+**Pagina.** Una modifica di un client MCP mostra un avviso breve in basso, lo stesso degli altri avvisi, con il nome del client e cosa ha fatto ("Claude Code ha aggiunto Cristallo"), e Annulla finché è l'ultima modifica. La nota di prova si suona sulle tastiere solo con l'audio acceso; altrimenti l'avviso dice di accenderlo. Canvas e menu non cambiano.
+
+## Collegare un client
+
+- Claude Code: `claude mcp add --transport http piezo https://synth.esse.dev/mcp` (in locale `http://localhost:4690/mcp`, con `make dev` acceso), poi `/mcp` dentro Claude Code per fare il login: si apre la pagina di consenso.
+- MCP Inspector: `npx @modelcontextprotocol/inspector`, trasporto Streamable HTTP, URL come sopra, connessione diretta dalla pagina; il flusso OAuth parte dal pulsante di autenticazione. In produzione l'origine dell'Inspector (`http://localhost:6274`) è già fra quelle ammesse.
 
 ## Test
 
@@ -72,4 +98,4 @@ Le implicazioni si espandono quando si emette il token. Il server pubblica l'ins
 - Ogni adattamento fatto per un client preciso ha il suo test, che nomina il client.
 - La risoluzione DNS dello scaricamento dei metadata document è isolata in una funzione, così i test la sostituiscono senza toccare quella di tutto il processo.
 - Confronti di scadenza fatti con l'ora dell'applicazione, non con `now()` del database, che vale l'inizio della transazione.
-- E2E con un client MCP vero (Claude Code) e con MCP Inspector, dall'autorizzazione fino a un modulo aggiunto che la pagina mostra e suona.
+- E2E con un client MCP vero (Claude Code) e con MCP Inspector, dall'autorizzazione fino a un modulo aggiunto che la pagina mostra e suona. Automatici: in pytest il client ufficiale dell'SDK nei due protocolli (2026-07-28 e stretta di mano), in Playwright un client scritto apposta (`frontend/e2e/mcp-client.ts`) che fa il flusso OAuth con la pagina di consenso, aggiunge un modulo e verifica modulo, avviso e annulla nella pagina. Claude Code e Inspector si provano a mano (vedi Collegare un client).

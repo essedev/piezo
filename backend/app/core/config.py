@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # The engine the browser runs: the backend reads the module catalog from the same binary.
     engine_wasm: Path = REPO_ROOT / "engine" / "build" / "engine.wasm"
     engine_bindings: Path = REPO_ROOT / "engine" / "bindings" / "python"
+    # The Studio pages of the module types, which the MCP server hands to the LLM.
+    module_docs: Path = REPO_ROOT / "engine" / "modules" / "docs"
     # Origins whose pages may call the API with the session cookie (CSRF check on unsafe
     # methods and on the WebSocket handshake). In development the page is Vite's.
     allowed_origins: list[str] = ["http://localhost:4690", "http://127.0.0.1:4690"]
@@ -35,6 +37,9 @@ class Settings(BaseSettings):
     # Dynamic client registration (RFC 7591), deprecated by the MCP specification and kept for
     # clients that do not support Client ID Metadata Documents yet.
     oauth_dynamic_registration: bool = True
+    # Browser pages that may call /mcp besides piezo's own origin: MCP Inspector, which runs on
+    # the computer of whoever uses it. Calls still need a bearer token: no cookie is read.
+    mcp_allowed_origins: list[str] = ["http://localhost:6274", "http://127.0.0.1:6274"]
 
     @field_validator("public_url")
     @classmethod

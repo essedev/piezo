@@ -84,8 +84,8 @@ La cronologia della patch dal vivo: ogni gruppo di operazioni con il suo inverso
 | inverse | JSONB | le operazioni che la annullano |
 | undoes | UUID | FK patch_change, nullable: la modifica che questa annulla |
 | redoes | UUID | FK patch_change, nullable: la modifica che questa ripete; mai insieme a `undoes` |
-| client | TEXT | nullable: la connessione da cui è arrivata, una scheda della pagina (`page:…`, un id per socket) e da M4 il client OAuth |
-| request_id | TEXT | nullable: l'`id` che il client ha scelto per la sua `apply`; unico per `live_patch_id` (indice parziale), così una `apply` rimandata dopo una riconnessione non si applica due volte |
+| client | TEXT | nullable: la connessione da cui è arrivata, una scheda della pagina (`page:…`, un id per socket) o un client MCP (`oauth:<client_id>`) |
+| request_id | TEXT | nullable: l'`id` che la pagina ha scelto per la sua `apply`, o la chiave di idempotenza di un client MCP come `mcp:<oauth_client.id>:<chiave>` (anche per annulla e ripeti); unico per `live_patch_id` (indice parziale), così una modifica rimandata dopo una riconnessione o una risposta persa non si applica due volte |
 | coalesce_key | TEXT | nullable: la chiave di raggruppamento delle modifiche continue |
 | stack | TEXT | nullable, `undo` o `redo` (vincolo `CHECK`): la pila su cui sta la modifica, se ci sta. L'unico campo che cambia dopo l'inserimento |
 | created_at | TIMESTAMPTZ | scritto dal backend all'applicazione: misura gli 800 ms del raggruppamento |

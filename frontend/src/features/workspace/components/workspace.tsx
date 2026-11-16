@@ -14,6 +14,7 @@ import { useIdle } from "../hooks/use-idle";
 import { useImmersive } from "../hooks/use-immersive";
 import { useOverlays } from "../hooks/use-overlays";
 import { usePlayback } from "../hooks/use-playback";
+import { useRemoteNotices } from "../hooks/use-remote-notices";
 import { useReplacePatch } from "../hooks/use-replace-patch";
 import { useUndoShortcuts } from "../hooks/use-undo-shortcuts";
 import { AudioControls } from "./audio-controls";
@@ -65,7 +66,8 @@ function WorkspaceContent({ engine, account }: Props) {
 function WorkspaceView({ engine, account, session }: Props & { session: PatchSession }) {
   const { catalog } = engine;
   const { patch, apply } = session;
-  const { audio, start, stop, running, active, octave, midi } = usePlayback(engine, patch);
+  const { audio, start, stop, running, active, player, octave, midi } = usePlayback(engine, patch);
+  const remote = useRemoteNotices(session, player, running !== null);
   const overlays = useOverlays();
   const loader = useReplacePatch(session, catalog, running);
   const library = useSavedPatches(catalog);
@@ -183,8 +185,16 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
       {overlays.clientsAt && (
         <ConnectedClientsMenu at={overlays.clientsAt} onClose={overlays.closeClients} />
       )}
-      {loader.toast && (
+      {loader.toast ? (
         <UndoToast message={loader.toast} onUndo={loader.undoReplace} onClose={loader.closeToast} />
+      ) : (
+        remote.notice && (
+          <UndoToast
+            message={remote.notice.text}
+            onUndo={remote.notice.undoable ? remote.undo : undefined}
+            onClose={remote.close}
+          />
+        )
       )}
       {overlays.menu && (
         <CanvasMenu

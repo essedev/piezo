@@ -71,8 +71,12 @@ def snapshot_message(
     }
 
 
-def change_message(committed: Committed) -> dict[str, Any]:
-    """A change written to the live patch, for every connection of its user."""
+def change_message(committed: Committed, client_name: str | None = None) -> dict[str, Any]:
+    """A change written to the live patch, for every connection of its user.
+
+    client_name is the name of the MCP client that made it (None for the page): the page
+    names it in a notice.
+    """
     change = committed.change
     return {
         "type": "change",
@@ -81,9 +85,23 @@ def change_message(committed: Committed) -> dict[str, Any]:
         "kind": committed.kind,
         "actor": change.actor,
         "client": change.client,
+        "client_name": client_name,
         "id": change.request_id,
         "can_undo": committed.history.can_undo,
         "can_redo": committed.history.can_redo,
+    }
+
+
+def play_note_message(
+    note: int, velocity: float, duration_ms: int, client_name: str | None
+) -> dict[str, Any]:
+    """A short note an MCP client asks the open pages to play on their keyboard modules."""
+    return {
+        "type": "test_note",
+        "note": note,
+        "velocity": velocity,
+        "duration_ms": duration_ms,
+        "client_name": client_name,
     }
 
 

@@ -12,5 +12,5 @@ export function usePlayback(engine: EngineModule, patch: Patch) {
   const { active, player } = useActiveNotes(running);
   const { octave } = useComputerKeyboard(player);
   const midi = useMidiInput(player);
-  return { audio, start, stop, running, active, octave, midi };
+  return { audio, start, stop, running, active, player, octave, midi };
 }

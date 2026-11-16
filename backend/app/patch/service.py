@@ -54,7 +54,7 @@ class NothingToRedo(OperationError):
 
 
 class AlreadyApplied(Exception):
-    """An apply whose id is already in the history: a resend after a reconnection."""
+    """A change whose request id is already in the history: a resend after a lost answer."""
 
 
 class VersionConflict(Exception):
@@ -127,11 +127,7 @@ async def apply_change(
     caller rolls back.
     """
     now = now or datetime.now(UTC)
-    live = await _lock(session, user_id)
-    if request_id is not None and await _has_request(session, live, request_id):
-        raise AlreadyApplied(request_id)
-    if expected_version is not None and expected_version != live.version:
-        raise VersionConflict(expected_version, live.version)
+    live = await _guard(session, user_id, request_id, expected_version)
     if not ops:
         raise OperationError("nessuna operazione da applicare")
     applied = apply_operations(Patch.model_validate(live.patch), ops, catalog)
@@ -160,13 +156,21 @@ async def undo_change(
     author: Author,
     catalog: Catalog,
     now: datetime | None = None,
+    *,
+    request_id: str | None = None,
+    expected_version: int | None = None,
 ) -> Committed:
-    """Undoes the newest step on the shared stack, whoever made it; NothingToUndo if none."""
-    live = await _lock(session, user_id)
+    """Undoes the newest step on the shared stack, whoever made it; NothingToUndo if none.
+
+    request_id and expected_version work as in apply_change: an MCP client retries safely, and
+    makes sure it undoes its own last change and not one made after it.
+    """
+    live = await _guard(session, user_id, request_id, expected_version)
     top = await top_of(session, live, "undo")
     if top is None:
         raise NothingToUndo
     change = _step(session, live, top, author, catalog, now)
+    change.request_id = request_id
     change.undoes = top.id
     change.stack = "redo"
     await session.flush()
@@ -179,13 +183,17 @@ async def redo_change(
     author: Author,
     catalog: Catalog,
     now: datetime | None = None,
+    *,
+    request_id: str | None = None,
+    expected_version: int | None = None,
 ) -> Committed:
     """Redoes the newest undone step; NothingToRedo if a new change cleared the stack."""
-    live = await _lock(session, user_id)
+    live = await _guard(session, user_id, request_id, expected_version)
     top = await top_of(session, live, "redo")
     if top is None:
         raise NothingToRedo
     change = _step(session, live, top, author, catalog, now)
+    change.request_id = request_id
     # The top is an undo row: the change it undid is the one this repeats.
     change.redoes = top.undoes
     change.stack = "undo"
@@ -202,6 +210,21 @@ async def _lock(session: AsyncSession, user_id: uuid.UUID) -> LivePatch:
     )
     if live is None:
         raise LivePatchNotFound(str(user_id))
+    return live
+
+
+async def _guard(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    request_id: str | None,
+    expected_version: int | None,
+) -> LivePatch:
+    """The locked live patch, once the resend and the strict version checks have passed."""
+    live = await _lock(session, user_id)
+    if request_id is not None and await _has_request(session, live, request_id):
+        raise AlreadyApplied(request_id)
+    if expected_version is not None and expected_version != live.version:
+        raise VersionConflict(expected_version, live.version)
     return live
 
 

@@ -47,6 +47,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Faust si compila con `-ftz 1`: `-ftz 2` in Faust 2.88 genera C++ non valido sui segnali ricorsivi negati.
 - La latenza mostrata viene dal dispositivo di uscita: con cuffie o casse Bluetooth sale intorno ai 240 ms, non è un problema del motore.
 - Gli id dei moduli sono ASCII minuscolo: il motore ordina calcoli e somme per id ordinati (rank), e l'ordine deve essere lo stesso in JS e in Python.
+- `/mcp` controlla l'header `Host` contro `PUBLIC_URL` (DNS rebinding): in sviluppo si chiama `http://localhost:4690/mcp`, non il backend su 4691, e il proxy di Vite per `/mcp` deve lasciare l'`Host` com'è (`changeOrigin: false`).
 - Nell'AudioWorklet mancano API comuni come `TextDecoder`: il binding JS (`engine/bindings/js`) usa solo ciò che c'è anche lì.
 - Il backend legge il catalogo dei moduli da `engine/build/engine.wasm` con il binding Python di `engine/bindings/python`: senza `make engine` non parte, e i suoi test nemmeno.
 - La pagina parla col backend solo attraverso il proxy di Vite (`/api`, `/ws`): stessa origine, così il cookie di sessione funziona. Senza backend su 4691 la pagina mostra l'errore e non arriva al login.

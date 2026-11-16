@@ -49,15 +49,16 @@ const param = (patch: Patch | null, name: string) =>
 function change(
   version: number,
   ops: Operation[],
-  from: { client?: string; id?: string } = {},
+  from: { client?: string; id?: string; mcp?: string } = {},
 ): ServerMessage {
   return {
     type: "change",
     version,
     ops,
     kind: "do",
-    actor: "user",
-    client: from.client ?? "page:other",
+    actor: from.mcp ? "llm" : "user",
+    client: from.client ?? (from.mcp ? "oauth:client" : "page:other"),
+    client_name: from.mcp ?? null,
     id: from.id ?? null,
     can_undo: true,
     can_redo: false,
@@ -235,6 +236,30 @@ describe("live session", () => {
     ]);
     expect(back.state.pending.every((g) => g.sent)).toBe(true);
     expect(param(back.state.view, "resonance")).toBe(0.5);
+  });
+});
+
+describe("changes of MCP clients", () => {
+  it("name the client and what it did, with the modules' character names", () => {
+    const add: Operation[] = [
+      { op: "add_module", id: "cristallo-2", type: "osc", position: { x: 0, y: 0 } },
+    ];
+    const added = receive(online(), change(1, add, { mcp: "Claude Code" }), context(), 0).state;
+    expect(added.remote).toMatchObject({
+      id: 1,
+      text: "Claude Code ha aggiunto Cristallo",
+      version: 1,
+      undoable: true,
+    });
+    const tuned = receive(added, change(2, cutoff(900), { mcp: "Claude Code" }), context(), 0);
+    expect(tuned.state.remote?.text).toBe("Claude Code ha regolato Taglio di Prisma");
+    expect(tuned.state.remote?.id).toBe(2);
+  });
+
+  it("leave the notice alone for the user's own changes", () => {
+    const added = receive(online(), change(1, cutoff(900), { mcp: "Inspector" }), context(), 0);
+    const mine = receive(added.state, change(2, cutoff(800)), context(), 0).state;
+    expect(mine.remote).toEqual(added.state.remote);
   });
 });
 

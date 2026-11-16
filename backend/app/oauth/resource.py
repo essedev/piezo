@@ -166,15 +166,18 @@ class PiezoTokenVerifier:
         """The SDK view of a valid token, None when it must get a 401."""
         async with self.sessions() as session:
             context = await verify_access_token(session, token, self.resource)
-        if context is None:
-            return None
-        return PiezoAccessToken(
-            token=token,
-            client_id=context.client_id,
-            scopes=scope_names.ordered(context.scopes),
-            expires_at=int(context.expires_at.timestamp()),
-            resource=context.resource,
-            subject=str(context.user_id),
-            claims={"iss": issuer()},
-            context=context,
-        )
+        return None if context is None else sdk_access_token(token, context)
+
+
+def sdk_access_token(token: str, context: AccessContext) -> PiezoAccessToken:
+    """The MCP SDK's view of a token already verified."""
+    return PiezoAccessToken(
+        token=token,
+        client_id=context.client_id,
+        scopes=scope_names.ordered(context.scopes),
+        expires_at=int(context.expires_at.timestamp()),
+        resource=context.resource,
+        subject=str(context.user_id),
+        claims={"iss": issuer()},
+        context=context,
+    )

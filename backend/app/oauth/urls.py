@@ -30,6 +30,13 @@ def resource_metadata_url() -> str:
     return issuer() + RESOURCE_METADATA_PATH + MCP_PATH
 
 
+def public_host() -> str:
+    """The host of the public origin, without its port (an IPv6 address keeps its brackets)."""
+    url = _split(issuer())
+    assert url is not None
+    return _host(url)
+
+
 def canonical_resource(value: str) -> str | None:
     """The resource a client asked for, if it is this server's; scheme and host case ignored."""
     try:

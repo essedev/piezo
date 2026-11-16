@@ -42,7 +42,12 @@ from app.patch.schema import (
 
 
 class OperationError(Exception):
-    """An operation that cannot apply to this patch; the message is for the user, in Italian."""
+    """An operation that cannot apply to this patch; the message is for the user, in Italian.
+
+    index is the position of the failing operation in the group apply_operations received.
+    """
+
+    index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -57,8 +62,12 @@ def apply_operations(patch: Patch, ops: list[Operation], catalog: Catalog) -> Ap
     """Applies the operations in order, all or nothing: on error nothing is returned."""
     current = patch
     inverse: list[Operation] = []
-    for op in ops:
-        applied = apply_operation(current, op, catalog)
+    for index, op in enumerate(ops):
+        try:
+            applied = apply_operation(current, op, catalog)
+        except OperationError as error:
+            error.index = index
+            raise
         current = applied.patch
         inverse = applied.inverse + inverse
     return Applied(current, inverse)

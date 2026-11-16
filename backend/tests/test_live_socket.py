@@ -210,6 +210,7 @@ async def test_an_apply_reaches_every_socket_of_the_user(
                         "kind": "do",
                         "actor": "user",
                         "client": snapshot["client"],
+                        "client_name": None,
                         "id": "r1",
                         "can_undo": True,
                         "can_redo": False,

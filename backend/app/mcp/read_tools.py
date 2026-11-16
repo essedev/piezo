@@ -1,0 +1,157 @@
+"""The read tools of the MCP server (patch:read): catalog, live patch, Studio pages, history.
+
+Each tool returns JSON text written for a model; failures raise ToolError with what is wrong
+and what to do. Descriptions are the model's documentation, so they say when to use the tool.
+"""
+
+import json
+from typing import Annotated, Any
+
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import Field
+from sqlalchemy import select
+
+from app.core.config import get_settings
+from app.engine.catalog import get_catalog
+from app.mcp.context import UNNAMED_CLIENT, current_call
+from app.mcp.describe import catalog_entry, operation_summary, patch_summary
+from app.mcp.live import kind_of, live_state
+from app.oauth import scopes
+from app.oauth.clients import metadata_of
+from app.oauth.models import OAuthClient
+from app.patch.models import LivePatch, PatchChange
+from app.patch.operation_models import OPERATIONS
+from app.patch.schema import Patch
+
+NO_LIVE_PATCH = (
+    "The user has no live patch yet: the first page they open creates one from a template. "
+    "You can also start now: apply_operations or add_module creates it from an empty patch."
+)
+FAMILIES = {
+    "sound": "makes the raw sound",
+    "timbre": "shapes its color",
+    "dynamics": "shapes its loudness over time",
+    "time": "keeps time and triggers events",
+    "chance": "brings randomness",
+    "io": "connects the patch to the outside: the user's playing, the speakers",
+}
+BEHAVIORS = {
+    "active": "produces something by itself",
+    "passive": "acts on what it receives",
+    "live": "played by the user",
+}
+
+
+def as_text(data: Any) -> str:
+    """The JSON text of a tool result."""
+    return json.dumps(data, ensure_ascii=False)
+
+
+async def get_catalog_tool() -> str:
+    """Every module type piezo has: character name (label) and technical kind, the usual
+    jargon, family and behavior, parameters with range, default and unit, input and output
+    ports. Use the `type` ids in operations, and the label and kind when you talk to the user.
+    The catalog does not change while you work: read it once."""
+    current_call(scopes.READ)
+    catalog = get_catalog()
+    return as_text(
+        {
+            "modules": [catalog_entry(spec) for spec in catalog.modules],
+            "families": FAMILIES,
+            "behaviors": BEHAVIORS,
+            "signals": "Pitch is 1 unit per octave, 0 is middle C. A gate is open (1) while a "
+            "note is held. Audio and control signals travel on the same cables.",
+        }
+    )
+
+
+async def get_patch_tool() -> str:
+    """The user's live patch as it is now: its version, the whole patch JSON (modules with
+    every parameter, cables, layout) and a short readable summary. Read it before changing
+    things, and again when an operation fails: the user may have changed it meanwhile."""
+    call = current_call(scopes.READ)
+    state = await live_state(call)
+    if state is None:
+        return as_text({"version": None, "patch": None, "guidance": NO_LIVE_PATCH})
+    live, history = state
+    patch = Patch.model_validate(live.patch)
+    return as_text(
+        {
+            "version": live.version,
+            "can_undo": history.can_undo,
+            "can_redo": history.can_redo,
+            "summary": patch_summary(patch, get_catalog()),
+            "patch": live.patch,
+        }
+    )
+
+
+async def get_study_page_tool(
+    module_type: Annotated[
+        str, Field(description="A module type id from get_catalog, such as osc or ladder.")
+    ],
+) -> str:
+    """The Studio page of a module type, in Italian Markdown, the same the user reads in the
+    page: what the module is, how it works, every control and port, things to try. Read it
+    before using a module you do not know, and quote it when you explain to the user."""
+    current_call(scopes.READ)
+    catalog = get_catalog()
+    if catalog.module(module_type) is None:
+        known = ", ".join(spec.type for spec in catalog.modules)
+        raise ToolError(f'Unknown module type "{module_type}". The types are: {known}.')
+    page = get_settings().module_docs / f"{module_type}.md"
+    return page.read_text(encoding="utf-8")
+
+
+async def get_history_tool(
+    limit: Annotated[int, Field(ge=1, le=100, description="How many changes, newest first.")] = 20,
+    before_version: Annotated[
+        int | None,
+        Field(ge=1, description="Only changes older than this version: next_before_version."),
+    ] = None,
+) -> str:
+    """The recent changes of the live patch, newest first: version, whether it was a change,
+    an undo or a redo, who made it (the user in the page, or an MCP client by name), when, and
+    its operations. `on_undo_stack` marks the changes undo can still reach, newest first. Page
+    back with `before_version`."""
+    call = current_call(scopes.READ)
+    query = (
+        select(PatchChange, OAuthClient)
+        .join(LivePatch, LivePatch.id == PatchChange.live_patch_id)
+        .outerjoin(OAuthClient, OAuthClient.id == PatchChange.oauth_client_id)
+        .where(
+            LivePatch.user_id == call.access.user_id,
+            LivePatch.deleted_at.is_(None),
+            PatchChange.deleted_at.is_(None),
+        )
+        .order_by(PatchChange.version.desc())
+        .limit(limit + 1)
+    )
+    if before_version is not None:
+        query = query.where(PatchChange.version < before_version)
+    async with call.sessions() as session:
+        rows = (await session.execute(query)).all()
+    changes = [_history_entry(change, client) for change, client in rows[:limit]]
+    more = len(rows) > limit
+    return as_text(
+        {
+            "changes": changes,
+            "next_before_version": changes[-1]["version"] if more else None,
+        }
+    )
+
+
+def _history_entry(change: PatchChange, client: OAuthClient | None) -> dict[str, Any]:
+    if client is not None:
+        by = metadata_of(client)["client_name"] or UNNAMED_CLIENT
+    else:
+        by = "the user, in the page"
+    return {
+        "version": change.version,
+        "kind": kind_of(change),
+        "actor": change.actor,
+        "by": by,
+        "at": change.created_at.isoformat(),
+        "on_undo_stack": change.stack == "undo",
+        "operations": [operation_summary(op) for op in OPERATIONS.validate_python(change.ops)],
+    }

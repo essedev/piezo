@@ -1,0 +1,132 @@
+"""The MCP server of piezo: its tools, its instructions and the Streamable HTTP session manager.
+
+One server per application (create_app), stateless: every request carries everything it needs,
+so a restart drops nothing and the 2026-07-28 protocol needs no session at all; clients of the
+older handshake get a fresh transport per request. Tool arguments are strict: an unknown
+argument is refused, and `additionalProperties: false` is in the schema clients see, because a
+wrong argument ignored in silence would give a model a result it did not ask for.
+"""
+
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from typing import Any, cast
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.tools.base import Tool
+from mcp.server.mcpserver.utilities.func_metadata import ArgModelBase
+from mcp.server.transport_security import TransportSecuritySettings
+from mcp_types import ToolAnnotations
+from pydantic import ConfigDict
+from starlette.applications import Starlette
+
+from app.core.config import get_settings
+from app.mcp import read_tools, write_tools
+from app.mcp.instructions import INSTRUCTIONS
+from app.oauth.urls import public_host
+
+# The largest request body /mcp reads: a replace_patch of a large patch is a few tens of KiB.
+MAX_BODY = 1024 * 1024
+
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+# Writes change a shared patch but never lose anything: every change can be undone.
+EDIT = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+
+_READ: list[tuple[str, str, Callable[..., Any]]] = [
+    ("get_catalog", "Module catalog", read_tools.get_catalog_tool),
+    ("get_patch", "Live patch", read_tools.get_patch_tool),
+    ("get_study_page", "Studio page of a module type", read_tools.get_study_page_tool),
+    ("get_history", "History of the live patch", read_tools.get_history_tool),
+]
+_WRITE: list[tuple[str, str, Callable[..., Any]]] = [
+    ("apply_operations", "Apply operations", write_tools.apply_operations_tool),
+    ("add_module", "Add a module", write_tools.add_module_tool),
+    ("undo", "Undo", write_tools.undo_tool),
+    ("redo", "Redo", write_tools.redo_tool),
+    ("play_test_note", "Play a test note", write_tools.play_test_note_tool),
+]
+
+WRITE_TOOLS = frozenset(name for name, _, _ in _WRITE)
+"""The tools that need patch:write; the endpoint answers 403 to them without it."""
+
+
+def _require_discriminators(schema: dict[str, Any]) -> None:
+    # Operations default their `op` for Python callers; on the wire it is what picks the kind.
+    for definition in schema.get("$defs", {}).values():
+        if "op" in definition.get("properties", {}):
+            required = definition.setdefault("required", [])
+            if "op" not in required:
+                required.insert(0, "op")
+
+
+def strict_tool(fn: Callable[..., Any], name: str, title: str, hints: ToolAnnotations) -> Tool:
+    """A tool whose arguments refuse unknown keys, with the schema that says so."""
+    tool = Tool.from_function(
+        fn, name=name, title=title, annotations=hints, structured_output=False
+    )
+    loose = tool.fn_metadata.arg_model
+    strict = cast(
+        type[ArgModelBase],
+        type(
+            loose.__name__,
+            (loose,),
+            {"model_config": ConfigDict(arbitrary_types_allowed=True, extra="forbid")},
+        ),
+    )
+    tool.fn_metadata.arg_model = strict
+    schema = strict.model_json_schema(by_alias=True)
+    _require_discriminators(schema)
+    tool.parameters = schema
+    return tool
+
+
+def build_server() -> MCPServer[Any]:
+    """The MCP server with every tool; its session manager is created here too."""
+    tools = [strict_tool(fn, name, title, READ_ONLY) for name, title, fn in _READ]
+    tools += [strict_tool(fn, name, title, EDIT) for name, title, fn in _WRITE]
+    server: MCPServer[Any] = MCPServer(
+        "piezo",
+        title="piezo",
+        description="The live patch of piezo, a modular synthesizer played in the browser.",
+        instructions=INSTRUCTIONS,
+        website_url=get_settings().public_url,
+        tools=tools,
+    )
+    # The Starlette app it returns is not used: /mcp is piezo's own endpoint, which checks the
+    # token first (app/mcp/endpoint.py). This call creates the session manager.
+    server.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        transport_security=transport_security(),
+        max_request_body_size=MAX_BODY,
+    )
+    return server
+
+
+def allowed_hosts() -> list[str]:
+    """The Host values /mcp answers: the public host, bare and with any port.
+
+    Behind a proxy that sends the port explicitly, a list with the bare name only would answer
+    421 to every request, which clients read as a broken transport.
+    """
+    host = public_host()
+    return [host, f"{host}:*"]
+
+
+def transport_security() -> TransportSecuritySettings:
+    """DNS rebinding protection of /mcp: the public host, and the pages allowed to call it."""
+    settings = get_settings()
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts(),
+        allowed_origins=[settings.public_url, *settings.mcp_allowed_origins],
+    )
+
+
+def mcp_of(app: Starlette) -> MCPServer[Any]:
+    """The MCP server of an application, created with it in app.main."""
+    return cast(MCPServer[Any], app.state.mcp)
+
+
+def running(app: Starlette) -> AbstractAsyncContextManager[None]:
+    """The session manager's run, to hold for the application's lifetime."""
+    return mcp_of(app).session_manager.run()

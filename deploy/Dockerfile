@@ -88,12 +88,15 @@ COPY backend/alembic.ini ./
 COPY backend/alembic alembic
 COPY backend/app app
 COPY engine/bindings/python engine/bindings/python
+# The Studio pages: the MCP server hands them to the LLM (get_study_page).
+COPY engine/modules/docs engine/modules/docs
 COPY --from=engine /src/build/engine.wasm engine/engine.wasm
 RUN /app/.venv/bin/python -m compileall -q app alembic engine/bindings/python
 ENV PATH=/app/.venv/bin:${PATH} \
     PYTHONUNBUFFERED=1 \
     ENGINE_WASM=/app/engine/engine.wasm \
     ENGINE_BINDINGS=/app/engine/bindings/python \
+    MODULE_DOCS=/app/engine/modules/docs \
     FORWARDED_ALLOW_IPS=127.0.0.1
 USER piezo
 EXPOSE 8000

@@ -5,6 +5,7 @@
 import type { Catalog } from "@engine/piezo_engine";
 import type { Patch } from "@engine/patch";
 import { OperationError, applyOperations, type Actor, type Operation } from "./operations";
+import { changeText, type RemoteNotice } from "./remote-notice";
 
 /** At most one message per coalesce key in this window while a knob turns or a module moves. */
 export const THROTTLE_MS = 50;
@@ -33,11 +34,22 @@ export type ServerMessage =
       kind: "do" | "undo" | "redo";
       actor: Actor;
       client: string | null;
+      // The name of the MCP client that made it; null for the page.
+      client_name: string | null;
       id: string | null;
       can_undo: boolean;
       can_redo: boolean;
     }
   | { type: "reject"; id: string | null; error: string | null; version: number | null };
+
+/** A note an MCP client asks the page to play on its keyboard modules; not a patch change. */
+export interface TestNoteMessage {
+  type: "test_note";
+  note: number;
+  velocity: number;
+  duration_ms: number;
+  client_name: string | null;
+}
 
 /** A group of operations applied locally and not yet confirmed; unsent while throttled. */
 export interface Pending {
@@ -68,6 +80,8 @@ export interface LiveState {
   initFrom: "stored" | "default" | null;
   // When each coalesce key was last sent.
   lastSent: Record<string, number>;
+  // The newest change an MCP client made, for the notice that names it.
+  remote: RemoteNotice | null;
 }
 
 /** The next state and what to send; resync asks for a new socket, clearStored for the I/O. */
@@ -103,6 +117,7 @@ export function initialLiveState(): LiveState {
     error: null,
     initFrom: null,
     lastSent: {},
+    remote: null,
   };
 }
 
@@ -264,10 +279,32 @@ function receiveChange(
         pending,
         serverCanUndo: message.can_undo,
         serverCanRedo: message.can_redo,
+        remote:
+          message.actor === "llm"
+            ? remoteNotice(state.remote, state.confirmed, message, catalog)
+            : state.remote,
       },
       catalog,
     ),
     send: [],
+  };
+}
+
+const UNNAMED_CLIENT = "Un client MCP";
+
+// The notice for a change of an MCP client, read against the patch it applied to.
+function remoteNotice(
+  previous: RemoteNotice | null,
+  before: Patch,
+  message: Extract<ServerMessage, { type: "change" }>,
+  catalog: Catalog,
+): RemoteNotice {
+  const name = message.client_name ?? UNNAMED_CLIENT;
+  return {
+    id: (previous?.id ?? 0) + 1,
+    text: changeText(name, message.kind, message.ops, before, catalog),
+    version: message.version,
+    undoable: message.kind !== "undo",
   };
 }
 

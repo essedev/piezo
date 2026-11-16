@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.routing import Route
 
 from app.auth.origin import OriginGuard
 from app.auth.passwords import warm_up
@@ -20,17 +21,21 @@ from app.engine.catalog import get_catalog
 from app.library.router import router as library_router
 from app.live.hub import LiveHub
 from app.live.router import router as live_router
+from app.mcp.endpoint import McpEndpoint, McpSlashRedirect
+from app.mcp.server import build_server, running
 from app.oauth.api import router as oauth_api_router
 from app.oauth.cors import PublicCors
 from app.oauth.router import router as oauth_router
+from app.oauth.urls import MCP_PATH
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Fail at boot, not on the first edit, if engine.wasm is missing or unreadable.
     get_catalog()
     await warm_up()
-    yield
+    async with running(app):
+        yield
     await get_engine().dispose()
 
 
@@ -57,6 +62,7 @@ def create_app() -> FastAPI:
     """A new application with its own hub of live sockets (tests make one per restart)."""
     app = FastAPI(title="piezo", lifespan=lifespan)
     app.state.live_hub = LiveHub(check_interval=get_settings().live_session_check_seconds)
+    app.state.mcp = build_server()
     # Every unsafe request under /api passes the CSRF check, whatever router serves it.
     app.add_middleware(OriginGuard)
     app.add_middleware(BodyLimit)
@@ -68,6 +74,9 @@ def create_app() -> FastAPI:
     app.include_router(oauth_router)
     app.include_router(oauth_api_router)
     app.get("/health")(health)
+    # Exact path, any method: the SDK's transport decides what each method means.
+    app.router.routes.append(Route(MCP_PATH, McpEndpoint(), include_in_schema=False))
+    app.router.routes.append(Route(MCP_PATH + "/", McpSlashRedirect(), include_in_schema=False))
     return app
 
 

@@ -46,7 +46,8 @@ Dal client:
 
 Dal server:
 - `snapshot`: `version`, `patch` (o `null` se non c'è ancora), `can_undo`, `can_redo`, `client`. Arriva all'apertura, a ogni riconnessione e, dopo un `init` riuscito, a tutte le schede dell'utente. `client` è l'id che il server ha dato a questa connessione (`page:…`): la pagina riconosce le sue modifiche da `client` e `id`.
-- `change`: `version`, `ops`, `kind` (`do`, `undo`, `redo`), `actor`, `client`, `id` della `apply` che l'ha prodotta (`null` per annulla e ripeti), `can_undo`, `can_redo`. Arriva a tutte le schede dell'utente, nello stesso ordine di versione.
+- `change`: `version`, `ops`, `kind` (`do`, `undo`, `redo`), `actor`, `client`, `client_name` (il nome del client MCP che l'ha fatta, `null` per la pagina), `id` della `apply` che l'ha prodotta (`null` per annulla e ripeti della pagina; per un client MCP la sua chiave di idempotenza con il prefisso del client), `can_undo`, `can_redo`. Arriva a tutte le schede dell'utente, nello stesso ordine di versione.
+- `test_note`: `note` (MIDI), `velocity`, `duration_ms`, `client_name`. Un client MCP chiede di suonare una nota di prova: la pagina la suona sulle tastiere della patch se l'audio è acceso. Non è una modifica e non tocca versione né cronologia.
 - `reject`: `id`, `error` con il messaggio dell'operazione, `version` corrente (`null` se la patch dal vivo non c'è ancora). Solo a chi ha mandato il messaggio. `id` è `null` per annulla e ripeti con la pila vuota, per un `init` non valido e per un messaggio illeggibile. `error` è `null` in un caso solo: una `apply` con un `id` già nella cronologia, cioè rimandata dopo una riconnessione quando il server l'aveva già applicata; lo `snapshot` la contiene già, e la pagina la toglie dalla coda in silenzio.
 
 Un secondo `init`, da una scheda arrivata seconda, non ha risposta: lo `snapshot` della prima ha già raggiunto anche lei.

@@ -17,7 +17,9 @@ const api = "http://127.0.0.1:4691";
 const backend = {
   "/api": api,
   "/ws": { target: "ws://127.0.0.1:4691", ws: true },
-  "/mcp": api,
+  // The Host header goes through as the client sent it, as Caddy does in production: the MCP
+  // server checks it against PUBLIC_URL (DNS rebinding). The string shorthand would rewrite it.
+  "/mcp": { target: api, changeOrigin: false },
   "/authorize": api,
   "/token": api,
   "/register": api,

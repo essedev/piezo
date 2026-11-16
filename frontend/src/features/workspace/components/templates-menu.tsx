@@ -95,7 +95,7 @@ function MovesTag({ moves }: { moves: boolean }) {
         className={`size-1.5 rounded-full ${moves ? "bg-accent" : "border border-ink-faint"}`}
         aria-hidden
       />
-      {moves ? "si muove da solo" : "aspetta te"}
+      {moves ? "suona da sola" : "da suonare"}
     </span>
   );
 }

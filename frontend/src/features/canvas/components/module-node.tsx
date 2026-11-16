@@ -38,7 +38,7 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
     <div
       style={{ width: units * UNIT + PADDING }}
       className={`device device-${spec.family} relative flex flex-col rounded-device border ${
-        selected ? "border-accent" : "border-device-edge"
+        selected ? "border-accent" : "device-border"
       }`}
     >
       <Screws />
@@ -60,7 +60,7 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
           onClick={() => onStudy(id)}
           aria-label={`Come funziona: ${spec.label}`}
           title="Come funziona"
-          className="nodrag flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-device-edge font-mono text-[10px] text-device-print hover:border-accent hover:text-accent"
+          className="nodrag flex size-5 shrink-0 cursor-pointer items-center justify-center device-hairline rounded-full border font-mono text-[10px] text-device-print hover:border-accent hover:text-accent"
         >
           ?
         </button>
@@ -89,14 +89,14 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
         // One two-row grid for the whole strip (labels, then jacks), shared through subgrid:
         // every jack sits on the same line and the label row is only as tall as the longest
         // label, so the output plate keeps equal margins above and below.
-        <div className="device-strip mt-auto grid grid-cols-[auto_auto] grid-rows-[auto_auto] justify-between gap-y-1 rounded-b-device border-t border-device-edge px-2 py-1.5">
+        <div className="device-strip mt-auto grid grid-cols-[auto_auto] grid-rows-[auto_auto] justify-between gap-y-1 rounded-b-device border-t px-2 py-1.5">
           <div className="row-span-2 grid auto-cols-[60px] grid-flow-col grid-rows-subgrid py-1.5">
             {spec.inputs.map((port) => (
               <Jack key={port.id} port={port} side="input" />
             ))}
           </div>
           {spec.outputs.length > 0 && (
-            <div className="col-start-2 row-span-2 grid auto-cols-[60px] grid-flow-col grid-rows-subgrid rounded-[3px] bg-device-plate py-1.5">
+            <div className="plate col-start-2 row-span-2 grid auto-cols-[60px] grid-flow-col grid-rows-subgrid rounded-[3px] bg-device-plate py-1.5">
               {spec.outputs.map((port) => (
                 <Jack key={port.id} port={port} side="output" />
               ))}

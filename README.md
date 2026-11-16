@@ -30,3 +30,4 @@ Dal menu Modelli si parte da una patch già pronta, da un giro che suona da solo
 - [Cicli di lavoro](docs/CYCLES.md)
 - [Backlog e idee](docs/BACKLOG.md)
 - [Direzioni per la skin della UI](docs/features/ui-skin.md)
+- [MCP con OAuth](docs/features/mcp.md)

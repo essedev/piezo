@@ -1,0 +1,34 @@
+# Backlog
+
+Tutto ciò che non è nella ROADMAP, per area e senza ordine.
+
+## UI e skin
+
+- Skin definitiva: tre direzioni esplorate e una combinazione proposta in [features/ui-skin.md](features/ui-skin.md)
+- Il cristallo come display del suono: pulsa alla frequenza, si illumina col volume, le sfaccettature seguono gli armonici
+- Il cristallo come display dell'emozione: colore dalla valenza, ritmo della pulsazione dall'attivazione
+- Minerali diversi per forme d'onda diverse (quarzo sinusoide, ametista dente di sega, ossidiana rumore)
+- Cavi che trasportano luce del colore del segnale
+- Cristallo come shader WebGL alimentato dai dati audio reali
+- La libreria di suoni come collezione di cristalli
+
+## Creazione con l'LLM
+
+- Botta e risposta: l'utente suona una frase, l'LLM risponde con una variazione
+- Blocchi nuovi inventati dall'LLM su richiesta (un sequencer che si inceppa, un LFO che segue il meteo)
+- Vincoli creativi proposti dall'LLM (tre note, un solo filtro, 70 bpm)
+- Albero genealogico dei suoni: ogni sessione parte da una mutazione, l'utente sceglie quali rami tenere
+- Controllo parziale: l'utente decide quali manopole l'LLM può toccare
+- Primo caso di test: ricreare il momento "il protagonista scopre che tutto è una bugia" (pad lento, filtro che si apre, cambio armonico inatteso)
+
+## Emozioni
+
+- Baseline con i modelli di mood di Essentia (addestrati su brani interi: su suoni isolati sbagliano spesso)
+- Modello personale piccolo addestrato sulle etichette, quando ce ne sono qualche centinaio
+- LLM con audio in input per un ascolto diretto dei render (verificare i modelli disponibili su OpenRouter)
+
+## Piattaforme
+
+- Contenitore JUCE 8 con la UI React in WebView: app Mac nativa e plugin AU/VST3
+- Ingresso chitarra o microfono a bassa latenza (richiede l'app nativa)
+- Caricatore di catture Neural Amp Modeler per ampli e pedali

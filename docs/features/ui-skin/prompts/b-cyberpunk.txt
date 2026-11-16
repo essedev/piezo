@@ -1,0 +1,10 @@
+Triptych image: three synthesizer module panels shown side by side in a single row, evenly spaced, each one a straight-on front orthographic view, same size, same framing, on a dark neutral background. The three panels are variations of the same design within one visual style.
+
+Subject of every panel (keep exactly in all three): a vertical module panel with about 3:4 proportions. In the center, a crystal mounted in a cradle, glowing from inside: this crystal is the oscillator that generates the sound. Around it: four rotary knobs labelled PITCH, SHAPE, DRIFT, LEVEL; one small toggle switch below the crystal; two patch jacks at the bottom labelled IN and OUT. A small nameplate at the top reads "QUARTZ".
+
+Constraints: each panel must look buildable as a real software UI (clear knobs, readable labels, no clutter, no extra gadgets). No people, no text other than the labels listed, no captions.
+
+Style direction B, "cyberpunk dominant": dark high-tech hardware, neon light as the main language, cold and sharp. Photorealistic render.
+- Left panel: matte black anodized aluminium, the crystal as an energy core inside a machined reactor housing, magenta and cyan neon edge lighting, small technical stencil markings.
+- Center panel: industrial and worn, scratched dark grey metal with yellow-black hazard stripes, small red LED segment displays above each knob, the crystal sealed in a vertical glass tube with green glow.
+- Right panel: clean white and light grey composite panel, minimal, the crystal floating in a ring with a faint holographic HUD overlay around it, ice-blue glow.

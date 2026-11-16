@@ -1,0 +1,10 @@
+Triptych image: three synthesizer module panels shown side by side in a single row, evenly spaced, each one a straight-on front orthographic view, same size, same framing, on a dark neutral background. The three panels are variations of the same design within one visual style.
+
+Subject of every panel (keep exactly in all three): a vertical module panel with about 3:4 proportions. In the center, a crystal mounted in a cradle, glowing from inside: this crystal is the oscillator that generates the sound. Around it: four rotary knobs labelled PITCH, SHAPE, DRIFT, LEVEL; one small toggle switch below the crystal; two patch jacks at the bottom labelled IN and OUT. A small nameplate at the top reads "QUARTZ".
+
+Constraints: each panel must look buildable as a real software UI (clear knobs, readable labels, no clutter, no extra gadgets). No people, no text other than the labels listed, no captions.
+
+Style direction A, "alchemical-electric laboratory": steampunk materials as the base, cyberpunk only as light. Photorealistic, warm and tactile.
+- Left panel: polished brass and dark walnut cheeks, black bakelite knobs with brass skirts, clear quartz crystal with a cool cyan-violet glow.
+- Center panel: dark copper with green verdigris patina, smoky quartz crystal with an amber-orange glow, worn ivory knobs, riveted seams.
+- Right panel: ivory enamel panel with brass trim like a Victorian scientific instrument, the crystal under a small glass dome, violet glow, engraved scale markings around the knobs.

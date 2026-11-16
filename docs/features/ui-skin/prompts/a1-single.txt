@@ -1,0 +1,7 @@
+Front orthographic product shot of a single synthesizer module panel from a fictional handmade instrument. Straight-on view, panel fills most of the frame, dark neutral background, soft studio light.
+
+Subject (keep exactly): a vertical module panel, about 3:4 proportions. In the center, a large raw quartz crystal cluster mounted in a brass cradle, glowing softly from inside: this crystal is the oscillator that generates the sound. Around it: four rotary knobs (labelled PITCH, SHAPE, DRIFT, LEVEL), one small toggle switch, and two patch jacks at the bottom (labelled IN and OUT). A small engraved nameplate at the top reads "QUARTZ".
+
+Style direction A, "alchemical-electric laboratory": steampunk materials as the base. Aged brass and copper panel with fine engraved lettering, dark walnut wood side cheeks, bakelite knobs with brass skirts, glass and visible screws. Cyberpunk appears only as light: the crystal emits a cool cyan-violet neon glow that contrasts with the warm amber ambient light, and a thin glowing cable is plugged into the OUT jack carrying the same light. Warm, tactile, slightly worn, believable as a real object.
+
+Constraints: the layout must look buildable as a real UI (clear knobs, readable labels, no clutter, no extra random gadgets). No people, no text other than the labels listed. Photorealistic, high detail.

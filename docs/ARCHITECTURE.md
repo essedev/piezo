@@ -1,0 +1,67 @@
+# Architettura
+
+## Visione d'insieme
+
+piezo è uno strumento musicale software a blocchi, pensato per creare suoni e musica insieme a un LLM. L'utente non è necessariamente un musicista: l'LLM porta la teoria (armonia, struttura, sintesi), l'utente porta il gusto e le scelte. Il sistema accumula i giudizi dell'utente su quali emozioni provoca un suono e li usa per capirlo sempre meglio.
+
+Tre principi guidano il progetto:
+
+- **Suono affidabile**: il motore audio è uno solo, e suona identico nel browser e nel backend.
+- **Tutto è dati**: patch, collegamenti, manopole e note sono JSON. Per questo un LLM può leggere e modificare lo strumento come lo fa la UI.
+- **L'autorialità resta all'utente**: l'LLM propone, l'utente decide. Nulla entra in un brano senza un gesto dell'utente, e la cronologia registra chi ha fatto cosa.
+
+## Componenti
+
+```
+  Browser (Chrome)                             Backend
+┌──────────────────────────────┐        ┌────────────────────────────────┐
+│ frontend/  React + TS        │        │ backend/  FastAPI              │
+│ pannelli, cavi, tastiera     │◄──────►│ - API REST + server MCP        │
+│                              │  patch │ - orchestrazione LLM           │
+│ AudioWorklet + engine.wasm   │  JSON  │ - render offline (engine.so)   │
+│ (suona in tempo reale)       │        │ - analisi audio ed emozioni    │
+└──────────────────────────────┘        └───────────────┬────────────────┘
+                                                        │
+                                        PostgreSQL + pgvector
+```
+
+- **Motore** (`engine/`): C++ puro, senza dipendenze da framework. Contiene i blocchi DSP (scritti in Faust e generati in C++) e il grafo che li collega secondo la patch. Si compila in due bersagli dallo stesso codice: WebAssembly con Emscripten per il browser, modulo Python con nanobind per il backend.
+- **Frontend** (`frontend/`): disegna il rack e i pannelli a partire dalla patch e dalle definizioni dei blocchi, gestisce MIDI e tastiera del computer, ospita il motore in un AudioWorklet.
+- **Backend** (`backend/`): salva patch, momenti, render ed etichette; renderizza le patch offline con lo stesso motore; misura le feature audio e calcola gli embedding; espone gli strumenti all'LLM via MCP; orchestra le chiamate all'LLM.
+- **DB** (PostgreSQL + pgvector): libreria personale di suoni, etichette emotive, embedding per la ricerca per somiglianza, cronologia delle sessioni.
+
+## Decisioni chiave
+
+- **Web app per Chrome, non app nativa (per ora)**. Il cuore del progetto è il ciclo con l'LLM e la libreria, che vivono in Python e nel database; una UI web si costruisce più in fretta e si integra meglio. Per synth suonati via MIDI Chrome su Mac regge qualità e latenza. Scartato JUCE come primo contenitore: serve solo per chitarra in ingresso, plugin AU/VST3 o app installata, nessuno dei quali è un requisito oggi. Resta la strada per dopo: JUCE 8 può ospitare la stessa UI React in una WebView, e il motore è già C++.
+- **Un solo motore C++ per browser e backend**. Il backend deve poter renderizzare una patch senza browser per misurarla e farla correggere all'LLM; il suono deve essere identico nei due posti, altrimenti le misure non valgono.
+- **Il grafo dei blocchi è nostro, non quello di Web Audio**. Web Audio collega i nodi a pacchetti da 128 campioni: modulazioni e retroazioni funzionerebbero male e il render offline non sarebbe identico. Tutto il grafo gira dentro un unico AudioWorklet.
+- **Blocchi DSP in Faust**. La libreria standard di Faust copre oscillatori senza aliasing, filtri ladder, inviluppi, delay e riverberi; un blocco si scrive in poche decine di righe e diventa C++. Le licenze dei singoli moduli della libreria vanno verificate quando si sceglie un blocco.
+- **La patch JSON è il contratto unico**. Motore, frontend, backend e LLM leggono e scrivono lo stesso formato, versionato con `schema_version`.
+- **UI guidata dai dati, skin separata**. Ogni blocco dichiara i suoi controlli (manopole, interruttori, jack) e la loro disposizione; la UI li disegna da lì, e lo stile è un tema a parte. Così la skin definitiva (vedi [ui-skin](features/ui-skin.md)) si applica più avanti senza toccare il resto.
+- **Emozioni senza fine-tuning**. L'LLM ragiona su tre livelli: feature audio misurate (brillantezza, ruvidità, attacco, registro, modo, tempo) mappate su valenza e attivazione; embedding testo-audio (CLAP) per cercare per descrizione e misurare la distanza dall'intento; le etichette dell'utente recuperate come esempi nel prompt. Un modello personale addestrato sulle etichette arriva solo quando ce ne sono abbastanza.
+- **Si etichetta il momento, non il suono isolato**. Un timbro da solo trasmette poco; l'emozione nasce da patch, sequenza e armonia insieme. L'unità che si ascolta, si renderizza e si etichetta è il *momento*.
+- **LLM via MCP**. Gli strumenti (aggiungere un blocco, collegare, girare una manopola, suonare un pattern, renderizzare) sono esposti come server MCP: li usa la UI di piezo e qualunque client MCP.
+- **LLM via OpenRouter**. Gateway multi-modello; i modelli si scelgono al momento consultando il catalogo, compresi quelli con audio in input.
+
+## Ciclo di creazione
+
+1. L'utente descrive un'intenzione o suona qualcosa.
+2. L'LLM propone una patch o una modifica, con gli esempi più vicini dalla libreria dell'utente.
+3. Il backend renderizza il momento e ne misura feature ed embedding.
+4. Se il risultato è lontano dall'intento, l'LLM corregge e si torna al punto 3.
+5. L'utente ascolta, gira le manopole, salva ed etichetta. La libreria cresce.
+
+## Audio nel browser
+
+- L'AudioContext si crea a 48 kHz con `latencyHint: "interactive"`; la latenza si misura con `baseLatency + outputLatency` e si mostra in UI.
+- Nel thread audio non si alloca memoria: niente garbage collector, niente click.
+- I parametri passano dalla UI al motore via SharedArrayBuffer, che richiede gli header COOP/COEP sul server.
+- Oversampling 2-4x su filtri e distorsioni contro l'aliasing.
+- Web MIDI c'è solo su Chrome: è il browser supportato.
+
+## Boundary
+
+- Il **motore** non conosce UI, rete né database: riceve una patch ed eventi, produce campioni.
+- Il **frontend** non fa DSP in JavaScript: tutto il suono passa dal motore.
+- Il **backend** non sta nel percorso audio in tempo reale: renderizza offline e lavora sui dati.
+- L'**LLM** non modifica un brano direttamente: le sue proposte diventano effettive solo con un gesto dell'utente.

@@ -73,6 +73,14 @@ export class Rope {
     return `${d} L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
   }
 
+  // The direction the cable leaves a plug, in degrees: from the end toward the rope's second
+  // point past it. Oriented plugs turn with it.
+  endAngle(end: "start" | "end"): number {
+    const p = this.points;
+    const [at, toward] = end === "start" ? [p[0], p[2]] : [p[SEGMENTS], p[SEGMENTS - 2]];
+    return (Math.atan2(toward.y - at.y, toward.x - at.x) * 180) / Math.PI;
+  }
+
   lowestY(): number {
     return Math.max(...this.points.map((p) => p.y));
   }

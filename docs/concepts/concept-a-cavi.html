@@ -9,7 +9,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 		<!--
 			Concept A: che aspetto ha un cavo di patch sul canvas (tubo, spina, flusso del segnale, selezione).
-			Tasti: a e c per le varianti, cifra 1-6 per le sottovarianti di C, spazio audio acceso/spento,
+			Tasti: a e c per le varianti, cifra 1-6 per le sottovarianti di C, b per C1b, spazio audio acceso/spento,
 			s selezionato, z stress (40 cavi in moto), p nasconde la barra. Moduli e spine si trascinano;
 			una spina lasciata vicino a un altro jack ci si aggancia, altrimenti torna dov'era.
 			Un clic su un cavo lo seleziona, un clic sul fondo deseleziona.
@@ -21,6 +21,7 @@
 			A  oggi: replica fedele di cable-edge.tsx + index.css (7 stroke, spina frontale, impulsi).
 			C  nastro: flat cable piatto e opaco, conduttori in rilievo, spina rettangolare orientata.
 			C1 due fili: stretto, filo 1 marcato, il secondo conduttore si accende col segnale, spina mini.
+			C1b tinta: C1 in un solo colore pieno, solco sottile più scuro, impulsi più luminosi dello stesso colore.
 			C2 quattro fili: il flat cable classico, filo 1 marcato, il segnale scorre solo sul filo 1, IDC.
 			C3 arcobaleno: otto fili colorati, il colore del cavo resta su bordo e IDC, barre trasversali.
 			C4 torsione: il nastro si torce nelle curve e mostra il retro; il filo 1 passa dall'altro lato.
@@ -57,6 +58,13 @@
 			banana, neon, BNC, vetro); A resta come riferimento. Aggiunte C1-C6, sottovarianti di C su
 			numero di fili, colore, torsione, bordo, resa del segnale e connettore (IDC con tacca di
 			polarità contro spina mini).
+			Giro 3: Simone sceglie C1, ma senza bianco: il cavo tutto nel suo colore, conduttori, bordo e
+			solco solo come toni. Aggiunta C1b, quella che va nell'app: il segnale sono impulsi in CSS sul
+			secondo conduttore, perché il motore non dà ancora il livello per presa.
+			Giro 3b: niente toni diversi fra conduttori, bordo e filo 1: un solo colore pieno. I due fili
+			si leggono da un solco sottilissimo più scuro e dall'ombra; la spina è dello stesso colore.
+			Tutto torna sul path della corda, senza path sfalsati.
+			Scelta: C1b.
 		-->
 		<style>
 			:root {
@@ -282,6 +290,20 @@
 			.p-mini-top { fill: none; stroke: rgb(255 255 255 / 0.14); stroke-width: 0.8; }
 			.p-mini-dot { fill: var(--color-jack); stroke: color-mix(in srgb, var(--cable) 40%, black); stroke-width: 0.8; }
 			.sel .p-mini { stroke: var(--color-ink); stroke-width: 1.4; }
+
+			/* C1b: C1 in one solid color, the cable's own. A hairline darker groove splits the two
+			   conductors; the shadow on the canvas gives the depth. The signal is brighter pulses of the
+			   same color. Everything on the rope path: no offset paths. */
+			.cable { --tone-line: color-mix(in srgb, var(--cable) 55%, black); --tone-pulse: color-mix(in oklab, var(--cable) 62%, white); }
+			.t-sel { stroke: var(--cable); opacity: 0; transition: opacity 150ms; }
+			.cable:hover .t-sel { opacity: 0.14; }
+			.sel .t-sel { opacity: 0.3; }
+			.t-body { stroke: var(--cable); }
+			.t-groove { stroke: var(--tone-line); }
+			.t-pulse { stroke: var(--tone-pulse); stroke-dasharray: 8 28; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .t-pulse { opacity: 1; animation: flow36 0.9s linear infinite; }
+			.p-tone { fill: var(--cable); stroke: var(--tone-line); stroke-width: 0.6; }
+			.p-tone-dot { fill: var(--tone-line); }
 		</style>
 	</head>
 	<body>
@@ -297,6 +319,7 @@
 					<option value="flat">piatta (C)</option>
 					<option value="idc">IDC con tacca</option>
 					<option value="mini">mini</option>
+					<option value="minitone">mini in tinta (C1b)</option>
 				</select></label>
 				<span class="spacer"></span>
 				<span class="fps" data-fps></span>
@@ -320,6 +343,7 @@
 				a: 'oggi: tubo luminoso con alone, anima chiara, riflesso e impulsi che scorrono dall’uscita all’ingresso; il termine di paragone',
 				c: 'nastro: piatto e opaco come un flat cable da rack; il segnale è un treno di tacche sul conduttore centrale; spina rettangolare che segue il cavo',
 				c1: 'due fili: il nastro più stretto, quasi un filo; il filo 1 marcato dà il verso, il secondo conduttore si accende quando passa segnale; spina mini',
+				c1b: 'tinta: C1 in un solo colore pieno, quello del cavo; i due fili si leggono solo da un solco sottilissimo più scuro e dall’ombra; il segnale sono impulsi più luminosi dello stesso colore; spina mini dello stesso colore',
 				c2: 'quattro fili: il flat cable classico; filo 1 marcato, il segnale scorre solo lungo il filo 1; connettore IDC con la tacca di polarità',
 				c3: 'arcobaleno: otto fili colorati come i flat cable veri; il colore del cavo resta sul bordo e sull’IDC; il segnale passa a barre su tutta la larghezza',
 				c4: 'torsione: il nastro si torce nelle curve e mostra il retro; il filo 1 passa dall’altro lato e rende leggibile il giro; spina mini',
@@ -330,6 +354,7 @@
 				a: ['brillante, da synth di scena; con molti cavi l’alone si somma in una nebbia colorata.', 'basso: 7 stroke per cavo, nessun filtro; impulsi in CSS (dashoffset).'],
 				c: ['tecnica e sobria, la più ordinata con tanti cavi; poca profondità.', 'il più basso: 5 stroke concentrici a tinta piatta, flusso in CSS.'],
 				c1: ['discreta e leggera, il cavo pesa poco sulla scena; il filo acceso dice chi sta suonando senza muovere niente.', 'basso-medio: 2 path sfalsati ricalcolati solo in movimento, più una variabile CSS per cavo per frame mentre suona; serve il livello per porta dal motore.'],
+				c1b: ['la versione scelta: un oggetto colorato e pieno, si legge per colore; gli impulsi dicono che il cavo porta segnale, non quanto.', 'il più basso: 5 stroke sullo stesso path della corda, niente path sfalsati; impulsi in CSS (dashoffset), nessun dato dal motore.'],
 				c2: ['il flat cable “vero”, leggibile e ordinato; il filo 1 marcato dice da che parte guardi il nastro.', 'basso-medio: 4 path sfalsati ricalcolati solo in movimento; flusso in CSS.'],
 				c3: ['la più riconoscibile e allegra; con tanti cavi si distinguono peggio, perché il colore del cavo resta solo su bordo e connettori.', 'medio: 15 path sfalsati per cavo ricalcolati in movimento; fermi costano come A.'],
 				c4: ['la più fisica, il nastro ha un davanti e un dietro e prende volume senza luci; sui cavi corti la torsione si vede poco.', 'medio: 2 poligoni e 4 path ricalcolati in movimento; flusso in CSS.'],
@@ -531,6 +556,13 @@
 						head: ''
 					};
 				},
+				minitone: (w) => {
+					const h = Math.max(w / 2 + 1.6, 5);
+					return {
+						tail: `<rect x="-5.5" y="${-h}" width="13" height="${2 * h}" rx="${Math.min(3, h)}" class="p-tone"/><circle r="1.2" class="p-tone-dot"/>`,
+						head: ''
+					};
+				},
 				mini: (w) => {
 					const h = Math.max(w / 2 + 1.6, 5);
 					return {
@@ -589,6 +621,17 @@
 				a: { plug: 'front', strands: ['a-shadow', 'a-halo', 'a-glow', 'a-body', 'a-core', 'a-highlight', 'a-flow'].map((c) => S(c)) },
 				c: { plug: 'flat', strands: ['c-shadow', 'c-edge', 'c-body', 'c-groove', 'c-mid', 'c-flow'].map((c) => S(c)) },
 				c1: { plug: 'mini', w: 6, amp: true, strands: ribbon({ n: 2, w: 6, mark: true, signal: 'lit', litWire: 1 }) },
+				c1b: {
+					plug: 'minitone',
+					w: 6,
+					strands: [
+						S('r-shadow', 'rope', 'stroke-width:7px'),
+						S('r t-sel', 'rope', 'stroke-width:13px'),
+						S('r t-body', 'rope', 'stroke-width:6px'),
+						S('r t-pulse', 'rope', 'stroke-width:4.4px'),
+						S('r t-groove', 'rope', 'stroke-width:0.6px')
+					]
+				},
 				c2: { plug: 'idc', w: 10, strands: ribbon({ n: 4, w: 10, mark: true, signal: 'wire' }) },
 				c3: { plug: 'idc', w: 14, strands: ribbon({ n: 8, w: 14, rainbow: true, signal: 'bar' }) },
 				c4: { plug: 'mini', w: 10, twist: 10, strands: ribbon({ n: 4, w: 10, mark: true, twist: true, signal: 'wire' }) },
@@ -845,7 +888,7 @@
 					for (const m of modules.values()) { m.ox = 0; m.oy = 0; place(m); }
 				}
 			}
-			const label = (v) => (/\d$/.test(v) ? `${v.slice(-1)} C${v.slice(-1)} ${DESC[v].split(':')[0]}` : `${v.toUpperCase()} ${DESC[v].split(':')[0]}`);
+			const label = (v) => (v === 'c1b' ? `b C1b ${DESC[v].split(':')[0]}` : /\d$/.test(v) ? `${v.slice(-1)} C${v.slice(-1)} ${DESC[v].split(':')[0]}` : `${v.toUpperCase()} ${DESC[v].split(':')[0]}`);
 			function pick(v) {
 				if (!DESC[v]) return;
 				state.v = v;
@@ -877,6 +920,7 @@
 				else if (k === 'z') setStress(!state.stress);
 				else if (k === 'p') document.body.dataset.chrome = document.body.dataset.chrome === 'off' ? 'on' : 'off';
 				else if (/^\d$/.test(k)) pick(`c${k}`);
+				else if (k === 'b') pick('c1b');
 				else pick(k);
 			});
 			function fit() {

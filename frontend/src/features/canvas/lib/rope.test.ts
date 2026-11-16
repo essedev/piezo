@@ -16,6 +16,16 @@ describe("rope", () => {
     expect(path.endsWith("L 110.0 60.0")).toBe(true);
   });
 
+  it("leaves both plugs heading down while it hangs", () => {
+    const rope = new Rope({ x: 0, y: 0 }, { x: 300, y: 0 });
+    rope.settle();
+    // Screen coordinates: 90 degrees points down.
+    expect(rope.endAngle("start")).toBeGreaterThan(0);
+    expect(rope.endAngle("start")).toBeLessThan(90);
+    expect(rope.endAngle("end")).toBeGreaterThan(90);
+    expect(rope.endAngle("end")).toBeLessThan(180);
+  });
+
   it("follows a plug that moves and settles again", () => {
     const rope = new Rope({ x: 0, y: 0 }, { x: 200, y: 0 });
     rope.settle();

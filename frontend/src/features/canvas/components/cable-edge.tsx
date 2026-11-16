@@ -28,6 +28,7 @@ export function CableEdge({
     return r;
   });
   const paths = useRef<(SVGPathElement | null)[]>([]);
+  const plugs = useRef<(SVGGElement | null)[]>([]);
   const frame = useRef(0);
 
   useEffect(() => {
@@ -38,6 +39,8 @@ export function CableEdge({
     const draw = () => {
       const d = rope.path();
       for (const p of paths.current) p?.setAttribute("d", d);
+      plugs.current[0]?.setAttribute("transform", plugTurn(rope.endAngle("start"), false));
+      plugs.current[1]?.setAttribute("transform", plugTurn(rope.endAngle("end"), true));
     };
     if (reducedMotion) {
       rope.settle();
@@ -64,24 +67,23 @@ export function CableEdge({
         className="react-flow__edge-interaction cable-hit"
       />
       <CableStrands d={d} paths={paths} />
-      <Plug at={a} />
-      <Plug at={b} />
+      <Plug at={a} angle={rope.endAngle("start")} turn={(el) => void (plugs.current[0] = el)} />
+      <Plug at={b} angle={rope.endAngle("end")} input turn={(el) => void (plugs.current[1] = el)} />
     </g>
   );
 }
 
-// A cable is drawn as stacked strokes on the same path, back to front: the shadow on the
-// panel, a soft halo in its own color, the tube (dark rim, lit core, specular stripe) and
-// the pulses that run from the output to the input while audio plays. Plain strokes, no
-// filters: dozens of cables redraw every frame while they swing.
+// A cable is a flat ribbon of two conductors in one solid color, the cable's own: a hairline
+// darker groove between the conductors and the shadow on the canvas are all that tell its
+// shape. Strokes on the same path, back to front: shadow, the halo that marks hover and
+// selection, the ribbon, the pulses that run from the output to the input while audio plays,
+// the groove. Plain strokes, no filters: dozens of cables redraw every frame while they swing.
 const STRANDS = [
   "cable-shadow",
   "cable-halo",
-  "cable-glow",
-  "cable-body",
-  "cable-core",
-  "cable-highlight",
+  "cable-ribbon",
   "cable-flow",
+  "cable-groove",
 ] as const;
 
 // The strokes of a cable; with `paths`, each one registers itself to follow the rope.
@@ -102,29 +104,44 @@ export function CableStrands({
   ));
 }
 
-// A plug seen from the front: colored sleeve lit from the top left, darker ring, the metal
-// tip inside with its own glint.
-export function Plug({ at }: { at: Point }) {
-  return (
-    <g transform={`translate(${at.x} ${at.y})`} className="plug">
-      <circle r={JACK_RADIUS + 1.5} className="plug-glow" />
-      <circle r={JACK_RADIUS - 1} className="plug-sleeve" />
-      <path d={SLEEVE_GLINT} className="plug-glint" />
-      <circle r={JACK_RADIUS - 4} className="plug-ring" />
-      <circle r={2} className="plug-tip" />
-      <circle cx={-0.6} cy={-0.7} r={0.8} className="plug-tip-glint" />
-    </g>
-  );
+// The plug's size: a small cap a little wider than the ribbon, lying along the cable.
+const PLUG_HALF_WIDTH = 5;
+const PLUG_BACK = 5.5;
+const PLUG_LENGTH = 13;
+
+// Turns a plug to lie along the cable. The input end looks back along it, so it is mirrored
+// to keep the cap's two sides on the same sides of the ribbon.
+function plugTurn(angle: number, input: boolean): string {
+  return `rotate(${angle.toFixed(1)})${input ? " scale(1 -1)" : ""}`;
 }
 
-// An arc along the upper left of the sleeve, where the light from above catches it.
-const GLINT_RADIUS = JACK_RADIUS - 2.5;
-const SLEEVE_GLINT = arc(GLINT_RADIUS, 200, 290);
-
-function arc(r: number, fromDeg: number, toDeg: number): string {
-  const at = (deg: number) => {
-    const t = (deg * Math.PI) / 180;
-    return `${(r * Math.cos(t)).toFixed(2)} ${(r * Math.sin(t)).toFixed(2)}`;
-  };
-  return `M ${at(fromDeg)} A ${r} ${r} 0 0 1 ${at(toDeg)}`;
+// A plug seen from above: a small cap in the cable's color, turned along the cable, with the
+// jack's hole as a dot in the middle. `turn` receives the group that rotates, for the rope to
+// turn it while it swings.
+export function Plug({
+  at,
+  angle,
+  input = false,
+  turn,
+}: {
+  at: Point;
+  angle: number;
+  input?: boolean;
+  turn?: (el: SVGGElement | null) => void;
+}) {
+  return (
+    <g transform={`translate(${at.x} ${at.y})`} className="plug">
+      <g ref={turn} transform={plugTurn(angle, input)}>
+        <rect
+          x={-PLUG_BACK}
+          y={-PLUG_HALF_WIDTH}
+          width={PLUG_LENGTH}
+          height={PLUG_HALF_WIDTH * 2}
+          rx={3}
+          className="plug-cap"
+        />
+        <circle r={1.2} className="plug-hole" />
+      </g>
+    </g>
+  );
 }

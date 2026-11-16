@@ -9,10 +9,10 @@ PYTEST := uv run --no-project --with wasmtime==50.0.1 --with pytest pytest
 RUFF := uvx ruff@0.15.2
 
 install:
-	@command -v faust >/dev/null || (echo "manca faust: brew install faust" && exit 1)
-	@command -v emcc >/dev/null || (echo "manca emscripten: brew install emscripten" && exit 1)
-	@command -v uv >/dev/null || (echo "manca uv: brew install uv" && exit 1)
-	cd frontend && pnpm install
+	@for tool in faust emcc uv node pnpm clang-format; do \
+		command -v $$tool >/dev/null || { echo "manca $$tool (vedi README)"; exit 1; }; \
+	done
+	cd frontend && pnpm install && pnpm exec playwright install chromium
 
 # Builds engine.wasm and hands it to the frontend. The only build of the engine.
 engine:

@@ -49,7 +49,7 @@
         }
       },
       {
-        "id": "filter",
+        "id": "ladder",
         "type": "ladder",
         "params": {
           "cutoff": 500,
@@ -127,7 +127,7 @@
           "port": "out"
         },
         "to": {
-          "module": "filter",
+          "module": "ladder",
           "port": "in"
         }
       },
@@ -137,13 +137,13 @@
           "port": "out"
         },
         "to": {
-          "module": "filter",
+          "module": "ladder",
           "port": "cutoff_cv"
         }
       },
       {
         "from": {
-          "module": "filter",
+          "module": "ladder",
           "port": "out"
         },
         "to": {
@@ -194,10 +194,6 @@
           "x": 624,
           "y": 384
         },
-        "filter": {
-          "x": 624,
-          "y": 0
-        },
         "vca": {
           "x": 912,
           "y": 0
@@ -205,6 +201,10 @@
         "output": {
           "x": 1200,
           "y": 32
+        },
+        "ladder": {
+          "x": 624,
+          "y": 0
         }
       },
       "cables": {
@@ -213,9 +213,9 @@
         "sequencer.gate>env.gate": 4,
         "keyboard.pitch>osc.pitch": 3,
         "keyboard.gate>env.gate": 5,
-        "osc.out>filter.in": 2,
-        "env.out>filter.cutoff_cv": 5,
-        "filter.out>vca.in": 3,
+        "osc.out>ladder.in": 2,
+        "env.out>ladder.cutoff_cv": 5,
+        "ladder.out>vca.in": 3,
         "env.out>vca.cv": 0,
         "vca.out>output.left": 1
       }

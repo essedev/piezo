@@ -13,13 +13,13 @@ function run(...actions: PatchAction[]) {
 const cutoff = (value: number, at: number): PatchAction => ({
   type: "apply",
   actor: "user",
-  ops: [{ op: "set_param", module: "filter", param: "cutoff", value }],
+  ops: [{ op: "set_param", module: "ladder", param: "cutoff", value }],
   at,
   coalesceKey: "param:filter.cutoff",
 });
 
 const cutoffOf = (state: ReturnType<typeof run>) =>
-  state.patch.modules.find((m) => m.id === "filter")!.params.cutoff;
+  state.patch.modules.find((m) => m.id === "ladder")!.params.cutoff;
 
 describe("history", () => {
   it("undo and redo walk the entries", () => {

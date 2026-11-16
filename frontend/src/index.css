@@ -19,6 +19,13 @@
 
   /* Devices: faceplate, print, jack strip and the inverted plate that marks outputs. */
   --color-device: #1d1f23;
+  /* Faceplates by family: a barely tinted panel, read before any label. */
+  --color-device-time: #24211a;
+  --color-device-chance: #211e27;
+  --color-device-sound: #261e1b;
+  --color-device-timbre: #1b2127;
+  --color-device-dynamics: #1b2320;
+  --color-device-io: #1e1f22;
   --color-device-edge: #31343a;
   --color-device-ink: #eef0f3;
   --color-device-print: #8d939c;
@@ -64,7 +71,39 @@ body {
 
 /* Devices. */
 .device {
+  --device-bg: var(--color-device);
+  background: var(--device-bg);
   box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
+}
+.device-time {
+  --device-bg: var(--color-device-time);
+}
+.device-chance {
+  --device-bg: var(--color-device-chance);
+}
+.device-sound {
+  --device-bg: var(--color-device-sound);
+}
+.device-timbre {
+  --device-bg: var(--color-device-timbre);
+}
+.device-dynamics {
+  --device-bg: var(--color-device-dynamics);
+}
+.device-io {
+  --device-bg: var(--color-device-io);
+}
+.device-strip {
+  background: color-mix(in srgb, var(--device-bg) 72%, black);
+}
+.led {
+  border: 1px solid var(--color-device-edge);
+  background: var(--color-jack);
+}
+.led-on {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  box-shadow: 0 0 6px var(--color-accent);
 }
 .screw {
   width: 5px;

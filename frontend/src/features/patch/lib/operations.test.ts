@@ -8,7 +8,7 @@ const start = defaultPatch(catalog);
 // Every operation must be exactly undone by its inverse, order of lists included.
 const roundTrips: [string, Operation[]][] = [
   ["add_module", [{ op: "add_module", id: "osc-2", type: "osc", position: { x: 1, y: 2 } }]],
-  ["remove_module with cables", [{ op: "remove_module", id: "filter" }]],
+  ["remove_module with cables", [{ op: "remove_module", id: "ladder" }]],
   ["move_module", [{ op: "move_module", id: "vca", position: { x: -50, y: 75 } }]],
   [
     "connect",
@@ -26,18 +26,18 @@ const roundTrips: [string, Operation[]][] = [
       {
         op: "disconnect",
         from: { module: "osc", port: "out" },
-        to: { module: "filter", port: "in" },
+        to: { module: "ladder", port: "in" },
       },
     ],
   ],
-  ["set_param", [{ op: "set_param", module: "filter", param: "cutoff", value: 3000 }]],
+  ["set_param", [{ op: "set_param", module: "ladder", param: "cutoff", value: 3000 }]],
   [
     "set_cable_color",
     [
       {
         op: "set_cable_color",
         from: { module: "osc", port: "out" },
-        to: { module: "filter", port: "in" },
+        to: { module: "ladder", port: "in" },
         color: 0,
       },
     ],
@@ -87,16 +87,16 @@ describe("operations", () => {
     ],
     [
       "duplicate cable",
-      { op: "connect", from: { module: "osc", port: "out" }, to: { module: "filter", port: "in" } },
+      { op: "connect", from: { module: "osc", port: "out" }, to: { module: "ladder", port: "in" } },
     ],
-    ["param out of range", { op: "set_param", module: "filter", param: "resonance", value: 2 }],
-    ["unknown param", { op: "set_param", module: "filter", param: "drive", value: 1 }],
+    ["param out of range", { op: "set_param", module: "ladder", param: "resonance", value: 2 }],
+    ["unknown param", { op: "set_param", module: "ladder", param: "drive", value: 1 }],
     [
       "color out of the palette",
       {
         op: "set_cable_color",
         from: { module: "osc", port: "out" },
-        to: { module: "filter", port: "in" },
+        to: { module: "ladder", port: "in" },
         color: 9,
       },
     ],
@@ -133,6 +133,6 @@ describe("operations", () => {
 
   it("finds a free readable id", () => {
     expect(freeModuleId(start, "osc")).toBe("osc-2");
-    expect(freeModuleId(start, "ladder")).toBe("ladder");
+    expect(freeModuleId(start, "random")).toBe("random");
   });
 });

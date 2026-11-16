@@ -9,6 +9,7 @@ export interface ModuleNodeData extends Record<string, unknown> {
   params: Record<string, number>;
   onParam: (moduleId: string, paramId: string, value: number) => void;
   onStudy: (moduleId: string) => void;
+  playing: boolean; // notes are held: lights the LED of live modules
 }
 
 export type ModuleNodeType = Node<ModuleNodeData, "module">;
@@ -30,25 +31,28 @@ function moduleUnits(spec: ModuleSpec): number {
 // A module drawn as a flat device: faceplate with screws, printed name, knobs, then the
 // jack strip. Outputs sit on an inverted plate, as on hardware.
 export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
-  const { spec, params, onParam, onStudy } = data;
+  const { spec, params, onParam, onStudy, playing } = data;
+  // The id is printed only when it says more than the type (osc-2, melodia).
+  const subtitle = id === spec.type ? spec.kind : `${spec.kind} · ${id}`;
   const units = moduleUnits(spec);
   const columns = Math.max(1, Math.min(units, controlColumns(spec)));
   return (
     <div
       style={{ width: units * UNIT + PADDING }}
-      className={`device relative flex flex-col rounded-device border bg-device ${
+      className={`device device-${spec.family} relative flex flex-col rounded-device border ${
         selected ? "border-accent" : "border-device-edge"
       }`}
     >
       <Screws />
       <header className="group/head flex items-start justify-between gap-2 px-3 pt-2.5 pb-2">
         <div className="min-w-0">
-          <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-device-ink uppercase">
-            {spec.label}
-          </h2>
-          <p className="truncate font-mono text-[9px] text-device-print">
-            {spec.kind} · {id}
-          </p>
+          <div className="flex items-center gap-2">
+            <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-device-ink uppercase">
+              {spec.label}
+            </h2>
+            <Led behavior={spec.behavior} playing={playing} />
+          </div>
+          <p className="truncate font-mono text-[9px] text-device-print">{subtitle}</p>
         </div>
         <button
           type="button"
@@ -84,7 +88,7 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
         // One two-row grid for the whole strip (labels, then jacks), shared through subgrid:
         // every jack sits on the same line and the label row is only as tall as the longest
         // label, so the output plate keeps equal margins above and below.
-        <div className="mt-auto grid grid-cols-[auto_auto] grid-rows-[auto_auto] justify-between gap-y-1 rounded-b-device border-t border-device-edge bg-device-strip px-2 py-1.5">
+        <div className="device-strip mt-auto grid grid-cols-[auto_auto] grid-rows-[auto_auto] justify-between gap-y-1 rounded-b-device border-t border-device-edge px-2 py-1.5">
           <div className="row-span-2 grid auto-cols-[60px] grid-flow-col grid-rows-subgrid py-1.5">
             {spec.inputs.map((port) => (
               <Jack key={port.id} port={port} side="input" />
@@ -122,6 +126,16 @@ function Jack({ port, side }: { port: PortSpec; side: "input" | "output" }) {
       />
     </div>
   );
+}
+
+// Active modules are always lit: they produce something on their own. Live ones light up
+// while you play; passive ones have no light.
+function Led({ behavior, playing }: { behavior: ModuleSpec["behavior"]; playing: boolean }) {
+  if (behavior === "passive") return null;
+  const on = behavior === "active" || playing;
+  const title =
+    behavior === "active" ? "Attivo: produce da solo" : "Dal vivo: si accende quando suoni";
+  return <span title={title} className={`led size-1.5 rounded-full ${on ? "led-on" : ""}`} />;
 }
 
 function Screws() {

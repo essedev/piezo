@@ -18,7 +18,7 @@
         }
       },
       {
-        "id": "filter",
+        "id": "ladder",
         "type": "ladder",
         "params": {
           "cutoff": 700,
@@ -76,7 +76,7 @@
           "port": "out"
         },
         "to": {
-          "module": "filter",
+          "module": "ladder",
           "port": "in"
         }
       },
@@ -86,13 +86,13 @@
           "port": "out"
         },
         "to": {
-          "module": "filter",
+          "module": "ladder",
           "port": "cutoff_cv"
         }
       },
       {
         "from": {
-          "module": "filter",
+          "module": "ladder",
           "port": "out"
         },
         "to": {
@@ -131,10 +131,6 @@
           "x": 256,
           "y": 0
         },
-        "filter": {
-          "x": 576,
-          "y": 0
-        },
         "env": {
           "x": 576,
           "y": 288
@@ -146,6 +142,10 @@
         "output": {
           "x": 1088,
           "y": 32
+        },
+        "ladder": {
+          "x": 576,
+          "y": 0
         }
       }
     }

@@ -187,6 +187,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
         onPaneDoubleClick={(screen, at) => openCatalog(screen, at)}
         onContextMenu={(target, at) => setMenu({ target, at })}
         onStudy={setStudying}
+        playing={active.size > 0}
         onModuleClick={(id) => studying !== null && setStudying(id)}
       />
     </div>

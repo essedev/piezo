@@ -35,6 +35,7 @@ interface Props {
   // Right click: the page owns the menu, the browser's never shows on the canvas.
   onContextMenu?: (target: CanvasTarget, screen: Position) => void;
   onStudy: (moduleId: string) => void;
+  playing?: boolean; // notes held right now
   // A module clicked: the study panel follows the selection while open.
   onModuleClick?: (moduleId: string) => void;
 }
@@ -54,6 +55,7 @@ export function PatchCanvas({
   onContextMenu,
   onStudy,
   onModuleClick,
+  playing = false,
 }: Props) {
   const flow = useReactFlow();
   const [dragging, setDragging] = useState<Record<string, Position>>({});
@@ -77,13 +79,13 @@ export function PatchCanvas({
             id: m.id,
             type: "module" as const,
             position: dragging[m.id] ?? patch.layout.modules[m.id] ?? { x: 0, y: 0 },
-            data: { spec, params: m.params, onParam, onStudy },
+            data: { spec, params: m.params, onParam, onStudy, playing },
             selected: selectedNodes.has(m.id),
             measured: measured[m.id],
           },
         ];
       }),
-    [patch, catalog, dragging, measured, selectedNodes, onParam, onStudy],
+    [patch, catalog, dragging, measured, selectedNodes, onParam, onStudy, playing],
   );
 
   const edges = useMemo<CableEdgeType[]>(

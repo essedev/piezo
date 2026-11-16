@@ -104,8 +104,11 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
       <ToolButton onClick={() => apply([{ op: "replace_patch", patch: defaultPatch(catalog) }])}>
         Patch iniziale
       </ToolButton>
-      <ToolButton onClick={() => setImmersive(!immersive)} title="Modalità immersiva (I)">
-        {immersive ? "Esci" : "Immersiva"}
+      <ToolButton
+        onClick={() => setImmersive(!immersive)}
+        title={immersive ? "Torna alla vista classica (Esc o I)" : "Passa alla vista immersiva (I)"}
+      >
+        {immersive ? "Vista classica" : "Vista immersiva"}
       </ToolButton>
     </>
   );

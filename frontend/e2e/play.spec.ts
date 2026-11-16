@@ -67,10 +67,10 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
 
   // Immersive mode stays inside the window.
   await page.keyboard.press("i");
-  await expect(page.getByRole("button", { name: "Esci" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vista classica" })).toBeVisible();
   expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Immersiva" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vista immersiva" })).toBeVisible();
 
   await expect(page.getByText("Eventi persi")).toHaveCount(0);
   expect(errors).toEqual([]);

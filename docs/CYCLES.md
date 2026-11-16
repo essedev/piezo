@@ -21,4 +21,4 @@ Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicl
 - Blocchi interni fissi da 32 campioni, con la retroazione ritardata di un blocco: l'output non dipende dal buffer dell'host ([CONVENTIONS.md](CONVENTIONS.md) #Motore).
 - Tastiera monofonica con priorità all'ultima nota; la polifonia resta aperta nel [BACKLOG](BACKLOG.md).
 
-**Prossimo passo**: provare a mano una tastiera MIDI vera e l'ascolto, poi M2 (patch JSON e rack).
+**Prossimo passo**: M2 (canvas e operazioni). Ascolto verificato; la tastiera MIDI vera resta da provare.

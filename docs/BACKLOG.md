@@ -29,7 +29,7 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 
 ## Motore
 
-- Polifonia: la tastiera di M1 è monofonica (ultima nota); va deciso come si duplica il grafo per voce e cosa diventa nella patch
+- Polifonia sui cavi (decisa in ARCHITECTURE): parametro `voices` sulla tastiera con allocazione delle voci, buffer per voce nel grafo, una copia del DSP Faust per voce, somma delle voci nell'uscita
 - Oversampling 2-4x sui blocchi non lineari, quando arrivano distorsioni o filtri saturati
 - SIMD128 nel build WASM (deterministico, a differenza di relaxed SIMD) se il carico lo richiede
 

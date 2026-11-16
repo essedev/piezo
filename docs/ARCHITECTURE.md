@@ -8,7 +8,7 @@ Tre principi guidano il progetto:
 
 - **Suono affidabile**: il motore audio è uno solo, e suona identico nel browser e nel backend.
 - **Tutto è dati**: patch, collegamenti, manopole e note sono JSON. Per questo un LLM può leggere e modificare lo strumento come lo fa la UI.
-- **L'autorialità resta all'utente**: l'LLM propone, l'utente decide. Nulla entra in un brano senza un gesto dell'utente, e la cronologia registra chi ha fatto cosa.
+- **L'autorialità resta all'utente**: l'LLM lavora sullo strumento come l'utente, ma ogni sua modifica si vede, si annulla e resta nella cronologia di chi ha fatto cosa. Nulla entra in un brano o in un momento salvato senza un gesto dell'utente.
 
 ## Componenti
 
@@ -16,9 +16,9 @@ Tre principi guidano il progetto:
   Browser (Chrome)                             Backend
 ┌──────────────────────────────┐        ┌────────────────────────────────┐
 │ frontend/  React + TS        │        │ backend/  FastAPI              │
-│ pannelli, cavi, tastiera     │◄──────►│ - API REST + server MCP        │
-│                              │  patch │ - orchestrazione LLM           │
-│ AudioWorklet + engine.wasm   │  JSON  │ - render offline (engine.wasm) │
+│ canvas, moduli, cavi         │◄──────►│ - sessione dal vivo + MCP      │
+│                              │ opera- │ - orchestrazione LLM           │
+│ AudioWorklet + engine.wasm   │ zioni  │ - render offline (engine.wasm) │
 │ (suona in tempo reale)       │        │ - analisi audio ed emozioni    │
 └──────────────────────────────┘        └───────────────┬────────────────┘
                                                         │
@@ -26,8 +26,8 @@ Tre principi guidano il progetto:
 ```
 
 - **Motore** (`engine/`): C++ puro, senza dipendenze da framework. Contiene i blocchi DSP (scritti in Faust e generati in C++), i moduli che parlano con l'esterno del grafo (tastiera e uscita, scritti a mano in C++) e il grafo che li collega secondo la patch. Renderizza a blocchi interni fissi da 32 campioni, qualunque sia il buffer di chi lo ospita: è ciò che rende il suono indipendente dall'host. Si compila in un solo bersaglio, WebAssembly con Emscripten: lo stesso `engine.wasm` gira nell'AudioWorklet del browser e nel backend tramite wasmtime. I test unitari del C++ possono girare in nativo per velocità, ma i render che contano escono solo dal WASM.
-- **Frontend** (`frontend/`): disegna il rack e i pannelli a partire dalla patch e dalle definizioni dei blocchi, gestisce MIDI e tastiera del computer, ospita il motore in un AudioWorklet.
-- **Backend** (`backend/`): salva patch, momenti, render ed etichette; renderizza le patch offline con lo stesso motore; misura le feature audio e calcola gli embedding; espone gli strumenti all'LLM via MCP; orchestra le chiamate all'LLM.
+- **Frontend** (`frontend/`): un canvas illimitato dove i moduli si posizionano, si spostano e si collegano con i cavi; ogni pannello si disegna dalla definizione del blocco. Gestisce MIDI e tastiera del computer e ospita il motore in un AudioWorklet.
+- **Backend** (`backend/`): tiene lo stato della sessione dal vivo e lo distribuisce a browser e client MCP; salva patch, momenti, render ed etichette; renderizza le patch offline con lo stesso motore; misura le feature audio e calcola gli embedding; espone gli strumenti all'LLM via MCP; orchestra le chiamate all'LLM.
 - **DB** (PostgreSQL + pgvector): libreria personale di suoni, etichette emotive, embedding per la ricerca per somiglianza, cronologia delle sessioni.
 
 ## Decisioni chiave
@@ -37,10 +37,12 @@ Tre principi guidano il progetto:
 - **Il grafo dei blocchi è nostro, non quello di Web Audio**. Web Audio collega i nodi a pacchetti da 128 campioni: modulazioni e retroazioni funzionerebbero male e il render offline non sarebbe identico. Tutto il grafo gira dentro un unico AudioWorklet.
 - **Blocchi DSP in Faust**. La libreria standard di Faust copre oscillatori senza aliasing, filtri ladder, inviluppi, delay e riverberi; un blocco si scrive in poche decine di righe e diventa C++. Le licenze dei singoli moduli della libreria vanno verificate quando si sceglie un blocco.
 - **La patch JSON è il contratto unico**. Motore, frontend, backend e LLM leggono e scrivono lo stesso formato, versionato con `schema_version`.
-- **UI guidata dai dati, skin separata**. Ogni blocco dichiara i suoi controlli (manopole, interruttori, jack) e la loro disposizione; la UI li disegna da lì, e lo stile è un tema a parte. Così la skin definitiva (vedi [ui-skin](features/ui-skin.md)) si applica più avanti senza toccare il resto.
+- **Canvas illimitato, UI guidata dai dati, skin separata**. Il canvas usa React Flow (pan, zoom, trascinamento, collegamenti); i nodi sono i pannelli dei moduli e i cavi hanno un disegno nostro. Ogni blocco dichiara i suoi controlli (manopole, interruttori, jack) e la loro disposizione; la UI li disegna da lì, e lo stile è un tema a parte. Così la skin definitiva (vedi [ui-skin](features/ui-skin.md)) si applica più avanti senza toccare il resto.
 - **Emozioni senza fine-tuning**. L'LLM ragiona su tre livelli: feature audio misurate (brillantezza, ruvidità, attacco, registro, modo, tempo) mappate su valenza e attivazione; embedding testo-audio (CLAP) per cercare per descrizione e misurare la distanza dall'intento; le etichette dell'utente recuperate come esempi nel prompt. Un modello personale addestrato sulle etichette arriva solo quando ce ne sono abbastanza.
 - **Si etichetta il momento, non il suono isolato**. Un timbro da solo trasmette poco; l'emozione nasce da patch, sequenza e armonia insieme. L'unità che si ascolta, si renderizza e si etichetta è il *momento*.
-- **LLM via MCP**. Gli strumenti (aggiungere un blocco, collegare, girare una manopola, suonare un pattern, renderizzare) sono esposti come server MCP: li usa la UI di piezo e qualunque client MCP.
+- **Un solo livello di operazioni per UI e LLM**. Ogni modifica alla patch è un'operazione descritta come dato (aggiungi, rimuovi o sposta un modulo, collega, scollega, imposta un parametro) con il suo autore. La UI e l'MCP usano le stesse operazioni; da qui vengono annulla e ripeti, la cronologia di chi ha fatto cosa e la sincronizzazione fra browser e backend.
+- **LLM via MCP, sulla sessione dal vivo**. I tool MCP sono un involucro sottile sulle operazioni, più la lettura del catalogo e dello stato. Il backend tiene la patch della sessione; browser e client MCP sono due client che inviano operazioni e ricevono gli aggiornamenti via WebSocket, così un client MCP muove i blocchi che l'utente sta guardando. Le modifiche dell'LLM si applicano subito, perché si annullano e restano nella cronologia; scartata l'alternativa delle proposte da accettare una per una, che rende lenta proprio la co-creazione.
+- **Polifonia sui cavi**. Un cavo porta fino a 16 voci e ogni modulo elabora tutte quelle che riceve, come in VCV Rack; la tastiera decide quante voci usare con un parametro. La patch non cambia forma con la polifonia e i moduli non sanno di essere polifonici. Scartata la duplicazione esplicita di una sezione del grafo per voce, che aggiunge un concetto alla patch e all'LLM. Oggi la tastiera è monofonica: l'implementazione è nel [BACKLOG](BACKLOG.md).
 - **LLM via OpenRouter**. Gateway multi-modello; i modelli si scelgono al momento consultando il catalogo, compresi quelli con audio in input.
 
 ## Ciclo di creazione
@@ -65,4 +67,4 @@ Tre principi guidano il progetto:
 - Il **motore** non conosce UI, rete né database: riceve una patch ed eventi, produce campioni.
 - Il **frontend** non fa DSP in JavaScript: tutto il suono passa dal motore.
 - Il **backend** non sta nel percorso audio in tempo reale: renderizza offline e lavora sui dati.
-- L'**LLM** non modifica un brano direttamente: le sue proposte diventano effettive solo con un gesto dell'utente.
+- L'**LLM** modifica la patch solo con le operazioni, come la UI; non salva brani o momenti senza un gesto dell'utente.

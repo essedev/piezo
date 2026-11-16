@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import type { Position } from "@engine/patch";
 import type { EngineModule } from "../../../audio/engine-module";
@@ -13,7 +13,9 @@ import { useMidiInput, type MidiState } from "../../input/hooks/use-midi-input";
 import { usePatch } from "../../patch/hooks/use-patch";
 import { freeModuleId } from "../../patch/lib/operations";
 import { downloadPatch, readPatchFile } from "../../patch/lib/storage";
-import { templatePatch } from "../../patch/lib/templates";
+import { keepCopy, savedName, soundSignature } from "../../patch/lib/saved-patches";
+import { TEMPLATES, templatePatch } from "../../patch/lib/templates";
+import { parsePatch, type Patch } from "@engine/patch";
 import { useIdle } from "../hooks/use-idle";
 import { useImmersive } from "../hooks/use-immersive";
 import type { CanvasTarget } from "../../canvas/components/patch-canvas";
@@ -21,6 +23,7 @@ import { StudyPanel } from "../../study/components/study-panel";
 import { moduleSpec } from "@engine/patch";
 import { CanvasMenu } from "./canvas-menu";
 import { TemplatesMenu } from "./templates-menu";
+import { UndoToast } from "./undo-toast";
 
 export function Workspace({ engine }: { engine: EngineModule }) {
   return (
@@ -48,6 +51,34 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [studying, setStudying] = useState<string | null>(null);
   const [templatesAt, setTemplatesAt] = useState<Position | null>(null);
+  const [toast, setToast] = useState<{ message: string; patch: Patch } | null>(null);
+  const templateSounds = useMemo(
+    () => new Set(TEMPLATES.map((t) => soundSignature(templatePatch(t, catalog)))),
+    [catalog],
+  );
+
+  // Replaces the whole patch as one undoable edit. The user's own work is copied to
+  // "Le mie patch" first, and the sound fades out and back in instead of jumping.
+  const replacePatch = async (next: Patch, name: string) => {
+    const own = patch.modules.length > 0 && !templateSounds.has(soundSignature(patch));
+    const kept = own && keepCopy(patch);
+    if (running) await running.fadeTo(0, 90);
+    apply([{ op: "replace_patch", patch: next }]);
+    if (running) setTimeout(() => void running.fadeTo(1, 160), 40);
+    requestAnimationFrame(() => void flow.fitView({ duration: 300, padding: 0.12 }));
+    setToast({
+      message: kept ? `Caricato ${name}. La tua patch è in Le mie patch.` : `Caricato ${name}.`,
+      patch: next,
+    });
+  };
+
+  // The notice lasts a few seconds, and only while that patch is still the current one.
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const showToast = toast !== null && toast.patch === patch;
   const { immersive, setImmersive } = useImmersive(
     menu === null && studying === null && templatesAt === null,
   );
@@ -110,7 +141,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
     const result = await readPatchFile(file, catalog);
     if (result.ok) {
       setImportError(null);
-      apply([{ op: "replace_patch", patch: result.patch }]);
+      await replacePatch(result.patch, file.name);
     } else {
       setImportError(`Patch non importata: ${result.error}`);
     }
@@ -256,11 +287,26 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
         <TemplatesMenu
           at={templatesAt}
           onClose={() => setTemplatesAt(null)}
-          onPick={(template) => {
-            apply([{ op: "replace_patch", patch: templatePatch(template, catalog) }]);
+          onPickTemplate={(template) => {
             setTemplatesAt(null);
-            requestAnimationFrame(() => void flow.fitView({ duration: 300, padding: 0.12 }));
+            void replacePatch(templatePatch(template, catalog), template.name);
           }}
+          onPickSaved={(saved) => {
+            setTemplatesAt(null);
+            const parsed = parsePatch(saved.patch, catalog);
+            if (parsed.ok) void replacePatch(parsed.patch, savedName(saved));
+            else setImportError(`Copia non caricata: ${parsed.errors[0]}`);
+          }}
+        />
+      )}
+      {showToast && (
+        <UndoToast
+          message={toast.message}
+          onUndo={() => {
+            undo();
+            setToast(null);
+          }}
+          onClose={() => setToast(null)}
         />
       )}
       {menu && (

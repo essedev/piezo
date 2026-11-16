@@ -29,6 +29,8 @@ function sameStructure(a: Patch, b: Patch): boolean {
 export class AudioEngine {
   private readonly context: AudioContext;
   private readonly node: AudioWorkletNode;
+  // Playback volume after the engine, for fades: it never changes what the engine renders.
+  private readonly master: GainNode;
   private readonly catalog: Catalog;
   private readonly writer: EventRingWriter;
   private readonly peaks: Float32Array;
@@ -40,6 +42,7 @@ export class AudioEngine {
   private constructor(
     context: AudioContext,
     node: AudioWorkletNode,
+    master: GainNode,
     catalog: Catalog,
     patch: Patch,
     events: SharedArrayBuffer,
@@ -47,6 +50,7 @@ export class AudioEngine {
   ) {
     this.context = context;
     this.node = node;
+    this.master = master;
     this.catalog = catalog;
     this.patch = patch;
     this.writer = new EventRingWriter(events);
@@ -80,8 +84,9 @@ export class AudioEngine {
         processorOptions,
       });
       await waitForReady(node);
-      node.connect(context.destination);
-      return new AudioEngine(context, node, engine.catalog, patch, events, telemetry);
+      const master = new GainNode(context, { gain: 1 });
+      node.connect(master).connect(context.destination);
+      return new AudioEngine(context, node, master, engine.catalog, patch, events, telemetry);
     } catch (error) {
       await context.close();
       throw error;
@@ -108,6 +113,16 @@ export class AudioEngine {
         }
       });
     });
+  }
+
+  // Ramps the playback volume to a level, resolving when the ramp is over.
+  fadeTo(level: number, ms: number): Promise<void> {
+    const now = this.context.currentTime;
+    const gain = this.master.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(level, now + ms / 1000);
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   noteOn(note: number, velocity: number): void {
@@ -147,6 +162,7 @@ export class AudioEngine {
 
   async close(): Promise<void> {
     this.node.disconnect();
+    this.master.disconnect();
     await this.context.close();
   }
 

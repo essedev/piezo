@@ -10,6 +10,7 @@ Regole specifiche di questo progetto. Per gli standard trasversali vedi il CLAUD
 - La patch JSON ha un solo schema, versionato: chi lo cambia alza `schema_version` e aggiorna motore, frontend e backend nello stesso commit
 - Patch v1 (`engine/bindings/js/patch.ts`): una patch salvata porta tutti i parametri di ogni modulo, così un default cambiato nel catalogo non cambia il suono delle patch vecchie; il layout (posizioni dei moduli, colori dei cavi) sta in una sezione a parte e non entra mai nel suono
 - I modelli di partenza sono file JSON in `frontend/src/features/patch/templates/` (nome, descrizione, `plays`: `self` o `keys`, patch), in ordine di prefisso numerico; il primo è la patch di chi apre piezo la prima volta. Un test li carica e li fa suonare col motore: quelli `self` devono suonare da soli, quelli `keys` solo con una nota
+- Sostituire tutta la patch (modello, copia, importa) passa da `replacePatch` nel workspace: se la patch corrente non suona come nessun modello ne salva prima una copia in "Le mie patch" (storage locale, le 20 più recenti), sfuma l'audio invece di fermarlo e mostra un avviso con Annulla. Mai una conferma bloccante: il cambio si annulla
 - Ogni modifica alla patch è un'operazione con il suo inverso; un'operazione nuova arriva con il test che la applica e la annulla tornando alla patch di partenza
 
 ## Motore (C++ e Faust)

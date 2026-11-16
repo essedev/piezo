@@ -77,10 +77,24 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Vista immersiva" })).toBeVisible();
 
-  // A template replaces the patch: "Voce semplice" waits for the keyboard.
+  // A template replaces the patch; the user's own patch is kept and the notice offers undo.
+  const sequencer = page.locator('.react-flow__node[data-id="sequencer"]');
+  const tune = page.getByRole("slider", { name: "Intonazione" }).first();
+  await tune.focus();
+  await page.keyboard.press("ArrowUp");
   await page.getByRole("button", { name: "Modelli" }).click();
   await page.getByRole("menuitem", { name: /Voce semplice/ }).click();
-  await expect(page.locator('.react-flow__node[data-id="sequencer"]')).toHaveCount(0);
+  await expect(sequencer).toHaveCount(0);
+  const notice = page.getByRole("status").filter({ hasText: "Caricato" });
+  await expect(notice).toContainText("Le mie patch");
+  await notice.getByRole("button", { name: "Annulla" }).click();
+  await expect(sequencer).toHaveCount(1);
+  await page.getByRole("button", { name: "Modelli" }).click();
+  await expect(page.getByRole("menuitem", { name: /Patch del/ })).toHaveCount(1);
+
+  // "Voce semplice" waits for the keyboard.
+  await page.getByRole("menuitem", { name: /Voce semplice/ }).click();
+  await expect(sequencer).toHaveCount(0);
   await page.getByRole("button", { name: "Avvia l'audio" }).click();
   await expect(page.getByText("Latenza")).toBeVisible();
   await page.waitForTimeout(400);

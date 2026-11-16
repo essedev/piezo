@@ -1,8 +1,22 @@
-# The one public origin of piezo: the built page as static files, and the backend behind it.
-# DOMAIN is a real host name (automatic HTTPS from Let's Encrypt) or localhost (Caddy's own
-# local CA, for the smoke test).
+# The one public origin of piezo, inside the `proxy` image: the built page as static files with the
+# headers the audio needs, and the route table to the backend. It speaks plain HTTP on 4695 and is
+# reached only by terra's shared Caddy, on the docker network `web` (alias `piezo`), which owns TLS,
+# the Cloudflare allowlist and the origin secret (server-ops). Locally `make prod-smoke` puts a
+# stand-in for terra's Caddy in front (deploy/terra-edge.Caddyfile).
+{
+	servers {
+		# Who the client is. The hop in front is terra's Caddy, on a private docker address; behind it
+		# Cloudflare, which overwrites CF-Connecting-IP with the visitor's address on every request,
+		# and terra lets through only requests from our zone (origin secret). X-Forwarded-For is no
+		# use here: Cloudflare appends to whatever the visitor sent, and terra adds Cloudflare's own
+		# address after it. Without the header (no hop in front) the client is the peer itself.
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP
+	}
+}
 
-{$DOMAIN} {
+# PIEZO_SITE is unset in production: plain HTTP on 4695, any Host (the public name is terra's).
+{$PIEZO_SITE::4695} {
 	# Everything the backend serves. The OAuth and MCP routes arrive in M4 and are routed now,
 	# so M4 does not touch the proxy. /mcp goes through as is: any redirect (307, never 301/302,
 	# which turn the POST into a GET) is the backend's. The Host header goes through unchanged,
@@ -10,6 +24,9 @@
 	@backend path /api/* /ws/* /mcp /mcp/* /authorize /token /register /revoke /.well-known/* /health
 	handle @backend {
 		reverse_proxy backend:8000 {
+			# uvicorn trusts X-Forwarded-For from this container only (FORWARDED_ALLOW_IPS), and
+			# takes from it the address the login throttle counts: one value, the client above.
+			header_up X-Forwarded-For {client_ip}
 			# No buffering: MCP answers may stream (Server-Sent Events).
 			flush_interval -1
 		}

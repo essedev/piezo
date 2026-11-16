@@ -17,6 +17,8 @@ build/
 # Env and secrets
 .env*
 !.env.example
+# Production secrets, encrypted with sops for terra (.sops.yaml): versioned on purpose.
+!.env.prod.enc
 
 # Tests
 playwright-report/

@@ -100,9 +100,14 @@ check: format-check lint typecheck build test
 clean:
 	rm -rf $(ENGINE_BUILD) frontend/dist frontend/public/engine.wasm
 
-# Production (docker-compose.prod.yml, deploy/): one origin behind Caddy, variables in .env.
-PROD := docker compose -f docker-compose.prod.yml
-.PHONY: prod-build prod-up prod-down prod-logs prod-user-create prod-smoke
+# Production runs on terra, deployed by .github/workflows/deploy.yml on every push to main (README,
+# Produzione). prod-* run the same stack here, images built locally, behind a stand-in for terra's
+# Caddy on https://localhost:4694 (deploy/docker-compose.local.yml); terra-* act on the server.
+PROD := docker compose -p piezo-prod -f docker-compose.prod.yml -f deploy/docker-compose.local.yml \
+	--env-file deploy/smoke.env
+TERRA_APP := cd ~/apps/piezo && docker compose
+.PHONY: prod-build prod-up prod-down prod-logs prod-user-create prod-smoke terra-logs \
+	terra-user-create
 
 prod-build:
 	$(PROD) build
@@ -111,8 +116,9 @@ prod-build:
 prod-up:
 	$(PROD) up --detach --build --wait --wait-timeout 300
 
+# Stops the local stack and drops its volumes: the local database is throwaway.
 prod-down:
-	$(PROD) down
+	$(PROD) down --volumes --remove-orphans
 
 prod-logs:
 	$(PROD) logs --follow --tail 200
@@ -121,7 +127,15 @@ prod-user-create:
 	@test -n "$(email)" -a -n "$(name)" || { echo 'uso: make prod-user-create email=... name="..."'; exit 1; }
 	$(PROD) exec backend python -m app.users.cli create --email "$(email)" --name "$(name)"
 
-# Builds and starts the production stack on localhost (project piezo-smoke, ports 4693 and
-# 4694), checks headers, routes and the shared engine.wasm, then removes it with its volumes.
+# Builds and starts the stack under its own project (piezo-smoke), checks headers, routes, the
+# client address and the shared engine.wasm through both proxies, then removes it with its volumes.
 prod-smoke:
 	deploy/smoke.sh
+
+terra-logs:
+	ssh terra '$(TERRA_APP) logs --follow --tail 200'
+
+# An account on terra (registration is closed); the password is asked without echo.
+terra-user-create:
+	@test -n "$(email)" -a -n "$(name)" || { echo 'uso: make terra-user-create email=... name="..."'; exit 1; }
+	ssh -t terra "$(TERRA_APP) exec backend python -m app.users.cli create --email $$(printf %q '$(email)') --name $$(printf %q '$(name)')"

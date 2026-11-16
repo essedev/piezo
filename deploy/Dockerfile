@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1.7
-# Production images of piezo, built from the repo root (docker-compose.prod.yml):
-#   proxy    Caddy with the built page (static files, COOP/COEP) in front of the backend
+# Production images of piezo, built from the repo root by .github/workflows/deploy.yml (and locally
+# by docker-compose.prod.yml with deploy/docker-compose.local.yml):
+#   proxy    Caddy with the built page (static files, COOP/COEP) in front of the backend, plain
+#            HTTP on 4695 behind terra's Caddy
 #   backend  FastAPI + uvicorn, also used one-shot for `alembic upgrade head`
 # Both take engine.wasm from the same `engine` stage: browser and backend must run the very
 # same binary (bit-identical sound), so the engine is built once, here, with a pinned toolchain.
@@ -63,6 +65,10 @@ RUN pnpm build
 FROM ${CADDY_IMAGE} AS proxy
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=frontend /src/frontend/dist /srv
+EXPOSE 4695
+# The page itself, not the admin endpoint: a proxy that answers but cannot serve /srv is down.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4695/"]
 
 # Backend dependencies in a venv, built apart so the runtime image carries no uv.
 FROM ${PYTHON_IMAGE} AS backend-deps

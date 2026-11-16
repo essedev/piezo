@@ -1,0 +1,202 @@
+name: verify, build and deploy
+
+# The round of server-ops docs/NEW-APP.md: `make check` is the gate, then the two production images
+# go to GHCR, then terra runs `~/deploy.sh piezo <sha>`, which aligns ~/apps/piezo to deploy/manifest
+# at that commit and recreates the stack.
+on:
+  push:
+    branches: [main]
+    # A prose-only commit does not rebuild the images nor recreate the stack. Only top-level and
+    # docs/ Markdown: engine/modules/docs/*.md is the study panel, inside the page.
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".vscode/**"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  # On production one deploy at a time, never cancelled: two close pushes must both arrive, in
+  # order. On a pull request the old round is cancelled, only the branch head counts.
+  group: ${{ github.event_name == 'pull_request' && format('verify-{0}', github.ref) || 'deploy-prod' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # One repository for both images: `<sha>` is the backend, `<sha>-proxy` the page and its Caddy.
+  # deploy.sh prunes the superseded tags of one repository per app.
+  IMAGE: ghcr.io/essedev/piezo
+  # The formatter decides what `format-check` accepts: the same version as on the Mac.
+  CLANG_FORMAT_VERSION: 23.1.5
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # The toolchain of the images, read from deploy/Dockerfile: CI, images and development
+      # build the engine with the same Emscripten and Faust.
+      - name: toolchain versions
+        id: versions
+        run: |
+          arg() { sed -n "s/^ARG $1=//p" deploy/Dockerfile; }
+          {
+            echo "emsdk=$(arg EMSDK_VERSION)"
+            echo "faust=$(arg FAUST_VERSION)"
+            echo "faust_sha256=$(arg FAUST_SHA256)"
+            echo "node=$(arg NODE_IMAGE | sed -E 's/^node:([0-9.]+).*/\1/')"
+            echo "pnpm=$(arg PNPM_VERSION)"
+            echo "python=$(arg PYTHON_IMAGE | sed -E 's/^python:([0-9]+\.[0-9]+).*/\1/')"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      # The test database is the development one, started by the same command (`make db-up`
+      # inside `make check`): a `services:` Postgres would be another image and another DSN.
+
+      - uses: mymindstorm/setup-emsdk@v16
+        with:
+          version: ${{ steps.versions.outputs.emsdk }}
+          actions-cache-folder: emsdk-cache
+
+      # Faust from the release tarball, as in deploy/Dockerfile; built once per version and cached.
+      - name: faust cache
+        id: faust-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/faust
+          key: faust-${{ steps.versions.outputs.faust }}-${{ runner.os }}-${{ runner.arch }}
+
+      - name: faust build
+        if: steps.faust-cache.outputs.cache-hit != 'true'
+        env:
+          FAUST_VERSION: ${{ steps.versions.outputs.faust }}
+          FAUST_SHA256: ${{ steps.versions.outputs.faust_sha256 }}
+        run: |
+          curl -fsSL -o /tmp/faust.tar.gz \
+            "https://github.com/grame-cncm/faust/releases/download/${FAUST_VERSION}/faust-${FAUST_VERSION}.tar.gz"
+          echo "${FAUST_SHA256}  /tmp/faust.tar.gz" | sha256sum -c -
+          mkdir /tmp/faust && tar xzf /tmp/faust.tar.gz -C /tmp/faust --strip-components=1
+          sed -E 's/(INCLUDE_(OSC|HTTP) +)ON/\1OFF/' /tmp/faust/build/targets/regular.cmake \
+            > /tmp/faust/build/targets/compiler.cmake
+          make -C /tmp/faust/build cmake BACKENDS=light.cmake TARGETS=compiler.cmake
+          cmake --build /tmp/faust/build/faustdir -j"$(nproc)"
+          make -C /tmp/faust/build install PREFIX="$HOME/.local/faust"
+
+      - name: faust on PATH
+        run: |
+          echo "$HOME/.local/faust/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/faust/bin/faust" --version
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: ${{ steps.versions.outputs.python }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: clang-format
+        run: uv tool install "clang-format==${CLANG_FORMAT_VERSION}"
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ steps.versions.outputs.pnpm }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      # Frozen lockfiles: here a lock out of step is an error, not a silent update.
+      - name: dependencies
+        run: |
+          (cd frontend && pnpm install --frozen-lockfile)
+          (cd backend && uv sync --locked)
+
+      - name: playwright cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+
+      - name: chromium for the E2E tests
+        run: cd frontend && pnpm exec playwright install --with-deps chromium
+
+      # The local round, unchanged: format, lint, typecheck, build (engine included) and every
+      # test (engine identity in Node and wasmtime, Vitest, backend on Postgres, E2E in Chromium).
+      - name: make check
+        run: make check
+
+  build:
+    needs: verify
+    # No image for a pull request: only what goes into service is built.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write # the automatic GITHUB_TOKEN is enough, no PAT
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Both images share the `faust` and `engine` stages: one engine.wasm in page and backend.
+      # The registry cache (mode=max keeps every stage) is what spares the Faust build from source
+      # on each run: it is rebuilt only when its ARGs or the emsdk image change. The second build
+      # runs on the same builder, so the shared stages are already there.
+      - name: backend image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: backend
+          platforms: linux/amd64 # terra is x86, the Mac is ARM: the build happens here
+          push: true
+          # Two tags: sha for deploy and rollback, latest for a pull by hand.
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: |
+            type=registry,ref=${{ env.IMAGE }}:buildcache
+            type=registry,ref=${{ env.IMAGE }}:buildcache-proxy
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+
+      - name: proxy image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: proxy
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}-proxy
+            ${{ env.IMAGE }}:latest-proxy
+          cache-from: |
+            type=registry,ref=${{ env.IMAGE }}:buildcache
+            type=registry,ref=${{ env.IMAGE }}:buildcache-proxy
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-proxy,mode=max
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: deploy to terra
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 600 /dev/stdin ~/deploy_key <<< "$KEY"
+          # The key is bound to command="~/deploy.sh" in authorized_keys: the arguments below reach
+          # the server as SSH_ORIGINAL_COMMAND and are validated there (app against an allowlist,
+          # sha against its shape). It is not a shell. The sha pins checkout and images to THIS
+          # run's commit.
+          ssh -i ~/deploy_key -o StrictHostKeyChecking=accept-new \
+              -p ${{ secrets.DEPLOY_PORT }} \
+              ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} piezo ${{ github.sha }}

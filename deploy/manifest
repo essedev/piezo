@@ -1,0 +1,17 @@
+# What has to be in ~/apps/piezo/ on terra, and where it comes from.
+#
+# `~/deploy.sh piezo <sha>` reads it (server-ops, servers/terra/deploy.sh) at every deploy: it moves
+# the read-only checkout ~/repos/piezo to that commit, stages these files, decrypts .env.prod.enc
+# into .env, pulls the images and only then puts files and images into service.
+#
+# Format: <path in the repository> <file name in the app directory>. The destination is a name,
+# never a path. Empty lines and lines starting with # are skipped.
+#
+# A new deploy file is added here in the same commit that introduces it: what is not listed does
+# not reach production. Not listed on purpose: deploy/docker-compose.local.yml,
+# deploy/terra-edge.Caddyfile and deploy/smoke.* (local runs only), deploy/Caddyfile and
+# deploy/Dockerfile (inside the images).
+
+docker-compose.prod.yml  docker-compose.yml
+deploy/backup.env        backup.env
+.env.prod.enc            .env.prod.enc

@@ -1,0 +1,27 @@
+# Stand-in for terra's shared Caddy, for `make prod-smoke` only (deploy/docker-compose.local.yml).
+# The real block lives in server-ops, servers/terra/infra/Caddyfile (synth.esse.dev): keep the
+# reverse_proxy options below the same as there, they are what the smoke test proves. Left out on
+# purpose: the origin secret (origin-auth.caddy) and Cloudflare, whose CF-Connecting-IP the smoke
+# test sends by hand. TLS here comes from Caddy's local CA.
+
+localhost {
+	reverse_proxy piezo:4695 {
+		# A recreate leaves the alias unresolved for the boot of the new containers: requests wait
+		# instead of taking a 502, under the 100 s after which Cloudflare answers 524 by itself.
+		lb_try_duration 45s
+		lb_try_interval 250ms
+		# A POST can be retried only while its body is still in Caddy's hands. The backend caps
+		# API bodies at 1 MiB (app/core/body_limit.py).
+		request_buffers 1MB
+		# MCP answers may stream (Server-Sent Events).
+		flush_interval -1
+	}
+
+	request_body {
+		max_size 2MB
+	}
+
+	handle_errors 502 503 504 {
+		respond "Aggiornamento in corso, ricarica tra qualche secondo." 503
+	}
+}

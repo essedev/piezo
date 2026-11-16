@@ -1,0 +1,47 @@
+# The production stack on this machine, for `make prod-smoke` and `make prod-build`: on top of
+# docker-compose.prod.yml it builds the images here instead of pulling them, makes `web` a network
+# of its own, and puts in front a stand-in for terra's Caddy (deploy/terra-edge.Caddyfile) on
+# https://localhost:4694. Never copied to terra (deploy/manifest).
+# Paths are relative to the repo root, the directory of the first compose file.
+
+x-backend-build: &backend-build
+  context: .
+  dockerfile: deploy/Dockerfile
+  target: backend
+
+services:
+  migrate:
+    build: *backend-build
+
+  backend:
+    build: *backend-build
+    # The repo's .env is the development one: nothing from it reaches the container.
+    env_file: !reset []
+
+  proxy:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: proxy
+
+  # What terra's Caddy does for piezo, minus the origin secret: TLS, waiting on the alias during a
+  # recreate, the body cap. Its own image pin: the same minor as terra's (caddy:2.11-alpine).
+  edge:
+    image: caddy:2.11.9-alpine
+    volumes:
+      - ./deploy/terra-edge.Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "${HTTPS_PORT:-4694}:443"
+    depends_on:
+      proxy:
+        condition: service_healthy
+    networks: [web]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  web:
+    external: false

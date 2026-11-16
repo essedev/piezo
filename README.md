@@ -24,16 +24,19 @@ Dal menu Modelli si parte da una patch già pronta, da un giro che suona da solo
 
 ## Produzione
 
-Su un server con Docker e un dominio che punta lì (porte 80 e 443 aperte), senza altri tool: il motore, la pagina e il backend si compilano dentro le immagini.
+piezo gira su `terra` all'indirizzo https://synth.esse.dev, con il giro di deploy degli altri progetti sul server (in `server-ops`, `docs/NEW-APP.md`). Ogni push su `main` passa da GitHub Actions: `make check`, poi le due immagini su GHCR (`ghcr.io/essedev/piezo`, tag `<sha>` per il backend e `<sha>-proxy` per la pagina), poi `~/deploy.sh piezo <sha>` su terra, che copia i file di `deploy/manifest`, decifra `.env.prod.enc` e ricrea lo stack: migrazioni, backend, proxy. Il motore, la pagina e il backend si compilano dentro le immagini, sul server non si builda niente.
+
+Davanti c'è Caddy di terra, condiviso fra le app: TLS, Cloudflare e header d'origine sono suoi. Raggiunge sulla rete Docker `web` il proxy di piezo, che serve la pagina con gli header che servono all'audio e passa al backend `/api`, `/ws`, `/health` e le route di MCP e OAuth; Postgres non è esposto. Il backend è un processo solo (la sessione dal vivo vive in memoria), quindi il deploy è `recreate`: durante il riavvio Caddy tiene in attesa le richieste e la pagina si ricollega da sola.
 
 ```bash
-cp .env.example .env    # tieni solo il blocco Produzione: DOMAIN, POSTGRES_PASSWORD, ...
-make prod-up            # build, migrazioni, avvio; HTTPS automatico con Let's Encrypt
-make prod-user-create email=tu@example.com name="Il tuo nome"
-make prod-logs          # log di tutti i servizi
+make prod-smoke                                    # lo stack di produzione in locale, dietro un Caddy che fa le veci di quello di terra, poi lo smonta
+make prod-up                                       # lo stesso, acceso su https://localhost:4694 (prod-logs, prod-down)
+make terra-user-create email=tu@example.com name="Il tuo nome"   # account su terra, la registrazione è chiusa
+make terra-logs                                    # log dello stack su terra
+ssh terra "~/deploy.sh piezo <sha>"                # rollback a un commit con le immagini su GHCR
 ```
 
-Caddy è l'unica porta d'ingresso: serve la pagina con gli header che servono all'audio e passa al backend `/api`, `/ws`, `/health` e le route di MCP e OAuth; Postgres non è esposto. Ogni `make prod-up` rifà le immagini e applica le migrazioni prima di avviare il backend. `make prod-smoke` prova tutto in locale su https://localhost:4694 e poi lo smonta.
+I segreti stanno cifrati con sops in `.env.prod.enc` (oggi la sola password di Postgres); il modo di cambiarli è in `.env.example`. Il backup notturno del database lo fa terra, dichiarato in `deploy/backup.env`.
 
 ## Documentazione
 

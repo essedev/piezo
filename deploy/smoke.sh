@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Builds and starts the production stack locally (DOMAIN=localhost, Caddy's local CA) under its
-# own compose project, checks what the browser and the backend need from the proxy, then tears
-# it down with its volumes. The dev compose (project "piezo") is never touched.
+# Builds and starts the production stack locally under its own compose project: the images of
+# docker-compose.prod.yml built here, behind a stand-in for terra's Caddy on https://localhost:4694
+# (deploy/docker-compose.local.yml). Checks what the browser and the backend need from the two
+# proxies, then tears it down with its volumes. The dev compose (project "piezo") is never touched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-compose() { docker compose -p piezo-smoke -f docker-compose.prod.yml --env-file deploy/smoke.env "$@"; }
+compose() {
+	docker compose -p piezo-smoke -f docker-compose.prod.yml -f deploy/docker-compose.local.yml \
+		--env-file deploy/smoke.env "$@"
+}
 BASE=https://localhost:4694
 ORIGIN=$BASE
 failures=0
@@ -68,12 +72,12 @@ for path in /mcp /authorize /.well-known/oauth-authorization-server; do
 	expect "$path reaches the backend" "$(header content-type <<<"$answer")" '^application/json'
 done
 
-# The WebSocket handshake reaches uvicorn: 101, or 403 when the backend refuses it (no session
-# cookie, or no such route yet). The page would answer 200 with HTML.
+# The WebSocket upgrade crosses both proxies and reaches uvicorn, which accepts and then closes a
+# socket without a session. The page would answer 200 with HTML, a broken upgrade 502.
 ws=$(head_of "$BASE/ws/live" --http1.1 \
 	-H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
 	-H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $ORIGIN" || true)
-expect "/ws/live upgrade reaches the backend" "$(status <<<"$ws")" '^(101|403)$'
+expect "/ws/live upgrade reaches the backend" "$(status <<<"$ws")" '^101$'
 
 # An account from the CLI inside the container, then the page login through the proxy: proves
 # ALLOWED_ORIGINS (CSRF check) and COOKIE_SECURE for the public origin.
@@ -94,14 +98,19 @@ served=$(curl -sk --max-time 10 "$BASE/engine.wasm" | shasum -a 256 | cut -d' ' 
 backend=$(compose exec -T backend sha256sum /app/engine/engine.wasm | cut -d' ' -f1)
 expect "page and backend share one engine.wasm ($served)" "$backend" "^$served\$"
 
-# uvicorn trusts the proxy's X-Forwarded-For: the access log shows the client, not Caddy.
-proxy_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' \
-	"$(compose ps -q proxy)")
-line=$(compose logs backend 2>/dev/null | grep '"GET /api/me' | tail -1 || true)
-if [ -n "$line" ] && [[ "$line" != *"$proxy_ip:"* ]]; then
-	pass "backend logs the client address, not the proxy's ($proxy_ip)"
+# The client address the backend sees (access log, login throttle) is the visitor's: on terra
+# Cloudflare's CF-Connecting-IP, read by the proxy, never an X-Forwarded-For the visitor wrote.
+curl -sk --max-time 10 -o /dev/null "$BASE/api/me?probe=cf" \
+	-H 'CF-Connecting-IP: 203.0.113.7' -H 'X-Forwarded-For: 198.51.100.66'
+curl -sk --max-time 10 -o /dev/null "$BASE/api/me?probe=xff" -H 'X-Forwarded-For: 198.51.100.66'
+logs=$(compose logs backend 2>/dev/null)
+line=$(grep 'probe=cf' <<<"$logs" | tail -1 || true)
+expect "backend sees the client from CF-Connecting-IP" "$line" '203\.0\.113\.7:'
+line=$(grep 'probe=xff' <<<"$logs" | tail -1 || true)
+if [ -n "$line" ] && [[ "$line" != *198.51.100.66* ]]; then
+	pass "a forged X-Forwarded-For is ignored"
 else
-	fail "backend logs the client address, not the proxy's ($proxy_ip): ${line:-no log line}"
+	fail "a forged X-Forwarded-For is ignored: ${line:-no log line}"
 fi
 expect "backend runs as a non-root user" "$(compose exec -T backend id -u)" '^[1-9][0-9]*$'
 

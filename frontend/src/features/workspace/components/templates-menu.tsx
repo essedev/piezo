@@ -85,15 +85,17 @@ function Item(props: {
 
 // The one characteristic that matters when choosing a patch: does it play when you press start?
 function MovesTag({ moves }: { moves: boolean }) {
-  return moves ? (
-    <span className="flex shrink-0 items-center gap-1.5 rounded-[2px] bg-accent px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.06em] text-surface uppercase">
-      <span className="size-1.5 rounded-full bg-surface" aria-hidden />
-      Si muove da solo
-    </span>
-  ) : (
-    <span className="flex shrink-0 items-center gap-1.5 rounded-[2px] border border-line-strong px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.06em] text-ink-muted uppercase">
-      <span className="size-1.5 rounded-full border border-ink-muted" aria-hidden />
-      Aspetta te
+  return (
+    <span
+      className={`flex shrink-0 items-center gap-1.5 font-mono text-[10px] ${
+        moves ? "text-accent" : "text-ink-faint"
+      }`}
+    >
+      <span
+        className={`size-1.5 rounded-full ${moves ? "bg-accent" : "border border-ink-faint"}`}
+        aria-hidden
+      />
+      {moves ? "si muove da solo" : "aspetta te"}
     </span>
   );
 }

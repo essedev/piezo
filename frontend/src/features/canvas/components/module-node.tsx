@@ -1,6 +1,5 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { ModuleSpec, PortSpec } from "@engine/piezo_engine";
-import { BehaviorChip, FamilyMark } from "../../catalog/components/module-tags";
 import { isSwitch } from "../lib/param-scale";
 import { Knob } from "./knob";
 import { SwitchControl } from "./switch-control";
@@ -44,13 +43,9 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
       <Screws />
       <header className="group/head flex items-start justify-between gap-2 px-3 pt-2.5 pb-2">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <FamilyMark spec={spec} />
-            <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-device-ink uppercase">
-              {spec.label}
-            </h2>
-            <BehaviorChip spec={spec} />
-          </div>
+          <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-device-ink uppercase">
+            {spec.label}
+          </h2>
           <p className="truncate font-mono text-[9px] text-device-print">
             {spec.kind} · {id}
           </p>

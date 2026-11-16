@@ -89,9 +89,9 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Avvia l'audio" })).toBeVisible();
   await page.getByRole("button", { name: "Modelli" }).click();
   const voce = page.getByRole("menuitem", { name: /Voce semplice/ });
-  await expect(voce).toContainText("Aspetta te");
+  await expect(voce).toContainText("aspetta te");
   await expect(page.getByRole("menuitem", { name: /Primo giro/ })).toContainText(
-    "Si muove da solo",
+    "si muove da solo",
   );
   await voce.click();
   await expect(sequencer).toHaveCount(0);

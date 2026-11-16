@@ -8,6 +8,7 @@ describe("characteristics", () => {
     (_label, spec) => {
       expect(FAMILIES.map((f) => f.id)).toContain(spec.family);
       expect(Object.keys(BEHAVIORS)).toContain(spec.behavior);
+      expect(spec.jargon, "the word synth players use").not.toBe("");
     },
   );
 });

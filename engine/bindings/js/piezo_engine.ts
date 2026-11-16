@@ -21,7 +21,8 @@ export interface ParamSpec {
 export interface ModuleSpec {
   type: string;
   label: string; // character name, as printed on the device
-  kind: string; // technical name
+  kind: string; // technical name, in Italian
+  jargon: string; // what synth players call it, often English
   family: "sound" | "timbre" | "dynamics" | "time" | "chance" | "io";
   behavior: "active" | "passive" | "live";
   columns: number; // controls per row; 0 lets the UI decide

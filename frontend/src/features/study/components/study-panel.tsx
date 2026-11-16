@@ -48,6 +48,11 @@ export function StudyPanel({ moduleId, spec, onClose }: Props) {
           <span className="text-ink">{BEHAVIORS[spec.behavior]?.label ?? spec.behavior}</span>,{" "}
           {BEHAVIORS[spec.behavior]?.description}
         </dd>
+        <dt className="text-ink-faint">In inglese</dt>
+        <dd>
+          <span className="text-ink">{spec.jargon}</span>, il nome che trovi su manuali e altri
+          synth
+        </dd>
       </dl>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 text-[13px] text-ink-muted">
         {page ? page.body : <p>Per questo modulo non c'è ancora una scheda.</p>}

@@ -1,5 +1,5 @@
 # Respiro
-inviluppo ADSR
+inviluppo
 
 Una nota vera non resta ferma: nasce, cresce, si assesta e si spegne. Il Respiro disegna questa forma nel tempo, e chi lo ascolta dà al suono il suo modo di respirare.
 

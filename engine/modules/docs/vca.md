@@ -1,5 +1,5 @@
 # Valvola
-amplificatore (VCA)
+amplificatore
 
 La Valvola decide quanto suono passa. Aperta lascia andare tutto, chiusa ferma tutto: è il rubinetto del segnale.
 

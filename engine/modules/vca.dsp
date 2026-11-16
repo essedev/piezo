@@ -1,7 +1,8 @@
 // The Valve: voltage-controlled amplifier, the signal times a non-negative control.
 declare name "vca";
 declare piezo_label "Valvola";
-declare piezo_kind "amplificatore (VCA)";
+declare piezo_kind "amplificatore";
+declare piezo_jargon "VCA";
 declare piezo_family "dynamics";
 declare piezo_behavior "passive";
 declare piezo_inputs "in=Ingresso,cv=Controllo";

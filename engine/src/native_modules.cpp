@@ -13,6 +13,7 @@ ModuleType Keyboard::type() {
   t.behavior = "live";
   t.label = "Tastiera";
   t.kind = "note dal vivo";
+  t.jargon = "keyboard";
   t.outputs = {{"pitch", "Altezza"}, {"gate", "Gate"}, {"velocity", "Velocità"}};
   t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Keyboard>(); };
   return t;
@@ -84,6 +85,7 @@ ModuleType Output::type() {
   t.behavior = "passive";
   t.label = "Altoparlante";
   t.kind = "uscita";
+  t.jargon = "output";
   t.inputs = {{"left", "Sinistra"}, {"right", "Destra"}};
   t.params = {{"volume", "Volume", "", 0, 1, 0.8f, 0.001f, false}};
   t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Output>(); };
@@ -121,6 +123,7 @@ ModuleType Sequencer::type() {
   t.behavior = "passive";
   t.label = "Carillon";
   t.kind = "sequenziatore a 8 passi";
+  t.jargon = "step sequencer";
   t.columns = kSteps;
   t.inputs = {{"clock", "Clock"}, {"reset", "Reset"}};
   t.outputs = {{"pitch", "Altezza"}, {"gate", "Gate"}};
@@ -172,6 +175,7 @@ ModuleType Random::type() {
   t.behavior = "passive";
   t.label = "Dado";
   t.kind = "valori casuali";
+  t.jargon = "sample and hold";
   t.inputs = {{"clock", "Clock"}};
   t.outputs = {{"out", "Uscita"}};
   t.params = {

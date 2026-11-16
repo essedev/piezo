@@ -31,5 +31,14 @@ export const DEFAULT_PATCH: Patch = {
       vca: { x: 864, y: 0 },
       output: { x: 1152, y: 48 },
     },
+    cables: {
+      "keyboard.pitch>osc.pitch": 1,
+      "keyboard.gate>env.gate": 4,
+      "osc.out>filter.in": 3,
+      "env.out>filter.cutoff_cv": 5,
+      "filter.out>vca.in": 2,
+      "env.out>vca.cv": 0,
+      "vca.out>output.left": 1,
+    },
   },
 };

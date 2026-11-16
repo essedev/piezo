@@ -34,14 +34,43 @@ export interface PatchSound {
   cables: Cable[];
 }
 
-// Layout is kept apart from the sound: moving a module never changes what you hear.
+// Number of cable colors; the UI theme defines one per index.
+export const CABLE_COLORS = 6;
+
+// Layout is kept apart from the sound: moving a module or recoloring a cable never changes
+// what you hear. Cable colors are keyed by cableKey().
+export interface Layout {
+  modules: Record<string, Position>;
+  cables: Record<string, number>;
+}
+
 export interface Patch extends PatchSound {
   schema_version: typeof PATCH_SCHEMA_VERSION;
-  layout: { modules: Record<string, Position> };
+  layout: Layout;
 }
 
 export function cableKey(cable: Cable): string {
   return `${cable.from.module}.${cable.from.port}>${cable.to.module}.${cable.to.port}`;
+}
+
+// Color for a new cable: the least used one, so neighbouring cables tend to differ.
+export function nextCableColor(patch: Pick<Patch, "cables" | "layout">): number {
+  const uses = new Array<number>(CABLE_COLORS).fill(0);
+  for (const cable of patch.cables) {
+    const color = patch.layout.cables[cableKey(cable)];
+    if (isCableColor(color)) uses[color]++;
+  }
+  const start = patch.cables.length % CABLE_COLORS;
+  let best = start;
+  for (let k = 1; k < CABLE_COLORS; k++) {
+    const color = (start + k) % CABLE_COLORS;
+    if (uses[color] < uses[best]) best = color;
+  }
+  return best;
+}
+
+export function isCableColor(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) < CABLE_COLORS;
 }
 
 export function moduleSpec(catalog: Catalog, type: string): ModuleSpec | undefined {
@@ -102,7 +131,9 @@ export function parsePatch(
   if (!Array.isArray(data.modules) || !Array.isArray(data.cables)) {
     return fail("modules and cables must be arrays");
   }
-  const layout = isObject(data.layout) && isObject(data.layout.modules) ? data.layout.modules : {};
+  const layoutData = isObject(data.layout) ? data.layout : {};
+  const layout = isObject(layoutData.modules) ? layoutData.modules : {};
+  const colors = isObject(layoutData.cables) ? layoutData.cables : {};
   const modules: PatchModule[] = [];
   for (const m of data.modules) {
     if (!isObject(m) || typeof m.id !== "string" || typeof m.type !== "string") {
@@ -128,7 +159,7 @@ export function parsePatch(
     schema_version: PATCH_SCHEMA_VERSION,
     modules: modules.map((m) => withAllParams(m, catalog)),
     cables,
-    layout: { modules: {} },
+    layout: { modules: {}, cables: {} },
   };
   modules.forEach((m, i) => {
     const p = layout[m.id];
@@ -137,6 +168,11 @@ export function parsePatch(
         ? { x: p.x as number, y: p.y as number }
         : { x: i * 260, y: 0 };
   });
+  for (const cable of cables) {
+    const key = cableKey(cable);
+    const color = colors[key];
+    patch.layout.cables[key] = isCableColor(color) ? color : nextCableColor(patch);
+  }
   return { ok: true, patch };
 }
 

@@ -92,6 +92,25 @@ describe("operations", () => {
     expect(() => applyOperations(start, ops, catalog)).toThrow(OperationError);
   });
 
+  it("gives a new cable the least used color and keeps it through undo", () => {
+    const connect: Operation = {
+      op: "connect",
+      from: { module: "osc", port: "out" },
+      to: { module: "output", port: "right" },
+    };
+    const { patch, inverse } = applyOperations(start, [connect], catalog);
+    const key = "osc.out>output.right";
+    const used = Object.values(start.layout.cables);
+    const color = patch.layout.cables[key];
+    expect(used.filter((c) => c === color).length).toBe(
+      Math.min(...[0, 1, 2, 3, 4, 5].map((c) => used.filter((u) => u === c).length)),
+    );
+    const removed = applyOperations(patch, [{ op: "remove_module", id: "osc" }], catalog);
+    const restored = applyOperations(removed.patch, removed.inverse, catalog).patch;
+    expect(restored.layout.cables[key]).toBe(color);
+    expect(applyOperations(patch, inverse, catalog).patch).toEqual(start);
+  });
+
   it("finds a free readable id", () => {
     expect(freeModuleId(start, "osc")).toBe("osc-2");
     expect(freeModuleId(start, "ladder")).toBe("ladder");

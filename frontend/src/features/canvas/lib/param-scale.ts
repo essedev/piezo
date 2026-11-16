@@ -1,0 +1,23 @@
+import type { ParamSpec } from "@engine/piezo_engine";
+
+// Normalized position (0..1) of a value and back, logarithmic where the parameter asks for it.
+export function toNormalized(spec: ParamSpec, value: number): number {
+  const t =
+    spec.scale === "log" && spec.min > 0
+      ? Math.log(value / spec.min) / Math.log(spec.max / spec.min)
+      : (value - spec.min) / (spec.max - spec.min);
+  return Math.min(1, Math.max(0, t));
+}
+
+export function fromNormalized(spec: ParamSpec, t: number): number {
+  const clamped = Math.min(1, Math.max(0, t));
+  if (spec.scale === "log" && spec.min > 0) return spec.min * (spec.max / spec.min) ** clamped;
+  return spec.min + (spec.max - spec.min) * clamped;
+}
+
+// Three significant digits at most, so 5 ms reads 0.005 and not 0.00.
+export function formatValue(spec: ParamSpec, value: number): string {
+  const size = Math.abs(value);
+  const digits = size >= 100 ? 0 : size >= 10 ? 1 : size >= 1 || size === 0 ? 2 : 3;
+  return spec.unit ? `${value.toFixed(digits)} ${spec.unit}` : value.toFixed(digits);
+}

@@ -1,6 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { ModuleSpec, PortSpec } from "@engine/piezo_engine";
-import { ParamSlider } from "./param-slider";
+import { Knob } from "./knob";
 
 export interface ModuleNodeData extends Record<string, unknown> {
   spec: ModuleSpec;
@@ -10,27 +10,44 @@ export interface ModuleNodeData extends Record<string, unknown> {
 
 export type ModuleNodeType = Node<ModuleNodeData, "module">;
 
-// A module as a block: a head with its name, the controls, then the jacks on the edges
-// (inputs left, outputs right). Everything comes from the module definition.
+const UNIT = 60; // px: one knob or one jack wide, like a hardware module's HP
+const PADDING = 16;
+
+// Width in units: room for the knobs (up to four in a row) and for every jack in one row.
+function moduleUnits(spec: ModuleSpec): number {
+  const params = spec.params.length;
+  const knobColumns = params <= 4 ? params : 3;
+  return Math.max(2, knobColumns, spec.inputs.length + spec.outputs.length);
+}
+
+// A module drawn as a flat device: faceplate with screws, printed name, knobs, then the
+// jack strip. Outputs sit on an inverted plate, as on hardware.
 export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
   const { spec, params, onParam } = data;
-  const jacks = spec.inputs.length + spec.outputs.length > 0;
+  const units = moduleUnits(spec);
+  const columns = Math.min(units, spec.params.length <= 4 ? Math.max(spec.params.length, 1) : 3);
   return (
     <div
-      className={`w-56 overflow-visible rounded-block border bg-panel ${
-        selected ? "border-accent" : "border-line"
+      style={{ width: units * UNIT + PADDING }}
+      className={`device relative flex flex-col rounded-device border bg-device ${
+        selected ? "border-accent" : "border-device-edge"
       }`}
     >
-      <header className="flex h-7 items-center justify-between gap-2 rounded-t-block border-b border-line bg-panel-head px-2.5">
-        <h2 className="font-mono text-[11px] font-medium tracking-[0.08em] text-ink uppercase">
+      <Screws />
+      <header className="flex items-baseline justify-between gap-2 px-3 pt-2.5 pb-2">
+        <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-device-ink uppercase">
           {spec.label}
         </h2>
-        <span className="font-mono text-[10px] text-ink-faint">{id}</span>
+        <span className="font-mono text-[9px] text-device-print">{id}</span>
       </header>
+
       {spec.params.length > 0 && (
-        <div className="nodrag nowheel flex flex-col gap-2 px-2.5 py-2.5">
+        <div
+          className="nodrag nowheel grid justify-center gap-y-2 px-2 pb-3"
+          style={{ gridTemplateColumns: `repeat(${columns}, ${UNIT}px)` }}
+        >
           {spec.params.map((param) => (
-            <ParamSlider
+            <Knob
               key={param.id}
               spec={param}
               value={params[param.id] ?? param.default}
@@ -39,20 +56,21 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
           ))}
         </div>
       )}
-      {jacks && (
-        <div
-          className={`grid grid-cols-2 py-1.5 ${spec.params.length > 0 ? "border-t border-line" : ""}`}
-        >
-          <div>
+
+      {spec.inputs.length + spec.outputs.length > 0 && (
+        <div className="mt-auto flex items-end justify-between gap-2 rounded-b-device border-t border-device-edge bg-device-strip px-2 pt-1.5 pb-2">
+          <div className="flex">
             {spec.inputs.map((port) => (
               <Jack key={port.id} port={port} side="input" />
             ))}
           </div>
-          <div>
-            {spec.outputs.map((port) => (
-              <Jack key={port.id} port={port} side="output" />
-            ))}
-          </div>
+          {spec.outputs.length > 0 && (
+            <div className="flex rounded-[3px] bg-device-plate pt-0.5">
+              {spec.outputs.map((port) => (
+                <Jack key={port.id} port={port} side="output" />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -60,20 +78,32 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
 }
 
 function Jack({ port, side }: { port: PortSpec; side: "input" | "output" }) {
-  const input = side === "input";
+  const output = side === "output";
   return (
-    <div
-      className={`relative px-2.5 py-[3px] font-mono text-[10px] tracking-[0.06em] text-ink-muted uppercase ${
-        input ? "text-left" : "text-right"
-      }`}
-    >
-      {port.label}
+    <div className="flex w-[60px] flex-col items-center gap-1">
+      <span
+        className={`flex h-[18px] items-end text-center font-mono text-[8px] leading-[9px] tracking-[0.06em] uppercase ${
+          output ? "text-device-plate-ink" : "text-device-print"
+        }`}
+      >
+        {port.label}
+      </span>
       <Handle
-        type={input ? "target" : "source"}
-        position={input ? Position.Left : Position.Right}
+        type={output ? "source" : "target"}
+        position={Position.Bottom}
         id={port.id}
         className="jack"
       />
     </div>
+  );
+}
+
+function Screws() {
+  return (
+    <>
+      {["top-1 left-1", "top-1 right-1", "bottom-1 left-1", "bottom-1 right-1"].map((at) => (
+        <span key={at} className={`screw absolute ${at}`} aria-hidden />
+      ))}
+    </>
   );
 }

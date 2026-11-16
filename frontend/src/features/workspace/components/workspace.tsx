@@ -1,0 +1,313 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import type { Position } from "@engine/patch";
+import type { EngineModule } from "../../../audio/engine-module";
+import { noteName } from "../../../lib/notes";
+import { ModulePalette } from "../../canvas/components/module-palette";
+import { PatchCanvas } from "../../canvas/components/patch-canvas";
+import { StatusBar } from "../../engine/components/status-bar";
+import { useActiveNotes } from "../../engine/hooks/use-active-notes";
+import { useAudioEngine, type AudioState } from "../../engine/hooks/use-audio-engine";
+import { isTyping, useComputerKeyboard } from "../../input/hooks/use-computer-keyboard";
+import { useMidiInput, type MidiState } from "../../input/hooks/use-midi-input";
+import { usePatch } from "../../patch/hooks/use-patch";
+import { freeModuleId } from "../../patch/lib/operations";
+import { defaultPatch, downloadPatch, readPatchFile } from "../../patch/lib/storage";
+import { useIdle } from "../hooks/use-idle";
+import { useImmersive } from "../hooks/use-immersive";
+import { AddModulePopover } from "./add-module-popover";
+
+export function Workspace({ engine }: { engine: EngineModule }) {
+  return (
+    <ReactFlowProvider>
+      <WorkspaceContent engine={engine} />
+    </ReactFlowProvider>
+  );
+}
+
+interface Picker {
+  screen: Position;
+  flow: Position;
+}
+
+// Two layouts over the same canvas: the classic one with bars and palette, and the immersive
+// one where the canvas fills the screen and the controls float, fading when you play.
+function WorkspaceContent({ engine }: { engine: EngineModule }) {
+  const { catalog } = engine;
+  const { patch, error, notice, canUndo, canRedo, apply, undo, redo } = usePatch(catalog);
+  const { state: audio, start } = useAudioEngine(engine, patch);
+  const running = audio.status === "running" ? audio.audio : null;
+  const { active, player } = useActiveNotes(running);
+  const { octave } = useComputerKeyboard(player);
+  const midi = useMidiInput(player);
+  const { immersive, setImmersive } = useImmersive();
+  const idle = useIdle(immersive);
+  const flow = useReactFlow();
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [picker, setPicker] = useState<Picker | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.code !== "KeyZ" || isTyping(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [undo, redo]);
+
+  // A new module is centered on the given canvas point (default: the middle of the view).
+  const addModule = (type: string, at?: Position) => {
+    let point = at;
+    if (!point) {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      point = flow.screenToFlowPosition({
+        x: rect ? rect.left + rect.width / 2 : 0,
+        y: rect ? rect.top + rect.height / 2 : 0,
+      });
+    }
+    const position = { x: Math.round(point.x - 90), y: Math.round(point.y - 60) };
+    apply([{ op: "add_module", id: freeModuleId(patch, type), type, position }]);
+  };
+
+  const openPicker = (screen: Position, at?: Position) =>
+    setPicker({ screen, flow: at ?? flow.screenToFlowPosition(screen) });
+  const closePicker = useCallback(() => setPicker(null), []);
+
+  const importPatch = async (file: File | undefined) => {
+    if (!file) return;
+    const result = await readPatchFile(file, catalog);
+    if (result.ok) {
+      setImportError(null);
+      apply([{ op: "replace_patch", patch: result.patch }]);
+    } else {
+      setImportError(`Patch non importata: ${result.error}`);
+    }
+  };
+
+  const tools = (
+    <>
+      <ToolButton onClick={undo} disabled={!canUndo} title="Annulla (Cmd+Z)">
+        Annulla
+      </ToolButton>
+      <ToolButton onClick={redo} disabled={!canRedo} title="Ripeti (Cmd+Shift+Z)">
+        Ripeti
+      </ToolButton>
+      <ToolButton onClick={() => downloadPatch(patch)}>Esporta</ToolButton>
+      <ToolButton onClick={() => fileRef.current?.click()}>Importa</ToolButton>
+      <ToolButton onClick={() => apply([{ op: "replace_patch", patch: defaultPatch(catalog) }])}>
+        Patch iniziale
+      </ToolButton>
+      <ToolButton onClick={() => setImmersive(!immersive)} title="Modalità immersiva (I)">
+        {immersive ? "Esci" : "Immersiva"}
+      </ToolButton>
+    </>
+  );
+
+  const message = error ?? importError ?? notice;
+  const canvas = (
+    <div
+      ref={canvasRef}
+      className={`relative min-h-0 min-w-0 flex-1 ${immersive && idle ? "chrome-idle" : ""}`}
+    >
+      <PatchCanvas
+        patch={patch}
+        catalog={catalog}
+        apply={apply}
+        onPaneDoubleClick={(screen, at) => openPicker(screen, at)}
+      />
+    </div>
+  );
+
+  return (
+    <div className="relative flex h-screen flex-col overflow-hidden">
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(event) => {
+          void importPatch(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+
+      {immersive ? (
+        <>
+          {canvas}
+          <div
+            className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 transition-opacity duration-500 ${
+              idle ? "opacity-0" : "opacity-100"
+            }`}
+          >
+            <Floating>
+              <Logo />
+              <div className="flex gap-0.5">{tools}</div>
+              <ToolButton
+                onClick={(event) => {
+                  const r = event.currentTarget.getBoundingClientRect();
+                  openPicker({ x: r.left, y: r.bottom + 6 });
+                }}
+              >
+                + Modulo
+              </ToolButton>
+            </Floating>
+            <Floating>
+              <AudioControls audio={audio} midi={midi} start={start} />
+            </Floating>
+          </div>
+          {message && (
+            <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center">
+              <Floating>
+                <Message text={message} />
+              </Floating>
+            </div>
+          )}
+          <div
+            className={`pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3 transition-opacity duration-500 ${
+              idle && active.size === 0 ? "opacity-0" : "opacity-100"
+            }`}
+          >
+            <Floating>
+              <Hints octave={octave} active={active} />
+            </Floating>
+          </div>
+        </>
+      ) : (
+        <>
+          <header className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-1.5">
+            <Logo />
+            <div className="flex gap-1">{tools}</div>
+            <div className="ml-auto">
+              <AudioControls audio={audio} midi={midi} start={start} />
+            </div>
+          </header>
+          {message && (
+            <div className="border-b border-line bg-surface px-4 py-1.5">
+              <Message text={message} />
+            </div>
+          )}
+          <div className="flex min-h-0 flex-1">
+            <ModulePalette catalog={catalog} onAdd={(type) => addModule(type)} />
+            {canvas}
+          </div>
+          <footer className="border-t border-line bg-panel px-4 py-1.5">
+            <Hints octave={octave} active={active} />
+          </footer>
+        </>
+      )}
+
+      {picker && (
+        <AddModulePopover
+          catalog={catalog}
+          at={picker.screen}
+          onClose={closePicker}
+          onPick={(type) => {
+            addModule(type, picker.flow);
+            setPicker(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function AudioControls({
+  audio,
+  midi,
+  start,
+}: {
+  audio: AudioState;
+  midi: MidiState;
+  start: () => void;
+}) {
+  switch (audio.status) {
+    case "idle":
+      return <PrimaryButton onClick={start}>Avvia l'audio</PrimaryButton>;
+    case "loading":
+      return <span className="font-mono text-[11px] text-ink-muted">Avvio l'audio…</span>;
+    case "error":
+      return (
+        <div className="flex items-center gap-3">
+          <span className="max-w-md font-mono text-[11px] text-danger">{audio.message}</span>
+          <PrimaryButton onClick={start}>Riprova</PrimaryButton>
+        </div>
+      );
+    case "running":
+      return <StatusBar engine={audio.audio} midi={midi} />;
+  }
+}
+
+function Hints({ octave, active }: { octave: number; active: ReadonlySet<number> }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-5 font-mono text-[10.5px] text-ink-faint">
+      <span>
+        Suona con <Keys>A W S E D F T G Y H U J K</Keys>, ottava con <Keys>Z</Keys> <Keys>X</Keys>{" "}
+        (da {noteName((octave + 1) * 12)})
+      </span>
+      <span>Doppio clic sul canvas per aggiungere un modulo, Canc per eliminare</span>
+      <span className="text-accent">
+        {[...active]
+          .sort((a, b) => a - b)
+          .map(noteName)
+          .join(" ")}
+      </span>
+    </p>
+  );
+}
+
+function Floating({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="panel-in pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 rounded-block border border-line bg-panel/85 px-3 py-1.5 shadow-xl shadow-black/50 backdrop-blur">
+      {children}
+    </div>
+  );
+}
+
+function Logo() {
+  return (
+    <h1 className="flex items-center gap-2 font-mono text-sm font-semibold tracking-[0.04em]">
+      <span className="size-2 bg-accent" aria-hidden />
+      piezo
+    </h1>
+  );
+}
+
+function Message({ text }: { text: string }) {
+  return (
+    <p role="status" className="font-mono text-[11px] text-danger">
+      {text}
+    </p>
+  );
+}
+
+function ToolButton(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className="cursor-pointer rounded-block px-2 py-1 font-mono text-[11px] tracking-[0.06em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
+    />
+  );
+}
+
+function PrimaryButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="cursor-pointer rounded-block border border-accent px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-accent hover:text-surface"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Keys({ children }: { children: React.ReactNode }) {
+  return <kbd className="text-ink-muted">{children}</kbd>;
+}

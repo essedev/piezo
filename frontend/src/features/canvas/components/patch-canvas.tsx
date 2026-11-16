@@ -6,8 +6,8 @@ import {
   Controls,
   MiniMap,
   ReactFlow,
+  useReactFlow,
   type Connection,
-  type Edge,
   type EdgeChange,
   type IsValidConnection,
   type NodeChange,
@@ -18,7 +18,8 @@ import "@xyflow/react/dist/style.css";
 import type { Catalog } from "@engine/piezo_engine";
 import { cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
 import type { Operation } from "../../patch/lib/operations";
-import { CableEdge } from "./cable-edge";
+import { CableEdge, type CableEdgeType } from "./cable-edge";
+import { ConnectionLine } from "./connection-line";
 import { ModuleNode, type ModuleNodeType } from "./module-node";
 
 const nodeTypes = { module: ModuleNode };
@@ -29,11 +30,14 @@ interface Props {
   patch: Patch;
   catalog: Catalog;
   apply: (ops: Operation[], coalesceKey?: string) => void;
+  // Double click on the empty canvas, with the screen point and the canvas point.
+  onPaneDoubleClick?: (screen: Position, flow: Position) => void;
 }
 
 // The canvas is drawn from the patch: every change goes back as an operation. Only what is
 // transient (a drag in progress, selection, measured sizes) is held here.
-export function PatchCanvas({ patch, catalog, apply }: Props) {
+export function PatchCanvas({ patch, catalog, apply, onPaneDoubleClick }: Props) {
+  const flow = useReactFlow();
   const [dragging, setDragging] = useState<Record<string, Position>>({});
   const [measured, setMeasured] = useState<Record<string, { width: number; height: number }>>({});
   const [selectedNodes, setSelectedNodes] = useState<ReadonlySet<string>>(new Set());
@@ -64,13 +68,14 @@ export function PatchCanvas({ patch, catalog, apply }: Props) {
     [patch, catalog, dragging, measured, selectedNodes, onParam],
   );
 
-  const edges = useMemo<Edge[]>(
+  const edges = useMemo<CableEdgeType[]>(
     () =>
       patch.cables.map((c) => {
         const id = cableKey(c);
         return {
           id,
-          type: "cable",
+          type: "cable" as const,
+          data: { color: patch.layout.cables[id] ?? 0 },
           source: c.from.module,
           sourceHandle: c.from.port,
           target: c.to.module,
@@ -101,7 +106,7 @@ export function PatchCanvas({ patch, catalog, apply }: Props) {
     if (selection) setSelectedNodes(selection);
   };
 
-  const onEdgesChange = (changes: EdgeChange[]) => {
+  const onEdgesChange = (changes: EdgeChange<CableEdgeType>[]) => {
     let selection: Set<string> | null = null;
     for (const change of changes) {
       if (change.type !== "select") continue;
@@ -139,7 +144,7 @@ export function PatchCanvas({ patch, catalog, apply }: Props) {
   };
 
   // Cables first, then modules: removing a module would take its cables with it anyway.
-  const onDelete: OnDelete<ModuleNodeType> = ({ nodes: removed, edges: cut }) => {
+  const onDelete: OnDelete<ModuleNodeType, CableEdgeType> = ({ nodes: removed, edges: cut }) => {
     const removedIds = new Set(removed.map((n) => n.id));
     const ops: Operation[] = [];
     for (const edge of cut) {
@@ -164,6 +169,13 @@ export function PatchCanvas({ patch, catalog, apply }: Props) {
       onConnect={onConnect}
       isValidConnection={isValidConnection}
       onDelete={onDelete}
+      onPaneClick={(event) => {
+        if (event.detail !== 2 || !onPaneDoubleClick) return;
+        const screen = { x: event.clientX, y: event.clientY };
+        onPaneDoubleClick(screen, flow.screenToFlowPosition(screen));
+      }}
+      zoomOnDoubleClick={false}
+      connectionLineComponent={ConnectionLine}
       connectionMode={ConnectionMode.Strict}
       deleteKeyCode={["Backspace", "Delete"]}
       colorMode="dark"

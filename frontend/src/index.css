@@ -3,109 +3,219 @@
 @import "@fontsource-variable/geist-mono";
 
 /* The theme: every color, font and radius of the UI lives here, never in components.
-   Minimal tech for now: near-black neutrals, hairlines, one accent. */
+   Minimal tech: near-black room, flat devices with printed labels, colored cables. */
 @theme {
-  --color-surface: #0c0d0f;
-  --color-grid: #17181b;
-  --color-panel: #141518;
-  --color-panel-head: #1b1c20;
-  --color-line: #2a2c31;
-  --color-line-strong: #3a3d44;
+  --color-surface: #0b0c0e;
+  --color-grid: #15161a;
+  --color-panel: #121316;
+  --color-panel-head: #1a1b1f;
+  --color-line: #26282d;
+  --color-line-strong: #383b42;
   --color-ink: #e8e9ec;
   --color-ink-muted: #8b9099;
   --color-ink-faint: #555a63;
   --color-accent: #ff6a1f;
-  --color-cable: #b9bec7;
   --color-danger: #ff4d4d;
+
+  /* Devices: faceplate, print, jack strip and the inverted plate that marks outputs. */
+  --color-device: #1d1f23;
+  --color-device-edge: #31343a;
+  --color-device-ink: #eef0f3;
+  --color-device-print: #8d939c;
+  --color-device-strip: #17181c;
+  --color-device-plate: #d9dce1;
+  --color-device-plate-ink: #17181c;
+  --color-jack: #070708;
+
+  /* Cables. */
+  --color-cable-0: #ff6a1f;
+  --color-cable-1: #ffd23f;
+  --color-cable-2: #3ddc97;
+  --color-cable-3: #4cc9f0;
+  --color-cable-4: #8b7bff;
+  --color-cable-5: #ff5d8f;
 
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 
   --radius-block: 3px;
+  --radius-device: 5px;
 }
 
 body {
   @apply bg-surface font-sans text-ink antialiased;
 }
 
-/* Parameter slider: a hairline track filled up to the value, a small square thumb.
-   The fill amount comes from the component as --fill. */
-.param-range {
-  appearance: none;
-  height: 14px;
-  background: transparent;
+/* Panels that appear: a short rise and fade. */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
 }
-.param-range::-webkit-slider-runnable-track {
-  height: 2px;
-  background: linear-gradient(
-    to right,
-    var(--color-accent) var(--fill, 0%),
-    var(--color-line-strong) var(--fill, 0%)
-  );
+.panel-in {
+  animation: panel-in 140ms ease-out;
 }
-.param-range::-webkit-slider-thumb {
-  appearance: none;
-  width: 8px;
-  height: 12px;
-  margin-top: -5px;
-  border-radius: 1px;
-  background: var(--color-ink);
-}
-.param-range:hover::-webkit-slider-thumb,
-.param-range:focus-visible::-webkit-slider-thumb {
-  background: var(--color-accent);
-}
-.param-range:focus-visible {
-  outline: none;
+@media (prefers-reduced-motion: reduce) {
+  .panel-in {
+    animation: none;
+  }
 }
 
-/* React Flow, dressed in the theme. */
+/* Devices. */
+.device {
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
+}
+.screw {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-device-edge);
+}
+
+.knob:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+.knob-track {
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.knob-value {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.knob-cap {
+  fill: var(--color-panel-head);
+  stroke: var(--color-device-edge);
+}
+.knob-pointer {
+  stroke: var(--color-device-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.knob:hover .knob-pointer {
+  stroke: var(--color-accent);
+}
+
+/* Jacks: the handle itself is the jack, laid out in the strip rather than on the edge. */
+.react-flow__handle.jack {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid var(--color-device-edge);
+  background: var(--color-jack);
+  box-shadow: inset 0 0 0 2px var(--color-device-strip);
+}
+.react-flow__handle.jack:hover,
+.react-flow__handle.jack.connectingto {
+  border-color: var(--color-accent);
+}
+
+/* React Flow, dressed in the theme. Cables hang over the devices, as on a real rack. */
 .react-flow {
   --xy-background-color: var(--color-surface);
   --xy-background-pattern-color: var(--color-grid);
   --xy-minimap-background-color: var(--color-panel);
-  --xy-minimap-mask-background-color: rgb(12 13 15 / 0.75);
+  --xy-minimap-mask-background-color: rgb(11 12 14 / 0.75);
   --xy-minimap-node-background-color: var(--color-line-strong);
   --xy-controls-button-background-color: var(--color-panel);
   --xy-controls-button-background-color-hover: var(--color-panel-head);
   --xy-controls-button-color: var(--color-ink-muted);
   --xy-controls-button-color-hover: var(--color-ink);
   --xy-controls-button-border-color: var(--color-line);
-  --xy-connectionline-stroke-default: var(--color-accent);
-  --xy-connectionline-stroke-width-default: 2;
   --xy-attribution-background-color: transparent;
 }
-
+.react-flow__edges,
+.react-flow__connectionline {
+  z-index: 1001;
+}
 .react-flow__node-module {
   padding: 0;
   border: 0;
-  border-radius: var(--radius-block);
+  border-radius: var(--radius-device);
   background: transparent;
 }
 
-.react-flow__handle.jack {
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--color-ink-faint);
-  border-radius: 1px;
-  background: var(--color-surface);
+.cable {
+  --cable: var(--color-cable-0);
 }
-.react-flow__handle.jack:hover,
-.react-flow__handle.jack.connectingto {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+.cable-c1 {
+  --cable: var(--color-cable-1);
+}
+.cable-c2 {
+  --cable: var(--color-cable-2);
+}
+.cable-c3 {
+  --cable: var(--color-cable-3);
+}
+.cable-c4 {
+  --cable: var(--color-cable-4);
+}
+.cable-c5 {
+  --cable: var(--color-cable-5);
+}
+.cable-dragging {
+  --cable: var(--color-device-ink);
+  pointer-events: none;
+}
+.cable-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+}
+.cable-shadow {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.35);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transform: translate(2px, 4px);
+  pointer-events: none;
+}
+.cable-body {
+  fill: none;
+  stroke: var(--cable);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  opacity: 0.92;
+  pointer-events: none;
+}
+.cable:hover .cable-body {
+  opacity: 1;
+  stroke-width: 4.5;
+}
+.cable-selected .cable-body {
+  opacity: 1;
+  stroke-width: 4.5;
+  filter: drop-shadow(0 0 4px var(--cable));
+}
+.plug {
+  pointer-events: none;
+}
+.plug-sleeve {
+  fill: var(--cable);
+}
+.plug-ring {
+  fill: rgb(0 0 0 / 0.35);
+}
+.plug-tip {
+  fill: var(--color-device-plate);
 }
 
-.react-flow__edge-path.cable {
-  stroke: var(--color-cable);
-  stroke-width: 1.5;
-  stroke-linecap: round;
+/* In immersive mode, zoom controls and minimap fade with the floating panels. */
+.react-flow__controls,
+.react-flow__minimap {
+  transition: opacity 500ms;
 }
-.react-flow__edge:hover .react-flow__edge-path.cable {
-  stroke: var(--color-ink);
-}
-.react-flow__edge-path.cable-selected,
-.react-flow__edge:hover .react-flow__edge-path.cable-selected {
-  stroke: var(--color-accent);
-  stroke-width: 2;
+.chrome-idle .react-flow__controls,
+.chrome-idle .react-flow__minimap {
+  opacity: 0;
 }

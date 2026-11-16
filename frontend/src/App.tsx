@@ -1,5 +1,5 @@
 import { useEngineModule } from "./features/engine/hooks/use-engine-module";
-import { Workspace } from "./features/workspace/workspace";
+import { Workspace } from "./features/workspace/components/workspace";
 
 export default function App() {
   const engine = useEngineModule();

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useReactFlow } from "@xyflow/react";
 import type { Catalog } from "@engine/piezo_engine";
-import { parsePatch, type Patch } from "@engine/patch";
+import type { Patch } from "@engine/patch";
 import type { AudioEngine } from "../../../audio/audio-engine";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import {
+  errorMessage,
   keepCopy,
-  savedName,
+  loadSavedGraph,
   soundSignature,
-  type SavedPatch,
+  type SavedPatchSummary,
 } from "../../patch/lib/saved-patches";
 import { readPatchFile } from "../../patch/lib/storage";
 import { TEMPLATES, templatePatch, type Template } from "../../patch/lib/templates";
@@ -19,8 +20,10 @@ interface Toast {
 }
 
 // Loading a whole patch (template, saved copy, imported file) as one undoable edit. The user's
-// own work is copied to "Le mie patch" first, the sound fades out and back in instead of
-// jumping, and a notice offers the way back while that patch is still the current one.
+// own work is copied to "Le mie patch" on the server, without making the load wait for it: the
+// notice says so once the copy is there, and undo brings the work back either way. The sound
+// fades out and back in instead of jumping, and the notice offers the way back while that
+// patch is still the current one.
 export function useReplacePatch(
   session: PatchSession,
   catalog: Catalog,
@@ -36,16 +39,29 @@ export function useReplacePatch(
   );
 
   const replacePatch = async (next: Patch, name: string) => {
+    setLoadError(null);
     const own = patch.modules.length > 0 && !templateSounds.has(soundSignature(patch));
-    const kept = own && keepCopy(patch);
+    const loaded = `Caricato ${name}.`;
+    const withCopy = `${loaded} La tua patch è in Le mie patch.`;
+    // The copy may land before or after the notice appears: either way it is said once.
+    let copied = false;
+    if (own) {
+      keepCopy(patch, catalog).then(
+        () => {
+          copied = true;
+          setToast((t) => (t?.patch === next ? { ...t, message: withCopy } : t));
+        },
+        (error: unknown) =>
+          setLoadError(
+            `La tua patch non è stata salvata in Le mie patch (${errorMessage(error)}): annulla per riaverla.`,
+          ),
+      );
+    }
     if (running) await running.fadeTo(0, 90);
     apply([{ op: "replace_patch", patch: next }]);
     if (running) setTimeout(() => void running.fadeTo(1, 160), 40);
     requestAnimationFrame(() => void flow.fitView({ duration: 300, padding: 0.12 }));
-    setToast({
-      message: kept ? `Caricato ${name}. La tua patch è in Le mie patch.` : `Caricato ${name}.`,
-      patch: next,
-    });
+    setToast({ message: copied ? withCopy : loaded, patch: next });
   };
 
   // The notice lasts a few seconds.
@@ -69,10 +85,12 @@ export function useReplacePatch(
   const loadTemplate = (template: Template) =>
     void replacePatch(templatePatch(template, catalog), template.name);
 
-  const loadSaved = (saved: SavedPatch) => {
-    const parsed = parsePatch(saved.patch, catalog);
-    if (parsed.ok) void replacePatch(parsed.patch, savedName(saved));
-    else setLoadError(`Copia non caricata: ${parsed.errors[0]}`);
+  const loadSaved = async (saved: SavedPatchSummary) => {
+    try {
+      await replacePatch(await loadSavedGraph(saved.id, catalog), saved.name);
+    } catch (error) {
+      setLoadError(`Patch non caricata: ${errorMessage(error)}`);
+    }
   };
 
   return {

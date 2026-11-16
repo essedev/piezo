@@ -1,7 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { resetLivePatch } from "./live-patch.ts";
+import { clearSavedPatches } from "./saved-patches.ts";
 
-test.beforeEach(resetLivePatch);
+test.beforeEach(async () => {
+  await resetLivePatch();
+  await clearSavedPatches();
+});
 
 // Peak of the left channel as the level meter draws it.
 async function leftLevel(page: Page): Promise<number> {

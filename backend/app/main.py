@@ -13,9 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.origin import OriginGuard
 from app.auth.passwords import warm_up
 from app.auth.router import router as auth_router
+from app.core.body_limit import BodyLimit
 from app.core.config import get_settings
 from app.core.db import get_engine, get_session
 from app.engine.catalog import get_catalog
+from app.library.router import router as library_router
 from app.live.hub import LiveHub
 from app.live.router import router as live_router
 
@@ -54,7 +56,9 @@ def create_app() -> FastAPI:
     app.state.live_hub = LiveHub(check_interval=get_settings().live_session_check_seconds)
     # Every unsafe request under /api passes the CSRF check, whatever router serves it.
     app.add_middleware(OriginGuard)
+    app.add_middleware(BodyLimit)
     app.include_router(auth_router)
+    app.include_router(library_router)
     app.include_router(live_router)
     app.get("/health")(health)
     return app

@@ -6,6 +6,7 @@ import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
 import { PatchCanvas } from "../../canvas/components/patch-canvas";
 import { usePatchSession, type PatchSession } from "../../patch/hooks/use-patch-session";
+import { useSavedPatches } from "../../patch/hooks/use-saved-patches";
 import { freeModuleId } from "../../patch/lib/operations";
 import { StudyPanel } from "../../study/components/study-panel";
 import { useIdle } from "../hooks/use-idle";
@@ -66,6 +67,7 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
   const { audio, start, stop, running, active, octave, midi } = usePlayback(engine, patch);
   const overlays = useOverlays();
   const loader = useReplacePatch(session, catalog, running);
+  const library = useSavedPatches(catalog);
   const { immersive, setImmersive } = useImmersive(!overlays.anyOpen);
   const idle = useIdle(immersive);
   const flow = useReactFlow();
@@ -133,7 +135,7 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
     audio: <AudioControls audio={audio} midi={midi} start={start} stop={stop} />,
     study,
     hints: <Hints octave={octave} active={active} />,
-    message: account.error ?? session.error ?? loader.loadError ?? session.notice,
+    message: account.error ?? session.error ?? loader.loadError ?? session.notice ?? library.error,
   };
 
   return (
@@ -164,6 +166,7 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
         <TemplatesMenu
           at={overlays.templatesAt}
           catalog={catalog}
+          library={library}
           onClose={overlays.closeTemplates}
           onPickTemplate={(template) => {
             overlays.closeTemplates();
@@ -171,7 +174,7 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
           }}
           onPickSaved={(saved) => {
             overlays.closeTemplates();
-            loader.loadSaved(saved);
+            void loader.loadSaved(saved);
           }}
         />
       )}

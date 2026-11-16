@@ -1,6 +1,8 @@
-// The patch as a JSON file, in and out, and the copy an older piezo kept in this browser.
+// The patch as a JSON file, in and out, and what an older piezo kept in this browser: the live
+// patch and the copies of "Le mie patch", both now on the server.
 import type { Catalog } from "@engine/piezo_engine";
 import { parsePatch, type Patch } from "@engine/patch";
+import type { LegacyCopy, LegacyStore } from "./saved-patches";
 
 // Before the live session the patch lived here: the first connection sends it to the server
 // as the user's live patch, then forgets it.
@@ -28,6 +30,55 @@ export function clearStoredPatch(): void {
   }
 }
 
+const COPIES_KEY = "piezo.saved-patches";
+// Ids of the copies already on the server, so an interrupted migration does not repeat them.
+const MOVED_KEY = "piezo.saved-patches.moved";
+
+function readArray(key: string): unknown[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    // Storage blocked or unreadable: there is nothing to move.
+    return [];
+  }
+}
+
+function isLegacyCopy(value: unknown): value is LegacyCopy {
+  const copy = value as Partial<LegacyCopy> | null;
+  return (
+    typeof copy === "object" &&
+    copy !== null &&
+    typeof copy.id === "string" &&
+    typeof copy.savedAt === "number" &&
+    Number.isFinite(copy.savedAt)
+  );
+}
+
+/** The copies of "Le mie patch" an older piezo kept in this browser's storage. */
+export const browserLegacyCopies: LegacyStore = {
+  read: () => readArray(COPIES_KEY).filter(isLegacyCopy),
+  moved: () => new Set(readArray(MOVED_KEY).filter((id) => typeof id === "string")),
+  markMoved(id) {
+    const moved = this.moved();
+    moved.add(id);
+    try {
+      localStorage.setItem(MOVED_KEY, JSON.stringify([...moved]));
+    } catch {
+      // The copy may then be uploaded again on the next run: a duplicate, never a loss.
+    }
+  },
+  clear() {
+    try {
+      localStorage.removeItem(COPIES_KEY);
+      localStorage.removeItem(MOVED_KEY);
+    } catch {
+      // Blocked storage has nothing to clear.
+    }
+  },
+};
+
+/** Saves the patch as a JSON file the browser downloads. */
 export function downloadPatch(patch: Patch): void {
   const blob = new Blob([`${JSON.stringify(patch, null, 2)}\n`], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -38,6 +89,7 @@ export function downloadPatch(patch: Patch): void {
   URL.revokeObjectURL(url);
 }
 
+/** The patch in a JSON file, checked against the catalog. */
 export async function readPatchFile(
   file: File,
   catalog: Catalog,

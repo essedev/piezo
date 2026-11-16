@@ -8,8 +8,8 @@ import { AUTH_STATE, BASE_URL } from "./account.ts";
 const BACKEND_WS = "ws://127.0.0.1:4691/ws/live";
 const TIMEOUT_MS = 10_000;
 
-// The first template with every parameter, as the page builds it from the engine's catalog.
-function firstTemplate(): Patch {
+/** The first template with every parameter, as the page builds it from the engine's catalog. */
+export function firstTemplate(): Patch {
   const wasm = readFileSync(new URL("../../engine/build/engine.wasm", import.meta.url));
   const catalog = new PiezoEngine(
     new WebAssembly.Instance(new WebAssembly.Module(wasm), ENGINE_IMPORTS),
@@ -22,7 +22,8 @@ function firstTemplate(): Patch {
   return parsed.patch;
 }
 
-function sessionCookie(): string {
+/** The Cookie header of the logged-in E2E user. */
+export function sessionCookie(): string {
   const state = JSON.parse(readFileSync(AUTH_STATE, "utf8")) as {
     cookies: { name: string; value: string }[];
   };

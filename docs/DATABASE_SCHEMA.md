@@ -139,7 +139,7 @@ Codici di autorizzazione, access token e refresh token, salvati come hash.
 
 ### patch
 
-Una patch salvata nella libreria dell'utente, comprese le copie fatte prima di caricare un modello ("Le mie patch", oggi nel browser).
+Una patch salvata nella libreria dell'utente ("Le mie patch"), comprese le copie fatte prima di caricare un modello. La pagina la legge e la scrive con l'API `/api/patches` (`backend/app/library/`).
 
 | Campo | Tipo | Note |
 |-------|------|------|
@@ -150,6 +150,8 @@ Una patch salvata nella libreria dell'utente, comprese le copie fatte prima di c
 | schema_version | INT | versione del formato di `graph` |
 | parent_id | UUID | FK patch, nullable: la patch da cui deriva (albero genealogico) |
 | origin | TEXT | `user` o `llm`: chi l'ha proposta |
+
+Il grafo si controlla come la patch di un `replace_patch` (schema e catalogo) prima di salvarlo, e poi non cambia più: una patch salvata si rinomina o si cancella, mai si modifica. Ogni lettura filtra su `user_id` e `deleted_at`, così la patch di un altro utente o una cancellata rispondono come una che non esiste (404). Al massimo 500 patch per utente, nomi fino a 120 caratteri. `created_at` lo scrive il backend con l'orologio e non con `now()`, che dentro una transazione è fermo: la lista segue l'ordine di salvataggio.
 
 ### moment
 

@@ -35,7 +35,10 @@ export function familyOf(spec: ModuleSpec) {
 }
 
 /** Whether a patch moves on its own: it holds an active module of the time family. */
-export function movesOnItsOwn(patch: PatchSound, catalog: Catalog): boolean {
+export function movesOnItsOwn(
+  patch: { modules: readonly Pick<PatchSound["modules"][number], "type">[] },
+  catalog: Catalog,
+): boolean {
   return patch.modules.some((m) => {
     const spec = catalog.modules.find((s) => s.type === m.type);
     return spec?.family === "time" && spec.behavior === "active";

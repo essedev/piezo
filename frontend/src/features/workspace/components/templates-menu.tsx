@@ -1,12 +1,11 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Position } from "@engine/patch";
 import { movesOnItsOwn } from "../../catalog/lib/characteristics";
 import {
-  savedName,
-  savedPatches,
-  subscribeSavedPatches,
-  type SavedPatch,
+  refreshSavedPatches,
+  type SavedPatchesState,
+  type SavedPatchSummary,
 } from "../../patch/lib/saved-patches";
 import { TEMPLATES, templatePatch, type Template } from "../../patch/lib/templates";
 import { Menu } from "./menu";
@@ -14,15 +13,34 @@ import { Menu } from "./menu";
 interface Props {
   at: Position;
   catalog: Catalog;
+  /** "Le mie patch", from the server. */
+  library: SavedPatchesState;
   onPickTemplate: (template: Template) => void;
-  onPickSaved: (saved: SavedPatch) => void;
+  onPickSaved: (saved: SavedPatchSummary) => void;
   onClose: () => void;
 }
 
-// The starting patches, each with what it teaches and how it is played, then the copies of
-// the user's own patches. Loading one is an ordinary edit: undo brings back the previous patch.
-export function TemplatesMenu({ at, catalog, onPickTemplate, onPickSaved, onClose }: Props) {
-  const saved = useSyncExternalStore(subscribeSavedPatches, savedPatches);
+const DESCRIPTIONS: Record<SavedPatchSummary["origin"], string> = {
+  user: "Copia salvata prima di caricare un modello.",
+  llm: "Proposta dall'assistente.",
+};
+
+// The starting patches, each with what it teaches and how it is played, then the user's saved
+// patches. Loading one is an ordinary edit: undo brings back the previous patch.
+export function TemplatesMenu({
+  at,
+  catalog,
+  library,
+  onPickTemplate,
+  onPickSaved,
+  onClose,
+}: Props) {
+  const saved = library.list ?? [];
+  // A list that failed to load is asked again when the menu opens, once.
+  const retryOnOpen = useRef(library.list === null && !library.loading);
+  useEffect(() => {
+    if (retryOnOpen.current) void refreshSavedPatches();
+  }, []);
   return (
     <Menu at={at} width={340} title="Modelli" label="Modelli" onClose={onClose}>
       <div className="max-h-[70vh] overflow-y-auto">
@@ -36,22 +54,25 @@ export function TemplatesMenu({ at, catalog, onPickTemplate, onPickSaved, onClos
             onClick={() => onPickTemplate(template)}
           />
         ))}
-        {saved.length > 0 && (
-          <>
-            <p className="border-y border-line px-3 py-2 font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase">
-              Le mie patch
-            </p>
-            {saved.map((copy) => (
-              <Item
-                key={copy.id}
-                name={savedName(copy)}
-                moves={movesOnItsOwn(copy.patch, catalog)}
-                description="Copia salvata prima di caricare un modello."
-                onClick={() => onPickSaved(copy)}
-              />
-            ))}
-          </>
+        {(saved.length > 0 || library.list === null) && (
+          <p className="border-y border-line px-3 py-2 font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase">
+            Le mie patch
+          </p>
         )}
+        {library.list === null && (
+          <p className="px-3 py-2.5 text-[12px] text-ink-muted">
+            {library.loading ? "Carico le tue patch…" : library.error}
+          </p>
+        )}
+        {saved.map((copy) => (
+          <Item
+            key={copy.id}
+            name={copy.name}
+            moves={movesOnItsOwn({ modules: copy.module_types.map((type) => ({ type })) }, catalog)}
+            description={DESCRIPTIONS[copy.origin]}
+            onClick={() => onPickSaved(copy)}
+          />
+        ))}
       </div>
     </Menu>
   );

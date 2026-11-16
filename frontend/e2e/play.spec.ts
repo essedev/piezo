@@ -26,7 +26,7 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect.poll(() => leftLevel(page), { timeout: 3000 }).toBeGreaterThan(0.05);
 
   // Cutting the cable to the output silences it while it runs...
-  const cable = page.locator('.react-flow__edge[data-id="vca-1.out>output-1.left"]');
+  const cable = page.locator('.react-flow__edge[data-id="valvola-1.out>altoparlante-1.left"]');
   await cable.locator(".react-flow__edge-interaction").dispatchEvent("click");
   await page.keyboard.press("Backspace");
   await expect(cable).toHaveCount(0);
@@ -52,15 +52,17 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
 
   // A module added from the palette survives a reload.
   await page.getByRole("navigation").getByRole("button", { name: "Cristallo" }).click();
-  await expect(page.locator('.react-flow__node[data-id="osc-2"]')).toBeVisible();
+  await expect(page.locator('.react-flow__node[data-id="cristallo-2"]')).toBeVisible();
   await page.reload();
-  await expect(page.locator('.react-flow__node[data-id="osc-2"]')).toBeVisible();
+  await expect(page.locator('.react-flow__node[data-id="cristallo-2"]')).toBeVisible();
 
   // Right click belongs to the page: a module menu deletes it, the canvas menu adds one.
   // Cables hang over the devices, so the right click goes to the element itself.
-  await page.locator('.react-flow__node[data-id="osc-2"] header').dispatchEvent("contextmenu");
+  await page
+    .locator('.react-flow__node[data-id="cristallo-2"] header')
+    .dispatchEvent("contextmenu");
   await page.getByRole("menuitem", { name: "Elimina" }).click();
-  await expect(page.locator('.react-flow__node[data-id="osc-2"]')).toHaveCount(0);
+  await expect(page.locator('.react-flow__node[data-id="cristallo-2"]')).toHaveCount(0);
   const pane = (await page.locator(".react-flow__pane").boundingBox())!;
   await page.locator(".react-flow__pane").dispatchEvent("contextmenu", {
     clientX: pane.x + 40,
@@ -78,7 +80,7 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Vista immersiva" })).toBeVisible();
 
   // A template replaces the patch; the user's own patch is kept and the notice offers undo.
-  const sequencer = page.locator('.react-flow__node[data-id="sequencer-1"]');
+  const sequencer = page.locator('.react-flow__node[data-id="carillon-1"]');
   const tune = page.getByRole("slider", { name: "Intonazione" }).first();
   await tune.focus();
   await page.keyboard.press("ArrowUp");

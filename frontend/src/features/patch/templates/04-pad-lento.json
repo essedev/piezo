@@ -5,12 +5,12 @@
     "schema_version": 1,
     "modules": [
       {
-        "id": "keyboard-1",
+        "id": "tastiera-1",
         "type": "keyboard",
         "params": {}
       },
       {
-        "id": "osc-1",
+        "id": "cristallo-1",
         "type": "osc",
         "params": {
           "shape": 0.6,
@@ -19,7 +19,7 @@
         }
       },
       {
-        "id": "osc-2",
+        "id": "cristallo-2",
         "type": "osc",
         "params": {
           "shape": 0.6,
@@ -29,7 +29,7 @@
         }
       },
       {
-        "id": "ladder-1",
+        "id": "prisma-1",
         "type": "ladder",
         "params": {
           "cutoff": 380,
@@ -38,7 +38,7 @@
         }
       },
       {
-        "id": "env-1",
+        "id": "respiro-1",
         "type": "env",
         "params": {
           "attack": 1.2,
@@ -48,12 +48,12 @@
         }
       },
       {
-        "id": "vca-1",
+        "id": "valvola-1",
         "type": "vca",
         "params": {}
       },
       {
-        "id": "output-1",
+        "id": "altoparlante-1",
         "type": "output",
         "params": {
           "volume": 0.55
@@ -63,122 +63,122 @@
     "cables": [
       {
         "from": {
-          "module": "keyboard-1",
+          "module": "tastiera-1",
           "port": "pitch"
         },
         "to": {
-          "module": "osc-1",
+          "module": "cristallo-1",
           "port": "pitch"
         }
       },
       {
         "from": {
-          "module": "keyboard-1",
+          "module": "tastiera-1",
           "port": "pitch"
         },
         "to": {
-          "module": "osc-2",
+          "module": "cristallo-2",
           "port": "pitch"
         }
       },
       {
         "from": {
-          "module": "keyboard-1",
+          "module": "tastiera-1",
           "port": "gate"
         },
         "to": {
-          "module": "env-1",
+          "module": "respiro-1",
           "port": "gate"
         }
       },
       {
         "from": {
-          "module": "osc-1",
+          "module": "cristallo-1",
           "port": "out"
         },
         "to": {
-          "module": "ladder-1",
+          "module": "prisma-1",
           "port": "in"
         }
       },
       {
         "from": {
-          "module": "osc-2",
+          "module": "cristallo-2",
           "port": "out"
         },
         "to": {
-          "module": "ladder-1",
+          "module": "prisma-1",
           "port": "in"
         }
       },
       {
         "from": {
-          "module": "env-1",
+          "module": "respiro-1",
           "port": "out"
         },
         "to": {
-          "module": "ladder-1",
+          "module": "prisma-1",
           "port": "cutoff_cv"
         }
       },
       {
         "from": {
-          "module": "ladder-1",
+          "module": "prisma-1",
           "port": "out"
         },
         "to": {
-          "module": "vca-1",
+          "module": "valvola-1",
           "port": "in"
         }
       },
       {
         "from": {
-          "module": "env-1",
+          "module": "respiro-1",
           "port": "out"
         },
         "to": {
-          "module": "vca-1",
+          "module": "valvola-1",
           "port": "cv"
         }
       },
       {
         "from": {
-          "module": "vca-1",
+          "module": "valvola-1",
           "port": "out"
         },
         "to": {
-          "module": "output-1",
+          "module": "altoparlante-1",
           "port": "left"
         }
       }
     ],
     "layout": {
       "modules": {
-        "keyboard-1": {
+        "tastiera-1": {
           "x": 0,
           "y": 96
         },
-        "osc-1": {
+        "cristallo-1": {
           "x": 256,
           "y": 0
         },
-        "osc-2": {
+        "cristallo-2": {
           "x": 256,
           "y": 256
         },
-        "env-1": {
+        "respiro-1": {
           "x": 576,
           "y": 368
         },
-        "vca-1": {
+        "valvola-1": {
           "x": 832,
           "y": 96
         },
-        "output-1": {
+        "altoparlante-1": {
           "x": 1088,
           "y": 128
         },
-        "ladder-1": {
+        "prisma-1": {
           "x": 576,
           "y": 96
         }

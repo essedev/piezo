@@ -7,16 +7,16 @@ const start = defaultPatch(catalog);
 
 // Every operation must be exactly undone by its inverse, order of lists included.
 const roundTrips: [string, Operation[]][] = [
-  ["add_module", [{ op: "add_module", id: "osc-2", type: "osc", position: { x: 1, y: 2 } }]],
-  ["remove_module with cables", [{ op: "remove_module", id: "ladder-1" }]],
-  ["move_module", [{ op: "move_module", id: "vca-1", position: { x: -50, y: 75 } }]],
+  ["add_module", [{ op: "add_module", id: "cristallo-2", type: "osc", position: { x: 1, y: 2 } }]],
+  ["remove_module with cables", [{ op: "remove_module", id: "prisma-1" }]],
+  ["move_module", [{ op: "move_module", id: "valvola-1", position: { x: -50, y: 75 } }]],
   [
     "connect",
     [
       {
         op: "connect",
-        from: { module: "osc-1", port: "out" },
-        to: { module: "output-1", port: "right" },
+        from: { module: "cristallo-1", port: "out" },
+        to: { module: "altoparlante-1", port: "right" },
       },
     ],
   ],
@@ -25,19 +25,19 @@ const roundTrips: [string, Operation[]][] = [
     [
       {
         op: "disconnect",
-        from: { module: "osc-1", port: "out" },
-        to: { module: "ladder-1", port: "in" },
+        from: { module: "cristallo-1", port: "out" },
+        to: { module: "prisma-1", port: "in" },
       },
     ],
   ],
-  ["set_param", [{ op: "set_param", module: "ladder-1", param: "cutoff", value: 3000 }]],
+  ["set_param", [{ op: "set_param", module: "prisma-1", param: "cutoff", value: 3000 }]],
   [
     "set_cable_color",
     [
       {
         op: "set_cable_color",
-        from: { module: "osc-1", port: "out" },
-        to: { module: "ladder-1", port: "in" },
+        from: { module: "cristallo-1", port: "out" },
+        to: { module: "prisma-1", port: "in" },
         color: 0,
       },
     ],
@@ -50,9 +50,9 @@ const roundTrips: [string, Operation[]][] = [
       {
         op: "connect",
         from: { module: "lfo", port: "out" },
-        to: { module: "osc-1", port: "pitch" },
+        to: { module: "cristallo-1", port: "pitch" },
       },
-      { op: "remove_module", id: "env-1" },
+      { op: "remove_module", id: "respiro-1" },
     ],
   ],
 ];
@@ -65,11 +65,11 @@ describe("operations", () => {
   });
 
   it("removing a module takes its cables and layout with it", () => {
-    const { patch } = applyOperations(start, [{ op: "remove_module", id: "env-1" }], catalog);
-    expect(patch.cables.some((c) => c.from.module === "env-1" || c.to.module === "env-1")).toBe(
-      false,
-    );
-    expect(patch.layout.modules["env-1"]).toBeUndefined();
+    const { patch } = applyOperations(start, [{ op: "remove_module", id: "respiro-1" }], catalog);
+    expect(
+      patch.cables.some((c) => c.from.module === "respiro-1" || c.to.module === "respiro-1"),
+    ).toBe(false);
+    expect(patch.layout.modules["respiro-1"]).toBeUndefined();
   });
 
   it("a new module carries every parameter", () => {
@@ -84,33 +84,33 @@ describe("operations", () => {
 
   it.each<[string, Operation]>([
     ["unknown type", { op: "add_module", id: "x", type: "theremin", position: { x: 0, y: 0 } }],
-    ["taken id", { op: "add_module", id: "osc-1", type: "osc", position: { x: 0, y: 0 } }],
+    ["taken id", { op: "add_module", id: "cristallo-1", type: "osc", position: { x: 0, y: 0 } }],
     ["bad id", { op: "add_module", id: "Osc 2", type: "osc", position: { x: 0, y: 0 } }],
     ["missing module", { op: "remove_module", id: "nope" }],
     [
       "output used as input",
       {
         op: "connect",
-        from: { module: "osc-1", port: "out" },
-        to: { module: "vca-1", port: "out" },
+        from: { module: "cristallo-1", port: "out" },
+        to: { module: "valvola-1", port: "out" },
       },
     ],
     [
       "duplicate cable",
       {
         op: "connect",
-        from: { module: "osc-1", port: "out" },
-        to: { module: "ladder-1", port: "in" },
+        from: { module: "cristallo-1", port: "out" },
+        to: { module: "prisma-1", port: "in" },
       },
     ],
-    ["param out of range", { op: "set_param", module: "ladder-1", param: "resonance", value: 2 }],
-    ["unknown param", { op: "set_param", module: "ladder-1", param: "drive", value: 1 }],
+    ["param out of range", { op: "set_param", module: "prisma-1", param: "resonance", value: 2 }],
+    ["unknown param", { op: "set_param", module: "prisma-1", param: "drive", value: 1 }],
     [
       "color out of the palette",
       {
         op: "set_cable_color",
-        from: { module: "osc-1", port: "out" },
-        to: { module: "ladder-1", port: "in" },
+        from: { module: "cristallo-1", port: "out" },
+        to: { module: "prisma-1", port: "in" },
         color: 9,
       },
     ],
@@ -120,8 +120,8 @@ describe("operations", () => {
 
   it("a failing batch changes nothing", () => {
     const ops: Operation[] = [
-      { op: "remove_module", id: "vca-1" },
-      { op: "remove_module", id: "vca-1" },
+      { op: "remove_module", id: "valvola-1" },
+      { op: "remove_module", id: "valvola-1" },
     ];
     expect(() => applyOperations(start, ops, catalog)).toThrow(OperationError);
   });
@@ -129,24 +129,24 @@ describe("operations", () => {
   it("gives a new cable the least used color and keeps it through undo", () => {
     const connect: Operation = {
       op: "connect",
-      from: { module: "osc-1", port: "out" },
-      to: { module: "output-1", port: "right" },
+      from: { module: "cristallo-1", port: "out" },
+      to: { module: "altoparlante-1", port: "right" },
     };
     const { patch, inverse } = applyOperations(start, [connect], catalog);
-    const key = "osc-1.out>output-1.right";
+    const key = "cristallo-1.out>altoparlante-1.right";
     const used = Object.values(start.layout.cables);
     const color = patch.layout.cables[key];
     expect(used.filter((c) => c === color).length).toBe(
       Math.min(...[0, 1, 2, 3, 4, 5].map((c) => used.filter((u) => u === c).length)),
     );
-    const removed = applyOperations(patch, [{ op: "remove_module", id: "osc-1" }], catalog);
+    const removed = applyOperations(patch, [{ op: "remove_module", id: "cristallo-1" }], catalog);
     const restored = applyOperations(removed.patch, removed.inverse, catalog).patch;
     expect(restored.layout.cables[key]).toBe(color);
     expect(applyOperations(patch, inverse, catalog).patch).toEqual(start);
   });
 
   it("finds a free readable id", () => {
-    expect(freeModuleId(start, "osc")).toBe("osc-2");
-    expect(freeModuleId(start, "random")).toBe("random-1");
+    expect(freeModuleId(start, catalog, "osc")).toBe("cristallo-2");
+    expect(freeModuleId(start, catalog, "random")).toBe("dado-1");
   });
 });

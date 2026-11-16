@@ -33,7 +33,7 @@ export function CanvasMenu({ target, at, patch, catalog, apply, onStudy, onClose
               run([
                 {
                   op: "add_module",
-                  id: freeModuleId(patch, spec.type),
+                  id: freeModuleId(patch, catalog, spec.type),
                   type: spec.type,
                   position: {
                     x: Math.round(target.flow.x - 90),
@@ -71,7 +71,7 @@ export function CanvasMenu({ target, at, patch, catalog, apply, onStudy, onClose
             run([
               {
                 op: "add_module",
-                id: freeModuleId(patch, module.type),
+                id: freeModuleId(patch, catalog, module.type),
                 type: module.type,
                 params: { ...module.params },
                 position: { x: position.x + 32, y: position.y + 32 },

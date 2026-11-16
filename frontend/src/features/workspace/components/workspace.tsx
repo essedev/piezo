@@ -126,7 +126,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
       y: rect ? rect.top + rect.height / 2 : 0,
     });
     const position = { x: Math.round(point.x - 90), y: Math.round(point.y - 60) };
-    apply([{ op: "add_module", id: freeModuleId(patch, type), type, position }]);
+    apply([{ op: "add_module", id: freeModuleId(patch, catalog, type), type, position }]);
   };
 
   const openCatalog = (screen: Position, at?: Position) =>

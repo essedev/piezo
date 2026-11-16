@@ -11,7 +11,7 @@ describe("saved patches", () => {
   it("ignore order and layout when comparing sounds", () => {
     const moved = applyOperations(
       start,
-      [{ op: "move_module", id: "osc-1", position: { x: 999, y: 999 } }],
+      [{ op: "move_module", id: "cristallo-1", position: { x: 999, y: 999 } }],
       catalog,
     ).patch;
     const reordered = { ...start, modules: [...start.modules].reverse() };
@@ -19,7 +19,7 @@ describe("saved patches", () => {
     expect(soundSignature(reordered)).toBe(soundSignature(start));
     const tuned = applyOperations(
       start,
-      [{ op: "set_param", module: "osc-1", param: "tune", value: 3 }],
+      [{ op: "set_param", module: "cristallo-1", param: "tune", value: 3 }],
       catalog,
     ).patch;
     expect(soundSignature(tuned)).not.toBe(soundSignature(start));

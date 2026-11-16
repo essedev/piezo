@@ -205,10 +205,18 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
   }
 }
 
-// The first free id of the form <type>-<n>: "osc-1", "osc-2"... Always numbered, so an id
-// never reads as the type itself and always tells which instance it is.
-export function freeModuleId(patch: Patch, type: string): string {
-  const base = type.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+// The first free id named after the module's character, always numbered: "cristallo-1",
+// "cristallo-2"... It reads well in Italian, never repeats the technical kind, and tells
+// which instance it is. Lowercase ASCII, as the engine's ranks need.
+export function freeModuleId(patch: Patch, catalog: Catalog, type: string): string {
+  const label = moduleSpec(catalog, type)?.label ?? type;
+  const base =
+    label
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "modulo";
   for (let n = 1; ; n++) {
     const id = `${base}-${n}`;
     if (!findModule(patch, id)) return id;

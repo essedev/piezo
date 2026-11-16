@@ -1,5 +1,5 @@
 # Carillon
-sequencer a 8 passi
+sequenziatore a 8 passi
 
 Come il cilindro di un carillon che girando suona sempre la stessa melodia, il Carillon ripete un giro di otto note. Ogni battito del Pendolo lo fa avanzare di un passo.
 

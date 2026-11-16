@@ -1,7 +1,7 @@
 // The Pendulum: a clock of regular gate pulses, half the period high.
 declare name "clock";
 declare piezo_label "Pendolo";
-declare piezo_kind "clock";
+declare piezo_kind "orologio (clock)";
 declare piezo_family "time";
 declare piezo_behavior "active";
 declare piezo_inputs "";

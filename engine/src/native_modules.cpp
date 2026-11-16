@@ -120,7 +120,7 @@ ModuleType Sequencer::type() {
   t.family = "time";
   t.behavior = "passive";
   t.label = "Carillon";
-  t.kind = "sequencer a 8 passi";
+  t.kind = "sequenziatore a 8 passi";
   t.columns = kSteps;
   t.inputs = {{"clock", "Clock"}, {"reset", "Reset"}};
   t.outputs = {{"pitch", "Altezza"}, {"gate", "Gate"}};

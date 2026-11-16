@@ -1,5 +1,5 @@
 # Pendolo
-clock
+orologio (clock)
 
 Il Pendolo batte il tempo: un colpo dopo l'altro, sempre uguali. Non suona, scandisce: è il cuore che fa camminare il Carillon e lanciare il Dado.
 

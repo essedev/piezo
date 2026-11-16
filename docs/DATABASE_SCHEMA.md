@@ -1,6 +1,6 @@
 # Database Schema
 
-Bozza: si consolida con la prima migrazione (milestone M3).
+Bozza: si consolida con la prima migrazione (milestone M4).
 
 ## Convenzioni
 
@@ -81,7 +81,7 @@ La cronologia di chi ha fatto cosa.
 | id | UUID | PK |
 | session_id | UUID | FK session |
 | actor | TEXT | `user` o `llm` |
-| action | TEXT | es. `add_module`, `set_knob`, `accept_proposal` |
+| action | TEXT | es. `add_module`, `connect`, `set_param`: le operazioni della patch |
 | target_type | TEXT | `patch`, `moment`, ... |
 | target_id | UUID | |
 | payload | JSONB | dettaglio dell'azione |

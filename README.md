@@ -11,7 +11,7 @@ Synth modulare software che si suona nel browser e si co-crea con un LLM: blocch
 
 ## Setup rapido
 
-Servono Chrome, Node 24 o più recente, `pnpm`, `faust`, `emscripten`, `uv` e `clang-format` (su Mac: `brew install node pnpm faust emscripten uv clang-format`).
+Servono Chrome, Node 24 o più recente, `pnpm`, `faust`, `emscripten`, `cmake`, `uv` e `clang-format` (su Mac: `brew install node pnpm faust emscripten cmake uv clang-format`).
 
 ```bash
 make install

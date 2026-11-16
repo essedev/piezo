@@ -117,6 +117,39 @@ export function soundErrors(patch: PatchSound, catalog: Catalog): string[] {
   return errors;
 }
 
+// Every problem in a whole patch: the sound, plus what parsePatch guarantees (every parameter,
+// a position for each module, a color for each cable, nothing else in the layout). Mirrors
+// patch_errors in the backend; the shared cases in contracts/ keep the two aligned.
+export function patchErrors(patch: Patch, catalog: Catalog): string[] {
+  const errors = soundErrors(patch, catalog);
+  const ids = new Set(patch.modules.map((m) => m.id));
+  for (const m of patch.modules) {
+    for (const p of moduleSpec(catalog, m.type)?.params ?? []) {
+      if (!(p.id in m.params)) errors.push(`module "${m.id}" lacks parameter "${p.id}"`);
+    }
+    const position = patch.layout.modules[m.id];
+    if (!position) errors.push(`module "${m.id}" has no position`);
+    else if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+      errors.push(`module "${m.id}" has an invalid position`);
+    }
+  }
+  for (const id of Object.keys(patch.layout.modules)) {
+    if (!ids.has(id)) errors.push(`position of missing module "${id}"`);
+  }
+  const keys = new Set(patch.cables.map(cableKey));
+  for (const key of keys) {
+    const color = patch.layout.cables[key];
+    if (color === undefined) errors.push(`cable ${key} has no color`);
+    else if (!isCableColor(color)) {
+      errors.push(`cable ${key} has color ${color}, outside 0..${CABLE_COLORS - 1}`);
+    }
+  }
+  for (const key of Object.keys(patch.layout.cables)) {
+    if (!keys.has(key)) errors.push(`color of missing cable ${key}`);
+  }
+  return errors;
+}
+
 // Structural check of untrusted JSON (a file, local storage), then the semantic checks.
 // The returned patch carries every parameter: defaults never leak in from a later catalog.
 export function parsePatch(
@@ -143,7 +176,11 @@ export function parsePatch(
     if (Object.values(params).some((v) => typeof v !== "number")) {
       return fail(`module "${m.id}" has a non-numeric parameter`);
     }
-    modules.push({ id: m.id, type: m.type, params: params as Record<string, number> });
+    modules.push({
+      id: m.id,
+      type: m.type,
+      params: params as Record<string, number>,
+    });
   }
   const cables: Cable[] = [];
   for (const c of data.cables) {

@@ -7,6 +7,7 @@ import {
   isCableColor,
   moduleSpec,
   nextCableColor,
+  patchErrors,
   withAllParams,
   type Cable,
   type Patch,
@@ -200,8 +201,11 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
         inverse: [{ op: "set_param", module: op.module, param: op.param, value: before }],
       };
     }
-    case "replace_patch":
+    case "replace_patch": {
+      const errors = patchErrors(op.patch, catalog);
+      if (errors.length > 0) throw new OperationError(`patch non valida: ${errors.join("; ")}`);
       return { patch: op.patch, inverse: [{ op: "replace_patch", patch }] };
+    }
   }
 }
 

@@ -42,7 +42,15 @@ const roundTrips: [string, Operation[]][] = [
       },
     ],
   ],
-  ["replace_patch", [{ op: "replace_patch", patch: { ...start, cables: [] } }]],
+  [
+    "replace_patch",
+    [
+      {
+        op: "replace_patch",
+        patch: { ...start, cables: [], layout: { ...start.layout, cables: {} } },
+      },
+    ],
+  ],
   [
     "a batch",
     [

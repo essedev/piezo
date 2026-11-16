@@ -26,15 +26,6 @@ type CaseFile =
   | { subject: "apply_operations"; cases: ApplyCase[] }
   | { subject: "free_module_id"; cases: FreeIdCase[] };
 
-// Cases where operations.ts and the shared contract disagree. They run in pytest and are
-// skipped here until operations.ts follows; each entry says why.
-const DIVERGENCES: Record<string, string> = {
-  // replace_patch in TypeScript trusts its patch (it comes from parsePatch); the backend gets
-  // it from the network and must refuse a patch that does not sound or lacks its layout.
-  "replace_patch: rejects a patch that does not sound": "replace_patch does not validate",
-  "replace_patch: rejects a patch with an incomplete layout": "replace_patch does not validate",
-};
-
 function readJson<T>(url: URL): T {
   return JSON.parse(readFileSync(url, "utf8")) as T;
 }
@@ -71,9 +62,7 @@ for (const { stem, data } of files) {
       return;
     }
     for (const c of data.cases) {
-      const name = `${stem}: ${c.name}`;
-      const test = name in DIVERGENCES ? it.skip : it;
-      test(c.name, () => {
+      it(c.name, () => {
         const start = loadPatch(c.patch);
         const untouched = structuredClone(start);
         if ("error" in c.expect) {

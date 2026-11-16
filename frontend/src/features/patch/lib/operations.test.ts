@@ -31,6 +31,17 @@ const roundTrips: [string, Operation[]][] = [
     ],
   ],
   ["set_param", [{ op: "set_param", module: "filter", param: "cutoff", value: 3000 }]],
+  [
+    "set_cable_color",
+    [
+      {
+        op: "set_cable_color",
+        from: { module: "osc", port: "out" },
+        to: { module: "filter", port: "in" },
+        color: 0,
+      },
+    ],
+  ],
   ["replace_patch", [{ op: "replace_patch", patch: { ...start, cables: [] } }]],
   [
     "a batch",
@@ -80,6 +91,15 @@ describe("operations", () => {
     ],
     ["param out of range", { op: "set_param", module: "filter", param: "resonance", value: 2 }],
     ["unknown param", { op: "set_param", module: "filter", param: "drive", value: 1 }],
+    [
+      "color out of the palette",
+      {
+        op: "set_cable_color",
+        from: { module: "osc", port: "out" },
+        to: { module: "filter", port: "in" },
+        color: 9,
+      },
+    ],
   ])("rejects %s", (_name, op) => {
     expect(() => applyOperations(start, [op], catalog)).toThrow(OperationError);
   });

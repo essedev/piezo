@@ -54,6 +54,24 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("osc-2", { exact: true })).toBeVisible();
 
+  // Right click belongs to the page: a module menu deletes it, the canvas menu adds one.
+  await page.locator('.react-flow__node[data-id="osc-2"] header').click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Elimina" }).click();
+  await expect(page.getByText("osc-2", { exact: true })).toHaveCount(0);
+  // A plain mouse click on an empty spot: the cable layer covers the pane for hit tests.
+  const pane = (await page.locator(".react-flow__pane").boundingBox())!;
+  await page.mouse.click(pane.x + pane.width / 2, pane.y + pane.height - 30, { button: "right" });
+  await expect(page.getByRole("menu", { name: "Aggiungi modulo" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  // Immersive mode stays inside the window.
+  await page.keyboard.press("i");
+  await expect(page.getByRole("button", { name: "Esci" })).toBeVisible();
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Immersiva" })).toBeVisible();
+
   await expect(page.getByText("Eventi persi")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

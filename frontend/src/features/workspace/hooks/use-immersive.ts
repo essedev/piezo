@@ -11,9 +11,9 @@ function stored(): boolean {
   }
 }
 
-// Immersive mode: the canvas fills the screen (browser fullscreen when allowed) and the
-// controls float over it. The I key toggles it; leaving fullscreen with Esc leaves it too.
-export function useImmersive() {
+// Immersive mode: the canvas fills the window and the controls float over it. It never asks
+// for browser fullscreen. The I key toggles it, Esc leaves it (unless a menu is open).
+export function useImmersive(escapeLeaves: boolean) {
   const [immersive, setImmersive] = useState(stored);
 
   const set = useCallback((on: boolean) => {
@@ -23,31 +23,17 @@ export function useImmersive() {
     } catch {
       // Not remembered across reloads: the mode itself still works.
     }
-    if (on && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {
-        // Fullscreen refused (no gesture, iframe): immersive mode works inside the window.
-      });
-    } else if (!on && document.fullscreenElement) {
-      void document.exitFullscreen();
-    }
   }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== "KeyI" || event.repeat || event.metaKey || event.ctrlKey) return;
-      if (isTyping(event.target)) return;
-      set(!immersive);
-    };
-    const onFullscreen = () => {
-      if (!document.fullscreenElement && immersive) set(false);
+      if (event.repeat || event.metaKey || event.ctrlKey || isTyping(event.target)) return;
+      if (event.code === "KeyI") set(!immersive);
+      else if (event.key === "Escape" && immersive && escapeLeaves) set(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    document.addEventListener("fullscreenchange", onFullscreen);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("fullscreenchange", onFullscreen);
-    };
-  }, [immersive, set]);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [immersive, escapeLeaves, set]);
 
   return { immersive, setImmersive: set };
 }

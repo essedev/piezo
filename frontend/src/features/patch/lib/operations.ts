@@ -29,6 +29,7 @@ export type Operation =
   | { op: "move_module"; id: string; position: Position }
   | { op: "connect"; from: PortRef; to: PortRef; color?: number; index?: number }
   | { op: "disconnect"; from: PortRef; to: PortRef }
+  | { op: "set_cable_color"; from: PortRef; to: PortRef; color: number }
   | { op: "set_param"; module: string; param: string; value: number }
   | { op: "replace_patch"; patch: Patch };
 
@@ -166,6 +167,22 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
           layout: { ...patch.layout, cables: colors },
         },
         inverse: [{ op: "connect", from: op.from, to: op.to, color, index }],
+      };
+    }
+    case "set_cable_color": {
+      const key = cableKey(op);
+      if (!patch.cables.some((c) => cableKey(c) === key)) {
+        throw new OperationError(`il cavo ${key} non esiste`);
+      }
+      if (!isCableColor(op.color))
+        throw new OperationError(`colore del cavo non valido: ${op.color}`);
+      const before = patch.layout.cables[key] ?? 0;
+      return {
+        patch: {
+          ...patch,
+          layout: { ...patch.layout, cables: { ...patch.layout.cables, [key]: op.color } },
+        },
+        inverse: [{ op: "set_cable_color", from: op.from, to: op.to, color: before }],
       };
     }
     case "set_param": {

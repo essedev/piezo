@@ -32,11 +32,18 @@ interface Props {
   apply: (ops: Operation[], coalesceKey?: string) => void;
   // Double click on the empty canvas, with the screen point and the canvas point.
   onPaneDoubleClick?: (screen: Position, flow: Position) => void;
+  // Right click: the page owns the menu, the browser's never shows on the canvas.
+  onContextMenu?: (target: CanvasTarget, screen: Position) => void;
 }
+
+export type CanvasTarget =
+  | { kind: "pane"; flow: Position }
+  | { kind: "module"; id: string }
+  | { kind: "cable"; key: string };
 
 // The canvas is drawn from the patch: every change goes back as an operation. Only what is
 // transient (a drag in progress, selection, measured sizes) is held here.
-export function PatchCanvas({ patch, catalog, apply, onPaneDoubleClick }: Props) {
+export function PatchCanvas({ patch, catalog, apply, onPaneDoubleClick, onContextMenu }: Props) {
   const flow = useReactFlow();
   const [dragging, setDragging] = useState<Record<string, Position>>({});
   const [measured, setMeasured] = useState<Record<string, { width: number; height: number }>>({});
@@ -175,6 +182,20 @@ export function PatchCanvas({ patch, catalog, apply, onPaneDoubleClick }: Props)
         onPaneDoubleClick(screen, flow.screenToFlowPosition(screen));
       }}
       zoomOnDoubleClick={false}
+      onPaneContextMenu={(event) => {
+        event.preventDefault();
+        const screen = { x: event.clientX, y: event.clientY };
+        onContextMenu?.({ kind: "pane", flow: flow.screenToFlowPosition(screen) }, screen);
+      }}
+      onNodeContextMenu={(event, node) => {
+        event.preventDefault();
+        onContextMenu?.({ kind: "module", id: node.id }, { x: event.clientX, y: event.clientY });
+      }}
+      onEdgeContextMenu={(event, edge) => {
+        event.preventDefault();
+        onContextMenu?.({ kind: "cable", key: edge.id }, { x: event.clientX, y: event.clientY });
+      }}
+      onSelectionContextMenu={(event) => event.preventDefault()}
       connectionLineComponent={ConnectionLine}
       connectionMode={ConnectionMode.Strict}
       deleteKeyCode={["Backspace", "Delete"]}

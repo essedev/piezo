@@ -15,7 +15,8 @@ import { freeModuleId } from "../../patch/lib/operations";
 import { defaultPatch, downloadPatch, readPatchFile } from "../../patch/lib/storage";
 import { useIdle } from "../hooks/use-idle";
 import { useImmersive } from "../hooks/use-immersive";
-import { AddModulePopover } from "./add-module-popover";
+import type { CanvasTarget } from "../../canvas/components/patch-canvas";
+import { CanvasMenu } from "./canvas-menu";
 
 export function Workspace({ engine }: { engine: EngineModule }) {
   return (
@@ -25,9 +26,9 @@ export function Workspace({ engine }: { engine: EngineModule }) {
   );
 }
 
-interface Picker {
-  screen: Position;
-  flow: Position;
+interface OpenMenu {
+  target: CanvasTarget;
+  at: Position;
 }
 
 // Two layouts over the same canvas: the classic one with bars and palette, and the immersive
@@ -40,13 +41,13 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
   const { active, player } = useActiveNotes(running);
   const { octave } = useComputerKeyboard(player);
   const midi = useMidiInput(player);
-  const { immersive, setImmersive } = useImmersive();
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const { immersive, setImmersive } = useImmersive(menu === null);
   const idle = useIdle(immersive);
   const flow = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
-  const [picker, setPicker] = useState<Picker | null>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -61,23 +62,23 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [undo, redo]);
 
-  // A new module is centered on the given canvas point (default: the middle of the view).
-  const addModule = (type: string, at?: Position) => {
-    let point = at;
-    if (!point) {
-      const rect = canvasRef.current?.getBoundingClientRect();
-      point = flow.screenToFlowPosition({
-        x: rect ? rect.left + rect.width / 2 : 0,
-        y: rect ? rect.top + rect.height / 2 : 0,
-      });
-    }
+  // From the palette: the new module lands in the middle of the view.
+  const addModule = (type: string) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const point = flow.screenToFlowPosition({
+      x: rect ? rect.left + rect.width / 2 : 0,
+      y: rect ? rect.top + rect.height / 2 : 0,
+    });
     const position = { x: Math.round(point.x - 90), y: Math.round(point.y - 60) };
     apply([{ op: "add_module", id: freeModuleId(patch, type), type, position }]);
   };
 
-  const openPicker = (screen: Position, at?: Position) =>
-    setPicker({ screen, flow: at ?? flow.screenToFlowPosition(screen) });
-  const closePicker = useCallback(() => setPicker(null), []);
+  const openCatalog = (screen: Position, at?: Position) =>
+    setMenu({
+      target: { kind: "pane", flow: at ?? flow.screenToFlowPosition(screen) },
+      at: screen,
+    });
+  const closeMenu = useCallback(() => setMenu(null), []);
 
   const importPatch = async (file: File | undefined) => {
     if (!file) return;
@@ -119,7 +120,8 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
         patch={patch}
         catalog={catalog}
         apply={apply}
-        onPaneDoubleClick={(screen, at) => openPicker(screen, at)}
+        onPaneDoubleClick={(screen, at) => openCatalog(screen, at)}
+        onContextMenu={(target, at) => setMenu({ target, at })}
       />
     </div>
   );
@@ -151,7 +153,14 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
               <ToolButton
                 onClick={(event) => {
                   const r = event.currentTarget.getBoundingClientRect();
-                  openPicker({ x: r.left, y: r.bottom + 6 });
+                  const rect = canvasRef.current?.getBoundingClientRect();
+                  const middle = rect
+                    ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+                    : { x: 0, y: 0 };
+                  setMenu({
+                    target: { kind: "pane", flow: flow.screenToFlowPosition(middle) },
+                    at: { x: r.left, y: r.bottom + 6 },
+                  });
                 }}
               >
                 + Modulo
@@ -193,7 +202,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
             </div>
           )}
           <div className="flex min-h-0 flex-1">
-            <ModulePalette catalog={catalog} onAdd={(type) => addModule(type)} />
+            <ModulePalette catalog={catalog} onAdd={addModule} />
             {canvas}
           </div>
           <footer className="border-t border-line bg-panel px-4 py-1.5">
@@ -202,15 +211,14 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
         </>
       )}
 
-      {picker && (
-        <AddModulePopover
+      {menu && (
+        <CanvasMenu
+          target={menu.target}
+          at={menu.at}
+          patch={patch}
           catalog={catalog}
-          at={picker.screen}
-          onClose={closePicker}
-          onPick={(type) => {
-            addModule(type, picker.flow);
-            setPicker(null);
-          }}
+          apply={apply}
+          onClose={closeMenu}
         />
       )}
     </div>
@@ -250,7 +258,9 @@ function Hints({ octave, active }: { octave: number; active: ReadonlySet<number>
         Suona con <Keys>A W S E D F T G Y H U J K</Keys>, ottava con <Keys>Z</Keys> <Keys>X</Keys>{" "}
         (da {noteName((octave + 1) * 12)})
       </span>
-      <span>Doppio clic sul canvas per aggiungere un modulo, Canc per eliminare</span>
+      <span>
+        Tasto destro per il menu, doppio clic sul canvas per aggiungere, Canc per eliminare
+      </span>
       <span className="text-accent">
         {[...active]
           .sort((a, b) => a - b)

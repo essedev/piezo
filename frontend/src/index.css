@@ -148,6 +148,9 @@ body {
 .cable {
   --cable: var(--color-cable-0);
 }
+.cable-c0 {
+  --cable: var(--color-cable-0);
+}
 .cable-c1 {
   --cable: var(--color-cable-1);
 }
@@ -218,4 +221,15 @@ body {
 .chrome-idle .react-flow__controls,
 .chrome-idle .react-flow__minimap {
   opacity: 0;
+}
+
+/* Cable color swatches in the cable menu. */
+.swatch {
+  background: var(--cable);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.swatch:hover,
+.swatch-current {
+  outline-color: var(--color-ink);
 }

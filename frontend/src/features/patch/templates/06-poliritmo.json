@@ -5,7 +5,7 @@
     "schema_version": 1,
     "modules": [
       {
-        "id": "clock",
+        "id": "clock-1",
         "type": "clock",
         "params": {
           "bpm": 112,
@@ -13,7 +13,7 @@
         }
       },
       {
-        "id": "melodia",
+        "id": "sequencer-1",
         "type": "sequencer",
         "params": {
           "note1": 0,
@@ -25,7 +25,7 @@
         }
       },
       {
-        "id": "timbro",
+        "id": "sequencer-2",
         "type": "sequencer",
         "params": {
           "note1": 0,
@@ -39,14 +39,14 @@
         }
       },
       {
-        "id": "osc",
+        "id": "osc-1",
         "type": "osc",
         "params": {
           "shape": 0.3
         }
       },
       {
-        "id": "ladder",
+        "id": "ladder-1",
         "type": "ladder",
         "params": {
           "cutoff": 300,
@@ -55,7 +55,7 @@
         }
       },
       {
-        "id": "env",
+        "id": "env-1",
         "type": "env",
         "params": {
           "attack": 0.003,
@@ -65,12 +65,12 @@
         }
       },
       {
-        "id": "vca",
+        "id": "vca-1",
         "type": "vca",
         "params": {}
       },
       {
-        "id": "output",
+        "id": "output-1",
         "type": "output",
         "params": {
           "volume": 0.5
@@ -80,126 +80,126 @@
     "cables": [
       {
         "from": {
-          "module": "clock",
+          "module": "clock-1",
           "port": "tick"
         },
         "to": {
-          "module": "melodia",
+          "module": "sequencer-1",
           "port": "clock"
         }
       },
       {
         "from": {
-          "module": "clock",
+          "module": "clock-1",
           "port": "tick"
         },
         "to": {
-          "module": "timbro",
+          "module": "sequencer-2",
           "port": "clock"
         }
       },
       {
         "from": {
-          "module": "melodia",
+          "module": "sequencer-1",
           "port": "pitch"
         },
         "to": {
-          "module": "osc",
+          "module": "osc-1",
           "port": "pitch"
         }
       },
       {
         "from": {
-          "module": "melodia",
+          "module": "sequencer-1",
           "port": "gate"
         },
         "to": {
-          "module": "env",
+          "module": "env-1",
           "port": "gate"
         }
       },
       {
         "from": {
-          "module": "timbro",
+          "module": "sequencer-2",
           "port": "pitch"
         },
         "to": {
-          "module": "ladder",
+          "module": "ladder-1",
           "port": "cutoff_cv"
         }
       },
       {
         "from": {
-          "module": "osc",
+          "module": "osc-1",
           "port": "out"
         },
         "to": {
-          "module": "ladder",
+          "module": "ladder-1",
           "port": "in"
         }
       },
       {
         "from": {
-          "module": "ladder",
+          "module": "ladder-1",
           "port": "out"
         },
         "to": {
-          "module": "vca",
+          "module": "vca-1",
           "port": "in"
         }
       },
       {
         "from": {
-          "module": "env",
+          "module": "env-1",
           "port": "out"
         },
         "to": {
-          "module": "vca",
+          "module": "vca-1",
           "port": "cv"
         }
       },
       {
         "from": {
-          "module": "vca",
+          "module": "vca-1",
           "port": "out"
         },
         "to": {
-          "module": "output",
+          "module": "output-1",
           "port": "left"
         }
       }
     ],
     "layout": {
       "modules": {
-        "clock": {
+        "clock-1": {
           "x": 0,
           "y": 0
         },
-        "melodia": {
+        "sequencer-1": {
           "x": 0,
           "y": 224
         },
-        "timbro": {
+        "sequencer-2": {
           "x": 0,
           "y": 608
         },
-        "osc": {
+        "osc-1": {
           "x": 576,
           "y": 0
         },
-        "env": {
+        "env-1": {
           "x": 896,
           "y": 288
         },
-        "vca": {
+        "vca-1": {
           "x": 1152,
           "y": 0
         },
-        "output": {
+        "output-1": {
           "x": 1408,
           "y": 32
         },
-        "ladder": {
+        "ladder-1": {
           "x": 896,
           "y": 0
         }

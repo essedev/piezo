@@ -26,7 +26,7 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect.poll(() => leftLevel(page), { timeout: 3000 }).toBeGreaterThan(0.05);
 
   // Cutting the cable to the output silences it while it runs...
-  const cable = page.locator('.react-flow__edge[data-id="vca.out>output.left"]');
+  const cable = page.locator('.react-flow__edge[data-id="vca-1.out>output-1.left"]');
   await cable.locator(".react-flow__edge-interaction").dispatchEvent("click");
   await page.keyboard.press("Backspace");
   await expect(cable).toHaveCount(0);
@@ -78,7 +78,7 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Vista immersiva" })).toBeVisible();
 
   // A template replaces the patch; the user's own patch is kept and the notice offers undo.
-  const sequencer = page.locator('.react-flow__node[data-id="sequencer"]');
+  const sequencer = page.locator('.react-flow__node[data-id="sequencer-1"]');
   const tune = page.getByRole("slider", { name: "Intonazione" }).first();
   await tune.focus();
   await page.keyboard.press("ArrowUp");

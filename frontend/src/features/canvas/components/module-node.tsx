@@ -32,8 +32,6 @@ function moduleUnits(spec: ModuleSpec): number {
 // jack strip. Outputs sit on an inverted plate, as on hardware.
 export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
   const { spec, params, onParam, onStudy, playing } = data;
-  // The id is printed only when it says more than the type (osc-2, melodia).
-  const subtitle = id === spec.type ? spec.kind : `${spec.kind} · ${id}`;
   const units = moduleUnits(spec);
   const columns = Math.max(1, Math.min(units, controlColumns(spec)));
   return (
@@ -52,7 +50,10 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
             </h2>
             <Led behavior={spec.behavior} playing={playing} />
           </div>
-          <p className="truncate font-mono text-[9px] text-device-print">{subtitle}</p>
+          <p className="flex flex-wrap gap-x-1 font-mono text-[9px] text-device-print">
+            <span>{spec.kind}</span>
+            <span className="whitespace-nowrap">· {id}</span>
+          </p>
         </div>
         <button
           type="button"

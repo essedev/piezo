@@ -5,7 +5,7 @@
     "schema_version": 1,
     "modules": [
       {
-        "id": "clock",
+        "id": "clock-1",
         "type": "clock",
         "params": {
           "bpm": 104,
@@ -13,12 +13,12 @@
         }
       },
       {
-        "id": "keyboard",
+        "id": "keyboard-1",
         "type": "keyboard",
         "params": {}
       },
       {
-        "id": "sequencer",
+        "id": "sequencer-1",
         "type": "sequencer",
         "params": {
           "note1": -12,
@@ -33,14 +33,14 @@
         }
       },
       {
-        "id": "osc",
+        "id": "osc-1",
         "type": "osc",
         "params": {
           "shape": 0.25
         }
       },
       {
-        "id": "env",
+        "id": "env-1",
         "type": "env",
         "params": {
           "decay": 0.18,
@@ -49,7 +49,7 @@
         }
       },
       {
-        "id": "ladder",
+        "id": "ladder-1",
         "type": "ladder",
         "params": {
           "cutoff": 500,
@@ -58,12 +58,12 @@
         }
       },
       {
-        "id": "vca",
+        "id": "vca-1",
         "type": "vca",
         "params": {}
       },
       {
-        "id": "output",
+        "id": "output-1",
         "type": "output",
         "params": {
           "volume": 0.5
@@ -73,151 +73,151 @@
     "cables": [
       {
         "from": {
-          "module": "clock",
+          "module": "clock-1",
           "port": "tick"
         },
         "to": {
-          "module": "sequencer",
+          "module": "sequencer-1",
           "port": "clock"
         }
       },
       {
         "from": {
-          "module": "sequencer",
+          "module": "sequencer-1",
           "port": "pitch"
         },
         "to": {
-          "module": "osc",
-          "port": "pitch"
-        }
-      },
-      {
-        "from": {
-          "module": "sequencer",
-          "port": "gate"
-        },
-        "to": {
-          "module": "env",
-          "port": "gate"
-        }
-      },
-      {
-        "from": {
-          "module": "keyboard",
-          "port": "pitch"
-        },
-        "to": {
-          "module": "osc",
+          "module": "osc-1",
           "port": "pitch"
         }
       },
       {
         "from": {
-          "module": "keyboard",
+          "module": "sequencer-1",
           "port": "gate"
         },
         "to": {
-          "module": "env",
+          "module": "env-1",
           "port": "gate"
         }
       },
       {
         "from": {
-          "module": "osc",
+          "module": "keyboard-1",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "osc-1",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "keyboard-1",
+          "port": "gate"
+        },
+        "to": {
+          "module": "env-1",
+          "port": "gate"
+        }
+      },
+      {
+        "from": {
+          "module": "osc-1",
           "port": "out"
         },
         "to": {
-          "module": "ladder",
+          "module": "ladder-1",
           "port": "in"
         }
       },
       {
         "from": {
-          "module": "env",
+          "module": "env-1",
           "port": "out"
         },
         "to": {
-          "module": "ladder",
+          "module": "ladder-1",
           "port": "cutoff_cv"
         }
       },
       {
         "from": {
-          "module": "ladder",
+          "module": "ladder-1",
           "port": "out"
         },
         "to": {
-          "module": "vca",
+          "module": "vca-1",
           "port": "in"
         }
       },
       {
         "from": {
-          "module": "env",
+          "module": "env-1",
           "port": "out"
         },
         "to": {
-          "module": "vca",
+          "module": "vca-1",
           "port": "cv"
         }
       },
       {
         "from": {
-          "module": "vca",
+          "module": "vca-1",
           "port": "out"
         },
         "to": {
-          "module": "output",
+          "module": "output-1",
           "port": "left"
         }
       }
     ],
     "layout": {
       "modules": {
-        "clock": {
+        "clock-1": {
           "x": 0,
           "y": 0
         },
-        "keyboard": {
+        "keyboard-1": {
           "x": 0,
           "y": 224
         },
-        "sequencer": {
+        "sequencer-1": {
           "x": 0,
           "y": 432
         },
-        "osc": {
+        "osc-1": {
           "x": 336,
           "y": 0
         },
-        "env": {
+        "env-1": {
           "x": 624,
           "y": 384
         },
-        "vca": {
+        "vca-1": {
           "x": 912,
           "y": 0
         },
-        "output": {
+        "output-1": {
           "x": 1200,
           "y": 32
         },
-        "ladder": {
+        "ladder-1": {
           "x": 624,
           "y": 0
         }
       },
       "cables": {
-        "clock.tick>sequencer.clock": 0,
-        "sequencer.pitch>osc.pitch": 1,
-        "sequencer.gate>env.gate": 4,
-        "keyboard.pitch>osc.pitch": 3,
-        "keyboard.gate>env.gate": 5,
-        "osc.out>ladder.in": 2,
-        "env.out>ladder.cutoff_cv": 5,
-        "ladder.out>vca.in": 3,
-        "env.out>vca.cv": 0,
-        "vca.out>output.left": 1
+        "clock-1.tick>sequencer-1.clock": 0,
+        "sequencer-1.pitch>osc-1.pitch": 1,
+        "sequencer-1.gate>env-1.gate": 4,
+        "keyboard-1.pitch>osc-1.pitch": 3,
+        "keyboard-1.gate>env-1.gate": 5,
+        "osc-1.out>ladder-1.in": 2,
+        "env-1.out>ladder-1.cutoff_cv": 5,
+        "ladder-1.out>vca-1.in": 3,
+        "env-1.out>vca-1.cv": 0,
+        "vca-1.out>output-1.left": 1
       }
     }
   }

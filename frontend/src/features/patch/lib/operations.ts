@@ -205,11 +205,12 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
   }
 }
 
-// A readable id that is free in the patch: "osc", then "osc-2", "osc-3"...
+// The first free id of the form <type>-<n>: "osc-1", "osc-2"... Always numbered, so an id
+// never reads as the type itself and always tells which instance it is.
 export function freeModuleId(patch: Patch, type: string): string {
   const base = type.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
   for (let n = 1; ; n++) {
-    const id = n === 1 ? base : `${base}-${n}`;
+    const id = `${base}-${n}`;
     if (!findModule(patch, id)) return id;
   }
 }

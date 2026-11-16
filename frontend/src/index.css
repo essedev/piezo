@@ -365,22 +365,18 @@ body {
   opacity: 0;
 }
 
-/* The legend of the signal colors: a short length of each ribbon. A companion of the minimap,
-   at its left on the same bottom line; on a narrow canvas, where it would reach the zoom
-   controls, it moves above the minimap instead. */
-.react-flow {
-  container: canvas / inline-size;
-}
+/* The legend of the signal colors: a short length of each ribbon, in a strip as wide as the
+   minimap and sitting on it, so legend and map read as one block in the corner. */
 .react-flow__panel.bottom.signal-legend {
   margin: 0;
-  right: calc(15px + var(--minimap-width) + 8px);
-  bottom: 15px;
+  right: 15px;
+  bottom: calc(15px + var(--minimap-height) + 6px);
+  width: var(--minimap-width);
 }
-@container canvas (max-width: 440px) {
-  .react-flow__panel.bottom.signal-legend {
-    right: 15px;
-    bottom: calc(15px + var(--minimap-height) + 8px);
-  }
+.react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-block);
 }
 .signal-key {
   --cable: var(--signal);

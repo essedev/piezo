@@ -12,6 +12,7 @@ from app.auth.deps import COOKIE_NAME, CurrentUser, clear_session_cookie, set_se
 from app.auth.service import InvalidCredentials, login
 from app.auth.sessions import revoke_web_session
 from app.auth.throttle import LoginThrottled
+from app.core.client_ip import client_ip
 from app.core.db import get_session
 from app.live.hub import hub_of
 from app.users.models import User
@@ -42,12 +43,6 @@ class Me(BaseModel):
         return cls(id=user.id, email=user.email, display_name=user.display_name)
 
 
-def _client_ip(request: Request) -> str:
-    # Behind a reverse proxy this is the proxy's address unless uvicorn trusts its headers
-    # (--proxy-headers with --forwarded-allow-ips): the production setup has to set it.
-    return request.client.host if request.client else "unknown"
-
-
 @router.post("/auth/login")
 async def post_login(
     credentials: Credentials, request: Request, response: Response, session: SessionDep
@@ -58,7 +53,7 @@ async def post_login(
             session,
             credentials.email,
             credentials.password,
-            _client_ip(request),
+            client_ip(request),
             datetime.now(UTC),
         )
     except InvalidCredentials:

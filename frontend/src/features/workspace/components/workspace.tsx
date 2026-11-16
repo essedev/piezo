@@ -7,6 +7,7 @@ import { ModulePalette } from "../../canvas/components/module-palette";
 import { PatchCanvas } from "../../canvas/components/patch-canvas";
 import { usePatchSession, type PatchSession } from "../../patch/hooks/use-patch-session";
 import { useSavedPatches } from "../../patch/hooks/use-saved-patches";
+import { ConnectedClientsMenu } from "../../oauth/components/connected-clients-menu";
 import { freeModuleId } from "../../patch/lib/operations";
 import { StudyPanel } from "../../study/components/study-panel";
 import { useIdle } from "../hooks/use-idle";
@@ -129,6 +130,7 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
         onToggleImmersive={() => setImmersive(!immersive)}
         onImport={() => fileRef.current?.click()}
         onTemplates={overlays.openTemplates}
+        onClients={overlays.openClients}
         account={account}
       />
     ),
@@ -177,6 +179,9 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
             void loader.loadSaved(saved);
           }}
         />
+      )}
+      {overlays.clientsAt && (
+        <ConnectedClientsMenu at={overlays.clientsAt} onClose={overlays.closeClients} />
       )}
       {loader.toast && (
         <UndoToast message={loader.toast} onUndo={loader.undoReplace} onClose={loader.closeToast} />

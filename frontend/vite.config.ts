@@ -9,11 +9,20 @@ const isolation = {
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
-// The backend sits behind Vite, so the page, the API and the session cookie share one origin.
-// 127.0.0.1, not localhost: Node may resolve localhost to ::1, where uvicorn does not listen.
+// The backend sits behind Vite, so the page, the API and the session cookie share one origin,
+// and so do OAuth and MCP: the issuer is this origin (PUBLIC_URL), as Caddy makes it in
+// production. 127.0.0.1, not localhost: Node may resolve localhost to ::1, where uvicorn does
+// not listen. /consent is not here: it is a page.
+const api = "http://127.0.0.1:4691";
 const backend = {
-  "/api": "http://127.0.0.1:4691",
+  "/api": api,
   "/ws": { target: "ws://127.0.0.1:4691", ws: true },
+  "/mcp": api,
+  "/authorize": api,
+  "/token": api,
+  "/register": api,
+  "/revoke": api,
+  "/.well-known": api,
 };
 
 const engineBindings = fileURLToPath(new URL("../engine/bindings/js", import.meta.url));

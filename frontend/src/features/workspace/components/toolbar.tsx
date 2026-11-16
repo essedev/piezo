@@ -11,11 +11,14 @@ interface Props {
   onImport: () => void;
   // Where the templates menu opens: just under its button.
   onTemplates: (at: Position) => void;
+  // The connected MCP clients, under their button.
+  onClients: (at: Position) => void;
   account: Account;
 }
 
 export function Toolbar(props: Props) {
-  const { session, immersive, onToggleImmersive, onImport, onTemplates, account } = props;
+  const { session, immersive, onToggleImmersive, onImport, onTemplates, onClients, account } =
+    props;
   return (
     <>
       <ToolButton onClick={session.undo} disabled={!session.canUndo} title="Annulla (Cmd+Z)">
@@ -39,6 +42,15 @@ export function Toolbar(props: Props) {
         title={immersive ? "Torna alla vista classica (Esc o I)" : "Passa alla vista immersiva (I)"}
       >
         {immersive ? "Vista classica" : "Vista immersiva"}
+      </ToolButton>
+      <ToolButton
+        title="I client MCP che possono usare il tuo account"
+        onClick={(event) => {
+          const r = event.currentTarget.getBoundingClientRect();
+          onClients({ x: r.left, y: r.bottom + 6 });
+        }}
+      >
+        Client
       </ToolButton>
       <ToolButton onClick={account.onLogout} title={`Esci da ${account.user.email}`}>
         Esci

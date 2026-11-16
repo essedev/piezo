@@ -20,6 +20,9 @@ from app.engine.catalog import get_catalog
 from app.library.router import router as library_router
 from app.live.hub import LiveHub
 from app.live.router import router as live_router
+from app.oauth.api import router as oauth_api_router
+from app.oauth.cors import PublicCors
+from app.oauth.router import router as oauth_router
 
 
 @asynccontextmanager
@@ -57,9 +60,13 @@ def create_app() -> FastAPI:
     # Every unsafe request under /api passes the CSRF check, whatever router serves it.
     app.add_middleware(OriginGuard)
     app.add_middleware(BodyLimit)
+    # Outermost: a 413 of the body limit still carries the CORS header a browser client needs.
+    app.add_middleware(PublicCors)
     app.include_router(auth_router)
     app.include_router(library_router)
     app.include_router(live_router)
+    app.include_router(oauth_router)
+    app.include_router(oauth_api_router)
     app.get("/health")(health)
     return app
 

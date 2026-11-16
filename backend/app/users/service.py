@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.passwords import check_strength, hash_password
 from app.auth.sessions import revoke_user_sessions
+from app.oauth.tokens import revoke_user_grants
 from app.users.models import User
 
 
@@ -70,7 +71,7 @@ async def deactivate_user(session: AsyncSession, email: str, now: datetime) -> U
         raise UserError(f"nessun utente attivo con email {normalize_email(email)}")
     user.deleted_at = now
     await revoke_user_sessions(session, user.id, now)
-    # Every other access of the user is revoked here too, in the same transaction: the OAuth
-    # grants of MCP clients join with M4 (docs/features/mcp.md).
+    # MCP clients lose their grants in the same transaction: every token they hold dies.
+    await revoke_user_grants(session, user.id, now)
     await session.flush()
     return user

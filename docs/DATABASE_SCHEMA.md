@@ -1,6 +1,6 @@
 # Database Schema
 
-`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza; le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
+`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
 
 ## Convenzioni
 
@@ -13,7 +13,7 @@
 - I blocchi DSP non stanno nel database: sono codice in `engine/`, con la loro definizione versionata insieme al motore
 - Segreti mai in chiaro: password con hash argon2, codici e token OAuth salvati come hash
 - Accessi che scadono o si revocano usano `expires_at` e `revoked_at`, non il soft delete
-- Fanno eccezione i registri tecnici come `login_attempt`: niente `updated_at` né `deleted_at`, e le righe vecchie si cancellano davvero, perché non sono dati dell'utente ma la memoria di un limite
+- Fanno eccezione i registri tecnici come `login_attempt` e `oauth_attempt`: niente `updated_at` né `deleted_at`, e le righe vecchie si cancellano davvero, perché non sono dati dell'utente ma la memoria di un limite
 
 ## Entità
 
@@ -79,7 +79,7 @@ La cronologia della patch dal vivo: ogni gruppo di operazioni con il suo inverso
 | user_id | UUID | il proprietario della patch: la FK composta (`live_patch_id`, `user_id`) verso `live_patch` impedisce che diverga |
 | version | INT | la versione della patch dopo questa modifica, da 1; unica per `live_patch_id`, anche fra le righe cancellate: un numero di versione non si riusa |
 | actor | TEXT | `user` o `llm` |
-| oauth_client_id | UUID | nullable: il client MCP che l'ha fatta. La FK verso `oauth_client` arriva con M4, insieme alla tabella |
+| oauth_client_id | UUID | FK oauth_client, nullable: il client MCP che l'ha fatta |
 | ops | JSONB | le operazioni applicate |
 | inverse | JSONB | le operazioni che la annullano |
 | undoes | UUID | FK patch_change, nullable: la modifica che questa annulla |
@@ -99,43 +99,80 @@ Le pile di annulla e ripeti vivono qui, non in memoria: un riavvio del backend n
 
 ### oauth_client
 
-Un client MCP che ha chiesto accesso: identificato dall'URL del suo Client ID Metadata Document, o registrato dinamicamente.
+Un client MCP che ha chiesto accesso: identificato dall'URL del suo Client ID Metadata Document, o registrato dinamicamente. Solo client pubblici, senza segreto (`backend/app/oauth/clients.py`).
 
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
-| client_id | TEXT | unico: l'URL del metadata document o l'id assegnato |
-| registration | TEXT | `metadata_document` o `dynamic` |
-| metadata | JSONB | nome, redirect URI, logo; per i metadata document, l'ultima copia letta |
+| client_id | TEXT | unico fra i client non ritirati (indice parziale): l'URL del metadata document o l'id assegnato (`piezo-…`) |
+| registration | TEXT | `metadata_document` o `dynamic` (vincolo `CHECK`) |
+| metadata | JSONB | nome, redirect URI, logo, `scope` dichiarato, già validati; per i metadata document, l'ultima copia letta |
+| metadata_expires_at | TIMESTAMPTZ | nullable, solo metadata document: quando la copia va riletta, al più 60 minuti dopo la lettura |
+| deleted_at | TIMESTAMPTZ | il client ritirato: oggi una registrazione dinamica che dopo un giorno non ha ancora un consenso |
+
+Due `/authorize` che leggono insieme lo stesso documento nuovo scrivono la stessa riga (`INSERT … ON CONFLICT` sull'indice parziale).
+
+### oauth_request
+
+Una richiesta di autorizzazione in attesa della decisione dell'utente sulla pagina di consenso: `/authorize` non tiene niente in memoria, così un riavvio non la perde.
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| request_hash | TEXT | unico: SHA-256 dell'id casuale (256 bit) che viaggia nell'URL della pagina |
+| oauth_client_id | UUID | FK oauth_client |
+| redirect_uri | TEXT | come presentato, porta di loopback compresa: il codice torna lì |
+| scopes | TEXT[] | richiesti, con le implicazioni già espanse |
+| state | TEXT | nullable, del client, restituito tale e quale |
+| code_challenge | TEXT | PKCE S256 |
+| resource | TEXT | nella forma canonica del server |
+| expires_at | TIMESTAMPTZ | 10 minuti |
+| decided_at | TIMESTAMPTZ | nullable: approvata o rifiutata, non si decide due volte |
+
+Le richieste scadute da più di un giorno si cancellano a ogni nuova richiesta.
 
 ### oauth_grant
 
-Il consenso di un utente a un client, con i permessi concessi. Revocarlo invalida tutti i token del client per quell'utente.
+Il consenso di un utente a un client, con i permessi concessi: l'unità di revoca. Revocarlo, dalla pagina, da `/revoke` o per un codice o un refresh token riusati, invalida tutti i token che ha prodotto. Ogni approvazione crea un consenso nuovo, così lo stesso client su due computer ha due consensi che si revocano uno per uno.
 
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
-| user_id | UUID | FK user |
-| oauth_client_id | UUID | FK oauth_client |
-| scopes | TEXT[] | `patch:read`, `patch:write` |
-| revoked_at | TIMESTAMPTZ | nullable |
+| user_id | UUID | FK user, indicizzata |
+| oauth_client_id | UUID | FK oauth_client, indicizzata |
+| scopes | TEXT[] | `patch:read`, `patch:write`, espansi: il tetto dei token |
+| revoked_at | TIMESTAMPTZ | nullable: anche disattivare l'utente lo revoca, nella stessa transazione |
 
 ### oauth_token
 
-Codici di autorizzazione, access token e refresh token, salvati come hash.
+Codici di autorizzazione, access token e refresh token, casuali a 256 bit e salvati come hash (`backend/app/oauth/tokens.py`).
 
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
-| grant_id | UUID | FK oauth_grant |
-| kind | TEXT | `code`, `access` o `refresh` |
-| token_hash | TEXT | unico |
+| grant_id | UUID | FK oauth_grant, indicizzata |
+| kind | TEXT | `code`, `access` o `refresh` (vincolo `CHECK`) |
+| token_hash | TEXT | unico: SHA-256 |
+| scopes | TEXT[] | quelli del token: un refresh può restringerli |
 | resource | TEXT | la risorsa per cui vale (RFC 8707): l'URL canonico del server MCP |
 | code_challenge | TEXT | nullable, solo per `code`: PKCE S256 |
-| redirect_uri | TEXT | nullable, solo per `code` |
-| expires_at | TIMESTAMPTZ | |
-| used_at | TIMESTAMPTZ | nullable: un codice vale una volta, un refresh token ruota |
-| revoked_at | TIMESTAMPTZ | nullable |
+| redirect_uri | TEXT | nullable, solo per `code`: la richiesta di token deve ripeterlo uguale |
+| expires_at | TIMESTAMPTZ | codice 5 minuti, access 60 minuti, refresh 30 giorni |
+| used_at | TIMESTAMPTZ | nullable: un codice vale una volta, un refresh token ruota una volta; un secondo uso revoca il consenso |
+| revoked_at | TIMESTAMPTZ | nullable: gli access token precedenti finiscono con la rotazione |
+
+Ogni verifica unisce token, consenso, client e utente: un token vale se non è scaduto (con l'ora dell'applicazione, mai `now()` del database), non è revocato, il consenso non è revocato, il client non è ritirato e l'utente non è disattivato.
+
+### oauth_attempt
+
+Il registro delle chiamate agli endpoint OAuth pubblici che costano lavoro (`authorize`, che può scaricare un metadata document, e `register`), la memoria del loro limite per IP (`backend/app/oauth/throttle.py`). Una chiamata rifiutata non si scrive; le righe più vecchie di un giorno si cancellano a ogni chiamata.
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| kind | TEXT | `authorize` o `register` (vincolo `CHECK`) |
+| ip | TEXT | l'indirizzo del client. Indice con `kind` e `created_at` |
+| created_at | TIMESTAMPTZ | indicizzata, per la pulizia |
 
 ### patch
 
@@ -220,6 +257,7 @@ Quello che succede in una sessione con l'LLM fuori dalla patch dal vivo, che ha 
 - `user` 1-N `web_session`
 - `user` 1-1 `live_patch`, `live_patch` 1-N `patch_change`
 - `user` 1-N `oauth_grant`, `oauth_client` 1-N `oauth_grant`, `oauth_grant` 1-N `oauth_token`
+- `oauth_client` 1-N `oauth_request`, `oauth_client` 1-N `patch_change`
 - `user` 1-N `patch`, `user` 1-N `session`
 - `patch` 1-N `patch` (via `parent_id`): albero delle mutazioni
 - `patch` 1-N `moment`

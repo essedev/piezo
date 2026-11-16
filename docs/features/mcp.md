@@ -1,6 +1,6 @@
 # MCP con OAuth
 
-Stato: progetto, si realizza in M4 (vedi [ROADMAP](../ROADMAP.md)). Il perché delle scelte di fondo è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave; qui stanno i requisiti di dettaglio, compresi quelli che la specifica dà per scontati e che i client veri mettono alla prova.
+Stato: in corso in M4 (vedi [ROADMAP](../ROADMAP.md)). Il server di autorizzazione è fatto (`backend/app/oauth/`); server MCP e tool sono da fare. Il perché delle scelte di fondo è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave; qui stanno i requisiti di dettaglio, compresi quelli che la specifica dà per scontati e che i client veri mettono alla prova.
 
 ## Dove vive
 
@@ -10,12 +10,13 @@ Stato: progetto, si realizza in M4 (vedi [ROADMAP](../ROADMAP.md)). Il perché d
 
 ## Autorizzazione
 
-**Flusso.** `/authorize` non emette mai un codice: registra la richiesta e manda alla pagina di consenso della UI, che passa dal login. Il codice nasce solo quando l'utente approva, con i permessi che ha scelto (può restringerli).
+**Flusso.** `/authorize` non emette mai un codice: registra la richiesta (`oauth_request`, 10 minuti, una sola decisione) e manda alla pagina di consenso della UI (`/consent?request=…`), che passa dal login. Il codice nasce solo quando l'utente approva, con i permessi che ha scelto (può restringerli). Gli errori che non si possono rimandare al client (client sconosciuto, redirect non registrato) restano sulla pagina (`/consent?error=…`): mai un redirect verso un indirizzo non registrato. Si implementa su FastAPI e non con il kit di server di autorizzazione dell'SDK MCP: quel kit pubblica solo metodi di autenticazione con segreto, non conosce i metadata document, non mette `iss` nelle risposte d'errore, confronta i redirect esattamente anche su loopback e non manda `scope` nel 401.
 
 **Registrazione dei client.**
-- Preferita: Client ID Metadata Document. Il `client_id` è un URL HTTPS; il documento si scarica e deve dichiarare lo stesso `client_id`.
-- Lo scaricamento è un punto di attacco, perché `/authorize` è pubblico: niente redirect, ogni IP risolto deve essere pubblico, al massimo 64 KB, timeout di 5 secondi, copia in cache per non più di 60 minuti. Restano aperti, e vanno scritti nel codice: la finestra di DNS rebinding fra risoluzione e connessione, e un limite di frequenza, che va messo su `/authorize`.
-- Per compatibilità: registrazione dinamica (deprecata dalla specifica), attivabile e disattivabile da configurazione.
+- Preferita: Client ID Metadata Document. Il `client_id` è un URL HTTPS con un percorso, senza utente, frammento o segmenti `..`; il documento si scarica e deve dichiarare lo stesso `client_id`.
+- Solo client pubblici: un documento o una registrazione con `client_secret`, o con un metodo di autenticazione diverso da `none`, si rifiuta. Gli URI di redirect devono essere HTTPS o `http` su loopback, come chiede la specifica: niente schemi personalizzati.
+- Lo scaricamento è un punto di attacco, perché `/authorize` è pubblico: niente redirect, ogni IP risolto deve essere pubblico, al massimo 64 KB (contati sul corpo grezzo: un documento compresso si rifiuta), 5 secondi in tutto compresa la risoluzione DNS, copia in cache per quanto dice `Cache-Control`, 10 minuti se non dice niente, mai più di 60. Contro il DNS rebinding la connessione va all'IP già controllato, con il nome solo in SNI e nell'header `Host`: il certificato si verifica comunque sul nome (`backend/app/oauth/cimd.py`). Il limite di frequenza è per IP, in Postgres (`oauth_attempt`): 30 richieste a `/authorize` in 10 minuti, 30 registrazioni dinamiche all'ora.
+- Per compatibilità: registrazione dinamica (deprecata dalla specifica), attivabile e disattivabile da configurazione (`OAUTH_DYNAMIC_REGISTRATION`). Spegnerla toglie l'endpoint e la voce dai metadati, ma i client già registrati continuano a funzionare. Una registrazione dinamica che dopo un giorno non ha ancora un consenso si ritira (soft delete), così `/register`, che è pubblico, non riempie la tabella: è il caso dei client ritirati.
 - Se il documento di un client non dichiara `scope`, si usa l'insieme pubblicato dal server; altrimenti il flusso fallisce con `invalid_scope`.
 
 **Metadati** (RFC 8414 per il server di autorizzazione, RFC 9728 per la risorsa `/mcp`). Oltre a quelli standard, dichiarare esplicitamente:
@@ -25,21 +26,25 @@ Stato: progetto, si realizza in M4 (vedi [ROADMAP](../ROADMAP.md)). Il perché d
 
 **Redirect su loopback.** Per gli URI `http://127.0.0.1` e `http://localhost` la porta non conta (OAuth 2.1): i client da terminale aprono una porta diversa a ogni avvio. Schema, host, percorso, query e frammento devono comunque coincidere esattamente.
 
-**Issuer.** Si confronta come stringa esatta (RFC 9207). Attenzione alle librerie che normalizzano un URL senza percorso aggiungendo la barra finale: una barra in più si presenta al client come un attacco di mix-up.
+**Issuer.** Si confronta come stringa esatta (RFC 9207). Attenzione alle librerie che normalizzano un URL senza percorso aggiungendo la barra finale: una barra in più si presenta al client come un attacco di mix-up. Viene da `PUBLIC_URL` (in sviluppo `http://localhost:4690`, l'origine di Vite), ridotto a una sola grafia all'avvio (minuscolo, senza barra finale; un percorso fa fallire l'avvio), e i metadati si costruiscono come stringhe, mai come URL.
 
 **Token.**
 - Casuali a 256 bit, salvati solo come hash.
 - Durate: codice 5 minuti, access token 60 minuti, refresh token 30 giorni.
 - Access e refresh appartengono allo stesso consenso (`oauth_grant`), che è l'unità di revoca: revocare uno dei due, o il consenso dalla UI, li invalida tutti.
 - Il codice vale una volta sola; un codice riusato revoca tutto ciò che quel codice aveva prodotto.
-- Il refresh ruota entrambi i token, può solo restringere i permessi e conserva la risorsa.
+- Il refresh ruota entrambi i token, può solo restringere i permessi e conserva la risorsa. Il refresh token usato una seconda volta revoca il consenso, come il codice riusato; gli access token precedenti del consenso finiscono con la rotazione. I permessi stanno su ogni token, perché un refresh può restringerli; quelli del consenso sono il tetto.
 - Revoca standard su `/revoke` (RFC 7009).
 
-**Risorsa e audience** (RFC 8707). La `resource` viaggia dalla richiesta di autorizzazione fino al token. `/mcp` rifiuta un token senza risorsa o con una risorsa diversa dalla propria: è il primo obbligo di sicurezza della specifica, e va controllato esplicitamente.
+**Risorsa e audience** (RFC 8707). La `resource` viaggia dalla richiesta di autorizzazione fino al token. `/authorize` la richiede (la specifica obbliga i client a mandarla) e accetta maiuscole in schema e host; sulla richiesta di token è facoltativa, ma se c'è deve coincidere. `/mcp` rifiuta un token senza risorsa o con una risorsa diversa dalla propria: è il primo obbligo di sicurezza della specifica, e va controllato esplicitamente. I metadati della risorsa stanno sia in `/.well-known/oauth-protected-resource/mcp` sia nella radice `/.well-known/oauth-protected-resource`, che i client provano dopo.
 
 **Risposte di errore.** Un 401 porta `WWW-Authenticate` con `resource_metadata` e `scope`: senza `scope` alcuni client non avviano il login. Un permesso mancante dà 403 con `error="insufficient_scope"` e tutti i permessi necessari in una volta sola.
 
 **Utente.** Il server di autorizzazione non sa se un utente è ancora attivo: lo controlla la risorsa a ogni richiesta, e un token valido di un utente disattivato riceve 401. Disattivare un utente revoca i suoi consensi nella stessa transazione.
+
+**Verso il server MCP.** `backend/app/oauth/resource.py` è tutto ciò che `/mcp` usa: `verify_access_token` (scadenza con l'ora dell'applicazione, revoche, client ritirato, risorsa esatta, utente attivo), `missing_scopes`, le risposte 401 e 403 con i loro `WWW-Authenticate`, e `PiezoTokenVerifier` per il protocollo `TokenVerifier` dell'SDK.
+
+**Pagina.** La schermata di consenso mostra nome e logo (solo HTTPS, e solo se il sito lo concede alla pagina isolata), il sito che identifica il client o l'avviso che il nome non è verificato, l'host a cui torna la risposta con un avviso se è loopback, e i permessi: la lettura viene con qualunque accesso, la modifica si può togliere. Il pannello "Client collegati" (pulsante "Client" nella barra) elenca i consensi ancora vivi e li revoca.
 
 ## Permessi
 

@@ -1,11 +1,18 @@
 import { LoginScreen } from "./features/auth/components/login-screen";
 import { useAuth } from "./features/auth/hooks/use-auth";
 import { useEngineModule } from "./features/engine/hooks/use-engine-module";
+import { CONSENT_PATH, ConsentApp } from "./features/oauth/components/consent-app";
 import { PrimaryButton } from "./features/workspace/components/chrome";
 import { Workspace } from "./features/workspace/components/workspace";
 
-// The engine compiles while the server says who is logged in: nobody gets the login screen.
+// Two pages on one bundle: the consent screen of an MCP client (/consent, where /authorize
+// sends the browser) and the workspace.
 export default function App() {
+  return window.location.pathname === CONSENT_PATH ? <ConsentApp /> : <WorkspaceApp />;
+}
+
+// The engine compiles while the server says who is logged in: nobody gets the login screen.
+function WorkspaceApp() {
   const engine = useEngineModule();
   const auth = useAuth();
   const { state } = auth;

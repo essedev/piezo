@@ -77,13 +77,13 @@ class PatchChange(Entity):
     user_id: Mapped[uuid.UUID]
     version: Mapped[int] = mapped_column(Integer)
     actor: Mapped[str] = mapped_column(Text)
-    # The MCP client that made the change; the foreign key to oauth_client arrives with M4.
-    oauth_client_id: Mapped[uuid.UUID | None]
+    # The MCP client that made the change (oauth_client.id), None for the page.
+    oauth_client_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("oauth_client.id"))
     ops: Mapped[list[Any]] = mapped_column(JSONB)
     inverse: Mapped[list[Any]] = mapped_column(JSONB)
     undoes: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("patch_change.id"))
     redoes: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("patch_change.id"))
-    # The connection that sent it: a page socket today, the OAuth client too from M4.
+    # The connection that sent it: a page socket, or the OAuth client of an MCP change.
     client: Mapped[str | None] = mapped_column(Text)
     # The id the client chose for its apply; undo and redo have none.
     request_id: Mapped[str | None] = mapped_column(Text)

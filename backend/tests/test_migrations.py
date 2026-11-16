@@ -8,7 +8,19 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from tests.conftest import alembic_config, recreate_database, server_url
 
-TABLES = {"user", "live_patch", "patch_change", "patch", "web_session", "login_attempt"}
+TABLES = {
+    "user",
+    "live_patch",
+    "patch_change",
+    "patch",
+    "web_session",
+    "login_attempt",
+    "oauth_client",
+    "oauth_request",
+    "oauth_grant",
+    "oauth_token",
+    "oauth_attempt",
+}
 
 
 async def _tables(url: URL) -> set[str]:

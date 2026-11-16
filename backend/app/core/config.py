@@ -2,7 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -27,6 +29,23 @@ class Settings(BaseSettings):
     # closes the sockets of its session at once; this catches revocations from other processes
     # (the account CLI) and expiry.
     live_session_check_seconds: float = 30.0
+    # The public origin of piezo, as browsers and MCP clients reach it: the OAuth issuer and the
+    # base of the MCP resource. In development the page is Vite's, which proxies the backend.
+    public_url: str = "http://localhost:4690"
+    # Dynamic client registration (RFC 7591), deprecated by the MCP specification and kept for
+    # clients that do not support Client ID Metadata Documents yet.
+    oauth_dynamic_registration: bool = True
+
+    @field_validator("public_url")
+    @classmethod
+    def _bare_origin(cls, value: str) -> str:
+        # The issuer is compared as an exact string (RFC 9207): one spelling, no trailing slash.
+        url = urlsplit(value.strip().rstrip("/"))
+        if url.scheme not in ("http", "https") or not url.netloc:
+            raise ValueError("PUBLIC_URL must be an http(s) origin, like https://piezo.example")
+        if url.path or url.query or url.fragment or "@" in url.netloc:
+            raise ValueError("PUBLIC_URL must be a bare origin, without path, query or user")
+        return f"{url.scheme}://{url.netloc.lower()}"
 
 
 @lru_cache

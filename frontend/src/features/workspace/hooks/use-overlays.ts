@@ -8,12 +8,14 @@ export interface OpenMenu {
   at: Position;
 }
 
-// What opens over the canvas: the context menu, the templates menu and the study panel.
+// What opens over the canvas: the context menu, the templates and connected clients menus and
+// the study panel.
 export function useOverlays() {
   const flow = useReactFlow();
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [studying, setStudying] = useState<string | null>(null);
   const [templatesAt, setTemplatesAt] = useState<Position | null>(null);
+  const [clientsAt, setClientsAt] = useState<Position | null>(null);
 
   // Esc closes the study panel first; menus handle their own Esc.
   useEffect(() => {
@@ -41,6 +43,9 @@ export function useOverlays() {
     templatesAt,
     openTemplates: setTemplatesAt,
     closeTemplates: () => setTemplatesAt(null),
-    anyOpen: menu !== null || studying !== null || templatesAt !== null,
+    clientsAt,
+    openClients: setClientsAt,
+    closeClients: useCallback(() => setClientsAt(null), []),
+    anyOpen: menu !== null || studying !== null || templatesAt !== null || clientsAt !== null,
   };
 }

@@ -64,13 +64,15 @@ class ParamCollector final : public UI {
 
 class MetaCollector final : public Meta {
  public:
-  std::string name, label, kind, columns, inputs, outputs;
+  std::string name, label, kind, family, behavior, columns, inputs, outputs;
 
   void declare(const char* key, const char* value) override {
     std::string k = key;
     if (k == "name") name = value;
     if (k == "piezo_label") label = value;
     if (k == "piezo_kind") kind = value;
+    if (k == "piezo_family") family = value;
+    if (k == "piezo_behavior") behavior = value;
     if (k == "piezo_columns") columns = value;
     if (k == "piezo_inputs") inputs = value;
     if (k == "piezo_outputs") outputs = value;
@@ -137,6 +139,8 @@ std::optional<ModuleType> describe_faust() {
   type.id = meta.name;
   type.label = meta.label.empty() ? meta.name : meta.label;
   type.kind = meta.kind;
+  type.family = meta.family;
+  type.behavior = meta.behavior;
   type.columns = meta.columns.empty() ? 0 : std::atoi(meta.columns.c_str());
   type.inputs = faust_detail::parse_ports(meta.inputs);
   type.outputs = faust_detail::parse_ports(meta.outputs);

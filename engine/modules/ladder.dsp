@@ -2,6 +2,8 @@
 declare name "ladder";
 declare piezo_label "Prisma";
 declare piezo_kind "filtro passa-basso";
+declare piezo_family "timbre";
+declare piezo_behavior "passive";
 declare piezo_inputs "in=Ingresso,cutoff_cv=CV taglio";
 declare piezo_outputs "out=Uscita";
 

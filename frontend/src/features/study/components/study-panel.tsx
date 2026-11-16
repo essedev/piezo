@@ -1,4 +1,6 @@
 import type { ModuleSpec } from "@engine/piezo_engine";
+import { BehaviorChip, FamilyMark } from "../../catalog/components/module-tags";
+import { BEHAVIORS, familyOf } from "../../catalog/lib/characteristics";
 import { renderMarkdown } from "../lib/markdown";
 import { moduleDoc } from "../lib/module-docs";
 
@@ -37,6 +39,16 @@ export function StudyPanel({ moduleId, spec, onClose }: Props) {
           ×
         </button>
       </header>
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5 border-b border-line px-4 py-3 text-[12px] text-ink-muted">
+        <dt className="font-mono text-[11px] text-ink">
+          <FamilyMark spec={spec} withLabel />
+        </dt>
+        <dd>{familyOf(spec).description}</dd>
+        <dt>
+          <BehaviorChip spec={spec} />
+        </dt>
+        <dd>{BEHAVIORS[spec.behavior]?.description}</dd>
+      </dl>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 text-[13px] text-ink-muted">
         {page ? page.body : <p>Per questo modulo non c'è ancora una scheda.</p>}
       </div>

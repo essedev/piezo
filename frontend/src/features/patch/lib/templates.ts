@@ -3,12 +3,11 @@
 import type { Catalog } from "@engine/piezo_engine";
 import { parsePatch, type Patch } from "@engine/patch";
 
-/** A starting patch with what it is about and how it is played. */
+/** A starting patch with what it is about. Whether it moves on its own comes from its modules. */
 export interface Template {
   id: string;
   name: string;
   description: string;
-  plays: "self" | "keys"; // on its own, or with the keyboard
   patch: unknown; // raw, checked by parsePatch when it is loaded
 }
 

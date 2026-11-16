@@ -2,6 +2,8 @@
 declare name "env";
 declare piezo_label "Respiro";
 declare piezo_kind "inviluppo ADSR";
+declare piezo_family "dynamics";
+declare piezo_behavior "passive";
 declare piezo_columns "4";
 declare piezo_inputs "gate=Gate";
 declare piezo_outputs "out=Uscita";

@@ -9,6 +9,8 @@ namespace piezo {
 ModuleType Keyboard::type() {
   ModuleType t;
   t.id = "keyboard";
+  t.family = "io";
+  t.behavior = "live";
   t.label = "Tastiera";
   t.kind = "note dal vivo";
   t.outputs = {{"pitch", "Altezza"}, {"gate", "Gate"}, {"velocity", "Velocità"}};
@@ -78,6 +80,8 @@ void Keyboard::process(const float* const* /*in*/, float* const* out) {
 ModuleType Output::type() {
   ModuleType t;
   t.id = "output";
+  t.family = "io";
+  t.behavior = "passive";
   t.label = "Altoparlante";
   t.kind = "uscita";
   t.inputs = {{"left", "Sinistra"}, {"right", "Destra"}};
@@ -113,6 +117,8 @@ const float* Output::sink(int channel) const { return channel == 0 ? left_.data(
 ModuleType Sequencer::type() {
   ModuleType t;
   t.id = "sequencer";
+  t.family = "time";
+  t.behavior = "passive";
   t.label = "Carillon";
   t.kind = "sequencer a 8 passi";
   t.columns = kSteps;
@@ -162,6 +168,8 @@ void Sequencer::process(const float* const* in, float* const* out) {
 ModuleType Random::type() {
   ModuleType t;
   t.id = "random";
+  t.family = "chance";
+  t.behavior = "passive";
   t.label = "Dado";
   t.kind = "valori casuali";
   t.inputs = {{"clock", "Clock"}};

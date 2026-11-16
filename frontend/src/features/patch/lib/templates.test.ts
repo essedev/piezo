@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ENGINE_IMPORTS, PiezoEngine } from "@engine/piezo_engine";
 import { catalog } from "../../../test/catalog";
+import { movesOnItsOwn } from "../../catalog/lib/characteristics";
 import { TEMPLATES, templatePatch, type Template } from "./templates";
 
 const wasm = new WebAssembly.Module(
@@ -36,12 +37,15 @@ describe("templates", () => {
     expect(template.description.length).toBeGreaterThan(20);
   });
 
-  it.each(TEMPLATES.map((t) => [t.name, t] as const))("%s sounds as it says", (_name, template) => {
-    if (template.plays === "self") {
-      expect(peak(template)).toBeGreaterThan(0.05);
-    } else {
-      expect(peak(template)).toBeLessThan(0.001);
-      expect(peak(template, 60)).toBeGreaterThan(0.05);
-    }
-  });
+  it.each(TEMPLATES.map((t) => [t.name, t] as const))(
+    "%s sounds as its tag says",
+    (_name, template) => {
+      if (movesOnItsOwn(templatePatch(template, catalog), catalog)) {
+        expect(peak(template)).toBeGreaterThan(0.05);
+      } else {
+        expect(peak(template)).toBeLessThan(0.001);
+        expect(peak(template, 60)).toBeGreaterThan(0.05);
+      }
+    },
+  );
 });

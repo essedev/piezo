@@ -1,7 +1,6 @@
 {
   "name": "Melodia del Dado",
   "description": "Un Dado sceglie le note, sempre intonate; un secondo Dado sposta il timbro. Cambia il Seme per ascoltare un'altra melodia.",
-  "plays": "self",
   "patch": {
     "schema_version": 1,
     "modules": [

@@ -47,7 +47,11 @@ struct ModuleType {
   std::string id;
   std::string label;  // the character name shown on the device
   std::string kind;   // the technical name, so the user learns the real vocabulary
-  int columns = 0;    // controls per row on the device; 0 lets the UI decide
+  // What it does in the sound: sound, timbre, dynamics, time, chance or io.
+  std::string family;
+  // active: produces something on its own; passive: acts on what it receives; live: played.
+  std::string behavior;
+  int columns = 0;  // controls per row on the device; 0 lets the UI decide
   std::vector<PortSpec> inputs;
   std::vector<PortSpec> outputs;
   std::vector<ParamSpec> params;

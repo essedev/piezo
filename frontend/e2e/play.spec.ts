@@ -82,8 +82,18 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   const tune = page.getByRole("slider", { name: "Intonazione" }).first();
   await tune.focus();
   await page.keyboard.press("ArrowUp");
+  // Stopping releases the audio; start brings it back with the current patch.
+  await page.getByRole("button", { name: "Avvia l'audio" }).click();
+  await expect.poll(() => leftLevel(page), { timeout: 3000 }).toBeGreaterThan(0.05);
+  await page.getByRole("button", { name: "Ferma l'audio" }).click();
+  await expect(page.getByRole("button", { name: "Avvia l'audio" })).toBeVisible();
   await page.getByRole("button", { name: "Modelli" }).click();
-  await page.getByRole("menuitem", { name: /Voce semplice/ }).click();
+  const voce = page.getByRole("menuitem", { name: /Voce semplice/ });
+  await expect(voce).toContainText("Aspetta te");
+  await expect(page.getByRole("menuitem", { name: /Primo giro/ })).toContainText(
+    "Si muove da solo",
+  );
+  await voce.click();
   await expect(sequencer).toHaveCount(0);
   const notice = page.getByRole("status").filter({ hasText: "Caricato" });
   await expect(notice).toContainText("Le mie patch");

@@ -43,7 +43,7 @@ interface OpenMenu {
 function WorkspaceContent({ engine }: { engine: EngineModule }) {
   const { catalog } = engine;
   const { patch, error, notice, canUndo, canRedo, apply, undo, redo } = usePatch(catalog);
-  const { state: audio, start } = useAudioEngine(engine, patch);
+  const { state: audio, start, stop } = useAudioEngine(engine, patch);
   const running = audio.status === "running" ? audio.audio : null;
   const { active, player } = useActiveNotes(running);
   const { octave } = useComputerKeyboard(player);
@@ -233,7 +233,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
               </ToolButton>
             </Floating>
             <Floating>
-              <AudioControls audio={audio} midi={midi} start={start} />
+              <AudioControls audio={audio} midi={midi} start={start} stop={stop} />
             </Floating>
           </div>
           {study && (
@@ -264,7 +264,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
             <Logo />
             <div className="flex gap-1">{tools}</div>
             <div className="ml-auto">
-              <AudioControls audio={audio} midi={midi} start={start} />
+              <AudioControls audio={audio} midi={midi} start={start} stop={stop} />
             </div>
           </header>
           {message && (
@@ -286,6 +286,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
       {templatesAt && (
         <TemplatesMenu
           at={templatesAt}
+          catalog={catalog}
           onClose={() => setTemplatesAt(null)}
           onPickTemplate={(template) => {
             setTemplatesAt(null);
@@ -328,10 +329,12 @@ function AudioControls({
   audio,
   midi,
   start,
+  stop,
 }: {
   audio: AudioState;
   midi: MidiState;
   start: () => void;
+  stop: () => void;
 }) {
   switch (audio.status) {
     case "idle":
@@ -346,7 +349,19 @@ function AudioControls({
         </div>
       );
     case "running":
-      return <StatusBar engine={audio.audio} midi={midi} />;
+      return (
+        <div className="flex items-center gap-4">
+          <StatusBar engine={audio.audio} midi={midi} />
+          <button
+            type="button"
+            onClick={stop}
+            className="flex cursor-pointer items-center gap-2 rounded-block border border-line-strong px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-ink uppercase hover:border-ink-muted"
+          >
+            <span className="size-2 bg-ink" aria-hidden />
+            Ferma l'audio
+          </button>
+        </div>
+      );
   }
 }
 

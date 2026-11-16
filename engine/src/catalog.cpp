@@ -85,6 +85,10 @@ std::string catalog_json(const std::vector<ModuleType>& types) {
     append_string(out, type.label);
     out += ",\"kind\":";
     append_string(out, type.kind);
+    out += ",\"family\":";
+    append_string(out, type.family);
+    out += ",\"behavior\":";
+    append_string(out, type.behavior);
     out += ",\"columns\":";
     out += std::to_string(type.columns);
     out += ",\"inputs\":";

@@ -2,6 +2,8 @@
 declare name "clock";
 declare piezo_label "Pendolo";
 declare piezo_kind "clock";
+declare piezo_family "time";
+declare piezo_behavior "active";
 declare piezo_inputs "";
 declare piezo_outputs "tick=Battito";
 

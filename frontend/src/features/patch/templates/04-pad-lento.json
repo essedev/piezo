@@ -1,7 +1,6 @@
 {
   "name": "Pad lento",
   "description": "Due Cristalli appena scordati tra loro battono piano e rendono il suono largo; un Respiro lento lo fa entrare e svanire. Tieni premuti gli accordi.",
-  "plays": "keys",
   "patch": {
     "schema_version": 1,
     "modules": [

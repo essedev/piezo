@@ -3,6 +3,8 @@
 declare name "osc";
 declare piezo_label "Cristallo";
 declare piezo_kind "oscillatore";
+declare piezo_family "sound";
+declare piezo_behavior "active";
 declare piezo_inputs "pitch=Altezza";
 declare piezo_outputs "out=Uscita";
 

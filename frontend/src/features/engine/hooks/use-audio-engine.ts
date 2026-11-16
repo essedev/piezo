@@ -38,6 +38,16 @@ export function useAudioEngine(engine: EngineModule, patch: Patch) {
     }
   }, [engine]);
 
+  // Fades out, then releases the audio device; start() brings it back with the current patch.
+  const stop = useCallback(async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audioRef.current = null;
+    setState({ status: "idle" });
+    await audio.fadeTo(0, 120);
+    await audio.close();
+  }, []);
+
   useEffect(
     () => () => {
       void audioRef.current?.close();
@@ -46,5 +56,5 @@ export function useAudioEngine(engine: EngineModule, patch: Patch) {
     [],
   );
 
-  return { state, start };
+  return { state, start, stop };
 }

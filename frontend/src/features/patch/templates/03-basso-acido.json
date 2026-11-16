@@ -1,7 +1,6 @@
 {
   "name": "Basso acido",
   "description": "Sedicesimi veloci, onda a dente di sega e un Prisma molto risonante che si apre e si chiude a ogni nota: il suono dei bassi acid.",
-  "plays": "self",
   "patch": {
     "schema_version": 1,
     "modules": [

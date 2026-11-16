@@ -1,7 +1,6 @@
 {
   "name": "Primo giro",
   "description": "Il Pendolo fa girare il Carillon, che suona il Cristallo attraverso Prisma e Valvola. La Tastiera traspone il giro.",
-  "plays": "self",
   "patch": {
     "schema_version": 1,
     "modules": [

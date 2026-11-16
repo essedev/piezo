@@ -1,7 +1,6 @@
 {
   "name": "Poliritmo",
   "description": "Lo stesso Pendolo fa girare due Carillon: uno di 5 passi suona le note, uno di 7 muove il Prisma. I due giri si incontrano di nuovo solo ogni 35 battiti.",
-  "plays": "self",
   "patch": {
     "schema_version": 1,
     "modules": [

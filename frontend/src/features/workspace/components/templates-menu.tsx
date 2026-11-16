@@ -1,16 +1,19 @@
 import { useSyncExternalStore } from "react";
+import type { Catalog } from "@engine/piezo_engine";
 import type { Position } from "@engine/patch";
+import { movesOnItsOwn } from "../../catalog/lib/characteristics";
 import {
   savedName,
   savedPatches,
   subscribeSavedPatches,
   type SavedPatch,
 } from "../../patch/lib/saved-patches";
-import { TEMPLATES, type Template } from "../../patch/lib/templates";
+import { TEMPLATES, templatePatch, type Template } from "../../patch/lib/templates";
 import { Menu } from "./menu";
 
 interface Props {
   at: Position;
+  catalog: Catalog;
   onPickTemplate: (template: Template) => void;
   onPickSaved: (saved: SavedPatch) => void;
   onClose: () => void;
@@ -18,7 +21,7 @@ interface Props {
 
 // The starting patches, each with what it teaches and how it is played, then the copies of
 // the user's own patches. Loading one is an ordinary edit: undo brings back the previous patch.
-export function TemplatesMenu({ at, onPickTemplate, onPickSaved, onClose }: Props) {
+export function TemplatesMenu({ at, catalog, onPickTemplate, onPickSaved, onClose }: Props) {
   const saved = useSyncExternalStore(subscribeSavedPatches, savedPatches);
   return (
     <Menu at={at} width={340} title="Modelli" label="Modelli" onClose={onClose}>
@@ -28,7 +31,7 @@ export function TemplatesMenu({ at, onPickTemplate, onPickSaved, onClose }: Prop
             key={template.id}
             autoFocus={i === 0}
             name={template.name}
-            tag={template.plays === "self" ? "suona da solo" : "con la tastiera"}
+            moves={movesOnItsOwn(templatePatch(template, catalog), catalog)}
             description={template.description}
             onClick={() => onPickTemplate(template)}
           />
@@ -42,7 +45,7 @@ export function TemplatesMenu({ at, onPickTemplate, onPickSaved, onClose }: Prop
               <Item
                 key={copy.id}
                 name={savedName(copy)}
-                tag={`${copy.patch.modules.length} moduli`}
+                moves={movesOnItsOwn(copy.patch, catalog)}
                 description="Copia salvata prima di caricare un modello."
                 onClick={() => onPickSaved(copy)}
               />
@@ -56,7 +59,7 @@ export function TemplatesMenu({ at, onPickTemplate, onPickSaved, onClose }: Prop
 
 function Item(props: {
   name: string;
-  tag: string;
+  moves: boolean;
   description: string;
   autoFocus?: boolean;
   onClick: () => void;
@@ -73,9 +76,24 @@ function Item(props: {
         <span className="font-mono text-[11px] tracking-[0.06em] text-ink uppercase">
           {props.name}
         </span>
-        <span className="font-mono text-[10px] text-ink-faint">{props.tag}</span>
+        <MovesTag moves={props.moves} />
       </span>
       <span className="text-[12px] leading-snug text-ink-muted">{props.description}</span>
     </button>
+  );
+}
+
+// The one characteristic that matters when choosing a patch: does it play when you press start?
+function MovesTag({ moves }: { moves: boolean }) {
+  return moves ? (
+    <span className="flex shrink-0 items-center gap-1.5 rounded-[2px] bg-accent px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.06em] text-surface uppercase">
+      <span className="size-1.5 rounded-full bg-surface" aria-hidden />
+      Si muove da solo
+    </span>
+  ) : (
+    <span className="flex shrink-0 items-center gap-1.5 rounded-[2px] border border-line-strong px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.06em] text-ink-muted uppercase">
+      <span className="size-1.5 rounded-full border border-ink-muted" aria-hidden />
+      Aspetta te
+    </span>
   );
 }

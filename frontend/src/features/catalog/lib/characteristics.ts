@@ -1,0 +1,43 @@
+// The two characteristics every module declares in the engine, with the words the UI uses
+// for them. Families are listed in the order the palette shows them.
+import type { Catalog, ModuleSpec } from "@engine/piezo_engine";
+import type { PatchSound } from "@engine/patch";
+
+export type Family = ModuleSpec["family"];
+export type Behavior = ModuleSpec["behavior"];
+
+/** Families, in palette order, with what each one does in the sound. */
+export const FAMILIES: { id: Family; label: string; description: string }[] = [
+  { id: "time", label: "Tempo", description: "scandisce il tempo e fa avanzare la musica" },
+  { id: "chance", label: "Caso", description: "porta valori imprevisti, ma ripetibili" },
+  { id: "sound", label: "Suono", description: "genera la vibrazione da cui nasce il suono" },
+  { id: "timbre", label: "Timbro", description: "cambia il colore del suono" },
+  { id: "dynamics", label: "Dinamica", description: "decide quanto e quando il suono si sente" },
+  { id: "io", label: "Ingressi e uscite", description: "collega la patch a te e alle casse" },
+];
+
+/** Behaviors, with what each one means. */
+export const BEHAVIORS: Record<Behavior, { label: string; description: string }> = {
+  active: { label: "attivo", description: "produce qualcosa da solo, senza ricevere nulla" },
+  passive: { label: "passivo", description: "agisce solo su quello che riceve" },
+  live: { label: "dal vivo", description: "lo muovi tu, suonando" },
+};
+
+/** The family entry of a module, with a fallback for an unknown id. */
+export function familyOf(spec: ModuleSpec) {
+  return (
+    FAMILIES.find((f) => f.id === spec.family) ?? {
+      id: spec.family,
+      label: spec.family,
+      description: "",
+    }
+  );
+}
+
+/** Whether a patch moves on its own: it holds an active module of the time family. */
+export function movesOnItsOwn(patch: PatchSound, catalog: Catalog): boolean {
+  return patch.modules.some((m) => {
+    const spec = catalog.modules.find((s) => s.type === m.type);
+    return spec?.family === "time" && spec.behavior === "active";
+  });
+}

@@ -9,8 +9,8 @@
 		<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 		<!--
 			Concept A: che aspetto ha un cavo di patch sul canvas (tubo, spina, flusso del segnale, selezione).
-			Tasti: lettera per la variante (a-h), spazio audio acceso/spento, s selezionato,
-			z stress (40 cavi in moto), p nasconde la barra. Moduli e spine si trascinano;
+			Tasti: a e c per le varianti, cifra 1-6 per le sottovarianti di C, spazio audio acceso/spento,
+			s selezionato, z stress (40 cavi in moto), p nasconde la barra. Moduli e spine si trascinano;
 			una spina lasciata vicino a un altro jack ci si aggancia, altrimenti torna dov'era.
 			Un clic su un cavo lo seleziona, un clic sul fondo deseleziona.
 
@@ -19,35 +19,44 @@
 			la stessa fisica e gli stessi stati (fermo, audio, selezionato, hover, trascinato).
 
 			A  oggi: replica fedele di cable-edge.tsx + index.css (7 stroke, spina frontale, impulsi).
-			B  treccia: tessile, opaco, jack 3,5 visto dall'alto con pressacavo che segue il cavo.
 			C  nastro: flat cable piatto e opaco, conduttori in rilievo, spina rettangolare orientata.
-			D  neon: filo sottile con bagliore forte, la luce respira con l'ampiezza.
-			E  respiro: il tubo di oggi che si gonfia con l'ampiezza del segnale.
-			F  oscilloscopio: la forma d'onda corre lungo il cavo.
-			G  vetro: guaina traslucida con un'anima di luce.
-			H  spirale: cavo spiralato ed elastico, spina a banana impilabile.
+			C1 due fili: stretto, filo 1 marcato, il secondo conduttore si accende col segnale, spina mini.
+			C2 quattro fili: il flat cable classico, filo 1 marcato, il segnale scorre solo sul filo 1, IDC.
+			C3 arcobaleno: otto fili colorati, il colore del cavo resta su bordo e IDC, barre trasversali.
+			C4 torsione: il nastro si torce nelle curve e mostra il retro; il filo 1 passa dall'altro lato.
+			C5 filo di luce: bordo con un filo di luce sottile, conduttore centrale che si accende; solo
+			   stroke concentrici, il più economico.
+			C6 opaco totale: otto fili, niente ombra né bordo, tacche sul conduttore centrale, IDC.
 			Il selettore "spina" monta qualunque spina su qualunque cavo: la spina è un asse a parte.
+
+			Tecniche, perché decidono il costo:
+			- Stroke concentrici (C, C5): più stroke di larghezza decrescente sullo stesso path della corda
+			  disegnano conduttori simmetrici. Zero geometria in più, ma niente di asimmetrico (filo 1).
+			- Path sfalsati (C1, C2, C3, C6): la curva della corda ricampionata ogni 3 px e spostata lungo
+			  la normale, un path per conduttore o solco. Ricalcolati solo mentre la corda si muove;
+			  fermi costano come A. Servono per il filo 1 marcato, l'arcobaleno, il flusso su un filo.
+			- Torsione (C4): la torsione segue la rotazione della tangente dall'uscita, concentrata nella
+			  curva (davanti sotto i 60°, retro oltre i 120°); la larghezza apparente è |cos| dell'angolo,
+			  il davanti e il retro sono due poligoni.
 
 			Mappatura sul codice di oggi (fattibilità, non piano):
 			- Tutte poggiano su Rope (rope.ts, portata qui 1:1) e su CableEdge, che riscrive "d" sui
-			  path a ogni frame di simulazione. A, B, C, G sono solo CSS su CableStrands: nuove classi,
-			  zero JS in più.
-			- H richiede un path derivato (la spirale) calcolato dai punti della corda: nuova funzione
-			  pura accanto a Rope.path(), chiamata solo mentre la corda si muove; Rope prende la
-			  lunghezza a riposo per stile (qui slack 1.0 + 22 px invece di 1.06 + 70).
-			- Le spine orientate (jack 3,5, piatta) ruotano con la tangente all'estremo: Plug riceve
+			  path a ogni frame di simulazione. C e C5 sono solo CSS su CableStrands: nuove classi.
+			- I path sfalsati e la torsione sono funzioni pure accanto a Rope.path() (ricampionamento,
+			  offset lungo la normale), chiamate solo mentre la corda si muove.
+			- Le spine orientate (piatta, IDC, mini) ruotano con la tangente all'estremo: Plug riceve
 			  un angolo, che Rope sa già dare (primi due punti).
-			- D usa un filtro SVG su uno strato unico di aloni, sotto i cavi: in React Flow vuol dire
-			  un secondo layer SVG o un <g> per tutti gli aloni, cosa che oggi non c'è (ogni cavo è
-			  un edge a sé). Con un filtro per cavo il costo sale con il numero dei cavi.
-			- E e F hanno bisogno di dati che il motore oggi non espone: c'è solo il picco per canale
-			  dell'uscita master (level-meter.tsx). E vuole un livello per porta d'uscita (un float
-			  per cavo per frame, via SharedArrayBuffer come i livelli); F vuole un buffer di campioni
-			  decimati per porta. Entrambi lato worklet, nel percorso audio: niente allocazioni.
+			- "Conduttore che si accende" (C1, C5) vuole un livello per porta d'uscita che il motore oggi
+			  non espone: c'è solo il picco per canale del master (level-meter.tsx). Un float per cavo
+			  per frame via SharedArrayBuffer, come i livelli; lato worklet, senza allocazioni.
 			Dati: moduli, nomi, prese e valori dei parametri presi dai .dsp e dal template "Voce
 			semplice"; i segnali sono simulati in JS (sequenza di 8 note a 0,42 s per passo, gate al
-			55%, inviluppo, onda audio rallentata per essere visibile). Solo tema scuro (il prodotto
-			non ha il chiaro), solo desktop.
+			55%, inviluppo). Solo tema scuro (il prodotto non ha il chiaro), solo desktop.
+
+			Giro 2: Simone sceglie C (nastro). B, D, E, F, G, H tolti con le loro spine (jack 3,5,
+			banana, neon, BNC, vetro); A resta come riferimento. Aggiunte C1-C6, sottovarianti di C su
+			numero di fili, colore, torsione, bordo, resa del segnale e connettore (IDC con tacca di
+			polarità contro spina mini).
 		-->
 		<style>
 			:root {
@@ -62,8 +71,6 @@
 				--color-ink-faint: #555a63;
 				--color-accent: #ff6a1f;
 				--color-device: #1d1f23;
-				--color-device-time: #3b2f16;
-				--color-device-chance: #2d2445;
 				--color-device-sound: #42231a;
 				--color-device-timbre: #16304b;
 				--color-device-dynamics: #153b30;
@@ -172,16 +179,22 @@
 				--cable-lit: color-mix(in srgb, var(--cable) 88%, white);
 				--cable-specular: color-mix(in srgb, var(--cable) 35%, white);
 				--cable-pulse: color-mix(in srgb, var(--cable) 25%, white);
+				/* The ribbon's shades: matte, so mixed toward a dark gray rather than lit. */
+				--ribbon: color-mix(in oklab, var(--cable) 70%, #34363c);
+				--ribbon-edge: color-mix(in srgb, var(--cable) 30%, black);
+				--ribbon-groove: color-mix(in srgb, var(--cable) 42%, black);
+				--ribbon-back: color-mix(in oklab, var(--cable) 42%, #1b1c20);
+				--ribbon-light: color-mix(in srgb, var(--cable) 40%, white);
 			}
 			.cable path, .cable circle, .cable rect { pointer-events: none; }
 			.cable > path { fill: none; stroke-linecap: round; }
+			.cable > path.r { stroke-linecap: butt; stroke-linejoin: round; }
 			.cable .hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
 			.cable .plug-hit { fill: transparent; pointer-events: all; cursor: grab; }
 			@keyframes flow48 { to { stroke-dashoffset: -48; } }
-			@keyframes flow140 { to { stroke-dashoffset: -140; } }
 			@keyframes flow27 { to { stroke-dashoffset: -27; } }
+			@keyframes flow21 { to { stroke-dashoffset: -21; } }
 			@keyframes flow36 { to { stroke-dashoffset: -36; } }
-			@keyframes flow29 { to { stroke-dashoffset: -29; } }
 
 			/* A, today: copied from index.css. */
 			.a-shadow { stroke: rgb(0 0 0 / 0.35); stroke-width: 6; transform: translate(2px, 4px); }
@@ -202,79 +215,44 @@
 			.sel .a-body { stroke: var(--cable-specular); stroke-width: 6; }
 			.sel .a-core { stroke-width: 3.6; }
 
-			/* B, braid: a dark jacket, two checkered dash layers make the weave, no halo. */
-			.b-shadow { stroke: rgb(0 0 0 / 0.45); stroke-width: 7; transform: translate(2px, 4px); }
-			.b-body { stroke: color-mix(in srgb, var(--cable) 38%, black); stroke-width: 5.6; transition: stroke-width 150ms; }
-			.b-weave { stroke: color-mix(in srgb, var(--cable) 85%, black); stroke-width: 5.6; stroke-dasharray: 1.6 1.6; stroke-linecap: butt !important; transition: stroke-width 150ms; }
-			.b-weave2 { stroke: var(--cable-lit); stroke-width: 2.4; stroke-dasharray: 1.6 1.6; stroke-dashoffset: 1.6; stroke-linecap: butt !important; opacity: 0.85; }
-			.b-sheen { stroke: white; stroke-width: 1; opacity: 0.14; transform: translate(-0.3px, -1.4px); }
-			.b-flow { stroke: white; stroke-width: 5.6; stroke-dasharray: 22 118; stroke-linecap: butt !important; opacity: 0; transition: opacity 300ms; }
-			[data-audio='on'] .b-flow { opacity: 0.2; animation: flow140 2.2s linear infinite; }
-			.cable:hover .b-body, .cable:hover .b-weave { stroke-width: 6.6; }
-			.sel .b-body { stroke: var(--color-ink); stroke-width: 8; }
-			.sel .b-weave { stroke-width: 5.6; }
-
-			/* C, ribbon: flat and matte; concentric strokes draw the conductors. */
+			/* C, ribbon (giro 1): flat and matte; concentric strokes draw the conductors. */
 			.c-shadow { stroke: rgb(0 0 0 / 0.55); stroke-width: 10; stroke-linecap: butt !important; transform: translate(0, 3px); }
-			.c-edge { stroke: color-mix(in srgb, var(--cable) 30%, black); stroke-width: 10; stroke-linecap: butt !important; transition: stroke-width 150ms, stroke 150ms; }
-			.c-body { stroke: color-mix(in oklab, var(--cable) 70%, #34363c); stroke-width: 8.6; stroke-linecap: butt !important; }
-			.c-groove { stroke: color-mix(in srgb, var(--cable) 42%, black); stroke-width: 4.8; stroke-linecap: butt !important; }
-			.c-mid { stroke: color-mix(in oklab, var(--cable) 70%, #34363c); stroke-width: 3.4; stroke-linecap: butt !important; }
+			.c-edge { stroke: var(--ribbon-edge); stroke-width: 10; stroke-linecap: butt !important; transition: stroke-width 150ms, stroke 150ms; }
+			.c-body { stroke: var(--ribbon); stroke-width: 8.6; stroke-linecap: butt !important; }
+			.c-groove { stroke: var(--ribbon-groove); stroke-width: 4.8; stroke-linecap: butt !important; }
+			.c-mid { stroke: var(--ribbon); stroke-width: 3.4; stroke-linecap: butt !important; }
 			.c-flow { stroke: color-mix(in srgb, var(--cable) 35%, white); stroke-width: 3.4; stroke-dasharray: 5 22; stroke-linecap: butt !important; opacity: 0; transition: opacity 300ms; }
 			[data-audio='on'] .c-flow { opacity: 0.85; animation: flow27 0.9s linear infinite; }
 			.cable:hover .c-edge { stroke: color-mix(in srgb, var(--cable) 55%, black); }
 			.sel .c-edge { stroke: var(--color-ink); stroke-width: 11.4; }
 
-			/* D, neon: a thin hot wire; the bloom is one blurred layer under every cable. */
-			.d-bloom { stroke: var(--cable); stroke-width: 3; opacity: calc(0.55 + var(--amp, 0) * 0.45); }
-			.sel .d-bloom { stroke-width: 6; opacity: 1; }
-			.d-core { stroke: color-mix(in srgb, var(--cable) 40%, white); stroke-width: 1.3; transition: stroke-width 150ms; }
-			.cable:hover .d-core { stroke-width: 2; }
-			.sel .d-core { stroke: white; stroke-width: 2.2; }
-			.d-flow { stroke: white; stroke-width: 1.6; stroke-dasharray: 4 32; opacity: 0; transition: opacity 300ms; }
-			[data-audio='on'] .d-flow { opacity: 0.9; animation: flow36 0.8s linear infinite; }
-
-			/* E, breathing: today's tube, widths follow --amp (0..1), written per frame. */
-			.e-shadow { stroke: rgb(0 0 0 / 0.35); stroke-width: calc(6px + var(--amp, 0) * 4px); transform: translate(2px, 4px); }
-			.e-glow { stroke: var(--cable); stroke-width: calc(8px + var(--amp, 0) * 16px); opacity: calc(0.12 + var(--amp, 0) * 0.16); }
-			.e-body { stroke: var(--cable-rim); stroke-width: calc(4px + var(--amp, 0) * 4.5px); }
-			.e-core { stroke: var(--cable-lit); stroke-width: calc(2.6px + var(--amp, 0) * 3.6px); }
-			.e-highlight { stroke: var(--cable-specular); stroke-width: 0.9; opacity: 0.85; transform: translate(-0.3px, -0.7px); }
-			.cable:hover .e-body { stroke: color-mix(in srgb, var(--cable) 80%, black); }
-			.sel .e-body { stroke: var(--cable-specular); stroke-width: calc(6px + var(--amp, 0) * 4.5px); }
-			[data-v='e'] .p-front-glow { opacity: calc(0.14 + var(--amp, 0) * 0.45); }
-
-			/* F, scope: a dim glass tube and a trace that draws the signal. */
-			.f-guide { stroke: var(--cable); stroke-width: 3; opacity: 0.16; transition: opacity 150ms; }
-			.f-glow { stroke: var(--cable); stroke-width: 5; opacity: 0.16; stroke-linejoin: round; }
-			.f-trace { stroke: var(--cable-lit); stroke-width: 1.5; stroke-linejoin: round; }
-			.cable:hover .f-guide { opacity: 0.28; }
-			.sel .f-guide { opacity: 0.3; stroke-width: 12; }
-			.sel .f-trace { stroke-width: 2; }
-
-			/* G, glass: translucent jacket with walls, a lit core inside. */
-			.g-shadow { stroke: rgb(0 0 0 / 0.25); stroke-width: 8; transform: translate(2px, 5px); }
-			.g-sheath { stroke: var(--cable); stroke-width: 10; opacity: 0.32; transition: stroke-width 150ms, opacity 150ms; }
-			.g-inner { stroke: color-mix(in srgb, var(--cable) 22%, #0b0c0e); stroke-width: 7.6; opacity: 0.6; transition: stroke-width 150ms; }
-			.g-coreglow { stroke: var(--cable); stroke-width: 4; opacity: 0.35; transition: opacity 300ms; }
-			.g-core { stroke: color-mix(in srgb, var(--cable) 45%, white); stroke-width: 1.4; transition: stroke-width 300ms; }
-			.g-spec { stroke: white; stroke-width: 0.9; opacity: 0.3; transform: translate(-0.4px, -3.6px); }
-			.g-flow { stroke: white; stroke-width: 2.6; stroke-dasharray: 3 26; opacity: 0; transition: opacity 300ms; }
-			[data-audio='on'] .g-flow { opacity: 0.85; animation: flow29 0.9s linear infinite; }
-			[data-audio='on'] .g-coreglow { opacity: 0.55; }
-			[data-audio='on'] .g-core { stroke-width: 1.8; }
-			.cable:hover .g-sheath { opacity: 0.45; }
-			.sel .g-sheath { stroke-width: 14; opacity: 0.55; }
-			.sel .g-inner { stroke-width: 9.6; }
-
-			/* H, coil: the coil path is derived from the rope; a light threads its axis. */
-			.h-shadow { stroke: rgb(0 0 0 / 0.35); stroke-width: 2.6; transform: translate(2px, 4px); }
-			.h-back { stroke: var(--cable-rim); stroke-width: 2.8; stroke-linejoin: round; transition: stroke-width 150ms; }
-			.h-lit { stroke: var(--cable-lit); stroke-width: 1.3; stroke-linejoin: round; transform: translate(-0.3px, -0.5px); }
-			.h-flow { stroke: var(--cable-pulse); stroke-width: 1.8; stroke-dasharray: 6 30; opacity: 0; transition: opacity 300ms; }
-			[data-audio='on'] .h-flow { opacity: 0.8; animation: flow36 0.9s linear infinite; }
-			.cable:hover .h-back { stroke-width: 3.6; }
-			.sel .h-back { stroke: var(--cable-specular); stroke-width: 4.2; }
+			/* C1-C6: the ribbon built from parts; widths come inline from the variant's config. */
+			.r-shadow { stroke: rgb(0 0 0 / 0.5); transform: translate(0, 3px); }
+			.r-sel { stroke: var(--color-ink); opacity: 0; }
+			.sel .r-sel { opacity: 1; }
+			.r-edge { stroke: var(--ribbon-edge); transition: stroke 150ms; }
+			.cable:hover .r-edge { stroke: color-mix(in srgb, var(--cable) 55%, black); }
+			.r-edge-light { stroke: var(--ribbon-light); transition: stroke 150ms; }
+			.cable:hover .r-edge-light { stroke: color-mix(in srgb, var(--cable) 20%, white); }
+			.r-edge-color { stroke: var(--cable); }
+			.r-body { stroke: var(--ribbon); }
+			.r-body-dark { stroke: #1c1d21; }
+			.r-groove { stroke: var(--ribbon-groove); }
+			.r-groove-dark { stroke: rgb(0 0 0 / 0.5); }
+			.r-wire { stroke: var(--wire); }
+			.r-mark { stroke: #f2f3f5; opacity: 0.85; }
+			.cable > path.r-front { fill: var(--ribbon); stroke: var(--ribbon-edge); stroke-width: 0.7; }
+			.cable > path.r-back { fill: var(--ribbon-back); stroke: var(--ribbon-edge); stroke-width: 0.7; }
+			.cable:hover > path.r-front { stroke: color-mix(in srgb, var(--cable) 55%, black); }
+			/* Signal: notches on the middle conductor, bars across, a run on wire 1, a lit conductor. */
+			.r-flow-notch { stroke: color-mix(in srgb, var(--cable) 35%, white); stroke-dasharray: 5 22; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .r-flow-notch { opacity: 0.85; animation: flow27 0.9s linear infinite; }
+			.r-flow-bar { stroke: white; stroke-dasharray: 3 18; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .r-flow-bar { opacity: 0.35; animation: flow21 0.7s linear infinite; }
+			.r-flow-wire { stroke: white; stroke-dasharray: 10 26; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .r-flow-wire { opacity: 0.95; animation: flow36 0.9s linear infinite; }
+			.r-lit-glow { stroke: var(--cable); opacity: calc(var(--amp, 0) * 0.4); }
+			.r-lit { stroke: color-mix(in srgb, var(--cable) 30%, white); opacity: var(--amp, 0); }
 
 			/* Plugs. front = today's plug, copied from index.css. */
 			.p-front-glow { fill: var(--cable); opacity: 0.14; }
@@ -285,41 +263,25 @@
 			.p-front-ring { fill: rgb(0 0 0 / 0.4); stroke: rgb(255 255 255 / 0.08); stroke-width: 0.6; }
 			.p-front-tip { fill: var(--color-device-plate); stroke: rgb(0 0 0 / 0.35); stroke-width: 0.5; }
 			.p-front-tip-glint { fill: white; opacity: 0.85; }
-			/* jack 3,5 from above: rubber strain relief along the cable, knurled metal collar, colored cap. */
-			.p-relief { fill: color-mix(in srgb, var(--cable) 30%, #111); stroke: rgb(0 0 0 / 0.5); stroke-width: 0.6; }
-			.p-ridge { fill: none; stroke: rgb(255 255 255 / 0.1) !important; stroke-width: 0.8; stroke-linecap: butt !important; }
-			.p-collar { fill: #2b2e34; stroke: #0a0a0b; stroke-width: 0.8; }
-			.p-knurl { fill: none; stroke: #a6acb4; stroke-width: 1.4; stroke-dasharray: 0.8 1.1; }
-			.p-cap { fill: var(--cable-lit); stroke: var(--cable-rim); stroke-width: 0.8; }
-			.p-cap-dot { fill: rgb(0 0 0 / 0.35); }
-			.sel .p-collar { stroke: var(--color-ink); stroke-width: 1.6; }
-			/* banana: smaller than the jack, a stacking socket in the back. */
-			.p-ban-body { fill: var(--cable-lit); stroke: var(--cable-rim); stroke-width: 1; }
-			.p-ban-socket { fill: var(--color-jack); stroke: var(--color-device-plate); stroke-width: 1.1; }
-			.p-ban-hole { fill: #000; }
-			.p-ban-neck { fill: var(--cable-rim); }
-			.sel .p-ban-body { stroke: var(--color-ink); stroke-width: 1.6; }
-			/* flat: a matte molded block that follows the cable. */
+			/* flat (giro 1): a matte molded block that follows the cable. */
 			.p-flat { fill: color-mix(in oklab, var(--cable) 55%, #26282d); stroke: rgb(0 0 0 / 0.55); stroke-width: 0.8; }
-			.p-flat-grip { fill: none; stroke: rgb(0 0 0 / 0.35) !important; stroke-width: 1; stroke-linecap: butt !important; }
+			.p-flat-grip { fill: none; stroke: rgb(0 0 0 / 0.35); stroke-width: 1; }
 			.p-flat-key { fill: color-mix(in srgb, var(--cable) 30%, black); }
 			.sel .p-flat { stroke: var(--color-ink); stroke-width: 1.4; }
-			/* neon: a ring and a hot dot. */
-			.p-dot-ring { fill: rgb(0 0 0 / 0.55); stroke: var(--cable); stroke-width: 1.2; opacity: 0.9; }
-			.p-dot-core { fill: color-mix(in srgb, var(--cable) 40%, white); }
-			.sel .p-dot-ring { stroke: white; }
-			/* bnc: the scope connector, bayonet lugs and a center pin. */
-			.p-bnc-body { fill: #16171a; stroke: var(--cable); stroke-width: 1.6; }
-			.p-bnc-lug { fill: #8d939c; }
-			.p-bnc-inner { fill: none; stroke: #8d939c; stroke-width: 1; }
-			.p-bnc-pin { fill: var(--cable-lit); }
-			.sel .p-bnc-body { stroke: white; stroke-width: 2.2; }
-			/* glass: a clear shell around a lit core. */
-			.p-glass-shell { fill: color-mix(in srgb, var(--cable) 20%, transparent); stroke: var(--cable-lit); stroke-width: 1; stroke-opacity: 0.6; }
-			.p-glass-inner { fill: color-mix(in srgb, var(--cable) 22%, #0b0c0e); fill-opacity: 0.7; }
-			.p-glass-core { fill: color-mix(in srgb, var(--cable) 45%, white); }
-			.p-glass-glint { fill: none; stroke: white; stroke-width: 1; stroke-linecap: round; opacity: 0.5; }
-			.sel .p-glass-shell { stroke: white; stroke-opacity: 1; stroke-width: 1.4; }
+			/* IDC: dark plastic block across the ribbon, a clamp bar in the cable color, the polarity key
+			   on the wire 1 side and the pin 1 triangle. */
+			.p-idc { fill: #25272c; stroke: #0a0a0b; stroke-width: 0.8; }
+			.p-idc-face { fill: none; stroke: rgb(255 255 255 / 0.1); stroke-width: 0.8; }
+			.p-idc-clamp { fill: color-mix(in oklab, var(--cable) 75%, #34363c); stroke: rgb(0 0 0 / 0.5); stroke-width: 0.6; }
+			.p-idc-key { fill: #25272c; stroke: #0a0a0b; stroke-width: 0.8; }
+			.p-idc-pin1 { fill: #e8e9ec; }
+			.p-idc-holes { fill: none; stroke: #0a0a0b; stroke-width: 1.4; stroke-dasharray: 1.2 1.3; }
+			.sel .p-idc { stroke: var(--color-ink); stroke-width: 1.4; }
+			/* mini: a small clean cap, same color as the ribbon, a hairline where the ribbon enters. */
+			.p-mini { fill: color-mix(in oklab, var(--cable) 60%, #2a2c31); stroke: rgb(0 0 0 / 0.55); stroke-width: 0.8; }
+			.p-mini-top { fill: none; stroke: rgb(255 255 255 / 0.14); stroke-width: 0.8; }
+			.p-mini-dot { fill: var(--color-jack); stroke: color-mix(in srgb, var(--cable) 40%, black); stroke-width: 0.8; }
+			.sel .p-mini { stroke: var(--color-ink); stroke-width: 1.4; }
 		</style>
 	</head>
 	<body>
@@ -332,12 +294,9 @@
 				<label>spina <select data-plug>
 					<option value="var">della variante</option>
 					<option value="front">oggi (frontale)</option>
-					<option value="jack35">jack 3,5 dall’alto</option>
-					<option value="banana">banana</option>
-					<option value="flat">piatta</option>
-					<option value="dot">neon</option>
-					<option value="bnc">BNC</option>
-					<option value="glass">vetro</option>
+					<option value="flat">piatta (C)</option>
+					<option value="idc">IDC con tacca</option>
+					<option value="mini">mini</option>
 				</select></label>
 				<span class="spacer"></span>
 				<span class="fps" data-fps></span>
@@ -350,18 +309,7 @@
 			<div class="viewport" data-viewport>
 				<div class="world" data-world data-audio="off" data-v="a">
 					<div data-modules></div>
-					<svg class="layer" data-svg>
-						<defs>
-							<!-- One bloom for the whole layer of halos (variant D). -->
-							<filter id="bloom" filterUnits="userSpaceOnUse" x="-50" y="-50" width="1150" height="680" color-interpolation-filters="sRGB">
-								<feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="near" />
-								<feGaussianBlur in="SourceGraphic" stdDeviation="8" result="far" />
-								<feMerge><feMergeNode in="far" /><feMergeNode in="far" /><feMergeNode in="near" /><feMergeNode in="near" /></feMerge>
-							</filter>
-						</defs>
-						<g data-under filter="url(#bloom)"></g>
-						<g data-cables></g>
-					</svg>
+					<svg class="layer" data-svg><g data-cables></g></svg>
 				</div>
 			</div>
 		</div>
@@ -370,23 +318,23 @@
 			// ---- Variants: the bet, then feel and cost. ----
 			const DESC = {
 				a: 'oggi: tubo luminoso con alone, anima chiara, riflesso e impulsi che scorrono dall’uscita all’ingresso; il termine di paragone',
-				b: 'treccia: un cavo vero, tessile e opaco; il segnale è un riflesso che scorre lento sulla trama; jack 3,5 visto dall’alto con il pressacavo',
 				c: 'nastro: piatto e opaco come un flat cable da rack; il segnale è un treno di tacche sul conduttore centrale; spina rettangolare che segue il cavo',
-				d: 'neon: filo sottile e bagliore forte; il cavo è luce, e la luce respira con l’ampiezza del segnale',
-				e: 'respiro: il tubo di oggi che si gonfia con l’ampiezza; si vede chi suona forte senza leggere niente',
-				f: 'oscilloscopio: lungo il cavo corre la forma d’onda vera, a gradini, a gate, d’inviluppo o audio',
-				g: 'vetro: guaina traslucida con un’anima di luce; il cavo non copre i moduli, il segnale corre nell’anima',
-				h: 'spirale: cavo spiralato ed elastico, si tende invece di pendere; spina a banana impilabile'
+				c1: 'due fili: il nastro più stretto, quasi un filo; il filo 1 marcato dà il verso, il secondo conduttore si accende quando passa segnale; spina mini',
+				c2: 'quattro fili: il flat cable classico; filo 1 marcato, il segnale scorre solo lungo il filo 1; connettore IDC con la tacca di polarità',
+				c3: 'arcobaleno: otto fili colorati come i flat cable veri; il colore del cavo resta sul bordo e sull’IDC; il segnale passa a barre su tutta la larghezza',
+				c4: 'torsione: il nastro si torce nelle curve e mostra il retro; il filo 1 passa dall’altro lato e rende leggibile il giro; spina mini',
+				c5: 'filo di luce: opaco con un filo di luce sottile sul bordo, si stacca dal fondo senza alone; il conduttore centrale si accende col segnale',
+				c6: 'opaco totale: otto fili, niente ombra né bordo, come stampato sul canvas; tacche sul conduttore centrale; IDC'
 			};
 			const NOTE = {
-				a: ['brillante, da synth di scena; con molti cavi l’alone si somma in una nebbia colorata.', 'basso: 7 stroke per cavo, nessun filtro; impulsi in CSS (dashoffset).', false],
-				b: ['materica e calda, meno “schermo”; si legge come un oggetto, non come una linea.', 'basso: 5 stroke, nessun filtro; il tratteggio fitto costa un po’ di raster in più.', false],
-				c: ['tecnica e sobria, la più ordinata con tanti cavi; poca profondità.', 'il più basso: 5 stroke a tinta piatta, nessun filtro, flusso in CSS.', false],
-				d: ['sci-fi, molto luminosa; con tanti cavi il canvas diventa un bagliore e i moduli si leggono peggio.', 'alto: filtro SVG (doppia sfocatura) su tutto lo strato, ricalcolato a ogni frame quando un cavo si muove o respira; un filtro per cavo costerebbe di più.', true],
-				e: ['viva, informativa a colpo d’occhio; un cavo silenzioso è sottile, uno pieno è grosso.', 'basso-medio: una variabile CSS per cavo per frame mentre suona, nessun filtro; serve il livello per porta dal motore.', false],
-				f: ['didattica, da laboratorio; bellissima su pochi cavi, rumorosa su tanti.', 'medio-alto: path di circa 150 punti ricostruito ogni frame per cavo mentre suona; servono i campioni per porta dal motore.', false],
-				g: ['delicata e profonda; i moduli restano leggibili sotto i cavi.', 'basso: 7 stroke con trasparenze, nessun filtro; flusso in CSS.', false],
-				h: ['giocosa, vintage (Buchla); i cavi lunghi diventano fitti e la scena si affolla.', 'medio: path di 500-900 punti ricostruito solo mentre il cavo si muove; fermo costa come A.', false]
+				a: ['brillante, da synth di scena; con molti cavi l’alone si somma in una nebbia colorata.', 'basso: 7 stroke per cavo, nessun filtro; impulsi in CSS (dashoffset).'],
+				c: ['tecnica e sobria, la più ordinata con tanti cavi; poca profondità.', 'il più basso: 5 stroke concentrici a tinta piatta, flusso in CSS.'],
+				c1: ['discreta e leggera, il cavo pesa poco sulla scena; il filo acceso dice chi sta suonando senza muovere niente.', 'basso-medio: 2 path sfalsati ricalcolati solo in movimento, più una variabile CSS per cavo per frame mentre suona; serve il livello per porta dal motore.'],
+				c2: ['il flat cable “vero”, leggibile e ordinato; il filo 1 marcato dice da che parte guardi il nastro.', 'basso-medio: 4 path sfalsati ricalcolati solo in movimento; flusso in CSS.'],
+				c3: ['la più riconoscibile e allegra; con tanti cavi si distinguono peggio, perché il colore del cavo resta solo su bordo e connettori.', 'medio: 15 path sfalsati per cavo ricalcolati in movimento; fermi costano come A.'],
+				c4: ['la più fisica, il nastro ha un davanti e un dietro e prende volume senza luci; sui cavi corti la torsione si vede poco.', 'medio: 2 poligoni e 4 path ricalcolati in movimento; flusso in CSS.'],
+				c5: ['opaca ma viva: il bordo chiaro stacca il cavo dal fondo scuro e dai moduli, il conduttore acceso dà il segnale.', 'il più basso fra le sottovarianti: solo stroke concentrici sul path della corda, più una variabile CSS per frame mentre suona; non può marcare il filo 1 (serve un lato).'],
+				c6: ['la più austera, da schema tecnico; sui moduli scuri il nastro perde un po’ di stacco.', 'medio: 8 path sfalsati ricalcolati in movimento, nessuna ombra; flusso in CSS.']
 			};
 
 			// ---- Scene: modules, ports and values from the .dsp files and the "Voce semplice" template. ----
@@ -404,7 +352,7 @@
 			];
 			const W = 1080, H = 580;
 
-			// ---- Rope: rope.ts, ported 1:1; the rest length is per style. ----
+			// ---- Rope: rope.ts, ported 1:1. ----
 			const SEGMENTS = 16, GRAVITY = 0.45, DAMPING = 0.965, ITERATIONS = 24, REST_SPEED = 0.03, REST_FRAMES = 20;
 			const SLACK = { ratio: 1.06, min: 70 };
 			class Rope {
@@ -415,7 +363,6 @@
 					this.quiet = 0;
 					this.fit(a, b);
 				}
-				setSlack(slack) { this.slack = slack; this.fit(this.points[0], this.points[SEGMENTS]); this.quiet = 0; }
 				setEnds(a, b) { this.points[0] = { ...a }; this.points[SEGMENTS] = { ...b }; this.fit(a, b); this.quiet = 0; }
 				step() {
 					let fastest = 0;
@@ -494,14 +441,60 @@
 					const a = poly[j - 1], b = poly[j];
 					const seg = cum[j] - cum[j - 1] || 1e-6;
 					const f = Math.min(1, Math.max(0, (s - cum[j - 1]) / seg));
-					const tx = (b.x - a.x) / seg, ty = (b.y - a.y) / seg;
-					out.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, tx, ty, s });
+					out.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, tx: (b.x - a.x) / seg, ty: (b.y - a.y) / seg, s });
 				}
 				out.total = total;
 				return out;
 			}
 
-			// ---- Simulated signals: 8 notes, 0.42 s a step, gate at 55%, an envelope, a slowed audio wave. ----
+			// ---- Ribbon geometry: offsets along the normal; the twist follows the tangent's turn. ----
+			const f1 = (n) => n.toFixed(1);
+			function offsetD(res, o, scale) {
+				let d = '';
+				for (let i = 0; i < res.length; i++) {
+					const s = res[i], k = o * (scale ? scale[i] : 1);
+					d += `${i ? 'L' : 'M'}${f1(s.x - s.ty * k)} ${f1(s.y + s.tx * k)}`;
+				}
+				return d;
+			}
+			// cos of the twist at each sample. The ribbon shows its face until the cable has turned about
+			// 60 degrees from the output, its back past 120: the half twist sits in the bend, straight runs
+			// stay full width.
+			const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+			function twistCos(res) {
+				const out = [];
+				let prev = Math.atan2(res[0].ty, res[0].tx), turn = 0;
+				for (const s of res) {
+					const a = Math.atan2(s.ty, s.tx);
+					let da = a - prev;
+					if (da > Math.PI) da -= 2 * Math.PI;
+					if (da < -Math.PI) da += 2 * Math.PI;
+					turn += da; prev = a;
+					out.push(Math.cos(Math.PI * smooth(Math.PI / 3, (2 * Math.PI) / 3, Math.abs(turn))));
+				}
+				return out;
+			}
+			// Front or back of a twisted ribbon: one closed shape per run where the side faces us.
+			function twistPolys(res, cs, width, front) {
+				let d = '', run = [];
+				const flush = () => {
+					if (run.length > 1) {
+						const left = run.map(([s, h]) => `${f1(s.x - s.ty * h)} ${f1(s.y + s.tx * h)}`);
+						const right = run.map(([s, h]) => `${f1(s.x + s.ty * h)} ${f1(s.y - s.tx * h)}`).reverse();
+						d += `M${left.join('L')}L${right.join('L')}Z`;
+					}
+					run = [];
+				};
+				for (let i = 0; i < res.length; i++) {
+					const c = cs[i], h = (width / 2) * Math.max(Math.abs(c), 0.1);
+					if (c > 0 === front) run.push([res[i], h]);
+					else { if (run.length) run.push([res[i], h]); flush(); }
+				}
+				flush();
+				return d;
+			}
+
+			// ---- Simulated signals: 8 notes, 0.42 s a step, gate at 55%, an envelope. ----
 			const STEP = 0.42, NOTES = [0.1, 0.35, 0.62, 0.45, 0.8, 0.3, 0.92, 0.55];
 			function sig(kind, t) {
 				const i = Math.floor(t / STEP), ph = t / STEP - i, ts = ph * STEP, gl = 0.55 * STEP;
@@ -515,54 +508,92 @@
 				}
 				return 0.75 + 0.12 * Math.sin(t * 7); // audio: a steady level with a slow shimmer
 			}
-			function amplitude(kind, t) {
-				if (kind === 'pitch') return 0.15 + 0.55 * sig('pitch', t);
-				return sig(kind, t);
-			}
-			// The value at a point along the cable: what left the output u * window seconds ago.
-			function traceAt(kind, u, t) {
-				if (kind === 'audio') {
-					const ph = u * 9 - t * 2.2, fr = ph - Math.floor(ph);
-					return 0.62 * Math.sin(2 * Math.PI * ph) + 0.38 * (2 * fr - 1);
-				}
-				return (sig(kind, t - u * 1.6) - 0.5) * 2;
-			}
+			const amplitude = (kind, t) => (kind === 'pitch' ? 0.25 + 0.6 * sig('pitch', t) : sig(kind, t));
 
-			// ---- Plugs: "tail" turns with the cable, "head" keeps the light from the top left. ----
+			// ---- Plugs: "tail" turns with the cable (x along it), "head" keeps the light from the top left. ----
 			function arc(r, from, to) {
 				const at = (deg) => { const t = (deg * Math.PI) / 180; return `${(r * Math.cos(t)).toFixed(2)} ${(r * Math.sin(t)).toFixed(2)}`; };
 				return `M ${at(from)} A ${r} ${r} 0 0 1 ${at(to)}`;
 			}
+			// w: the ribbon's width, so the connectors fit it. Wire 1 is on the negative y side.
 			const PLUGS = {
-				front: { tail: '', head: `<circle r="10.5" class="p-front-glow"/><circle r="8" class="p-front-sleeve"/><path d="${arc(6.5, 200, 290)}" class="p-glint"/><circle r="5" class="p-front-ring"/><circle r="2" class="p-front-tip"/><circle cx="-0.6" cy="-0.7" r="0.8" class="p-front-tip-glint"/>` },
-				jack35: {
-					tail: `<path class="p-relief" d="M 5 -4.4 L 22 -2.7 Q 24.5 0 22 2.7 L 5 4.4 Z"/><path class="p-ridge" d="M 10 -3.9 V 3.9 M 13.5 -3.5 V 3.5 M 17 -3.2 V 3.2 M 20.3 -2.9 V 2.9"/>`,
-					head: `<circle r="8.6" class="p-collar"/><circle r="7.6" class="p-knurl"/><circle r="5.4" class="p-cap"/><path d="${arc(4.1, 200, 290)}" class="p-glint"/><circle r="1.4" class="p-cap-dot"/>`
+				front: () => ({ tail: '', head: `<circle r="10.5" class="p-front-glow"/><circle r="8" class="p-front-sleeve"/><path d="${arc(6.5, 200, 290)}" class="p-glint"/><circle r="5" class="p-front-ring"/><circle r="2" class="p-front-tip"/><circle cx="-0.6" cy="-0.7" r="0.8" class="p-front-tip-glint"/>` }),
+				flat: () => ({ tail: `<rect x="-8" y="-7" width="20" height="14" rx="2" class="p-flat"/><path class="p-flat-grip" d="M 5 -5 V 5 M 7.5 -5 V 5 M 10 -5 V 5"/><rect x="-5" y="-2" width="6" height="4" rx="1" class="p-flat-key"/>`, head: '' }),
+				idc: (w) => {
+					const h = Math.max(w / 2 + 3.5, 8);
+					return {
+						tail: `<rect x="-6" y="${-h}" width="12" height="${2 * h}" rx="1" class="p-idc"/>` +
+							`<rect x="-2.5" y="${-h - 2.2}" width="5" height="2.6" rx="0.6" class="p-idc-key"/>` +
+							`<rect x="3.2" y="${-h - 0.6}" width="4.4" height="${2 * h + 1.2}" rx="0.8" class="p-idc-clamp"/>` +
+							`<path d="M -3 ${-h + 2} V ${h - 2}" class="p-idc-holes"/>` +
+							`<path d="M -5 ${-h + 1.2} l 2.6 0 l -1.3 2.2 z" class="p-idc-pin1"/>` +
+							`<path d="M -5.2 ${-h + 0.8} H 2.6" class="p-idc-face"/>`,
+						head: ''
+					};
 				},
-				banana: {
-					tail: `<rect x="4" y="-2.2" width="7" height="4.4" rx="1.2" class="p-ban-neck"/>`,
-					head: `<circle r="6.6" class="p-ban-body"/><path d="${arc(5.2, 200, 290)}" class="p-glint"/><circle r="3" class="p-ban-socket"/><circle r="1.3" class="p-ban-hole"/>`
-				},
-				flat: {
-					tail: `<rect x="-8" y="-7" width="20" height="14" rx="2" class="p-flat"/><path class="p-flat-grip" d="M 5 -5 V 5 M 7.5 -5 V 5 M 10 -5 V 5"/><rect x="-5" y="-2" width="6" height="4" rx="1" class="p-flat-key"/>`,
-					head: ''
-				},
-				dot: { tail: '', head: `<circle r="7.4" class="p-dot-ring"/><circle r="3" class="p-dot-core"/>` },
-				bnc: { tail: '', head: `<rect x="-10.4" y="-1.4" width="20.8" height="2.8" rx="1" class="p-bnc-lug" transform="rotate(-35)"/><circle r="8.4" class="p-bnc-body"/><circle r="3.8" class="p-bnc-inner"/><circle r="1.4" class="p-bnc-pin"/>` },
-				glass: { tail: '', head: `<circle r="8.6" class="p-glass-shell"/><circle r="5.4" class="p-glass-inner"/><circle r="2.4" class="p-glass-core"/><path d="${arc(6.9, 205, 285)}" class="p-glass-glint"/>` }
+				mini: (w) => {
+					const h = Math.max(w / 2 + 1.6, 5);
+					return {
+						tail: `<rect x="-5.5" y="${-h}" width="13" height="${2 * h}" rx="${Math.min(3, h)}" class="p-mini"/><path d="M -3.5 ${-h + 0.8} H 5.5" class="p-mini-top"/><circle r="1.6" class="p-mini-dot"/>`,
+						head: ''
+					};
+				}
 			};
 
-			// ---- Styles: strands back to front. src: rope (Rope.path), coil or trace (derived per frame). ----
-			const S = (cls, src = 'rope') => ({ cls, src });
+			// ---- Styles. A and C: fixed strands on the rope path. C1-C6: a ribbon built from a config. ----
+			const S = (cls, src = 'rope', style = '') => ({ cls, src, style });
+			const RAINBOW = ['#7a4b2c', '#c23b32', '#d9742c', '#d8b83a', '#3f9550', '#3170b0', '#7a59ad', '#8b8f96'];
+			function ribbon(cfg) {
+				const { n, w, twist } = cfg;
+				const p = w / n;
+				const wireAt = (i) => (i - (n - 1) / 2) * p;
+				const off = (o) => `${twist ? 't' : 'o'}:${o.toFixed(2)}`;
+				const sw = (x) => `stroke-width:${x.toFixed(2)}px`;
+				const out = [];
+				if (cfg.edge !== 'none') out.push(S('r-shadow', 'rope', sw(twist ? w * 0.7 : w + 1)));
+				out.push(S('r r-sel', 'rope', sw(w + 3.4)));
+				if (twist) {
+					out.push(S('r-back', 'tb'), S('r-front', 'tf'));
+				} else {
+					if (cfg.edge === 'light') out.push(S('r r-edge-light', 'rope', sw(w + 1.4)));
+					else if (cfg.rainbow) out.push(S('r r-edge-color', 'rope', sw(w + 1.6)));
+					else if (cfg.edge !== 'none') out.push(S('r r-edge', 'rope', sw(w + 1.2)));
+					out.push(S(`r ${cfg.rainbow ? 'r-body-dark' : 'r-body'}`, 'rope', sw(w)));
+				}
+				if (cfg.rainbow) for (let i = 0; i < n; i++) out.push(S('r r-wire', off(wireAt(i)), `--wire:${RAINBOW[i]};${sw(p * 0.84)}`));
+				const groove = cfg.rainbow ? 'r-groove-dark' : 'r-groove';
+				if (cfg.concentric) {
+					// Grooves as concentric pairs on the rope path: a dark band, then the body over it.
+					const gs = [];
+					for (let i = 1; i < n; i++) gs.push(Math.abs((i - n / 2) * p));
+					[...new Set(gs.map((g) => g.toFixed(2)))].map(Number).sort((a, b) => b - a).forEach((g) => {
+						if (g < 0.01) out.push(S(`r ${groove}`, 'rope', sw(0.7)));
+						else out.push(S(`r ${groove}`, 'rope', sw(2 * g + 0.7)), S('r r-body', 'rope', sw(2 * g - 0.7)));
+					});
+				} else {
+					for (let i = 1; i < n; i++) out.push(S(`r ${groove}`, off((i - n / 2) * p), sw(0.7)));
+				}
+				if (cfg.mark) out.push(S('r r-mark', off(wireAt(0)), sw(p * 0.5)));
+				const mid = n % 2 ? 0 : wireAt(n / 2);
+				const on = (o) => (Math.abs(o) < 0.01 ? 'rope' : off(o));
+				if (cfg.signal === 'notch') out.push(S('r r-flow-notch', on(mid), sw(p * 0.75)));
+				if (cfg.signal === 'bar') out.push(S('r r-flow-bar', 'rope', sw(w)));
+				if (cfg.signal === 'wire') out.push(S('r r-flow-wire', off(wireAt(0)), sw(p * 0.6)));
+				if (cfg.signal === 'lit') {
+					const o = cfg.litWire === undefined ? mid : wireAt(cfg.litWire);
+					out.push(S('r r-lit-glow', on(o), sw(p * 2.6)), S('r r-lit', on(o), sw(p * 0.62)));
+				}
+				return out;
+			}
 			const VARIANTS = {
 				a: { plug: 'front', strands: ['a-shadow', 'a-halo', 'a-glow', 'a-body', 'a-core', 'a-highlight', 'a-flow'].map((c) => S(c)) },
-				b: { plug: 'jack35', strands: ['b-shadow', 'b-body', 'b-weave', 'b-weave2', 'b-sheen', 'b-flow'].map((c) => S(c)) },
 				c: { plug: 'flat', strands: ['c-shadow', 'c-edge', 'c-body', 'c-groove', 'c-mid', 'c-flow'].map((c) => S(c)) },
-				d: { plug: 'dot', under: ['d-bloom'], strands: ['d-core', 'd-flow'].map((c) => S(c)), amp: true },
-				e: { plug: 'front', strands: ['e-shadow', 'e-glow', 'e-body', 'e-core', 'e-highlight'].map((c) => S(c)), amp: true },
-				f: { plug: 'bnc', strands: [S('f-guide'), S('f-glow', 'trace'), S('f-trace', 'trace')], trace: true },
-				g: { plug: 'glass', strands: ['g-shadow', 'g-sheath', 'g-inner', 'g-coreglow', 'g-core', 'g-spec', 'g-flow'].map((c) => S(c)) },
-				h: { plug: 'banana', slack: { ratio: 1.0, min: 22 }, strands: [S('h-shadow', 'coil'), S('h-flow'), S('h-back', 'coil'), S('h-lit', 'coil')] }
+				c1: { plug: 'mini', w: 6, amp: true, strands: ribbon({ n: 2, w: 6, mark: true, signal: 'lit', litWire: 1 }) },
+				c2: { plug: 'idc', w: 10, strands: ribbon({ n: 4, w: 10, mark: true, signal: 'wire' }) },
+				c3: { plug: 'idc', w: 14, strands: ribbon({ n: 8, w: 14, rainbow: true, signal: 'bar' }) },
+				c4: { plug: 'mini', w: 10, twist: 10, strands: ribbon({ n: 4, w: 10, mark: true, twist: true, signal: 'wire' }) },
+				c5: { plug: 'mini', w: 9, amp: true, strands: ribbon({ n: 3, w: 9, concentric: true, edge: 'light', signal: 'lit' }) },
+				c6: { plug: 'idc', w: 14, strands: ribbon({ n: 8, w: 14, mark: true, edge: 'none', signal: 'notch' }) }
 			};
 
 			// ---- State ----
@@ -570,7 +601,6 @@
 			const world = document.querySelector('[data-world]');
 			const viewport = document.querySelector('[data-viewport]');
 			const svg = document.querySelector('[data-svg]');
-			const underLayer = document.querySelector('[data-under]');
 			const cableLayer = document.querySelector('[data-cables]');
 			const NS = 'http://www.w3.org/2000/svg';
 			let Z = 1;
@@ -623,103 +653,69 @@
 
 			// ---- Cables ----
 			function makeCable(def) {
-				const v = VARIANTS[state.v];
 				const c = { id: `k${nextId++}`, ...def, drag: [null, null], amp: 0, dirty: true, moving: true };
 				c.a = jackPos(c.from); c.b = jackPos(c.to);
-				c.rope = new Rope(c.a, c.b, v.slack || SLACK);
+				c.rope = new Rope(c.a, c.b, SLACK);
 				c.rope.settle();
 				return c;
 			}
 			function buildCable(c) {
 				const v = VARIANTS[state.v];
-				const plug = PLUGS[state.plug === 'var' ? v.plug : state.plug];
+				const plug = PLUGS[state.plug === 'var' ? v.plug : state.plug](v.w || 9);
 				const g = document.createElementNS(NS, 'g');
 				g.setAttribute('class', `cable c${c.color}${state.sel === c.id ? ' sel' : ''}`);
 				g.dataset.cable = c.id;
-				const strands = v.strands.map((s) => `<path class="${s.cls}" data-src="${s.src}"/>`).join('');
+				const strands = v.strands.map((s) => `<path class="${s.cls}" data-src="${s.src}"${s.style ? ` style="${s.style}"` : ''}/>`).join('');
 				const plugSvg = (end) => `<g class="plug" data-end="${end}"><g data-rot>${plug.tail}</g>${plug.head}<circle r="11" class="plug-hit" data-end="${end}"/></g>`;
 				g.innerHTML = `<path class="hit" data-src="rope"/>${strands}${plugSvg(0)}${plugSvg(1)}`;
 				cableLayer.appendChild(g);
 				c.g = g;
-				c.paths = { rope: [], coil: [], trace: [] };
-				g.querySelectorAll('path[data-src]').forEach((p) => c.paths[p.dataset.src].push(p));
+				c.paths = new Map();
+				g.querySelectorAll('path[data-src]').forEach((p) => {
+					if (!c.paths.has(p.dataset.src)) c.paths.set(p.dataset.src, []);
+					c.paths.get(p.dataset.src).push(p);
+				});
 				c.plugs = [...g.querySelectorAll('.plug')].map((p) => ({ el: p, rot: p.querySelector('[data-rot]') }));
-				c.under = null;
-				if (v.under) {
-					const u = document.createElementNS(NS, 'g');
-					u.setAttribute('class', g.getAttribute('class'));
-					u.innerHTML = v.under.map((cls) => `<path class="${cls}"/>`).join('');
-					underLayer.appendChild(u);
-					c.under = u;
-					c.paths.rope.push(...u.querySelectorAll('path'));
-				}
 				c.dirty = true;
 			}
 			function rebuild() {
 				cableLayer.innerHTML = '';
-				underLayer.innerHTML = '';
-				const v = VARIANTS[state.v];
-				underLayer.style.display = v.under ? '' : 'none';
-				for (const c of cables) {
-					c.rope.setSlack(v.slack || SLACK);
-					c.moving = true;
-					buildCable(c);
-				}
+				for (const c of cables) buildCable(c);
 			}
 			function setSelClass() {
-				for (const c of cables) {
-					c.g.classList.toggle('sel', state.sel === c.id);
-					c.under?.classList.toggle('sel', state.sel === c.id);
-				}
+				for (const c of cables) c.g.classList.toggle('sel', state.sel === c.id);
 				setPressed('sel', !!state.sel);
 			}
 
 			// ---- Drawing ----
-			const f1 = (n) => n.toFixed(1);
-			function coilPath(c) {
-				const res = resample(dense(c.rope.points), 0.5);
-				const P = 5.2, R = 4.3, k = (2 * Math.PI) / P, lead = 9;
-				let d = '';
-				for (let i = 0; i < res.length; i++) {
-					const s = res[i], end = Math.min(s.s, res.total - s.s);
-					const r = R * Math.min(1, Math.max(0, (end - lead) / 6));
-					const nx = s.ty, ny = -s.tx, ph = s.s * k;
-					const x = s.x + nx * r * Math.sin(ph) + s.tx * r * 0.85 * Math.cos(ph);
-					const y = s.y + ny * r * Math.sin(ph) + s.ty * r * 0.85 * Math.cos(ph);
-					d += `${i ? 'L' : 'M'}${f1(x)} ${f1(y)}`;
-				}
-				return d;
-			}
-			function tracePath(c, t) {
-				if (!c.res || c.dirty) c.res = resample(dense(c.rope.points), 3);
-				const res = c.res, A = 6.5;
-				let d = '';
-				for (let i = 0; i < res.length; i++) {
-					const s = res[i], u = s.s / res.total, end = Math.min(s.s, res.total - s.s);
-					const off = A * traceAt(c.kind, u, t) * Math.min(1, Math.max(0, (end - 10) / 14));
-					d += `${i ? 'L' : 'M'}${f1(s.x + s.ty * off)} ${f1(s.y - s.tx * off)}`;
-				}
-				return d;
-			}
 			function draw(c, t) {
 				const v = VARIANTS[state.v];
 				if (c.dirty) {
-					const d = c.rope.path();
-					for (const p of c.paths.rope) p.setAttribute('d', d);
-					if (c.paths.coil.length) { const cd = coilPath(c); for (const p of c.paths.coil) p.setAttribute('d', cd); }
+					const ropeD = c.rope.path();
+					let res = null, cs = null;
+					for (const [src, els] of c.paths) {
+						let d;
+						if (src === 'rope') d = ropeD;
+						else {
+							res ||= resample(dense(c.rope.points), 3);
+							if (v.twist) cs ||= twistCos(res);
+							const [kind, o] = src.split(':');
+							if (kind === 'o') d = offsetD(res, +o);
+							else if (kind === 't') d = offsetD(res, +o, cs);
+							else if (kind === 'tf') d = twistPolys(res, cs, v.twist, true);
+							else if (kind === 'tb') d = twistPolys(res, cs, v.twist, false);
+						}
+						for (const el of els) el.setAttribute('d', d);
+					}
 					const pts = c.rope.points;
 					const ends = [[pts[0], pts[2]], [pts[SEGMENTS], pts[SEGMENTS - 2]]];
 					c.plugs.forEach((pl, i) => {
 						const [at, toward] = ends[i];
 						pl.el.setAttribute('transform', `translate(${f1(at.x)} ${f1(at.y)})`);
 						const ang = (Math.atan2(toward.y - at.y, toward.x - at.x) * 180) / Math.PI;
-						pl.rot.setAttribute('transform', `rotate(${ang.toFixed(1)})`);
+						// The input end looks back along the cable: flip it so wire 1 stays on the same side.
+						pl.rot.setAttribute('transform', `rotate(${ang.toFixed(1)})${i ? ' scale(1 -1)' : ''}`);
 					});
-				}
-				if (v.trace && (state.audio || c.dirty || c.traceLive)) {
-					const d = state.audio ? tracePath(c, t) : c.rope.path();
-					c.traceLive = state.audio;
-					for (const p of c.paths.trace) p.setAttribute('d', d);
 				}
 				if (v.amp) {
 					const target = state.audio ? amplitude(c.kind, t) : 0;
@@ -727,7 +723,6 @@
 					if (Math.abs(next - c.amp) > 0.0005 || c.dirty) {
 						c.amp = next;
 						c.g.style.setProperty('--amp', c.amp.toFixed(3));
-						c.under?.style.setProperty('--amp', c.amp.toFixed(3));
 					}
 				}
 				c.dirty = false;
@@ -764,7 +759,7 @@
 			const toWorld = (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / Z, y: (e.clientY - r.top) / Z }; };
 			function nearestJack(p, max = 22) {
 				let best = null, bd = max;
-				for (const m of modules.values()) for (const [pid] of Object.entries(m.jacks)) {
+				for (const m of modules.values()) for (const pid of Object.keys(m.jacks)) {
 					const q = jackPos([m.id, pid]), d = Math.hypot(q.x - p.x, q.y - p.y);
 					if (d < bd) { bd = d; best = [m.id, pid]; }
 				}
@@ -812,7 +807,7 @@
 					if (near) modules.get(near[0]).jacks[near[1]].el.classList.add('target');
 				}
 			});
-			const endDrag = (e) => {
+			const endDrag = () => {
 				if (!drag) return;
 				if (drag.kind === 'module') drag.m.el.classList.remove('dragging');
 				else {
@@ -846,22 +841,23 @@
 						buildCable(c);
 					}
 				} else {
-					cables = cables.filter((c) => { if (c.extra) { c.g.remove(); c.under?.remove(); } return !c.extra; });
+					cables = cables.filter((c) => { if (c.extra) c.g.remove(); return !c.extra; });
 					for (const m of modules.values()) { m.ox = 0; m.oy = 0; place(m); }
 				}
 			}
+			const label = (v) => (/\d$/.test(v) ? `${v.slice(-1)} C${v.slice(-1)} ${DESC[v].split(':')[0]}` : `${v.toUpperCase()} ${DESC[v].split(':')[0]}`);
 			function pick(v) {
 				if (!DESC[v]) return;
 				state.v = v;
 				world.dataset.v = v;
 				document.querySelectorAll('[data-buttons] [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
 				document.querySelector('[data-desc]').textContent = `${v.toUpperCase()} ${DESC[v]}`;
-				const [feel, cost, filter] = NOTE[v];
-				document.querySelector('[data-note]').innerHTML = `Resa: ${feel} Costo con decine di cavi: ${cost} ${filter ? '<b>Filtro SVG.</b>' : 'Solo stroke.'}`;
+				const [feel, cost] = NOTE[v];
+				document.querySelector('[data-note]').innerHTML = `Resa: ${feel} Costo con decine di cavi: ${cost} Nessun filtro SVG.`;
 				history.replaceState(null, '', `${location.search}#${v}`);
 				rebuild();
 			}
-			document.querySelector('[data-buttons]').innerHTML = Object.keys(DESC).map((v) => `<button data-v="${v}">${v.toUpperCase()} ${DESC[v].split(':')[0]}</button>`).join(' ');
+			document.querySelector('[data-buttons]').innerHTML = Object.keys(DESC).map((v) => `<button data-v="${v}">${label(v)}</button>`).join(' ');
 			document.querySelector('.switch').addEventListener('click', (e) => {
 				const b = e.target.closest('button');
 				if (!b) return;
@@ -880,6 +876,7 @@
 				else if (k === 's') toggleSel();
 				else if (k === 'z') setStress(!state.stress);
 				else if (k === 'p') document.body.dataset.chrome = document.body.dataset.chrome === 'off' ? 'on' : 'off';
+				else if (/^\d$/.test(k)) pick(`c${k}`);
 				else pick(k);
 			});
 			function fit() {

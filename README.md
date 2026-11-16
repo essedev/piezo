@@ -6,7 +6,7 @@ Synth modulare software che si suona nel browser e si co-crea con un LLM: blocch
 
 - Motore audio: C++ con blocchi DSP scritti in Faust, compilato in un unico WebAssembly che gira nel browser e nel backend (wasmtime)
 - Frontend: React + TypeScript + Vite, AudioWorklet, Web MIDI (solo Chrome)
-- Backend: Python, FastAPI, account con login; in arrivo sessione dal vivo, server MCP, LLM via OpenRouter
+- Backend: Python, FastAPI, account con login, patch dal vivo condivisa via WebSocket fra le schede; in arrivo server MCP, LLM via OpenRouter
 - DB: PostgreSQL con pgvector, in Docker
 
 ## Setup rapido
@@ -44,4 +44,5 @@ Caddy è l'unica porta d'ingresso: serve la pagina con gli header che servono al
 - [Cicli di lavoro](docs/CYCLES.md)
 - [Backlog e idee](docs/BACKLOG.md)
 - [Direzioni per la skin della UI](docs/features/ui-skin.md)
+- [Sessione dal vivo](docs/features/live-session.md)
 - [MCP con OAuth](docs/features/mcp.md)

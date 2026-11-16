@@ -2,6 +2,27 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 4: backend online e sessione dal vivo (M3)
+
+**Obiettivo**: portare piezo online con account per utente e fare del backend il padrone della patch dal vivo, pronto per i client MCP di M4.
+
+**Fatto**:
+
+- Cavi come tubi di luce, con impulsi che vanno dall'uscita all'ingresso mentre si suona. Workspace e canvas divisi in hook e pezzi, con lo stato della patch dietro un'interfaccia di sessione che il server ha poi sostituito.
+- Backend FastAPI con Postgres: prima migrazione (`user`, `live_patch`, `patch_change`, `patch`), modelli Pydantic della patch v1 e operazioni con i loro inversi anche in Python, sul catalogo letto dallo stesso `engine.wasm`. Casi condivisi in `contracts/`, eseguiti da Vitest e da pytest: hanno trovato un `replace_patch` che in TypeScript accettava qualunque patch.
+- Account a registrazione chiusa: sessioni della pagina lato server in un cookie HttpOnly, password argon2, limite ai tentativi di login nel database, controllo dell'`Origin` sulle richieste non sicure, comando per creare, cambiare password e disattivare gli utenti, schermata di login davanti al workspace.
+- Protocollo della sessione dal vivo scritto prima del codice ([features/live-session.md](features/live-session.md)), poi realizzato: il server applica ogni modifica sulla patch corrente, tiene una pila di annulla condivisa in `patch_change` (sopravvive ai riavvii), raggruppa le modifiche continue e le trasmette a tutte le schede dell'utente via WebSocket. La pagina applica subito le sue modifiche, riapplica quelle in attesa su ogni cambio confermato, si riconnette e le rimanda; le sessioni revocate chiudono i loro canali.
+- "Le mie patch" sul server (`/api/patches`), per utente, con validazione e soft delete; le copie rimaste nel browser migrano una volta sola.
+- Stack di produzione: un'origine sola dietro Caddy (HTTPS, COOP/COEP), immagine del backend senza root, migrazioni come servizio a parte, `engine.wasm` compilato una volta per pagina e backend; `make prod-smoke` lo prova da capo a fondo in locale.
+
+**Decisioni**:
+
+- Il server applica le modifiche sulla versione corrente, senza rifiutarle per versione diversa; una sola pila di annulla per patch, condivisa da tutti gli autori, scartato l'annulla per autore ([features/live-session.md](features/live-session.md)).
+- Sessione della pagina lato server, scartato il JWT che non si revoca ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- In produzione un'origine sola dietro Caddy e il motore compilato nelle immagini, scartato il file compilato sul Mac ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+
+**Prossimo passo**: M4 (MCP con OAuth e messa online). La tastiera MIDI vera resta da provare a mano.
+
 ## Ciclo 3: uno strumento da suonare e il piano per l'online
 
 **Obiettivo**: prima del backend, rendere piezo uno strumento che si suona e si capisce anche senza essere musicisti; poi fissare come va online, con account e MCP protetto.

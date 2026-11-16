@@ -8,7 +8,7 @@ Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e c
 
 - `engine/`: C++20 + blocchi Faust; un solo build WASM (Emscripten), usato dal browser e dal backend (wasmtime)
 - `frontend/`: React + TS strict + Vite, AudioWorklet, Web MIDI
-- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `users`, `auth`). In arrivo: sessione dal vivo (M3), server MCP (specifica 2026-07-28, OAuth 2.1, da M4), LLM via OpenRouter
+- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `live`, `library`, `users`, `auth`). In arrivo: server MCP (specifica 2026-07-28, OAuth 2.1, da M4), LLM via OpenRouter
 - DB: PostgreSQL 17 + pgvector in Docker Compose (`docker-compose.yml`, credenziali in `.env.example`)
 - `contracts/`: casi di test condivisi fra TypeScript e Python (operazioni sulla patch)
 

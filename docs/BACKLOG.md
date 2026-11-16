@@ -33,6 +33,12 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 - Oversampling 2-4x sui blocchi non lineari, quando arrivano distorsioni o filtri saturati
 - SIMD128 nel build WASM (deterministico, a differenza di relaxed SIMD) se il carico lo richiede
 
+## Backend e account
+
+- Distribuzione delle modifiche della sessione dal vivo via Postgres `LISTEN/NOTIFY`, quando il backend dovrà girare in più processi: oggi le distribuisce in memoria e gira con `--workers 1`. Il protocollo non cambia ([features/live-session.md](features/live-session.md) #Processo)
+- Passkey accanto a email e password per il login della pagina ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave)
+- Pagina di iscrizione, se piezo si apre ad altri utenti: il modello è già per utente
+
 ## Piattaforme
 
 - Contenitore JUCE 8 con la UI React in WebView: app Mac nativa e plugin AU/VST3

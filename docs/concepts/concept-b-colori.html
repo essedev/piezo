@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="it">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Concept B - colori e info</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+		<!--
+			Concept B: che cosa dice il colore sul canvas (pannelli dei moduli e cavi), e con che cosa
+			si apre la scheda Studio di un modulo al posto del bottone tondo "?".
+			Tasti: a-f per le varianti di colore, spazio audio acceso/spento, p nasconde la barra.
+			La sezione del bottone info sta sotto la scena e usa i colori della variante scelta.
+
+			Il problema (misurato in OKLCH sui token di index.css):
+			- Le tinte di famiglia hanno le stesse tinte dei cavi, solo spente: tempo 84° / cavo giallo 91°,
+			  caso 295° / viola 286°, suono 37° / arancio 42°, timbro 251° / azzurro 222°,
+			  dinamica 171° / verde 160°. Luminosità 0,28-0,32 e croma 0,04-0,06 contro 0,66-0,88 e
+			  0,12-0,20 dei cavi. Il pannello sembra un cavo sbiadito e il cavo sembra appartenere alla
+			  famiglia del suo colore, ma il colore del cavo è un indice (il meno usato), non vuol dire niente.
+			- Il cavo 0 (#ff6a1f) è l'accento: LED, archi delle manopole, bordo di selezione.
+			- Dodici tinte in scena e nessuna gerarchia: il pannello copre quasi tutta la superficie.
+
+			A  oggi: replica di index.css e module-node.tsx (tinte di famiglia, cavi a indice 0-5).
+			B  grafite: pannelli neutri, la famiglia solo nell'inchiostro del nome, i cavi sono i soli colori.
+			C  sorgente: il cavo prende la famiglia del modulo da cui esce; un solo significato per il colore.
+			D  segnale: pannelli grafite, cavo colorato per tipo di segnale (audio, controllo, gate), con legenda.
+			E  monocromo: una sola tinta fredda a più luminosità per pannelli e cavi; l'accento resta l'unico caldo.
+			F  carta: pannelli avorio su stanza scura, cavi saturi; la direzione A3 di ui-skin.md anticipata.
+			Info: oggi (tondo "?"), nome, tipo, "i" incisa, linguetta, vite, testata.
+
+			Mappatura sul codice di oggi (fattibilità, non piano):
+			- A, B, E, F: solo tema (index.css), le classi device-<famiglia> e cable-c<n> esistono già.
+			  E riduce CABLE_COLORS da 6 a 4: validazione in engine/bindings/js/patch.ts e nel backend,
+			  indici 4 e 5 delle patch salvate da rimappare.
+			- C: il colore del cavo si ricava dalla famiglia del modulo d'uscita (catalogo già sul client);
+			  layout.cables e set_cable_color perdono senso (o restano come eccezione esplicita).
+			- D: le prese devono dichiarare il tipo di segnale (piezo_outputs "out=Uscita:audio" nei .dsp,
+			  campo nel ModuleType nativo, PortSpec nel binding); cambia il catalogo, non la patch.
+			  Il colore non si sceglie più: via layout.cables e set_cable_color (tool MCP compreso).
+			- Info: ogni alternativa è markup in module-node.tsx più tema; la testata cliccabile
+			  deve distinguere clic e trascinamento (React Flow lo fa con onNodeClick e nodeDragThreshold).
+			Dati: moduli, prese, valori e tipi di segnale dai .dsp, da native_modules.cpp e dal template
+			"Primo giro" (scena ridotta: Dado al posto del Carillon, che a 8 colonne non sta in scena).
+			I tipi di segnale di D sono dedotti da me dalle prese, il motore oggi non li dichiara.
+			Solo tema scuro (il prodotto non ha il chiaro), solo desktop (si usa da Chrome desktop).
+		-->
+		<style>
+			:root {
+				--color-surface: #0b0c0e;
+				--color-grid: #15161a;
+				--color-panel: #121316;
+				--color-panel-head: #1a1b1f;
+				--color-line: #26282d;
+				--color-line-strong: #383b42;
+				--color-ink: #e8e9ec;
+				--color-ink-muted: #8b9099;
+				--color-ink-faint: #555a63;
+				--color-accent: #ff6a1f;
+				--color-device: #1d1f23;
+				--color-device-time: #3b2f16;
+				--color-device-chance: #2d2445;
+				--color-device-sound: #42231a;
+				--color-device-timbre: #16304b;
+				--color-device-dynamics: #153b30;
+				--color-device-io: #26282d;
+				--color-device-edge: #31343a;
+				--color-device-ink: #eef0f3;
+				--color-device-print: #8d939c;
+				--color-device-strip: #17181c;
+				--color-device-plate: #d9dce1;
+				--color-device-plate-ink: #17181c;
+				--color-jack: #070708;
+				--font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+				--font-mono: 'Geist Mono', ui-monospace, monospace;
+				--radius-device: 5px;
+				color-scheme: dark;
+			}
+			* { box-sizing: border-box; }
+			html, body { margin: 0; }
+			body { min-height: 100vh; background: var(--color-surface); color: var(--color-ink); font: 14px/1.55 var(--font-sans); -webkit-font-smoothing: antialiased; }
+			[hidden] { display: none !important; }
+
+			/* Concept chrome: variant bar. Not part of the design. */
+			.switch { position: sticky; top: 0; z-index: 100; padding: 8px 16px; background: #111; color: #aaa; font: 12px/1.4 var(--font-mono); border-bottom: 1px solid #222; }
+			.switch .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+			.switch button { font: inherit; border: 0; padding: 5px 9px; border-radius: 6px; background: #262626; color: #eee; cursor: pointer; }
+			.switch button[aria-pressed='true'] { background: #eee; color: #111; }
+			.switch .spacer { flex: 1; }
+			.switch .desc { margin: 6px 0 0; color: #ddd; }
+			body[data-chrome='off'] .switch { display: none; }
+
+			/* Page around the mock. */
+			main { padding: 28px 32px 80px; }
+			.prose { max-width: 74ch; color: var(--color-ink-muted); }
+			.prose h1 { margin: 0 0 4px; font: 600 20px/1.3 var(--font-sans); color: var(--color-ink); letter-spacing: -0.01em; }
+			.prose h2 { margin: 32px 0 6px; font: 600 15px/1.3 var(--font-sans); color: var(--color-ink); }
+			.prose p { margin: 6px 0; }
+			.prose ol, .prose ul { margin: 6px 0; padding-left: 20px; }
+			.prose li { margin: 4px 0; }
+			.prose b { color: var(--color-ink); font-weight: 500; }
+			.prose code, .mono { font-family: var(--font-mono); font-size: 12px; color: var(--color-ink); }
+			.hue { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 2px; }
+			.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+			.cols .prose { max-width: none; }
+
+			.vnote { margin: 28px 0 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 40px; }
+			.vnote h2 { grid-column: 1 / -1; margin: 0; font: 600 15px/1.3 var(--font-sans); }
+			.vnote h2 span { color: var(--color-ink-muted); font-weight: 400; }
+			.vnote p { margin: 0; color: var(--color-ink-muted); }
+			.vnote p b { display: block; font: 500 11px/1.6 var(--font-mono); color: var(--color-ink-faint); text-transform: uppercase; letter-spacing: 0.08em; }
+
+			/* The canvas: React Flow's line grid, 16 px. */
+			.fit { width: 100%; overflow: hidden; border-radius: 6px; border: 1px solid var(--color-line); }
+			.scene { position: relative; width: 1316px; height: 660px; transform-origin: 0 0; background-color: var(--color-surface); background-image: linear-gradient(var(--color-grid) 1px, transparent 1px), linear-gradient(90deg, var(--color-grid) 1px, transparent 1px); background-size: 16px 16px; }
+			.scene > .device { position: absolute; }
+			.cables { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 10; }
+			.cables .cable { pointer-events: auto; }
+
+			/* ---------- Devices: module-node.tsx and index.css, 1:1. ---------- */
+			.device {
+				--device-bg: var(--color-device);
+				--device-line: color-mix(in srgb, var(--device-bg) 72%, white);
+				--device-light: color-mix(in srgb, var(--device-bg) 80%, white);
+				--device-shade: color-mix(in srgb, var(--device-bg) 55%, black);
+				--name-ink: var(--color-device-ink);
+				--d-ink: var(--color-device-ink);
+				--d-print: var(--color-device-print);
+				--strip-print: var(--color-device-print);
+				--strip-bg: color-mix(in srgb, var(--device-bg) 72%, black);
+				--strip-top: var(--device-shade);
+				--knob-cap: var(--color-panel-head);
+				--knob-track: var(--color-line-strong);
+				--knob-pointer: var(--color-device-ink);
+				position: relative; display: flex; flex-direction: column;
+				border: 1px solid var(--device-line); border-radius: var(--radius-device);
+				background: linear-gradient(180deg, color-mix(in srgb, var(--device-bg) 93%, white) 0%, var(--device-bg) 30%, color-mix(in srgb, var(--device-bg) 86%, black) 100%);
+				box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -1px 0 rgb(0 0 0 / 0.35), 0 2px 0 rgb(0 0 0 / 0.45), 0 12px 26px rgb(0 0 0 / 0.45);
+			}
+			.device-time { --device-bg: var(--color-device-time); }
+			.device-chance { --device-bg: var(--color-device-chance); }
+			.device-sound { --device-bg: var(--color-device-sound); }
+			.device-timbre { --device-bg: var(--color-device-timbre); }
+			.device-dynamics { --device-bg: var(--color-device-dynamics); }
+			.device-io { --device-bg: var(--color-device-io); }
+			.screw { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--device-light), var(--device-shade)); box-shadow: 0 0.5px 0 rgb(255 255 255 / 0.08); }
+			.s-tl { top: 4px; left: 4px; } .s-tr { top: 4px; right: 4px; } .s-bl { bottom: 4px; left: 4px; } .s-br { bottom: 4px; right: 4px; }
+			.dhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 10px 12px 8px; }
+			.dtitle { min-width: 0; }
+			.nrow { display: flex; align-items: center; gap: 8px; }
+			.dname { margin: 0; font: 600 10.5px/1.5 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--name-ink); }
+			.dkind { margin: 0; display: flex; flex-wrap: wrap; column-gap: 4px; font: 9px/1.5 var(--font-mono); color: var(--d-print); }
+			.dkind .id { white-space: nowrap; }
+			.led { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--color-device-edge); background: var(--color-jack); }
+			.led-on, body[data-audio='on'] .led-live { border-color: var(--color-accent); background: var(--color-accent); box-shadow: 0 0 6px var(--color-accent); }
+			.controls { display: grid; justify-content: center; row-gap: 8px; padding: 0 8px 12px; }
+			.ctl { display: flex; width: 60px; flex-direction: column; align-items: center; gap: 4px; }
+			.ctl-label { display: flex; height: 18px; width: 100%; align-items: flex-end; justify-content: center; text-align: center; font: 8px/9px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--d-print); overflow-wrap: break-word; }
+			.ctl-value { font: 9.5px/1.5 var(--font-mono); color: var(--d-ink); font-variant-numeric: tabular-nums; }
+			.knob { filter: drop-shadow(0 1.5px 1px rgb(0 0 0 / 0.55)); cursor: ns-resize; }
+			.knob-track { fill: none; stroke: var(--knob-track); stroke-width: 2; stroke-linecap: round; }
+			.knob-value { fill: none; stroke: var(--color-accent); stroke-width: 2; stroke-linecap: round; }
+			.knob-cap { fill: var(--knob-cap); stroke: var(--device-line); }
+			.knob-pointer { stroke: var(--knob-pointer); stroke-width: 2; stroke-linecap: round; }
+			.knob:hover .knob-pointer { stroke: var(--color-accent); }
+			.sw { display: flex; height: 34px; width: 28px; flex-direction: column; align-items: center; padding: 4px; border-radius: 3px; border: 1px solid var(--color-device-edge); background: var(--color-panel-head); }
+			.sw-light { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 6px var(--color-accent); }
+			.strip { margin-top: auto; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; justify-content: space-between; row-gap: 4px; padding: 6px 8px; border-top: 1px solid var(--strip-top); border-radius: 0 0 var(--radius-device) var(--radius-device); background: var(--strip-bg); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
+			.ports { grid-row: span 2; display: grid; grid-auto-columns: 60px; grid-auto-flow: column; grid-template-rows: subgrid; padding: 6px 0; }
+			.plate { grid-column-start: 2; border-radius: 3px; background: linear-gradient(180deg, #e7e9ed 0%, var(--color-device-plate) 45%, #c6cad1 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 1px 2px rgb(0 0 0 / 0.4); }
+			.port { grid-row: span 2; display: grid; grid-template-rows: subgrid; justify-items: center; }
+			.port-label { align-self: center; padding: 0 4px; text-align: center; font: 8px/9px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--strip-print); }
+			.plate .port-label { color: var(--color-device-plate-ink); }
+			.jack { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--jack-ring, var(--color-device-edge)); background: var(--color-jack); box-shadow: inset 0 0 0 2px var(--color-device-strip); }
+
+			/* ---------- Cables: cable-edge.tsx + index.css (C1b ribbon). ---------- */
+			.cable { --cable-line: color-mix(in srgb, var(--cable) 55%, black); --cable-pulse: color-mix(in oklab, var(--cable) 62%, white); }
+			.cable path { fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+			.cable-hit { stroke: transparent; stroke-width: 14; }
+			.cable-shadow { stroke: rgb(0 0 0 / 0.5); stroke-width: 7; transform: translate(0, 3px); pointer-events: none; }
+			.cable-halo { stroke: var(--cable); stroke-width: 13; opacity: 0; transition: opacity 150ms; pointer-events: none; }
+			.cable:hover .cable-halo { opacity: 0.14; }
+			.cable-ribbon { stroke: var(--cable); stroke-width: 6; pointer-events: none; }
+			.cable-groove { stroke: var(--cable-line); stroke-width: 0.6; pointer-events: none; }
+			.cable-flow { stroke: var(--cable-pulse); stroke-width: 4.4; stroke-dasharray: 8 28; opacity: 0; transition: opacity 300ms; pointer-events: none; }
+			body[data-audio='on'] .cable-flow { opacity: 1; animation: cable-flow 0.9s linear infinite; }
+			@keyframes cable-flow { to { stroke-dashoffset: -36; } }
+			@media (prefers-reduced-motion: reduce) { body[data-audio='on'] .cable-flow { animation: none; opacity: 0; } }
+			.plug-cap { fill: var(--cable); stroke: var(--cable-line); stroke-width: 0.6; }
+			.plug-hole { fill: var(--cable-line); }
+
+			/* Legend of signal kinds (D only). */
+			.legend { position: absolute; right: 32px; bottom: 32px; z-index: 5; display: grid; gap: 6px; padding: 10px 12px; border-radius: 5px; border: 1px solid var(--color-line); background: rgb(18 19 22 / 0.92); font: 10px/1.3 var(--font-mono); color: var(--color-ink-muted); }
+			.legend b { font-weight: 500; color: var(--color-ink); letter-spacing: 0.06em; text-transform: uppercase; font-size: 9px; }
+			.legend span { display: flex; align-items: center; gap: 8px; }
+			.legend i { width: 22px; height: 6px; border-radius: 1px; background: var(--k); box-shadow: inset 0 0 0 0.6px color-mix(in srgb, var(--k) 55%, black); }
+
+			/* ---------- Variants: only the color system changes. ---------- */
+			/* B grafite and D segnale: one neutral faceplate; the family is the ink of the name. */
+			body[data-base='b'] .device, body[data-base='d'] .device { --device-bg: var(--color-device); }
+			body[data-base='b'] .device-time, body[data-base='d'] .device-time { --name-ink: oklch(0.82 0.1 84); }
+			body[data-base='b'] .device-chance, body[data-base='d'] .device-chance { --name-ink: oklch(0.78 0.1 295); }
+			body[data-base='b'] .device-sound, body[data-base='d'] .device-sound { --name-ink: oklch(0.78 0.1 30); }
+			body[data-base='b'] .device-timbre, body[data-base='d'] .device-timbre { --name-ink: oklch(0.78 0.09 245); }
+			body[data-base='b'] .device-dynamics, body[data-base='d'] .device-dynamics { --name-ink: oklch(0.8 0.09 168); }
+			body[data-base='d'] .jack { --jack-ring: color-mix(in srgb, var(--kind) 70%, var(--color-device-edge)); }
+
+			/* C sorgente: family tints retuned to one lightness and chroma, same hue as their cables. */
+			body[data-base='c'] .device-time { --device-bg: oklch(0.3 0.04 84); }
+			body[data-base='c'] .device-chance { --device-bg: oklch(0.3 0.04 295); }
+			body[data-base='c'] .device-sound { --device-bg: oklch(0.3 0.04 20); }
+			body[data-base='c'] .device-timbre { --device-bg: oklch(0.3 0.04 248); }
+			body[data-base='c'] .device-dynamics { --device-bg: oklch(0.3 0.04 168); }
+			body[data-base='c'] .device-io { --device-bg: oklch(0.3 0.004 260); }
+
+			/* E monocromo: one cold hue, families as steps of lightness; the accent is the only warm color. */
+			body[data-base='e'] .device-time { --device-bg: oklch(0.31 0.024 245); }
+			body[data-base='e'] .device-chance { --device-bg: oklch(0.27 0.03 255); }
+			body[data-base='e'] .device-sound { --device-bg: oklch(0.34 0.026 238); }
+			body[data-base='e'] .device-timbre { --device-bg: oklch(0.24 0.03 250); }
+			body[data-base='e'] .device-dynamics { --device-bg: oklch(0.29 0.022 230); }
+			body[data-base='e'] .device-io { --device-bg: oklch(0.22 0.012 250); }
+			body[data-base='e'] { --color-surface: oklch(0.15 0.008 250); --color-grid: oklch(0.19 0.01 250); }
+
+			/* F carta: ivory faceplates printed in dark ink, graphite jack strip, black knobs. */
+			body[data-base='f'] .device {
+				--device-bg: #e6e1d4;
+				--device-line: color-mix(in srgb, var(--device-bg) 80%, black);
+				--device-light: #fbf9f4;
+				--device-shade: color-mix(in srgb, var(--device-bg) 55%, black);
+				--d-ink: #1c1d21;
+				--d-print: #6b675d;
+				--strip-bg: #1d1f23;
+				--strip-top: #0f1012;
+				--knob-cap: #23252a;
+				--knob-track: #c8c2b3;
+				--knob-pointer: #f2efe8;
+				box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 -1px 0 rgb(0 0 0 / 0.2), 0 2px 0 rgb(0 0 0 / 0.5), 0 12px 26px rgb(0 0 0 / 0.5);
+			}
+			body[data-base='f'] .device .knob-cap { stroke: #0e0f11; }
+			body[data-base='f'] .device-time { --name-ink: oklch(0.45 0.1 75); }
+			body[data-base='f'] .device-chance { --name-ink: oklch(0.42 0.13 295); }
+			body[data-base='f'] .device-sound { --name-ink: oklch(0.48 0.15 30); }
+			body[data-base='f'] .device-timbre { --name-ink: oklch(0.43 0.12 250); }
+			body[data-base='f'] .device-dynamics { --name-ink: oklch(0.45 0.1 165); }
+			body[data-base='f'] .device-io { --name-ink: #1c1d21; }
+			body[data-base='f'] .led { border-color: #b9b3a4; background: #cfc9bb; }
+			body[data-base='f'] .led-on, body[data-base='f'][data-audio='on'] .led-live { border-color: var(--color-accent); background: var(--color-accent); }
+
+			/* ---------- Info button: the alternatives to the round "?". ---------- */
+			.study { font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+			.study:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
+			/* 0 oggi */
+			.i-round { display: flex; width: 20px; height: 20px; flex-shrink: 0; align-items: center; justify-content: center; border: 1px solid var(--device-line); border-radius: 50%; font: 10px/1 var(--font-mono); color: var(--d-print); }
+			.i-round:hover { border-color: var(--color-accent); color: var(--color-accent); }
+			.i-round:focus-visible { border-radius: 50%; }
+			/* 1 nome: the name is the link; underline and arrow on hover. */
+			.i-name { display: inline-flex; align-items: baseline; gap: 4px; text-decoration: underline 1px transparent; text-underline-offset: 3px; transition: text-decoration-color 120ms; }
+			.i-name .arrow { font-size: 9px; letter-spacing: 0; color: var(--color-accent); opacity: 0; transition: opacity 120ms; }
+			.i-name:hover, .i-name:focus-visible { text-decoration-color: color-mix(in srgb, var(--name-ink) 60%, transparent); }
+			.i-name:hover .arrow, .i-name:focus-visible .arrow { opacity: 1; }
+			/* 2 tipo: the kind, always lightly underlined, opens the sheet that explains that kind. */
+			.i-kind { text-decoration: underline dotted 1px color-mix(in srgb, var(--d-print) 70%, transparent); text-underline-offset: 2px; }
+			.i-kind:hover, .i-kind:focus-visible { color: var(--d-ink); text-decoration: underline solid 1px var(--color-accent); }
+			/* 3 i incisa: a glyph engraved in the panel, no outline. */
+			.i-engraved { position: relative; display: grid; place-items: center; width: 14px; height: 18px; flex-shrink: 0; font: italic 600 12px/1 Georgia, 'Times New Roman', serif; color: color-mix(in srgb, var(--device-bg) 45%, var(--d-print)); text-shadow: 0 1px 0 rgb(255 255 255 / 0.09), 0 -1px 0 rgb(0 0 0 / 0.45); }
+			.i-engraved::after { content: ''; position: absolute; inset: -4px -5px; }
+			.i-engraved:hover, .i-engraved:focus-visible { color: var(--color-accent); text-shadow: 0 0 6px color-mix(in srgb, var(--color-accent) 50%, transparent); }
+			/* 4 linguetta: a tab on the top edge, the same faceplate, printed "studio". */
+			.i-tab { position: absolute; top: -15px; right: 16px; height: 15px; padding: 0 7px; border: 1px solid var(--device-line); border-bottom: 0; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--device-bg) 93%, white); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); font: 500 8px/14px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--d-print); }
+			.i-tab::before { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; background: color-mix(in srgb, var(--device-bg) 93%, white); }
+			.i-tab:hover, .i-tab:focus-visible { color: var(--color-accent); }
+			.i-tab:focus-visible { border-radius: 4px 4px 0 0; outline-offset: 1px; }
+			/* 5 vite: the top right screw is the control; it turns on hover. */
+			.i-screw { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--device-light), var(--device-shade)); box-shadow: 0 0.5px 0 rgb(255 255 255 / 0.1), inset 0 0 0 0.5px rgb(0 0 0 / 0.3); transition: transform 200ms, box-shadow 150ms; }
+			.i-screw::before { content: ''; position: absolute; left: 1.5px; right: 1.5px; top: 4px; height: 1px; background: var(--device-shade); }
+			.i-screw::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+			.i-screw:hover, .i-screw:focus-visible { transform: rotate(90deg); box-shadow: 0 0 0 1.5px var(--color-accent), 0 0 8px color-mix(in srgb, var(--color-accent) 50%, transparent); }
+			.i-screw:focus-visible { outline: none; }
+			/* 6 testata: the whole header opens the sheet on click; a hint appears on hover. */
+			.i-head { position: relative; cursor: pointer; border-radius: var(--radius-device) var(--radius-device) 0 0; transition: background 120ms; }
+			.i-head .hint { position: absolute; top: 13px; right: 12px; font: 500 8px/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-accent); opacity: 0; transition: opacity 120ms; white-space: nowrap; }
+			.i-head:hover, .i-head:focus-visible { background: rgb(255 255 255 / 0.04); }
+			.i-head:hover .hint, .i-head:focus-visible .hint { opacity: 1; }
+			.i-head:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px; }
+
+			.info { margin-top: 56px; }
+			.irow { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; padding: 26px 0; border-top: 1px solid var(--color-line); }
+			.irow h3 { margin: 0 0 4px; font: 600 14px/1.3 var(--font-sans); }
+			.irow h3 span { font: 500 12px var(--font-mono); color: var(--color-ink-faint); margin-right: 6px; }
+			.irow .meta p { margin: 4px 0; color: var(--color-ink-muted); font-size: 13px; }
+			.irow .meta p b { color: var(--color-ink); font-weight: 500; }
+			.irow .meta .hit { font: 11px var(--font-mono); color: var(--color-accent); min-height: 16px; }
+			.idevs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; padding: 18px 20px 20px; border-radius: 6px; background-color: var(--color-surface); background-image: linear-gradient(var(--color-grid) 1px, transparent 1px), linear-gradient(90deg, var(--color-grid) 1px, transparent 1px); background-size: 16px 16px; border: 1px solid var(--color-line); }
+		</style>
+	</head>
+	<body data-v="a" data-audio="off">
+		<div class="switch">
+			<div class="row">
+				<span data-buttons></span>
+				<span class="spacer"></span>
+				<button data-audio-toggle>spazio audio: spento</button>
+			</div>
+			<p class="desc" data-desc></p>
+		</div>
+
+		<main>
+			<div class="cols">
+				<section class="prose">
+					<h1>Colori di moduli e cavi, e il bottone info</h1>
+					<p>Che cosa deve dire il colore sul canvas, e con che cosa si apre la scheda Studio di un modulo.</p>
+					<h2>Perché oggi stride</h2>
+					<ol>
+						<li><b>Il colore dice due cose diverse.</b> Sul pannello è la famiglia, un significato stabile. Sul cavo è un indice da 0 a 5 assegnato al meno usato: non dice niente. Ma le tinte sono le stesse (misurate in OKLCH): tempo 84° e cavo giallo 91°, caso 295° e viola 286°, suono 37° e arancio 42°, timbro 251° e azzurro 222°, dinamica 171° e verde 160°. L'occhio lega il cavo verde alla Valvola verde, e il legame non c'è.</li>
+						<li><b>Due registri che non si parlano.</b> I pannelli sono le stesse tinte spente (luminosità 0,28-0,32, croma 0,04-0,06): sembrano cavi sbiaditi, e tempo e suono virano al fango. I cavi stanno al massimo (luminosità 0,66-0,88, croma 0,12-0,20).</li>
+						<li><b>Competono per l'attenzione.</b> Sei tinte sui pannelli, che coprono quasi tutta la scena, più sei sui cavi: dodici colori e nessuna gerarchia. Quello che dovrebbe guidare, il segnale che scorre, non vince.</li>
+						<li><b>Il cavo 0 è l'accento.</b> <code>#ff6a1f</code> è anche LED, arco delle manopole e bordo di selezione: un cavo arancio sembra selezionato.</li>
+					</ol>
+				</section>
+				<section class="prose">
+					<h2 style="margin-top: 28px">Principi delle varianti</h2>
+					<ul>
+						<li><b>Un colore, un significato.</b> Ogni tinta in scena risponde a una domanda sola: o la famiglia, o il cavo, o il tipo di segnale.</li>
+						<li><b>Superfici grandi quiete, colore saturo sui segni sottili.</b> Cavi, LED, nomi. Il pannello è il fondo su cui si legge, non un'altra voce.</li>
+						<li><b>L'accento è dell'interazione.</b> LED, manopola toccata, selezione: nessun cavo e nessuna famiglia usano l'arancio.</li>
+						<li><b>La famiglia si legge anche senza colore.</b> Nome e tipo sono stampati; il colore la rinforza, non la porta da solo (daltonismo, LLM che descrive la patch).</li>
+					</ul>
+					<p>Asse delle varianti: solo il sistema di colore. Forma dei moduli, cavo C1b, LED e manopole restano quelli di oggi. Spazio accende l'audio: gli impulsi corrono dall'uscita all'ingresso, come nell'app.</p>
+				</section>
+			</div>
+
+			<div class="vnote" data-vnote></div>
+
+			<div class="fit" data-fit>
+				<div class="scene" data-scene>
+					<svg class="cables" data-cables></svg>
+					<div class="legend" data-only="d">
+						<b>Segnale</b>
+						<span style="--k: var(--k-audio)"><i></i>audio</span>
+						<span style="--k: var(--k-cv)"><i></i>controllo (altezza, inviluppo, casuale)</span>
+						<span style="--k: var(--k-gate)"><i></i>gate e battiti</span>
+					</div>
+				</div>
+			</div>
+
+			<section class="info">
+				<div class="prose">
+					<h2>Il bottone info</h2>
+					<p>Oggi è un cerchio con "?" di 20 px in alto a destra: l'unico elemento del pannello con un contorno tondo, legge come un aiuto generico e non come "la scheda di questo modulo". Sei alternative sugli stessi moduli, a grandezza vera e con i colori della variante scelta sopra. Passaci sopra, usa Tab per il fuoco, clicca.</p>
+				</div>
+				<div data-info-rows></div>
+			</section>
+		</main>
+
+		<script>
+			// One line per variant: "name: the bet". Order here is order in the bar.
+			const DESC = {
+				a: 'oggi: tinte di famiglia sui pannelli, sei colori a indice sui cavi',
+				b: 'grafite: pannelli neutri, la famiglia è l\'inchiostro del nome; il colore pieno è solo dei cavi',
+				c: 'sorgente: il cavo ha il colore della famiglia del modulo da cui esce',
+				d: 'segnale: il colore del cavo dice che cosa porta (audio, controllo, gate)',
+				e: 'monocromo: una tinta fredda a più luminosità per tutto; l\'arancio dell\'accento è l\'unico caldo',
+				f: 'carta: pannelli avorio su stanza scura, cavi saturi; anticipa la direzione A3 della skin'
+			};
+			// What each variant means beyond the look: the bet in full and what changes in the data.
+			const NOTES = {
+				a: ['La replica di oggi, il termine di paragone.', 'Colore del cavo in <code>layout.cables</code>, indice 0-5, scelto dal meno usato e cambiabile dal menu o con <code>set_cable_color</code>. Famiglia nel catalogo.'],
+				b: ['Il pannello torna neutro (il grafite di <code>--color-device</code>) e la famiglia resta come colore del nome, con croma bassa. I cavi diventano l\'unico colore pieno e il cavo arancio esce: al suo posto avorio, così l\'accento non ha doppi.', 'Nessun cambio: resta tutto tema. <code>layout.cables</code> resta e la scelta del colore resta all\'utente. Il cavo trascinato oggi usa il bianco: va distinto dal cavo avorio (tratteggio o opacità).'],
+				c: ['Un solo significato per il colore, la famiglia, su due oggetti: pannello scuro e cavo chiaro della stessa tinta, a luminosità e croma uguali per tutte. Si legge da dove viene un segnale seguendo il cavo. Due cavi dallo stesso modulo sono uguali.', 'Il colore si ricava dal modulo d\'uscita: <code>layout.cables</code> e <code>set_cable_color</code> perdono senso, o restano come eccezione esplicita. Un cavo cambia colore se cambia la sorgente. Il suono vira al corallo per staccarsi dall\'accento.'],
+				d: ['Il colore porta l\'informazione che più serve mentre si collega: che cosa scorre nel cavo. Tre tinte e una legenda; anche l\'anello delle prese prende il tipo, così si vede dove va un gate prima di collegarlo. Pannelli grafite come in B.', 'Le prese dichiarano il tipo di segnale (<code>piezo_outputs "out=Uscita:audio"</code>, campo nei moduli nativi, <code>PortSpec</code> nel binding): cambia il catalogo, non la patch. Il colore non si sceglie più: via <code>layout.cables</code> e <code>set_cable_color</code>, anche dall\'MCP. Utile all\'LLM.'],
+				e: ['Una sola famiglia di tinte, un blu freddo, a luminosità diverse: le famiglie si distinguono per chiaro e scuro, non per tinta, e i cavi sono quattro toni dal ghiaccio al blu. L\'arancio dell\'accento diventa l\'unico colore caldo e si vede da lontano.', '<code>CABLE_COLORS</code> da 6 a 4, in TypeScript e in Python; gli indici 4 e 5 delle patch salvate vanno rimappati. La famiglia per colore si legge meno: la frase di ARCHITECTURE "si leggono senza etichette" non vale più.'],
+				f: ['Pannelli chiari come carta stampata, fascia delle prese grafite e manopole nere, su una stanza che resta scura: il contrasto fra pannello e cavo lo dà la luminosità, non la tinta, così i cavi possono restare saturi. La famiglia è l\'inchiostro del nome. Il cavo avorio diventa grigio: un nero sparirebbe sulla fascia delle prese e sul fondo.', 'Solo tema, ma tutto il set di token del dispositivo si ribalta (inchiostri, manopole, LED spento). Superfici chiare grandi su fondo scuro stancano in sessioni lunghe; il cavo giallo sull\'avorio perde contrasto e si regge sull\'ombra.']
+			};
+
+			// ---------- Catalog: the modules of the scene, from the .dsp and native_modules.cpp. ----------
+			const P = (id, label, min, max, value, step, unit = '', scale) => ({ id, label, min, max, value, step, unit, scale });
+			const MODULES = {
+				pendolo: { label: 'Pendolo', kind: 'orologio', family: 'time', behavior: 'active',
+					params: [P('bpm', 'Tempo', 30, 300, 104, 1, 'bpm'), P('division', 'Suddivisione', 1, 4, 2, 1)],
+					inputs: [], outputs: [['tick', 'Battito', 'gate']] },
+				tastiera: { label: 'Tastiera', kind: 'note dal vivo', family: 'io', behavior: 'live',
+					params: [], inputs: [], outputs: [['pitch', 'Altezza', 'cv'], ['gate', 'Gate', 'gate'], ['velocity', 'Velocità', 'cv']] },
+				dado: { label: 'Dado', kind: 'valori casuali', family: 'chance', behavior: 'passive',
+					params: [P('amount', 'Ampiezza', 0, 2, 1, 0.01, 'oct'), P('quantize', 'Su note', 0, 1, 1, 1), P('seed', 'Seme', 0, 9999, 1, 1)],
+					inputs: [['clock', 'Clock', 'gate']], outputs: [['out', 'Uscita', 'cv']] },
+				cristallo: { label: 'Cristallo', kind: 'oscillatore', family: 'sound', behavior: 'active',
+					params: [P('drift', 'Deriva', 0, 1, 0.15, 0.001), P('level', 'Livello', 0, 1, 0.8, 0.001), P('shape', 'Forma', 0, 1, 0.25, 0.001), P('tune', 'Intonazione', -24, 24, 0, 0.01, 'st')],
+					inputs: [['pitch', 'Altezza', 'cv']], outputs: [['out', 'Uscita', 'audio']] },
+				prisma: { label: 'Prisma', kind: 'filtro passa-basso', family: 'timbre', behavior: 'passive',
+					params: [P('cutoff', 'Taglio', 20, 18000, 500, 1, 'Hz', 'log'), P('cv_amount', 'Quantità modulazione', -5, 5, 3, 0.01, 'oct'), P('resonance', 'Risonanza', 0, 1, 0.55, 0.001)],
+					inputs: [['in', 'Ingresso', 'audio'], ['cutoff_cv', 'CV taglio', 'cv']], outputs: [['out', 'Uscita', 'audio']] },
+				respiro: { label: 'Respiro', kind: 'inviluppo', family: 'dynamics', behavior: 'passive', columns: 4,
+					params: [P('attack', 'Attacco', 0.001, 5, 0.005, 0.001, 's', 'log'), P('decay', 'Decadimento', 0.001, 5, 0.18, 0.001, 's', 'log'), P('release', 'Rilascio', 0.001, 10, 0.25, 0.001, 's', 'log'), P('sustain', 'Sostegno', 0, 1, 0.35, 0.001)],
+					inputs: [['gate', 'Gate', 'gate']], outputs: [['out', 'Uscita', 'cv']] },
+				valvola: { label: 'Valvola', kind: 'amplificatore', family: 'dynamics', behavior: 'passive',
+					params: [P('gain', 'Guadagno', 0, 2, 1, 0.001)],
+					inputs: [['in', 'Ingresso', 'audio'], ['cv', 'Controllo', 'cv']], outputs: [['out', 'Uscita', 'audio']] },
+				altoparlante: { label: 'Altoparlante', kind: 'uscita', family: 'io', behavior: 'passive',
+					params: [P('volume', 'Volume', 0, 1, 0.5, 0.001)],
+					inputs: [['left', 'Sinistra', 'audio'], ['right', 'Destra', 'audio']], outputs: [] }
+			};
+			const LAYOUT = {
+				pendolo: [32, 32], cristallo: [288, 32], prisma: [592, 32], valvola: [848, 32], altoparlante: [1088, 32],
+				tastiera: [32, 336], dado: [288, 336], respiro: [592, 336]
+			};
+			// Cables in connection order; idx is what nextCableColor gives (least used), e4 the same with 4 colors.
+			const CABLES = [
+				{ from: 'pendolo.tick', to: 'dado.clock' },
+				{ from: 'dado.out', to: 'cristallo.pitch' },
+				{ from: 'tastiera.gate', to: 'respiro.gate' },
+				{ from: 'cristallo.out', to: 'prisma.in' },
+				{ from: 'respiro.out', to: 'prisma.cutoff_cv' },
+				{ from: 'prisma.out', to: 'valvola.in' },
+				{ from: 'valvola.out', to: 'altoparlante.left' }
+			].map((c, i) => ({ ...c, idx: i % 6, e4: i % 4 }));
+
+			const KIND = { audio: '#ffd23f', cv: '#4cc9f0', gate: '#ff5d8f' };
+			document.documentElement.style.setProperty('--k-audio', KIND.audio);
+			document.documentElement.style.setProperty('--k-cv', KIND.cv);
+			document.documentElement.style.setProperty('--k-gate', KIND.gate);
+			const HUE = { time: 84, chance: 295, sound: 20, timbre: 248, dynamics: 168 };
+			const PALETTE = {
+				a: ['#ff6a1f', '#ffd23f', '#3ddc97', '#4cc9f0', '#8b7bff', '#ff5d8f'],
+				b: ['#efe9dc', '#ffd23f', '#3ddc97', '#4cc9f0', '#8b7bff', '#ff5d8f'],
+				e: ['oklch(0.95 0.025 230)', 'oklch(0.85 0.09 220)', 'oklch(0.74 0.13 236)', 'oklch(0.63 0.15 258)'],
+				f: ['#8a8f98', '#ffd23f', '#3ddc97', '#4cc9f0', '#8b7bff', '#ff5d8f']
+			};
+			const portOf = (ref) => { const [m, p] = ref.split('.'); const s = MODULES[m]; return [...s.inputs, ...s.outputs].find((x) => x[0] === p); };
+			const cableColor = (v, c) => {
+				const src = MODULES[c.from.split('.')[0]];
+				if (v === 'c') return src.family === 'io' ? 'oklch(0.86 0.005 260)' : `oklch(0.8 0.13 ${HUE[src.family]})`;
+				if (v === 'd') return KIND[portOf(c.from)[2]];
+				if (v === 'e') return PALETTE.e[c.e4];
+				return PALETTE[v][c.idx];
+			};
+
+			// ---------- Values and knobs: param-scale.ts and knob.tsx. ----------
+			const toNorm = (p) => Math.min(1, Math.max(0, p.scale === 'log' ? Math.log(p.value / p.min) / Math.log(p.max / p.min) : (p.value - p.min) / (p.max - p.min)));
+			const format = (p) => {
+				if (p.step >= 1) return p.unit ? `${Math.round(p.value)} ${p.unit}` : `${Math.round(p.value)}`;
+				const s = Math.abs(p.value);
+				const d = s >= 100 ? 0 : s >= 10 ? 1 : s >= 1 || s === 0 ? 2 : 3;
+				return p.unit ? `${p.value.toFixed(d)} ${p.unit}` : p.value.toFixed(d);
+			};
+			const SIZE = 34, SWEEP = 270;
+			const polar = (t, r) => { const a = ((-SWEEP / 2 + SWEEP * t - 90) * Math.PI) / 180; return [SIZE / 2 + r * Math.cos(a), SIZE / 2 + r * Math.sin(a)]; };
+			const arc = (f, t, r) => { const [x0, y0] = polar(f, r); const [x1, y1] = polar(t, r); return `M ${x0} ${y0} A ${r} ${r} 0 ${(t - f) * SWEEP > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
+			const knob = (p) => {
+				const t = toNorm(p);
+				const [px, py] = polar(t, SIZE / 2 - 9), [cx, cy] = polar(t, SIZE / 2 - 15);
+				return `<svg class="knob" width="34" height="34" role="slider" tabindex="0" aria-label="${p.label}"><path d="${arc(0, 1, 15)}" class="knob-track"/>${t > 0.001 ? `<path d="${arc(0, t, 15)}" class="knob-value"/>` : ''}<circle cx="17" cy="17" r="11" class="knob-cap"/><line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" class="knob-pointer"/></svg>`;
+			};
+			const control = (p) => {
+				const sw = p.min === 0 && p.max === 1 && p.step === 1;
+				const body = sw ? `<span class="sw" role="switch" aria-checked="${p.value >= 0.5}">${p.value >= 0.5 ? '<span class="sw-light"></span>' : ''}</span>` : knob(p);
+				return `<div class="ctl"><span class="ctl-label">${p.label}</span>${body}<span class="ctl-value">${sw ? (p.value >= 0.5 ? 'sì' : 'no') : format(p)}</span></div>`;
+			};
+
+			// ---------- A device, drawn from its spec; `info` picks the affordance for Studio. ----------
+			const columnsOf = (s) => s.columns || (s.params.length <= 4 ? s.params.length : 3);
+			const unitsOf = (s) => Math.max(3, columnsOf(s), s.inputs.length + s.outputs.length);
+			const port = (m, [id, label, kind], side) => `<div class="port"><span class="port-label">${label}</span><span class="jack" data-jack="${m}.${id}" data-side="${side}" style="--kind:${KIND[kind]}"></span></div>`;
+			function device(m, info = 'oggi') {
+				const s = MODULES[m];
+				const id = `${m}-1`;
+				const aria = `Come funziona: ${s.label}`;
+				const led = s.behavior === 'passive' ? '' : `<span class="led ${s.behavior === 'active' ? 'led-on' : 'led-live'}" title="${s.behavior === 'active' ? 'Attivo: produce da solo' : 'Dal vivo: si accende quando suoni'}"></span>`;
+				const name = info === 'nome'
+					? `<h2 class="dname"><button class="study i-name" data-study="${s.label}" title="Come funziona">${s.label}<span class="arrow" aria-hidden="true">↗</span></button></h2>`
+					: `<h2 class="dname">${s.label}</h2>`;
+				const kind = info === 'tipo'
+					? `<button class="study i-kind" data-study="${s.label}" aria-label="${s.kind}: come funziona" title="Come funziona">${s.kind}</button>`
+					: `<span>${s.kind}</span>`;
+				const right = {
+					oggi: `<button class="study i-round" data-study="${s.label}" aria-label="${aria}" title="Come funziona">?</button>`,
+					incisa: `<button class="study i-engraved" data-study="${s.label}" aria-label="${aria}" title="Come funziona">i</button>`,
+					testata: `<span class="hint" aria-hidden="true">studio ↗</span>`
+				}[info] || '';
+				const head = info === 'testata'
+					? `<header class="dhead i-head" role="button" tabindex="0" data-study="${s.label}" aria-label="${aria}">`
+					: '<header class="dhead">';
+				const screws = ['s-tl', info === 'vite' ? '' : 's-tr', 's-bl', 's-br'].filter(Boolean).map((c) => `<span class="screw ${c}"></span>`).join('');
+				const extra = info === 'vite' ? `<button class="study i-screw" data-study="${s.label}" aria-label="${aria}" title="Come funziona"></button>`
+					: info === 'linguetta' ? `<button class="study i-tab" data-study="${s.label}" aria-label="${aria}">studio</button>` : '';
+				const cols = Math.max(1, Math.min(unitsOf(s), columnsOf(s)));
+				const controls = s.params.length ? `<div class="controls" style="grid-template-columns: repeat(${cols}, 60px)">${s.params.map(control).join('')}</div>` : '';
+				const strip = s.inputs.length + s.outputs.length ? `<div class="strip"><div class="ports">${s.inputs.map((p) => port(m, p, 'in')).join('')}</div>${s.outputs.length ? `<div class="ports plate">${s.outputs.map((p) => port(m, p, 'out')).join('')}</div>` : ''}</div>` : '';
+				const el = document.createElement('div');
+				el.className = `device device-${s.family}`;
+				el.style.width = `${unitsOf(s) * 60 + 16}px`;
+				el.innerHTML = `${screws}${extra}${head}<div class="dtitle"><div class="nrow">${name}${led}</div><p class="dkind">${kind}<span class="id">· ${id}</span></p></div>${right}</header>${controls}${strip}`;
+				return el;
+			}
+
+			// ---------- Rope: rope.ts, ported 1:1. ----------
+			const SEG = 16, GRAV = 0.45, DAMP = 0.965, ITER = 24, SLACK = 1.06, SLACK_MIN = 70;
+			class Rope {
+				constructor(a, b) {
+					const gap = Math.hypot(b.x - a.x, b.y - a.y);
+					const sag = 0.35 * (gap * (SLACK - 1) + SLACK_MIN) + gap * 0.12;
+					this.p = Array.from({ length: SEG + 1 }, (_, i) => { const t = i / SEG; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + 4 * sag * t * (1 - t) }; });
+					this.q = this.p.map((p) => ({ ...p }));
+					this.seg = (gap * SLACK + SLACK_MIN) / SEG;
+					this.quiet = 0;
+				}
+				step() {
+					let fast = 0;
+					for (let i = 1; i < SEG; i++) {
+						const p = this.p[i], q = this.q[i];
+						const vx = (p.x - q.x) * DAMP, vy = (p.y - q.y) * DAMP;
+						q.x = p.x; q.y = p.y; p.x += vx; p.y += vy + GRAV;
+						fast = Math.max(fast, Math.abs(vx), Math.abs(vy));
+					}
+					for (let k = 0; k < ITER; k++) {
+						for (let i = 0; i < SEG; i++) {
+							const a = this.p[i], b = this.p[i + 1];
+							const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || 1e-6, err = (dist - this.seg) / dist;
+							const wa = i === 0 ? 0 : i + 1 === SEG ? 1 : 0.5, wb = i + 1 === SEG ? 0 : i === 0 ? 1 : 0.5;
+							a.x += dx * err * wa; a.y += dy * err * wa; b.x -= dx * err * wb; b.y -= dy * err * wb;
+						}
+					}
+					this.quiet = fast < 0.03 ? this.quiet + 1 : 0;
+					return this.quiet < 20;
+				}
+				settle() { for (let i = 0; i < 400 && this.step(); i++); }
+				path() {
+					const p = this.p;
+					let d = `M ${p[0].x.toFixed(1)} ${p[0].y.toFixed(1)}`;
+					for (let i = 1; i < p.length - 1; i++) d += ` Q ${p[i].x.toFixed(1)} ${p[i].y.toFixed(1)} ${((p[i].x + p[i + 1].x) / 2).toFixed(1)} ${((p[i].y + p[i + 1].y) / 2).toFixed(1)}`;
+					const l = p[p.length - 1];
+					return `${d} L ${l.x.toFixed(1)} ${l.y.toFixed(1)}`;
+				}
+				endAngle(end) { const p = this.p; const [a, t] = end === 'start' ? [p[0], p[2]] : [p[SEG], p[SEG - 2]]; return (Math.atan2(t.y - a.y, t.x - a.x) * 180) / Math.PI; }
+			}
+
+			// ---------- Scene. ----------
+			const scene = document.querySelector('[data-scene]');
+			const svg = document.querySelector('[data-cables]');
+			for (const [m, [x, y]] of Object.entries(LAYOUT)) {
+				const el = device(m);
+				el.style.left = `${x}px`;
+				el.style.top = `${y}px`;
+				scene.insertBefore(el, svg);
+			}
+			let scale = 1;
+			const jackAt = (ref) => {
+				const r = scene.querySelector(`[data-jack="${ref}"]`).getBoundingClientRect();
+				const s = scene.getBoundingClientRect();
+				return { x: (r.left + r.width / 2 - s.left) / scale, y: (r.top + r.height / 2 - s.top) / scale };
+			};
+			const plug = (at, angle, input) => `<g transform="translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})"><g transform="rotate(${angle.toFixed(1)})${input ? ' scale(1 -1)' : ''}"><rect x="-5.5" y="-5" width="13" height="10" rx="3" class="plug-cap"/><circle r="1.2" class="plug-hole"/></g></g>`;
+			function drawCables() {
+				svg.innerHTML = CABLES.map((c, i) => {
+					const a = jackAt(c.from), b = jackAt(c.to);
+					const rope = new Rope(a, b);
+					rope.settle();
+					const d = rope.path();
+					const strands = ['cable-hit', 'cable-shadow', 'cable-halo', 'cable-ribbon', 'cable-flow', 'cable-groove'].map((k) => `<path d="${d}" class="${k}"/>`).join('');
+					return `<g class="cable" data-cable="${i}">${strands}${plug(a, rope.endAngle('start'), false)}${plug(b, rope.endAngle('end'), true)}</g>`;
+				}).join('');
+				paintCables();
+			}
+			function paintCables() {
+				const v = document.body.dataset.base;
+				svg.querySelectorAll('[data-cable]').forEach((g) => g.style.setProperty('--cable', cableColor(v, CABLES[+g.dataset.cable])));
+			}
+			const fit = document.querySelector('[data-fit]');
+			function fitScene() {
+				scale = Math.min(1, fit.clientWidth / 1316);
+				scene.style.transform = scale < 1 ? `scale(${scale})` : '';
+				fit.style.height = `${660 * scale + 2}px`;
+			}
+
+			// ---------- Info rows. ----------
+			const INFO = [
+				['0', 'oggi', 'oggi', 'Cerchio con "?" di 20 px a destra del nome.', '<b>Scopribilità</b> alta ma generica: "?" dice aiuto, non scheda di questo modulo. <b>Accesso</b>: bottone vero con aria-label, 20 px è sotto i 24 consigliati per il bersaglio.'],
+				['1', 'nome', 'il nome', 'Il nome del modulo è il collegamento: al passaggio si sottolinea e compare una freccia.', '<b>Scopribilità</b> bassa al primo sguardo, poi ovvia; nessun elemento in più sul pannello. <b>Accesso</b>: bottone nel titolo, il nome visibile è nel nome accessibile. Va distinto il clic dal trascinamento del modulo.'],
+				['2', 'tipo', 'il tipo', 'Il tipo ("oscillatore") è sottolineato a puntini: apre la scheda che spiega proprio quello.', '<b>Scopribilità</b> media e onesta: la sottolineatura è sempre visibile e il legame è semantico (la scheda spiega che cos\'è un oscillatore). <b>Accesso</b>: bottone, aria-label "oscillatore: come funziona"; bersaglio largo quanto la parola.'],
+				['3', 'incisa', '"i" incisa', 'Una "i" incisa nel pannello, senza contorno: si accende d\'arancio al passaggio.', '<b>Scopribilità</b> media: "i" è universale, ma incisa si nota poco sui pannelli scuri. <b>Accesso</b>: bottone con aria-label, area cliccabile allargata a 24 px oltre il glifo.'],
+				['4', 'linguetta', 'linguetta "studio"', 'Una linguetta sul bordo superiore, dello stesso materiale, con "studio" stampato.', '<b>Scopribilità</b> alta e con il nome giusto (il pannello si chiama Studio). <b>Accesso</b>: bottone con testo vero. Costa 15 px sopra il modulo: va contata nell\'ingombro e nelle collisioni del canvas.'],
+				['5', 'vite', 'la vite', 'La vite in alto a destra è il comando: al passaggio gira di 90° e si illumina.', '<b>Scopribilità</b> la più bassa: è un segreto del pannello, piace a chi lo scopre. <b>Accesso</b>: bottone con aria-label e area di 24 px, ma niente segnale visivo per chi non ci passa sopra; serve un\'altra strada (menu del tasto destro).'],
+				['6', 'testata', 'la testata', 'Tutta la testata apre la scheda al clic; al passaggio si schiarisce e compare "studio".', '<b>Scopribilità</b> buona al passaggio, nulla da fermi. <b>Accesso</b>: la testata diventa un bottone (role, tabindex, aria-label). Pressione lunga scartata: è il gesto del trascinamento e su touch del menu.']
+			];
+			const rows = document.querySelector('[data-info-rows]');
+			for (const [num, key, title, what, note] of INFO) {
+				const row = document.createElement('div');
+				row.className = 'irow';
+				row.innerHTML = `<div class="meta"><h3><span>${num}</span>${title}</h3><p>${what}</p><p>${note}</p><p class="hit" data-hit></p></div><div class="idevs"></div>`;
+				const devs = row.querySelector('.idevs');
+				for (const m of ['cristallo', 'prisma', 'valvola']) devs.appendChild(device(m, key));
+				devs.querySelectorAll('[data-jack]').forEach((j) => j.removeAttribute('data-jack'));
+				rows.appendChild(row);
+			}
+			const study = (el) => {
+				const hit = el.closest('.irow')?.querySelector('[data-hit]');
+				if (hit) hit.textContent = `apre Studio: ${el.dataset.study}`;
+			};
+			document.addEventListener('click', (e) => { const el = e.target.closest('[data-study]'); if (el) study(el); });
+			document.addEventListener('keydown', (e) => { const el = e.target.closest?.('[role="button"][data-study]'); if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); study(el); } }, true);
+
+			// ---------- Concept chrome: template.html mechanics. ----------
+			const body = document.body;
+			const name = (v) => DESC[v].split(':')[0];
+			document.querySelector('[data-buttons]').innerHTML = Object.keys(DESC).map((v) => `<button data-v="${v}">${v.toUpperCase()} ${name(v)}</button>`).join(' ');
+			const vnote = document.querySelector('[data-vnote]');
+			function pick(v) {
+				if (!DESC[v]) return;
+				body.dataset.v = v;
+				body.dataset.base = v;
+				document.querySelectorAll('.switch [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+				document.querySelector('[data-desc]').textContent = DESC[v];
+				document.querySelectorAll('[data-only]').forEach((el) => (el.hidden = !el.dataset.only.split(/\s+/).includes(v)));
+				const [bet, data] = NOTES[v];
+				vnote.innerHTML = `<h2>${v.toUpperCase()} ${name(v)} <span>· ${DESC[v].split(': ')[1]}</span></h2><p><b>scommessa</b>${bet}</p><p><b>modello dei dati</b>${data}</p>`;
+				paintCables();
+				history.replaceState(null, '', `${location.search}#${v}`);
+			}
+			const audio = document.querySelector('[data-audio-toggle]');
+			const toggleAudio = () => {
+				body.dataset.audio = body.dataset.audio === 'on' ? 'off' : 'on';
+				audio.textContent = `spazio audio: ${body.dataset.audio === 'on' ? 'acceso' : 'spento'}`;
+			};
+			audio.addEventListener('click', toggleAudio);
+			document.querySelector('.switch').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) pick(b.dataset.v); });
+			addEventListener('keydown', (e) => {
+				if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+				const k = e.key.toLowerCase();
+				// Space and Enter on a focused button belong to the button, not to the audio toggle.
+				if ((k === ' ' || k === 'enter') && e.target.closest?.('button, [role="button"]')) return;
+				if (k === ' ') { e.preventDefault(); toggleAudio(); }
+				else if (k === 'p') body.dataset.chrome = body.dataset.chrome === 'off' ? 'on' : 'off';
+				else pick(k);
+			});
+			addEventListener('resize', () => { fitScene(); drawCables(); });
+			pick(DESC[location.hash.slice(1)] ? location.hash.slice(1) : 'a');
+			fitScene();
+			drawCables();
+			document.fonts.ready.then(() => { fitScene(); drawCables(); });
+		</script>
+	</body>
+</html>

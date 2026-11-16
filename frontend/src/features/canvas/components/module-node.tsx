@@ -1,5 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { ModuleSpec, PortSpec } from "@engine/piezo_engine";
+import { SIGNALS } from "../../catalog/lib/characteristics";
 import { isSwitch } from "../lib/param-scale";
 import { Knob } from "./knob";
 import { SwitchControl } from "./switch-control";
@@ -42,28 +43,17 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
       }`}
     >
       <Screws />
-      <header className="group/head flex items-start justify-between gap-2 px-3 pt-2.5 pb-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-device-ink uppercase">
-              {spec.label}
-            </h2>
-            <Led behavior={spec.behavior} playing={playing} />
-          </div>
-          <p className="flex flex-wrap gap-x-1 font-mono text-[9px] text-device-print">
-            <span>{spec.kind}</span>
-            <span className="whitespace-nowrap">· {id}</span>
-          </p>
+      <header className="px-3 pt-2.5 pb-2">
+        <div className="flex items-center gap-2">
+          <h2 className="device-name font-mono text-[10.5px] font-semibold tracking-[0.14em] uppercase">
+            {spec.label}
+          </h2>
+          <Led behavior={spec.behavior} playing={playing} />
         </div>
-        <button
-          type="button"
-          onClick={() => onStudy(id)}
-          aria-label={`Come funziona: ${spec.label}`}
-          title="Come funziona"
-          className="nodrag flex size-5 shrink-0 cursor-pointer items-center justify-center device-hairline rounded-full border font-mono text-[10px] text-device-print hover:border-accent hover:text-accent"
-        >
-          ?
-        </button>
+        <p className="flex flex-wrap gap-x-1 font-mono text-[9px] text-device-print">
+          <StudyLink label={spec.label} kind={spec.kind} onOpen={() => onStudy(id)} />
+          <span className="whitespace-nowrap">· {id}</span>
+        </p>
       </header>
 
       {spec.params.length > 0 && (
@@ -108,6 +98,26 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
   );
 }
 
+// The kind is the way into the module's Studio page, which explains exactly that kind. A real
+// button, kept out of the node's drag; Enter and Space stay with the button instead of also
+// selecting the node.
+function StudyLink({ label, kind, onOpen }: { label: string; kind: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+      }}
+      aria-label={`Apri la scheda di ${label} in Studio`}
+      title="Apri la scheda in Studio"
+      className="nodrag device-kind"
+    >
+      {kind}
+    </button>
+  );
+}
+
 function Jack({ port, side }: { port: PortSpec; side: "input" | "output" }) {
   const output = side === "output";
   return (
@@ -123,7 +133,8 @@ function Jack({ port, side }: { port: PortSpec; side: "input" | "output" }) {
         type={output ? "source" : "target"}
         position={Position.Bottom}
         id={port.id}
-        className="jack"
+        title={`${port.label}: ${SIGNALS.find((s) => s.id === port.signal)?.label ?? port.signal}`}
+        className={`jack signal-${port.signal}`}
       />
     </div>
   );

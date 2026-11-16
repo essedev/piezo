@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Edge, EdgeProps } from "@xyflow/react";
+import type { SignalKind } from "@engine/piezo_engine";
 import { Rope, type Point } from "../lib/rope";
 
 // Handles report their bottom edge; plugs sit on the jack's center.
 export const JACK_RADIUS = 9;
 
-export type CableEdgeType = Edge<{ color: number }, "cable">;
+// The signal the cable carries, from its source output; unknown only for a broken patch.
+export type CableEdgeType = Edge<{ signal: SignalKind | undefined }, "cable">;
 
 const reducedMotion =
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -57,10 +59,10 @@ export function CableEdge({
     return () => cancelAnimationFrame(frame.current);
   }, [sourceX, sourceY, targetX, targetY, rope]);
 
-  const color = `cable-c${data?.color ?? 0}`;
+  const signal = data?.signal ? `signal-${data.signal}` : "";
   const d = rope.path();
   return (
-    <g className={`cable ${color} ${selected ? "cable-selected" : ""}`}>
+    <g className={`cable ${signal} ${selected ? "cable-selected" : ""}`}>
       <path
         ref={(el) => void (paths.current[STRANDS.length] = el)}
         d={d}
@@ -73,7 +75,7 @@ export function CableEdge({
   );
 }
 
-// A cable is a flat ribbon of two conductors in one solid color, the cable's own: a hairline
+// A cable is a flat ribbon of two conductors in one solid color, its signal's: a hairline
 // darker groove between the conductors and the shadow on the canvas are all that tell its
 // shape. Strokes on the same path, back to front: shadow, the halo that marks hover and
 // selection, the ribbon, the pulses that run from the output to the input while audio plays,

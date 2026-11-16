@@ -21,11 +21,19 @@ class _Spec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
 
+type SignalKind = Literal["audio", "control", "gate"]
+
+
 class PortSpec(_Spec):
-    """An input or output jack of a module."""
+    """An input or output jack of a module, with the signal it carries or expects.
+
+    audio is sound; control is pitch, envelopes, random values; gate is gates, triggers and
+    clock ticks. A different kind may still be connected: the kind informs, it never forbids.
+    """
 
     id: str
     label: str
+    signal: SignalKind
 
 
 class ParamSpec(_Spec):

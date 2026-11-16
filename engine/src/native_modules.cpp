@@ -14,7 +14,9 @@ ModuleType Keyboard::type() {
   t.label = "Tastiera";
   t.kind = "note dal vivo";
   t.jargon = "keyboard";
-  t.outputs = {{"pitch", "Altezza"}, {"gate", "Gate"}, {"velocity", "Velocità"}};
+  t.outputs = {{"pitch", "Altezza", Signal::kControl},
+               {"gate", "Gate", Signal::kGate},
+               {"velocity", "Velocità", Signal::kControl}};
   t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Keyboard>(); };
   return t;
 }
@@ -86,7 +88,7 @@ ModuleType Output::type() {
   t.label = "Altoparlante";
   t.kind = "uscita";
   t.jargon = "output";
-  t.inputs = {{"left", "Sinistra"}, {"right", "Destra"}};
+  t.inputs = {{"left", "Sinistra", Signal::kAudio}, {"right", "Destra", Signal::kAudio}};
   t.params = {{"volume", "Volume", "", 0, 1, 0.8f, 0.001f, false}};
   t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Output>(); };
   return t;
@@ -125,8 +127,8 @@ ModuleType Sequencer::type() {
   t.kind = "sequenziatore a 8 passi";
   t.jargon = "step sequencer";
   t.columns = kSteps;
-  t.inputs = {{"clock", "Clock"}, {"reset", "Reset"}};
-  t.outputs = {{"pitch", "Altezza"}, {"gate", "Gate"}};
+  t.inputs = {{"clock", "Clock", Signal::kGate}, {"reset", "Reset", Signal::kGate}};
+  t.outputs = {{"pitch", "Altezza", Signal::kControl}, {"gate", "Gate", Signal::kGate}};
   for (int i = 1; i <= kSteps; ++i) {
     std::string n = std::to_string(i);
     t.params.push_back({"note" + n, "Nota " + n, "nota", -24, 24, 0, 1, false});
@@ -176,8 +178,8 @@ ModuleType Random::type() {
   t.label = "Dado";
   t.kind = "valori casuali";
   t.jargon = "sample and hold";
-  t.inputs = {{"clock", "Clock"}};
-  t.outputs = {{"out", "Uscita"}};
+  t.inputs = {{"clock", "Clock", Signal::kGate}};
+  t.outputs = {{"out", "Uscita", Signal::kControl}};
   t.params = {
       {"amount", "Ampiezza", "oct", 0, 2, 1, 0.01f, false},
       {"quantize", "Su note", "", 0, 1, 1, 1, false},

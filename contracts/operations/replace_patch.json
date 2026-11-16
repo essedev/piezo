@@ -8,7 +8,7 @@
         {
           "op": "replace_patch",
           "patch": {
-            "schema_version": 1,
+            "schema_version": 2,
             "modules": [
               {
                 "id": "pendolo-1",
@@ -37,15 +37,14 @@
                   "x": 300,
                   "y": 20
                 }
-              },
-              "cables": {}
+              }
             }
           }
         }
       ],
       "expect": {
         "patch": {
-          "schema_version": 1,
+          "schema_version": 2,
           "modules": [
             {
               "id": "pendolo-1",
@@ -74,15 +73,14 @@
                 "x": 300,
                 "y": 20
               }
-            },
-            "cables": {}
+            }
           }
         },
         "inverse": [
           {
             "op": "replace_patch",
             "patch": {
-              "schema_version": 1,
+              "schema_version": 2,
               "modules": [
                 {
                   "id": "tastiera-1",
@@ -166,11 +164,6 @@
                     "x": 520,
                     "y": 0
                   }
-                },
-                "cables": {
-                  "cristallo-1.out>prisma-1.in": 3,
-                  "prisma-1.out>altoparlante-1.left": 4,
-                  "prisma-1.out>altoparlante-1.right": 4
                 }
               }
             }
@@ -185,31 +178,29 @@
         {
           "op": "replace_patch",
           "patch": {
-            "schema_version": 1,
+            "schema_version": 2,
             "modules": [],
             "cables": [],
             "layout": {
-              "modules": {},
-              "cables": {}
+              "modules": {}
             }
           }
         }
       ],
       "expect": {
         "patch": {
-          "schema_version": 1,
+          "schema_version": 2,
           "modules": [],
           "cables": [],
           "layout": {
-            "modules": {},
-            "cables": {}
+            "modules": {}
           }
         },
         "inverse": [
           {
             "op": "replace_patch",
             "patch": {
-              "schema_version": 1,
+              "schema_version": 2,
               "modules": [
                 {
                   "id": "tastiera-1",
@@ -293,11 +284,6 @@
                     "x": 520,
                     "y": 0
                   }
-                },
-                "cables": {
-                  "cristallo-1.out>prisma-1.in": 3,
-                  "prisma-1.out>altoparlante-1.left": 4,
-                  "prisma-1.out>altoparlante-1.right": 4
                 }
               }
             }
@@ -312,7 +298,7 @@
         {
           "op": "replace_patch",
           "patch": {
-            "schema_version": 1,
+            "schema_version": 2,
             "modules": [
               {
                 "id": "x",
@@ -327,8 +313,7 @@
                   "x": 0,
                   "y": 0
                 }
-              },
-              "cables": {}
+              }
             }
           }
         }
@@ -344,7 +329,7 @@
         {
           "op": "replace_patch",
           "patch": {
-            "schema_version": 1,
+            "schema_version": 2,
             "modules": [
               {
                 "id": "pendolo-1",
@@ -369,8 +354,7 @@
                   "x": 300,
                   "y": 20
                 }
-              },
-              "cables": {}
+              }
             }
           }
         }

@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "modules": [
     {
       "id": "dado-1",
@@ -31,7 +31,6 @@
         "x": 260,
         "y": 0
       }
-    },
-    "cables": {}
+    }
   }
 }

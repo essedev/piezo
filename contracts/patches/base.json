@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "modules": [
     {
       "id": "tastiera-1",
@@ -83,11 +83,6 @@
         "x": 520,
         "y": 0
       }
-    },
-    "cables": {
-      "cristallo-1.out>prisma-1.in": 3,
-      "prisma-1.out>altoparlante-1.left": 4,
-      "prisma-1.out>altoparlante-1.right": 4
     }
   }
 }

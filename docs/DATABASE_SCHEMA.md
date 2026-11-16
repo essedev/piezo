@@ -1,6 +1,6 @@
 # Database Schema
 
-`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
+`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4), e la quinta riscrive i dati per la patch v2 (vedi Versione della patch); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
 
 ## Convenzioni
 
@@ -184,11 +184,21 @@ Una patch salvata nella libreria dell'utente ("Le mie patch"), comprese le copie
 | user_id | UUID | FK user, indicizzata fra le patch non cancellate |
 | name | TEXT | |
 | graph | JSONB | la patch JSON, contratto condiviso con motore, UI e LLM |
-| schema_version | INT | versione del formato di `graph` |
+| schema_version | INT | versione del formato di `graph`, oggi 2 |
 | parent_id | UUID | FK patch, nullable: la patch da cui deriva (albero genealogico) |
 | origin | TEXT | `user` o `llm`: chi l'ha proposta |
 
 Il grafo si controlla come la patch di un `replace_patch` (schema e catalogo) prima di salvarlo, e poi non cambia più: una patch salvata si rinomina o si cancella, mai si modifica. Ogni lettura filtra su `user_id` e `deleted_at`, così la patch di un altro utente o una cancellata rispondono come una che non esiste (404). Al massimo 500 patch per utente, nomi fino a 120 caratteri. `created_at` lo scrive il backend con l'orologio e non con `now()`, che dentro una transazione è fermo: la lista segue l'ordine di salvataggio.
+
+### Versione della patch
+
+`live_patch.patch`, `patch.graph` e le operazioni `replace_patch` dentro `patch_change.ops` e `inverse` sono patch JSON con il loro `schema_version`, oggi 2. Ogni lettura passa da `Patch` (`backend/app/patch/schema.py`), che porta alla versione corrente i dati di una versione prima (`migrate_patch`): così regge anche una riga sfuggita alla migrazione dei dati. La migrazione Alembic `4169556093b0` riscrive comunque tutto, senza cambiare tabelle:
+
+- patch dal vivo e patch salvate perdono `layout.cables` e passano a `schema_version` 2, colonna compresa;
+- nella cronologia `connect` perde `color`, `set_cable_color` sparisce e le patch dentro `replace_patch` passano alla v2. Le righe restano tutte, con versione, autore e legami di annulla e ripeti: una modifica che cambiava solo un colore resta senza operazioni ed esce dalle pile, perché annullarla non cambierebbe niente. Senza la riscrittura il backend non saprebbe leggere la cronologia vecchia (modelli delle operazioni stretti), e annulla, ripeti e `get_history` fallirebbero;
+- il downgrade torna alla v1 con colori assegnati per posizione (indice del cavo modulo 6): i colori scelti prima e le modifiche di solo colore non tornano.
+
+Il codice di prima non legge i dati v2: migrazione e codice nuovo vanno insieme, come fa il deploy `recreate` (migrazione, poi avvio).
 
 ### moment
 

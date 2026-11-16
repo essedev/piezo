@@ -6,8 +6,8 @@ declare piezo_jargon "envelope (ADSR)";
 declare piezo_family "dynamics";
 declare piezo_behavior "passive";
 declare piezo_columns "4";
-declare piezo_inputs "gate=Gate";
-declare piezo_outputs "out=Uscita";
+declare piezo_inputs "gate=Gate:gate";
+declare piezo_outputs "out=Uscita:control";
 
 import("stdfaust.lib");
 

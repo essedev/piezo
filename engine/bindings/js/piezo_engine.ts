@@ -2,9 +2,17 @@
 // Erasable TypeScript only: Node runs this file directly, without a build step.
 import { cableKey, soundErrors, type PatchSound } from "./patch.ts";
 
+// What a port carries: audio, a control signal (pitch, envelopes, random values) or a gate
+// (gates, triggers, clock ticks). Inputs declare what they expect; any output can still feed
+// any input. Cables and jacks take its color.
+export type SignalKind = "audio" | "control" | "gate";
+
+export const SIGNAL_KINDS: readonly SignalKind[] = ["audio", "control", "gate"];
+
 export interface PortSpec {
   id: string;
   label: string;
+  signal: SignalKind;
 }
 
 export interface ParamSpec {

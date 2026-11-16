@@ -5,8 +5,8 @@ declare piezo_kind "amplificatore";
 declare piezo_jargon "VCA";
 declare piezo_family "dynamics";
 declare piezo_behavior "passive";
-declare piezo_inputs "in=Ingresso,cv=Controllo";
-declare piezo_outputs "out=Uscita";
+declare piezo_inputs "in=Ingresso:audio,cv=Controllo:control";
+declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 

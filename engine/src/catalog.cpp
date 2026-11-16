@@ -54,6 +54,18 @@ void append_number(std::string& out, float value) {
   out += buf;
 }
 
+const char* signal_name(Signal signal) {
+  switch (signal) {
+    case Signal::kAudio:
+      return "audio";
+    case Signal::kControl:
+      return "control";
+    case Signal::kGate:
+      return "gate";
+  }
+  return "audio";
+}
+
 void append_ports(std::string& out, const std::vector<PortSpec>& ports) {
   out += '[';
   for (size_t i = 0; i < ports.size(); ++i) {
@@ -62,6 +74,8 @@ void append_ports(std::string& out, const std::vector<PortSpec>& ports) {
     append_string(out, ports[i].id);
     out += ",\"label\":";
     append_string(out, ports[i].label);
+    out += ",\"signal\":";
+    append_string(out, signal_name(ports[i].signal));
     out += '}';
   }
   out += ']';

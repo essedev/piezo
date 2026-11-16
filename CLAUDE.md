@@ -43,7 +43,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - SharedArrayBuffer richiede gli header COOP/COEP, anche sul dev server di Vite.
 - Il render del backend deve restare identico bit per bit a quello del browser: stesso `engine.wasm` (via wasmtime), mai un build nativo per i render. Se divergono, le misure sulle emozioni non valgono.
 - Vite serve la copia `frontend/public/engine.wasm`: dopo una modifica in `engine/` serve `make engine`, non c'è rebuild automatico.
-- Un modulo Faust nuovo va aggiunto anche a `PIEZO_FAUST_MODULES` in `engine/CMakeLists.txt`, con `declare piezo_inputs` e `piezo_outputs` coerenti con il DSP: altrimenti `piezo_init` fallisce. Ogni modulo nuovo porta la sua scheda in `engine/modules/docs/`.
+- Un modulo Faust nuovo va aggiunto anche a `PIEZO_FAUST_MODULES` in `engine/CMakeLists.txt`, con `declare piezo_inputs` e `piezo_outputs` coerenti con il DSP, ogni presa con il suo segnale (`id=Etichetta:audio|control|gate`): altrimenti `piezo_init` fallisce. Ogni modulo nuovo porta la sua scheda in `engine/modules/docs/`.
 - Faust si compila con `-ftz 1`: `-ftz 2` in Faust 2.88 genera C++ non valido sui segnali ricorsivi negati.
 - La latenza mostrata viene dal dispositivo di uscita: con cuffie o casse Bluetooth sale intorno ai 240 ms, non è un problema del motore.
 - Gli id dei moduli sono ASCII minuscolo: il motore ordina calcoli e somme per id ordinati (rank), e l'ordine deve essere lo stesso in JS e in Python.

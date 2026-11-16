@@ -22,7 +22,6 @@ from app.patch.operation_models import (
     Operation,
     RemoveModule,
     ReplacePatch,
-    SetCableColor,
     SetParam,
 )
 from app.patch.schema import (
@@ -34,8 +33,6 @@ from app.patch.schema import (
     PortRef,
     Position,
     cable_key,
-    is_cable_color,
-    next_cable_color,
     patch_errors,
     with_all_params,
 )
@@ -98,24 +95,10 @@ def apply_operation(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
             index = _find_cable(patch, key)
             if index < 0:
                 raise OperationError(f"il cavo {key} non esiste")
-            color = patch.layout.cables.get(key)
-            colors = {k: c for k, c in patch.layout.cables.items() if k != key}
             cables = [c for i, c in enumerate(patch.cables) if i != index]
             return Applied(
-                _with_layout(patch.model_copy(update={"cables": cables}), cables=colors),
-                [Connect(from_=op.from_, to=op.to, color=color, index=index)],
-            )
-        case SetCableColor():
-            key = cable_key(op)
-            if _find_cable(patch, key) < 0:
-                raise OperationError(f"il cavo {key} non esiste")
-            if not is_cable_color(op.color):
-                raise OperationError(f"colore del cavo non valido: {js_number(op.color)}")
-            old_color = patch.layout.cables.get(key, 0)
-            colors = {**patch.layout.cables, key: int(op.color)}
-            return Applied(
-                _with_layout(patch, cables=colors),
-                [SetCableColor(from_=op.from_, to=op.to, color=old_color)],
+                patch.model_copy(update={"cables": cables}),
+                [Connect(from_=op.from_, to=op.to, index=index)],
             )
         case SetParam():
             module = _find_module(patch, op.module)
@@ -185,12 +168,9 @@ def _remove_module(patch: Patch, op: RemoveModule) -> Applied:
     def touches(c: Cable) -> bool:
         return c.from_.module == op.id or c.to.module == op.id
 
-    reconnect: list[Operation] = []
-    colors = dict(patch.layout.cables)
-    for i, c in enumerate(patch.cables):
-        if touches(c):
-            color = colors.pop(cable_key(c), None)
-            reconnect.append(Connect(from_=c.from_, to=c.to, color=color, index=i))
+    reconnect: list[Operation] = [
+        Connect(from_=c.from_, to=c.to, index=i) for i, c in enumerate(patch.cables) if touches(c)
+    ]
     positions = {k: p for k, p in patch.layout.modules.items() if k != op.id}
     # A valid patch has a position for every module; the origin only covers a broken one.
     position = patch.layout.modules.get(op.id, Position(x=0, y=0))
@@ -205,7 +185,7 @@ def _remove_module(patch: Patch, op: RemoveModule) -> Applied:
         update={
             "modules": [m for m in patch.modules if m.id != op.id],
             "cables": [c for c in patch.cables if not touches(c)],
-            "layout": Layout(modules=positions, cables=colors),
+            "layout": Layout(modules=positions),
         }
     )
     return Applied(updated, [restore, *reconnect])
@@ -218,14 +198,10 @@ def _connect(patch: Patch, op: Connect, catalog: Catalog) -> Applied:
     key = cable_key(cable)
     if _find_cable(patch, key) >= 0:
         raise OperationError(f"il cavo {key} esiste già")
-    if op.color is not None and not is_cable_color(op.color):
-        raise OperationError(f"colore del cavo non valido: {js_number(op.color)}")
     cables = list(patch.cables)
     _insert(cables, op.index, cable)
-    color = int(op.color) if op.color is not None else next_cable_color(patch)
-    colors = {**patch.layout.cables, key: color}
     return Applied(
-        _with_layout(patch.model_copy(update={"cables": cables}), cables=colors),
+        patch.model_copy(update={"cables": cables}),
         [Disconnect(from_=cable.from_, to=cable.to)],
     )
 
@@ -235,16 +211,8 @@ def _insert[T](items: list[T], index: int | None, item: T) -> None:
     items.insert(len(items) if index is None else index, item)
 
 
-def _with_layout(
-    patch: Patch,
-    modules: dict[str, Position] | None = None,
-    cables: dict[str, int] | None = None,
-) -> Patch:
-    layout = Layout(
-        modules=patch.layout.modules if modules is None else modules,
-        cables=patch.layout.cables if cables is None else cables,
-    )
-    return patch.model_copy(update={"layout": layout})
+def _with_layout(patch: Patch, modules: dict[str, Position]) -> Patch:
+    return patch.model_copy(update={"layout": Layout(modules=modules)})
 
 
 def _find_module(patch: Patch, module_id: str) -> PatchModule | None:

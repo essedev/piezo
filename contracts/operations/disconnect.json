@@ -2,7 +2,7 @@
   "subject": "apply_operations",
   "cases": [
     {
-      "name": "a middle cable comes back with its color and index",
+      "name": "a middle cable comes back at its index",
       "patch": "base",
       "ops": [
         {
@@ -19,7 +19,7 @@
       ],
       "expect": {
         "patch": {
-          "schema_version": 1,
+          "schema_version": 2,
           "modules": [
             {
               "id": "tastiera-1",
@@ -93,10 +93,6 @@
                 "x": 520,
                 "y": 0
               }
-            },
-            "cables": {
-              "cristallo-1.out>prisma-1.in": 3,
-              "prisma-1.out>altoparlante-1.right": 4
             }
           }
         },
@@ -111,7 +107,6 @@
               "module": "altoparlante-1",
               "port": "left"
             },
-            "color": 4,
             "index": 1
           }
         ]

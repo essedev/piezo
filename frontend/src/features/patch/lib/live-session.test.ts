@@ -76,7 +76,7 @@ function edit(state: LiveState, id: string, ops: Operation[], now: number, key?:
 describe("live session", () => {
   it("first connection: init with the stored patch, then forget it", () => {
     const stored = { ...start, modules: start.modules.slice(0, 0), cables: [] };
-    stored.layout = { modules: {}, cables: {} };
+    stored.layout = { modules: {} };
     const asked = receive(initialLiveState(), snapshot(null), context(stored), 0);
     expect(asked.send).toEqual([{ type: "init", patch: stored }]);
     const created = receive(asked.state, snapshot(stored), context(stored), 1);

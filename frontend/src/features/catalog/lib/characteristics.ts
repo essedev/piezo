@@ -1,6 +1,7 @@
-// The two characteristics every module declares in the engine, with the words the UI uses
-// for them. Families are listed in the order the palette shows them.
-import type { Catalog, ModuleSpec } from "@engine/piezo_engine";
+// The characteristics every module declares in the engine (family, behavior, the signal of each
+// port), with the words the UI uses for them. Families are listed in the order the palette
+// shows them.
+import type { Catalog, ModuleSpec, SignalKind } from "@engine/piezo_engine";
 import type { PatchSound } from "@engine/patch";
 
 export type Family = ModuleSpec["family"];
@@ -22,6 +23,13 @@ export const BEHAVIORS: Record<Behavior, { label: string; description: string }>
   passive: { label: "passivo", description: "agisce solo su quello che riceve" },
   live: { label: "dal vivo", description: "lo muovi tu, suonando" },
 };
+
+/** Signal kinds, in legend order, with their Italian name: cables and jacks take their color. */
+export const SIGNALS: { id: SignalKind; label: string }[] = [
+  { id: "audio", label: "audio" },
+  { id: "control", label: "controllo" },
+  { id: "gate", label: "gate" },
+];
 
 /** The family entry of a module, with a fallback for an unknown id. */
 export function familyOf(spec: ModuleSpec) {

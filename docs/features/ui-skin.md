@@ -1,6 +1,18 @@
 # Skin della UI
 
-Stato: esplorazione archiviata. Il tema attuale è un minimal tech provvisorio: moduli come dispositivi piatti con il pannello tinto dal colore della famiglia, neutri quasi neri, un accento arancione, cavi in sei colori, Geist e Geist Mono, tutto in `frontend/src/index.css`; la skin definitiva si riprende quando motore, canvas e ciclo con l'LLM funzionano. Grazie alla UI guidata dai dati (vedi [ARCHITECTURE.md](../ARCHITECTURE.md)) la skin è un tema da applicare, non una riscrittura.
+Stato: esplorazione archiviata. Il tema attuale è un minimal tech provvisorio: moduli come dispositivi piatti grafite, neutri quasi neri, un accento arancione, Geist e Geist Mono, tutto in `frontend/src/index.css`; la skin definitiva si riprende quando motore, canvas e ciclo con l'LLM funzionano. Grazie alla UI guidata dai dati (vedi [ARCHITECTURE.md](../ARCHITECTURE.md)) la skin è un tema da applicare, non una riscrittura.
+
+## Colori del tema attuale
+
+Scelti con il concept `docs/concepts/concept-b-colori.html` (variante D per i colori, alternativa 2 per il bottone info). Il perché è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave.
+
+- **Un colore, un significato.** Il colore saturo è solo dei segnali, sui segni sottili: cavi e anelli delle prese. Audio `#ffd23f`, controllo `#4cc9f0`, gate `#ff5d8f` (`--color-signal-*`).
+- **Pannelli grafite** (`--color-device`) per tutti i moduli. La famiglia è il colore del nome, a bassa saturazione (`--color-family-*`, OKLCH con luminosità 0,78-0,82 e croma 0,09-0,1); ingressi e uscite restano nell'inchiostro del pannello.
+- **Cavi.** Il colore del cavo è il segnale della sua uscita, anche mentre lo si trascina (dall'uscita, o dall'ingresso da cui lo si stacca). Gli impulsi che corrono mentre l'audio suona sono una tinta più chiara dello stesso colore.
+- **Prese.** L'anello prende il segnale che la presa porta o si aspetta, smorzato verso il bordo del pannello; al passaggio del puntatore, o quando un cavo ci arriva, si accende pieno. Il titolo della presa dice etichetta e segnale.
+- **Legenda.** Tre righe (audio, controllo, gate) in un piccolo pannello alla sinistra della minimappa, allineato in basso con lei; su un canvas stretto sale sopra la minimappa, per non toccare i controlli dello zoom. Nella vista immersiva sparisce con la minimappa quando i pannelli si nascondono.
+- **Accento arancione** solo per LED, archi delle manopole e selezione. Nessun cavo e nessuna famiglia lo usano.
+- **Scheda Studio.** Il tipo del modulo ("oscillatore") è il bottone che apre la sua scheda: sottolineato a puntini sempre, al passaggio o con il fuoco si schiarisce e la sottolineatura diventa piena e arancione. È un bottone vero, raggiungibile con Tab, con il nome accessibile "Apri la scheda di <nome> in Studio", e non trascina il modulo. Dal menu del tasto destro del modulo resta la voce "Studio".
 
 ## Il modulo di partenza: il cristallo
 

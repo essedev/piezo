@@ -11,9 +11,15 @@ namespace piezo {
 // feedback connections are delayed by exactly one block, whatever the host buffer size.
 inline constexpr int kBlock = 32;
 
+// What a port carries: audio, a control voltage (pitch, envelopes, random values) or a gate
+// (gates, triggers, clock ticks). Inputs declare what they expect; any output can still feed
+// any input, as on a modular. The UI colors cables and jacks by it.
+enum class Signal { kAudio, kControl, kGate };
+
 struct PortSpec {
   std::string id;
   std::string label;
+  Signal signal = Signal::kAudio;
 };
 
 struct ParamSpec {

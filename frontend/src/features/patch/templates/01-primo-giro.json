@@ -2,7 +2,7 @@
   "name": "Primo giro",
   "description": "Il Pendolo fa girare il Carillon, che suona il Cristallo attraverso Prisma e Valvola. La Tastiera traspone il giro.",
   "patch": {
-    "schema_version": 1,
+    "schema_version": 2,
     "modules": [
       {
         "id": "pendolo-1",
@@ -206,18 +206,6 @@
           "x": 624,
           "y": 0
         }
-      },
-      "cables": {
-        "pendolo-1.tick>carillon-1.clock": 0,
-        "carillon-1.pitch>cristallo-1.pitch": 1,
-        "carillon-1.gate>respiro-1.gate": 4,
-        "tastiera-1.pitch>cristallo-1.pitch": 3,
-        "tastiera-1.gate>respiro-1.gate": 5,
-        "cristallo-1.out>prisma-1.in": 2,
-        "respiro-1.out>prisma-1.cutoff_cv": 5,
-        "prisma-1.out>valvola-1.in": 3,
-        "respiro-1.out>valvola-1.cv": 0,
-        "valvola-1.out>altoparlante-1.left": 1
       }
     }
   }

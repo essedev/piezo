@@ -38,8 +38,6 @@ export function describeOperation(op: Operation, before: Patch, catalog: Catalog
       return `ha collegato ${label(op.from.module)} a ${label(op.to.module)}`;
     case "disconnect":
       return `ha scollegato ${label(op.from.module)} da ${label(op.to.module)}`;
-    case "set_cable_color":
-      return "ha cambiato il colore di un cavo";
     case "set_param": {
       const module = before.modules.find((m) => m.id === op.module);
       const spec = module && moduleSpec(catalog, module.type);

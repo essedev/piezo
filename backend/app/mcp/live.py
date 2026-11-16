@@ -43,7 +43,7 @@ def empty_patch() -> Patch:
             "schema_version": PATCH_SCHEMA_VERSION,
             "modules": [],
             "cables": [],
-            "layout": {"modules": {}, "cables": {}},
+            "layout": {"modules": {}},
         }
     )
 

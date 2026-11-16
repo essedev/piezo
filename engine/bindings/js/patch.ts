@@ -1,8 +1,8 @@
 // The patch: the single contract between engine, UI, backend and LLM.
 // Erasable TypeScript only: Node runs this file directly, without a build step.
-import type { Catalog, ModuleSpec } from "./piezo_engine.ts";
+import type { Catalog, ModuleSpec, SignalKind } from "./piezo_engine.ts";
 
-export const PATCH_SCHEMA_VERSION = 1;
+export const PATCH_SCHEMA_VERSION = 2;
 
 // Lowercase ASCII: the same order in every language, which the engine relies on (ranks).
 export const MODULE_ID = /^[a-z][a-z0-9_-]{0,63}$/;
@@ -34,14 +34,10 @@ export interface PatchSound {
   cables: Cable[];
 }
 
-// Number of cable colors; the UI theme defines one per index.
-export const CABLE_COLORS = 6;
-
-// Layout is kept apart from the sound: moving a module or recoloring a cable never changes
-// what you hear. Cable colors are keyed by cableKey().
+// Layout is kept apart from the sound: moving a module never changes what you hear. A cable's
+// color is not stored: it is the signal kind of the output it starts from (since v2).
 export interface Layout {
   modules: Record<string, Position>;
-  cables: Record<string, number>;
 }
 
 export interface Patch extends PatchSound {
@@ -53,24 +49,30 @@ export function cableKey(cable: Cable): string {
   return `${cable.from.module}.${cable.from.port}>${cable.to.module}.${cable.to.port}`;
 }
 
-// Color for a new cable: the least used one, so neighbouring cables tend to differ.
-export function nextCableColor(patch: Pick<Patch, "cables" | "layout">): number {
-  const uses = new Array<number>(CABLE_COLORS).fill(0);
-  for (const cable of patch.cables) {
-    const color = patch.layout.cables[cableKey(cable)];
-    if (isCableColor(color)) uses[color]++;
-  }
-  const start = patch.cables.length % CABLE_COLORS;
-  let best = start;
-  for (let k = 1; k < CABLE_COLORS; k++) {
-    const color = (start + k) % CABLE_COLORS;
-    if (uses[color] < uses[best]) best = color;
-  }
-  return best;
+// The signal kind a cable carries: the one its source output declares. Undefined when the
+// source is missing from the patch or the catalog.
+export function cableSignal(
+  patch: Pick<Patch, "modules">,
+  catalog: Catalog,
+  cable: Cable,
+): SignalKind | undefined {
+  const module = patch.modules.find((m) => m.id === cable.from.module);
+  const spec = module && moduleSpec(catalog, module.type);
+  return spec?.outputs.find((p) => p.id === cable.from.port)?.signal;
 }
 
-export function isCableColor(value: unknown): value is number {
-  return Number.isInteger(value) && (value as number) >= 0 && (value as number) < CABLE_COLORS;
+// Brings an older patch up to the current schema, as plain JSON; anything else comes back as it
+// is, for parsePatch to judge. v1 -> v2 drops layout.cables: cable colors were a user choice in
+// v1 and are now derived from the signal. Mirrors migrate_patch in the backend; the shared cases
+// in contracts/migrations keep the two aligned.
+export function migratePatch(data: unknown): unknown {
+  if (!isObject(data) || data.schema_version !== 1) return data;
+  const migrated: Record<string, unknown> = { ...data, schema_version: 2 };
+  if (isObject(data.layout)) {
+    const { cables: _colors, ...layout } = data.layout;
+    migrated.layout = layout;
+  }
+  return migrated;
 }
 
 export function moduleSpec(catalog: Catalog, type: string): ModuleSpec | undefined {
@@ -118,7 +120,7 @@ export function soundErrors(patch: PatchSound, catalog: Catalog): string[] {
 }
 
 // Every problem in a whole patch: the sound, plus what parsePatch guarantees (every parameter,
-// a position for each module, a color for each cable, nothing else in the layout). Mirrors
+// a position for each module, nothing else in the layout). Mirrors
 // patch_errors in the backend; the shared cases in contracts/ keep the two aligned.
 export function patchErrors(patch: Patch, catalog: Catalog): string[] {
   const errors = soundErrors(patch, catalog);
@@ -136,27 +138,18 @@ export function patchErrors(patch: Patch, catalog: Catalog): string[] {
   for (const id of Object.keys(patch.layout.modules)) {
     if (!ids.has(id)) errors.push(`position of missing module "${id}"`);
   }
-  const keys = new Set(patch.cables.map(cableKey));
-  for (const key of keys) {
-    const color = patch.layout.cables[key];
-    if (color === undefined) errors.push(`cable ${key} has no color`);
-    else if (!isCableColor(color)) {
-      errors.push(`cable ${key} has color ${color}, outside 0..${CABLE_COLORS - 1}`);
-    }
-  }
-  for (const key of Object.keys(patch.layout.cables)) {
-    if (!keys.has(key)) errors.push(`color of missing cable ${key}`);
-  }
   return errors;
 }
 
-// Structural check of untrusted JSON (a file, local storage), then the semantic checks.
-// The returned patch carries every parameter: defaults never leak in from a later catalog.
+// Structural check of untrusted JSON (a file, local storage, a saved patch), after bringing an
+// older schema up to date, then the semantic checks. The returned patch carries every
+// parameter: defaults never leak in from a later catalog.
 export function parsePatch(
-  data: unknown,
+  raw: unknown,
   catalog: Catalog,
 ): { ok: true; patch: Patch } | { ok: false; errors: string[] } {
   const fail = (error: string) => ({ ok: false as const, errors: [error] });
+  const data = migratePatch(raw);
   if (!isObject(data)) return fail("the patch is not a JSON object");
   if (data.schema_version !== PATCH_SCHEMA_VERSION) {
     return fail(`unsupported schema_version ${String(data.schema_version)}`);
@@ -166,7 +159,6 @@ export function parsePatch(
   }
   const layoutData = isObject(data.layout) ? data.layout : {};
   const layout = isObject(layoutData.modules) ? layoutData.modules : {};
-  const colors = isObject(layoutData.cables) ? layoutData.cables : {};
   const modules: PatchModule[] = [];
   for (const m of data.modules) {
     if (!isObject(m) || typeof m.id !== "string" || typeof m.type !== "string") {
@@ -196,7 +188,7 @@ export function parsePatch(
     schema_version: PATCH_SCHEMA_VERSION,
     modules: modules.map((m) => withAllParams(m, catalog)),
     cables,
-    layout: { modules: {}, cables: {} },
+    layout: { modules: {} },
   };
   modules.forEach((m, i) => {
     const p = layout[m.id];
@@ -205,11 +197,6 @@ export function parsePatch(
         ? { x: p.x as number, y: p.y as number }
         : { x: i * 260, y: 0 };
   });
-  for (const cable of cables) {
-    const key = cableKey(cable);
-    const color = colors[key];
-    patch.layout.cables[key] = isCableColor(color) ? color : nextCableColor(patch);
-  }
   return { ok: true, patch };
 }
 

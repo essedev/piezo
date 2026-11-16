@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { EdgeChange, NodeChange, OnNodeDrag } from "@xyflow/react";
 import type { Catalog } from "@engine/piezo_engine";
-import { cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
+import { cableKey, cableSignal, moduleSpec, type Patch, type Position } from "@engine/patch";
 import type { Operation } from "../../patch/lib/operations";
 import type { CableEdgeType } from "../components/cable-edge";
 import type { ModuleNodeType } from "../components/module-node";
@@ -59,7 +59,7 @@ export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Opt
         return {
           id,
           type: "cable" as const,
-          data: { color: patch.layout.cables[id] ?? 0 },
+          data: { signal: cableSignal(patch, catalog, c) },
           source: c.from.module,
           sourceHandle: c.from.port,
           target: c.to.module,
@@ -67,7 +67,7 @@ export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Opt
           selected: selectedEdges.has(id),
         };
       }),
-    [patch, selectedEdges],
+    [patch, catalog, selectedEdges],
   );
 
   const onNodesChange = (changes: NodeChange<ModuleNodeType>[]) => {

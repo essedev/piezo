@@ -85,7 +85,11 @@ async def test_catalog_and_study_pages(sessions: async_sessionmaker[AsyncSession
             "active",
         )
         assert osc["jargon"]
-        assert {p["id"] for p in osc["outputs"]} == {"out"}
+        assert osc["outputs"] == [{"id": "out", "label": "Uscita", "signal": "audio"}]
+        assert osc["inputs"] == [{"id": "pitch", "label": "Altezza", "signal": "control"}]
+        clock = next(m for m in catalog["modules"] if m["type"] == "clock")
+        assert [p["signal"] for p in clock["outputs"]] == ["gate"]
+        assert set(catalog["signals"]) == {"audio", "control", "gate", "connecting"}
         tune = next(p for p in osc["params"] if p["id"] == "tune")
         assert {"min", "max", "default", "unit", "label"} <= tune.keys()
 
@@ -175,6 +179,31 @@ async def test_operation_errors_name_the_operation_and_change_nothing(
             client, token, "apply_operations", {"operations": ops[:1], "expected_version": 1}
         )
         assert not failed and done["version"] == 2
+
+
+async def test_cable_colors_are_not_operations_any_more(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, _ = await access_token(app, sessions)
+        await call_tool(client, token, "add_module", {"module_type": "osc"})
+        await call_tool(client, token, "add_module", {"module_type": "vca"})
+        ends = {
+            "from": {"module": "cristallo-1", "port": "out"},
+            "to": {"module": "valvola-1", "port": "in"},
+        }
+        for op in ({"op": "connect", **ends, "color": 2}, {"op": "set_cable_color", **ends}):
+            failed, text = await call_tool(client, token, "apply_operations", {"operations": [op]})
+            assert failed, text
+        _, live = await call_tool(client, token, "get_patch")
+        assert live["version"] == 2
+        assert live["patch"]["cables"] == []
+        # Connecting a different signal kind stays allowed: audio into a control input.
+        cross = {"op": "connect", "from": ends["from"], "to": {"module": "valvola-1", "port": "cv"}}
+        failed, done = await call_tool(client, token, "apply_operations", {"operations": [cross]})
+        assert not failed, done
+        _, live = await call_tool(client, token, "get_patch")
+        assert live["patch"]["layout"] == {"modules": live["patch"]["layout"]["modules"]}
 
 
 async def test_an_idempotency_key_applies_a_write_once(

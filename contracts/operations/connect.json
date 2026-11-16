@@ -2,7 +2,7 @@
   "subject": "apply_operations",
   "cases": [
     {
-      "name": "a new cable takes the least used color, searching from the cable count",
+      "name": "appends a new cable at the end of the list",
       "patch": "base",
       "ops": [
         {
@@ -19,7 +19,7 @@
       ],
       "expect": {
         "patch": {
-          "schema_version": 1,
+          "schema_version": 2,
           "modules": [
             {
               "id": "tastiera-1",
@@ -113,12 +113,6 @@
                 "x": 520,
                 "y": 0
               }
-            },
-            "cables": {
-              "cristallo-1.out>prisma-1.in": 3,
-              "prisma-1.out>altoparlante-1.left": 4,
-              "prisma-1.out>altoparlante-1.right": 4,
-              "tastiera-1.pitch>cristallo-1.pitch": 5
             }
           }
         },
@@ -138,7 +132,7 @@
       }
     },
     {
-      "name": "keeps an explicit color and index",
+      "name": "inserts at the given index, whatever the signals of the two ends",
       "patch": "base",
       "ops": [
         {
@@ -151,13 +145,12 @@
             "module": "prisma-1",
             "port": "cutoff_cv"
           },
-          "color": 0,
           "index": 1
         }
       ],
       "expect": {
         "patch": {
-          "schema_version": 1,
+          "schema_version": 2,
           "modules": [
             {
               "id": "tastiera-1",
@@ -251,12 +244,6 @@
                 "x": 520,
                 "y": 0
               }
-            },
-            "cables": {
-              "cristallo-1.out>prisma-1.in": 3,
-              "prisma-1.out>altoparlante-1.left": 4,
-              "prisma-1.out>altoparlante-1.right": 4,
-              "tastiera-1.gate>prisma-1.cutoff_cv": 0
             }
           }
         },
@@ -293,7 +280,7 @@
       ],
       "expect": {
         "patch": {
-          "schema_version": 1,
+          "schema_version": 2,
           "modules": [
             {
               "id": "tastiera-1",
@@ -387,12 +374,6 @@
                 "x": 520,
                 "y": 0
               }
-            },
-            "cables": {
-              "cristallo-1.out>prisma-1.in": 3,
-              "prisma-1.out>altoparlante-1.left": 4,
-              "prisma-1.out>altoparlante-1.right": 4,
-              "prisma-1.out>prisma-1.cutoff_cv": 5
             }
           }
         },
@@ -489,69 +470,6 @@
       ],
       "expect": {
         "error": "il cavo cristallo-1.out>prisma-1.in esiste già"
-      }
-    },
-    {
-      "name": "rejects a color past the palette",
-      "patch": "base",
-      "ops": [
-        {
-          "op": "connect",
-          "from": {
-            "module": "tastiera-1",
-            "port": "pitch"
-          },
-          "to": {
-            "module": "cristallo-1",
-            "port": "pitch"
-          },
-          "color": 6
-        }
-      ],
-      "expect": {
-        "error": "colore del cavo non valido: 6"
-      }
-    },
-    {
-      "name": "rejects a fractional color",
-      "patch": "base",
-      "ops": [
-        {
-          "op": "connect",
-          "from": {
-            "module": "tastiera-1",
-            "port": "pitch"
-          },
-          "to": {
-            "module": "cristallo-1",
-            "port": "pitch"
-          },
-          "color": 1.5
-        }
-      ],
-      "expect": {
-        "error": "colore del cavo non valido: 1.5"
-      }
-    },
-    {
-      "name": "rejects a negative color",
-      "patch": "base",
-      "ops": [
-        {
-          "op": "connect",
-          "from": {
-            "module": "tastiera-1",
-            "port": "pitch"
-          },
-          "to": {
-            "module": "cristallo-1",
-            "port": "pitch"
-          },
-          "color": -1
-        }
-      ],
-      "expect": {
-        "error": "colore del cavo non valido: -1"
       }
     }
   ]

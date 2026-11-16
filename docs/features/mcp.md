@@ -70,7 +70,7 @@ Le implicazioni si espandono quando si emette il token. Il server pubblica l'ins
 - Il testo di istruzioni del server spiega il modello mentale: patch, moduli, prese, operazioni, e che ogni modifica si vede e si annulla.
 
 **Elenco.** Lettura (`patch:read`):
-- `get_catalog`: i tipi di modulo con nome di carattere, tipo tecnico, gergo, famiglia, comportamento, parametri (intervallo, default, unità) e prese, più il significato di famiglie e segnali.
+- `get_catalog`: i tipi di modulo con nome di carattere, tipo tecnico, gergo, famiglia, comportamento, parametri (intervallo, default, unità) e prese, ognuna con il segnale che porta o si aspetta (`audio`, `control`, `gate`), più il significato di famiglie, comportamenti e segnali, e che collegare segnali diversi è permesso. Il colore dei cavi non è un'operazione: dalla patch v2 lo decide il segnale, e `connect` non ha più `color`.
 - `get_patch`: la patch dal vivo, la sua versione, lo stato delle pile e un riassunto leggibile (moduli con il nome, cavi, se suona da sola o con la tastiera, se manca l'uscita).
 - `get_study_page`: la scheda Studio di un tipo, in Markdown italiano, la stessa della pagina.
 - `get_history`: le modifiche più recenti con tipo (modifica, annulla, ripeti), autore (la pagina o il client per nome), ora e operazioni, a pagine con `before_version`.

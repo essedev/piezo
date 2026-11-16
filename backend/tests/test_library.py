@@ -52,7 +52,7 @@ async def test_crud(client: AsyncClient, session: AsyncSession) -> None:
     assert first["name"] == "Prima patch"  # whitespace collapsed
     assert first["origin"] == "user"
     assert first["parent_id"] is None
-    assert first["schema_version"] == 1
+    assert first["schema_version"] == 2
     assert first["graph"] == graph()
     second = await save(client, "Seconda", parent_id=first["id"])
     assert second["parent_id"] == first["id"]
@@ -142,6 +142,16 @@ async def test_nobody_logged_in_gets_401(client: AsyncClient) -> None:
     assert response.status_code == 401
 
 
+async def test_a_v1_graph_is_saved_as_v2(client: AsyncClient, session: AsyncSession) -> None:
+    await logged_in(client, session)
+    old = {**graph(), "schema_version": 1}
+    old["layout"] = {**old["layout"], "cables": {"cristallo-1.out>prisma-1.in": 3}}
+    response = await client.post("/api/patches", json={"name": "Vecchia", "graph": old})
+    assert response.status_code == 201, response.text
+    assert response.json()["schema_version"] == 2
+    assert response.json()["graph"] == graph()
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -149,7 +159,7 @@ async def test_nobody_logged_in_gets_401(client: AsyncClient) -> None:
         (lambda g: g["modules"][1]["params"].update(level=7), '"cristallo-1.level" is 7'),
         (lambda g: g["modules"][1]["params"].pop("tune"), 'lacks parameter "tune"'),
         (lambda g: g["layout"]["modules"].pop("prisma-1"), '"prisma-1" has no position'),
-        (lambda g: g.update(schema_version=2), "schema_version: Input should be 1"),
+        (lambda g: g.update(schema_version=3), "schema_version: Input should be 2"),
         (lambda g: g["modules"][0].pop("type"), "modules.0.type: Field required"),
         (lambda g: g.update(extra=True), "extra: Extra inputs are not permitted"),
     ],

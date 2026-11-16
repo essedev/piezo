@@ -25,7 +25,7 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <svg viewBox="2 16 237 100" role="img" aria-label="piezo" className={className}>
       <g fill="none" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round">
-        <path className="stroke-cable-0" d="M10 92V60a20 20 0 1 1 40 0 20 20 0 0 1-38.8 6.8" />
+        <path className="stroke-accent" d="M10 92V60a20 20 0 1 1 40 0 20 20 0 0 1-38.8 6.8" />
         <path
           className="stroke-ink"
           d="M68 40v40M86 60h40a20 20 0 1 0-4.68 12.86M144 40h32l-32 40h32"

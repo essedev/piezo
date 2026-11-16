@@ -179,10 +179,10 @@ async def test_replacing_the_patch_undoes_like_any_change(
     user, live = await new_live_patch(session, catalog)
     start = dict(live.patch)
     empty = {
-        "schema_version": 1,
+        "schema_version": 2,
         "modules": [],
         "cables": [],
-        "layout": {"modules": {}, "cables": {}},
+        "layout": {"modules": {}},
     }
     await apply_change(
         session, user.id, ops({"op": "replace_patch", "patch": empty}), PAGE, catalog

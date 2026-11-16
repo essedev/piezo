@@ -40,6 +40,15 @@ BEHAVIORS = {
     "passive": "acts on what it receives",
     "live": "played by the user",
 }
+SIGNALS = {
+    "audio": "sound, to hear or to shape: oscillators, filters, amplifiers, the output",
+    "control": "a value that moves slowly or holds: pitch (1 unit per octave, 0 is middle C), "
+    "envelopes, random values, velocity",
+    "gate": "on (1) or off (0): a gate open while a note is held, triggers, clock ticks",
+    "connecting": "Every port declares its signal, inputs the one they expect. Any output may "
+    "feed any input, as on a modular: an audio output into a control input modulates at "
+    "audio rate. The page colors each cable by the signal of its output.",
+}
 
 
 def as_text(data: Any) -> str:
@@ -50,8 +59,9 @@ def as_text(data: Any) -> str:
 async def get_catalog_tool() -> str:
     """Every module type piezo has: character name (label) and technical kind, the usual
     jargon, family and behavior, parameters with range, default and unit, input and output
-    ports. Use the `type` ids in operations, and the label and kind when you talk to the user.
-    The catalog does not change while you work: read it once."""
+    ports with the signal each carries or expects (audio, control, gate). Use the `type` ids
+    in operations, and the label and kind when you talk to the user. The catalog does not
+    change while you work: read it once."""
     current_call(scopes.READ)
     catalog = get_catalog()
     return as_text(
@@ -59,8 +69,7 @@ async def get_catalog_tool() -> str:
             "modules": [catalog_entry(spec) for spec in catalog.modules],
             "families": FAMILIES,
             "behaviors": BEHAVIORS,
-            "signals": "Pitch is 1 unit per octave, 0 is middle C. A gate is open (1) while a "
-            "note is held. Audio and control signals travel on the same cables.",
+            "signals": SIGNALS,
         }
     )
 

@@ -80,8 +80,16 @@ class MetaCollector final : public Meta {
   }
 };
 
-// Parses "id=Label,id=Label" into ports.
-inline std::vector<PortSpec> parse_ports(const std::string& text) {
+inline std::optional<Signal> parse_signal(const std::string& text) {
+  if (text == "audio") return Signal::kAudio;
+  if (text == "control") return Signal::kControl;
+  if (text == "gate") return Signal::kGate;
+  return std::nullopt;
+}
+
+// Parses "id=Label:signal,id=Label:signal" into ports; empty if an item lacks its label or
+// its signal, or names an unknown signal: every port must say what it carries.
+inline std::optional<std::vector<PortSpec>> parse_ports(const std::string& text) {
   std::vector<PortSpec> ports;
   size_t start = 0;
   while (start < text.size()) {
@@ -89,11 +97,11 @@ inline std::vector<PortSpec> parse_ports(const std::string& text) {
     if (end == std::string::npos) end = text.size();
     std::string item = text.substr(start, end - start);
     size_t eq = item.find('=');
-    if (eq == std::string::npos) {
-      ports.push_back({item, item});
-    } else {
-      ports.push_back({item.substr(0, eq), item.substr(eq + 1)});
-    }
+    size_t colon = item.rfind(':');
+    if (eq == std::string::npos || colon == std::string::npos || colon < eq) return std::nullopt;
+    std::optional<Signal> signal = parse_signal(item.substr(colon + 1));
+    if (!signal) return std::nullopt;
+    ports.push_back({item.substr(0, eq), item.substr(eq + 1, colon - eq - 1), *signal});
     start = end + 1;
   }
   return ports;
@@ -127,7 +135,8 @@ class FaustModule final : public Module {
   std::vector<faust_detail::Zone> zones_;
 };
 
-// Builds the type from the Faust metadata; empty if the declared ports do not match the DSP.
+// Builds the type from the Faust metadata; empty if the declared ports do not match the DSP
+// or do not say what signal they carry.
 template <class Dsp>
 std::optional<ModuleType> describe_faust() {
   Dsp probe;
@@ -144,8 +153,11 @@ std::optional<ModuleType> describe_faust() {
   type.family = meta.family;
   type.behavior = meta.behavior;
   type.columns = meta.columns.empty() ? 0 : std::atoi(meta.columns.c_str());
-  type.inputs = faust_detail::parse_ports(meta.inputs);
-  type.outputs = faust_detail::parse_ports(meta.outputs);
+  std::optional<std::vector<PortSpec>> inputs = faust_detail::parse_ports(meta.inputs);
+  std::optional<std::vector<PortSpec>> outputs = faust_detail::parse_ports(meta.outputs);
+  if (!inputs || !outputs) return std::nullopt;
+  type.inputs = std::move(*inputs);
+  type.outputs = std::move(*outputs);
   for (const faust_detail::Zone& z : params.zones) type.params.push_back(z.spec);
   type.create = []() -> std::unique_ptr<Module> { return std::make_unique<FaustModule<Dsp>>(); };
 

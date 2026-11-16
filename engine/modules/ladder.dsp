@@ -5,8 +5,8 @@ declare piezo_kind "filtro passa-basso";
 declare piezo_jargon "low-pass filter (VCF, ladder)";
 declare piezo_family "timbre";
 declare piezo_behavior "passive";
-declare piezo_inputs "in=Ingresso,cutoff_cv=CV taglio";
-declare piezo_outputs "out=Uscita";
+declare piezo_inputs "in=Ingresso:audio,cutoff_cv=CV taglio:control";
+declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 

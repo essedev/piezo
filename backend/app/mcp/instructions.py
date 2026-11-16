@@ -9,25 +9,28 @@ why, change a little at a time, and never undo the user's own work unless they a
 
 The patch is JSON with three parts: `modules` (instances, each with an `id`, a `type` and \
 every parameter value), `cables` (each from an output port of a module to an input port of \
-another) and `layout` (canvas positions and cable colors, which never change the sound).
+another) and `layout` (canvas positions, which never change the sound). A cable has no color \
+of its own: the page colors it by the signal of its output.
 
 Module types have a character name, the `label` the user sees (Cristallo, Prisma, Respiro...), \
 and a technical kind (oscillatore, filtro passa-basso, inviluppo...); the `type` id is \
 technical (`osc`, `ladder`, `env`). Name modules to the user as label plus kind, like \
 "Cristallo, the oscillator". Instance ids are the label in lowercase ASCII with a number: \
 `cristallo-1`, `cristallo-2`. Each type declares its parameters (range, default, unit), its \
-input and output ports, a family (sound, timbre, dynamics, time, chance, io) and a behavior \
-(active: produces something by itself; passive: acts on what it receives; live: played by the \
-user). `get_catalog` lists them; `get_study_page` returns the Studio page the user reads for a \
-type, in Italian: how it works, every control and port, things to try.
+input and output ports with their signal (audio; control, such as pitch and envelopes; gate, \
+such as gates and clock ticks), a family (sound, timbre, dynamics, time, chance, io) and a \
+behavior (active: produces something by itself; passive: acts on what it receives; live: \
+played by the user). `get_catalog` lists them; `get_study_page` returns the Studio page the \
+user reads for a type, in Italian: how it works, every control and port, things to try.
 
 Signals travel on cables: pitch is 1 unit per octave with 0 at middle C, a gate is open while \
-a note is held. Nothing is heard unless a chain reaches an `output` module (Altoparlante). A \
+a note is held. Inputs declare the signal they expect, but any output may feed any input, as \
+on a modular. Nothing is heard unless a chain reaches an `output` module (Altoparlante). A \
 `keyboard` module (Tastiera) brings in the notes the user plays; a `clock` (Pendolo) makes a \
 patch move by itself.
 
 Every change is an operation, the same ones the page uses: add_module, remove_module, \
-move_module, connect, disconnect, set_cable_color, set_param, replace_patch. \
+move_module, connect, disconnect, set_param, replace_patch. \
 `apply_operations` applies a list in order, all or nothing, as one undo step; `add_module` \
 adds one module and picks its id and a free spot on the canvas. Operations apply on the \
 current patch even if it changed since you read it, because the user may be playing and \

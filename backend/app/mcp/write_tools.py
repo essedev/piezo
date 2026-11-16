@@ -136,11 +136,11 @@ async def apply_operations_tool(
     expected_version: ExpectedVersion = None,
 ) -> str:
     """Changes the live patch with the same operations the page uses: add_module,
-    remove_module, move_module, connect, disconnect, set_cable_color, set_param,
-    replace_patch. The list applies in order as one step, all or nothing, and is one undo
-    step. The user sees and hears it at once. Module ids are `<label>-<n>` in lowercase ASCII
-    (cristallo-2); a new module needs a free id and a canvas position. add_module fills in
-    every parameter you leave out with its default."""
+    remove_module, move_module, connect, disconnect, set_param, replace_patch. The list
+    applies in order as one step, all or nothing, and is one undo step. The user sees and
+    hears it at once. Module ids are `<label>-<n>` in lowercase ASCII (cristallo-2); a new
+    module needs a free id and a canvas position. add_module fills in every parameter you
+    leave out with its default."""
     call = current_call(scopes.WRITE)
     if idempotency_key is not None and (earlier := await earlier_change(call, idempotency_key)):
         return _already(earlier)

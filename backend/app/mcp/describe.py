@@ -18,7 +18,6 @@ from app.patch.operation_models import (
     Operation,
     RemoveModule,
     ReplacePatch,
-    SetCableColor,
     SetParam,
 )
 from app.patch.schema import Patch, Position, cable_key
@@ -89,8 +88,8 @@ def catalog_entry(spec: ModuleSpec) -> dict[str, Any]:
         "jargon": spec.jargon,
         "family": spec.family,
         "behavior": spec.behavior,
-        "inputs": [{"id": p.id, "label": p.label} for p in spec.inputs],
-        "outputs": [{"id": p.id, "label": p.label} for p in spec.outputs],
+        "inputs": [{"id": p.id, "label": p.label, "signal": p.signal} for p in spec.inputs],
+        "outputs": [{"id": p.id, "label": p.label, "signal": p.signal} for p in spec.outputs],
         "params": [
             {
                 "id": p.id,
@@ -130,7 +129,7 @@ def patch_summary(patch: Patch, catalog: Catalog) -> list[str]:
     return lines
 
 
-def _ends(op: Connect | Disconnect | SetCableColor) -> str:
+def _ends(op: Connect | Disconnect) -> str:
     return cable_key(op).replace(">", " -> ")
 
 
@@ -147,8 +146,6 @@ def operation_summary(op: Operation) -> str:
             return f"connect {_ends(op)}"
         case Disconnect():
             return f"disconnect {_ends(op)}"
-        case SetCableColor():
-            return f"set_cable_color {_ends(op)} to {op.color}"
         case SetParam():
             return f"set_param {op.module}.{op.param} = {op.value:g}"
         case ReplacePatch():

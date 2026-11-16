@@ -32,22 +32,11 @@ const roundTrips: [string, Operation[]][] = [
   ],
   ["set_param", [{ op: "set_param", module: "prisma-1", param: "cutoff", value: 3000 }]],
   [
-    "set_cable_color",
-    [
-      {
-        op: "set_cable_color",
-        from: { module: "cristallo-1", port: "out" },
-        to: { module: "prisma-1", port: "in" },
-        color: 0,
-      },
-    ],
-  ],
-  [
     "replace_patch",
     [
       {
         op: "replace_patch",
-        patch: { ...start, cables: [], layout: { ...start.layout, cables: {} } },
+        patch: { ...start, cables: [] },
       },
     ],
   ],
@@ -113,15 +102,6 @@ describe("operations", () => {
     ],
     ["param out of range", { op: "set_param", module: "prisma-1", param: "resonance", value: 2 }],
     ["unknown param", { op: "set_param", module: "prisma-1", param: "drive", value: 1 }],
-    [
-      "color out of the palette",
-      {
-        op: "set_cable_color",
-        from: { module: "cristallo-1", port: "out" },
-        to: { module: "prisma-1", port: "in" },
-        color: 9,
-      },
-    ],
   ])("rejects %s", (_name, op) => {
     expect(() => applyOperations(start, [op], catalog)).toThrow(OperationError);
   });
@@ -134,23 +114,18 @@ describe("operations", () => {
     expect(() => applyOperations(start, ops, catalog)).toThrow(OperationError);
   });
 
-  it("gives a new cable the least used color and keeps it through undo", () => {
-    const connect: Operation = {
-      op: "connect",
-      from: { module: "cristallo-1", port: "out" },
-      to: { module: "altoparlante-1", port: "right" },
+  it("connects any output to any input: the signal kind informs, it never forbids", () => {
+    const gateToPitch = {
+      op: "connect" as const,
+      from: { module: "tastiera-1", port: "gate" },
+      to: { module: "cristallo-1", port: "pitch" },
     };
-    const { patch, inverse } = applyOperations(start, [connect], catalog);
-    const key = "cristallo-1.out>altoparlante-1.right";
-    const used = Object.values(start.layout.cables);
-    const color = patch.layout.cables[key];
-    expect(used.filter((c) => c === color).length).toBe(
-      Math.min(...[0, 1, 2, 3, 4, 5].map((c) => used.filter((u) => u === c).length)),
-    );
-    const removed = applyOperations(patch, [{ op: "remove_module", id: "cristallo-1" }], catalog);
-    const restored = applyOperations(removed.patch, removed.inverse, catalog).patch;
-    expect(restored.layout.cables[key]).toBe(color);
-    expect(applyOperations(patch, inverse, catalog).patch).toEqual(start);
+    const keyboard = catalog.modules.find((m) => m.type === "keyboard")!;
+    const osc = catalog.modules.find((m) => m.type === "osc")!;
+    expect(keyboard.outputs.find((p) => p.id === "gate")?.signal).toBe("gate");
+    expect(osc.inputs.find((p) => p.id === "pitch")?.signal).toBe("control");
+    const { patch } = applyOperations(start, [gateToPitch], catalog);
+    expect(patch.cables.at(-1)).toEqual({ from: gateToPitch.from, to: gateToPitch.to });
   });
 
   it("finds a free readable id", () => {

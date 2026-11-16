@@ -6,7 +6,7 @@ declare piezo_jargon "clock";
 declare piezo_family "time";
 declare piezo_behavior "active";
 declare piezo_inputs "";
-declare piezo_outputs "tick=Battito";
+declare piezo_outputs "tick=Battito:gate";
 
 import("stdfaust.lib");
 

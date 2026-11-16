@@ -32,8 +32,18 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   // The Pendulum drives the Carillon: the instrument plays on its own.
   await expect.poll(() => leftLevel(page), { timeout: 3000 }).toBeGreaterThan(0.05);
 
-  // Cutting the cable to the output silences it while it runs...
+  // A cable has the color of the signal it carries, from its output: audio, control or gate.
   const cable = page.locator('.react-flow__edge[data-id="valvola-1.out>altoparlante-1.left"]');
+  const ribbon = (key: string) =>
+    page
+      .locator(`.react-flow__edge[data-id="${key}"] .cable-ribbon`)
+      .evaluate((el) => getComputedStyle(el).stroke);
+  expect(await ribbon("valvola-1.out>altoparlante-1.left")).toBe("rgb(255, 210, 63)");
+  expect(await ribbon("pendolo-1.tick>carillon-1.clock")).toBe("rgb(255, 93, 143)");
+  expect(await ribbon("carillon-1.pitch>cristallo-1.pitch")).toBe("rgb(76, 201, 240)");
+  await expect(page.getByLabel("Colori dei cavi")).toHaveText(/audio\s*controllo\s*gate/);
+
+  // Cutting the cable to the output silences it while it runs...
   await cable.locator(".react-flow__edge-interaction").dispatchEvent("click");
   await page.keyboard.press("Backspace");
   await expect(cable).toHaveCount(0);
@@ -50,12 +60,18 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect(page.getByRole("status", { name: "Note suonate" })).toHaveText("Do4");
   await page.keyboard.up("a");
 
-  // Every module explains itself in the study panel.
-  await page.getByRole("button", { name: "Come funziona: Cristallo" }).click();
+  // Every module explains itself in the study panel: its kind opens it, by mouse or keyboard.
+  const kind = page.getByRole("button", { name: "Apri la scheda di Cristallo in Studio" });
+  await expect(kind).toHaveText("oscillatore");
+  await kind.click();
   const study = page.getByRole("complementary", { name: "Come funziona: Cristallo" });
   await expect(study.getByText("Deriva", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(study).toHaveCount(0);
+  await page.getByRole("button", { name: "Apri la scheda di Prisma in Studio" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("complementary", { name: "Come funziona: Prisma" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // A module added from the palette survives a reload.
   await page.getByRole("navigation").getByRole("button", { name: "Cristallo" }).click();
@@ -68,6 +84,7 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await page
     .locator('.react-flow__node[data-id="cristallo-2"] header')
     .dispatchEvent("contextmenu");
+  await expect(page.getByRole("menuitem", { name: "Studio" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Elimina" }).click();
   await expect(page.locator('.react-flow__node[data-id="cristallo-2"]')).toHaveCount(0);
   const pane = (await page.locator(".react-flow__pane").boundingBox())!;

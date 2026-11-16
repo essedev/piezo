@@ -184,7 +184,7 @@ async def test_init_only_when_there_is_no_live_patch(
 
             # A second init (another tab that raced) changes nothing and gets no answer.
             other = {**base_patch(), "modules": [], "cables": []}
-            other["layout"] = {"modules": {}, "cables": {}}
+            other["layout"] = {"modules": {}}
             await b.send_json({"type": "init", "patch": other})
             await b.send_json(cutoff(800))
             change = await receive(b)

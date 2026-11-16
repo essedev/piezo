@@ -1,4 +1,4 @@
-"""Patch v1: the single contract between engine, UI, backend and LLM.
+"""Patch v2: the single contract between engine, UI, backend and LLM.
 
 Mirrors engine/bindings/js/patch.ts: same shape, same helpers, same messages. A change here is
 a change of schema: it bumps schema_version and moves engine, frontend and backend together.
@@ -8,19 +8,16 @@ import math
 import re
 from typing import Any, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.engine.catalog import Catalog, ModuleSpec
 from app.patch.js_number import js_number
 
-PATCH_SCHEMA_VERSION = 1
+PATCH_SCHEMA_VERSION = 2
 
 # Lowercase ASCII: the same order in every language, which the engine relies on (ranks).
 # Always used with fullmatch: Python's `$` would also accept a trailing newline.
 MODULE_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}")
-
-# Number of cable colors; the UI theme defines one per index.
-CABLE_COLORS = 6
 
 
 class StrictModel(BaseModel):
@@ -66,19 +63,48 @@ class Position(StrictModel):
 
 
 class Layout(StrictModel):
-    """Module positions and cable colors (keyed by cable_key): never part of the sound."""
+    """Module positions: never part of the sound. Cable colors come from the signal kind."""
 
     modules: dict[str, Position]
-    cables: dict[str, int]
+
+
+def migrate_patch(data: object) -> object:
+    """An older patch brought up to the current schema, as plain JSON; anything else unchanged.
+
+    v1 -> v2 drops layout.cables: cable colors were a user choice in v1 and are now derived from
+    the signal kind of the source output. Mirrors migratePatch in TypeScript; the shared cases
+    in contracts/migrations keep the two aligned.
+    """
+    if not isinstance(data, dict) or not _is_version(data.get("schema_version"), 1):
+        return data
+    migrated = {**data, "schema_version": 2}
+    layout = data.get("layout")
+    if isinstance(layout, dict):
+        migrated["layout"] = {k: v for k, v in layout.items() if k != "cables"}
+    return migrated
+
+
+def _is_version(value: object, version: int) -> bool:
+    # As JavaScript's ===: 1.0 is 1, true is not.
+    return not isinstance(value, bool) and isinstance(value, int | float) and value == version
 
 
 class Patch(StrictModel):
-    """A whole patch: the sound (modules, cables) and its layout."""
+    """A whole patch: the sound (modules, cables) and its layout.
 
-    schema_version: Literal[1]
+    Validating older data migrates it first (migrate_patch), wherever it comes from: a client,
+    a saved patch, an operation in the history.
+    """
+
+    schema_version: Literal[2]
     modules: list[PatchModule]
     cables: list[Cable]
     layout: Layout
+
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate(cls, data: object) -> object:
+        return migrate_patch(data)
 
     def to_json(self) -> dict[str, Any]:
         """The patch as plain JSON data, as stored in JSONB and sent to clients."""
@@ -96,33 +122,8 @@ class CableEnds(Protocol):
 
 
 def cable_key(cable: CableEnds) -> str:
-    """The id of a cable, as used for its color in the layout."""
+    """The id of a cable: its two ends, as "module.port>module.port"."""
     return f"{cable.from_.module}.{cable.from_.port}>{cable.to.module}.{cable.to.port}"
-
-
-def is_cable_color(value: object) -> bool:
-    """Whether a value is a color index of the palette (an integer, as in JavaScript)."""
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return False
-    if isinstance(value, float) and not value.is_integer():
-        return False
-    return 0 <= value < CABLE_COLORS
-
-
-def next_cable_color(patch: Patch) -> int:
-    """Color for a new cable: the least used one, so neighbouring cables tend to differ."""
-    uses = [0] * CABLE_COLORS
-    for cable in patch.cables:
-        color = patch.layout.cables.get(cable_key(cable))
-        if color is not None and is_cable_color(color):
-            uses[color] += 1
-    start = len(patch.cables) % CABLE_COLORS
-    best = start
-    for k in range(1, CABLE_COLORS):
-        color = (start + k) % CABLE_COLORS
-        if uses[color] < uses[best]:
-            best = color
-    return best
 
 
 def with_all_params(module: PatchModule, catalog: Catalog) -> PatchModule:
@@ -177,9 +178,9 @@ def sound_errors(modules: list[PatchModule], cables: list[Cable], catalog: Catal
 def patch_errors(patch: Patch, catalog: Catalog) -> list[str]:
     """Every problem in a whole patch: the sound, plus what parsePatch guarantees in TypeScript.
 
-    A patch built by parsePatch carries every parameter, a position for each module and a
-    color for each cable, and nothing else in the layout. The backend receives patches from
-    the network, so it checks those guarantees instead of assuming them.
+    A patch built by parsePatch carries every parameter and a position for each module, and
+    nothing else in the layout. The backend receives patches from the network, so it checks
+    those guarantees instead of assuming them.
     """
     errors = sound_errors(patch.modules, patch.cables, catalog)
     ids = {m.id for m in patch.modules}
@@ -194,12 +195,4 @@ def patch_errors(patch: Patch, catalog: Catalog) -> list[str]:
         elif not (math.isfinite(position.x) and math.isfinite(position.y)):
             errors.append(f'module "{m.id}" has an invalid position')
     errors += [f'position of missing module "{i}"' for i in patch.layout.modules if i not in ids]
-    keys = dict.fromkeys(cable_key(c) for c in patch.cables)  # ordered, for stable messages
-    for key in keys:
-        color = patch.layout.cables.get(key)
-        if color is None:
-            errors.append(f"cable {key} has no color")
-        elif not is_cable_color(color):
-            errors.append(f"cable {key} has color {color}, outside 0..{CABLE_COLORS - 1}")
-    errors += [f"color of missing cable {k}" for k in patch.layout.cables if k not in keys]
     return errors

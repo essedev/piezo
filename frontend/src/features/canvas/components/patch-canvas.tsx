@@ -8,6 +8,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import type { CSSProperties } from "react";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Patch, Position } from "@engine/patch";
 import type { Operation } from "../../patch/lib/operations";
@@ -16,10 +17,17 @@ import { useFlowElements } from "../hooks/use-flow-elements";
 import { CableEdge } from "./cable-edge";
 import { ConnectionLine } from "./connection-line";
 import { ModuleNode } from "./module-node";
+import { SignalLegend } from "./signal-legend";
 
 const nodeTypes = { module: ModuleNode };
 const GRID = 16;
 const edgeTypes = { cable: CableEdge };
+// The minimap's size, set here and handed to the theme so the signal legend sits beside it.
+const MINIMAP = { width: 200, height: 150 };
+const MINIMAP_VARS = {
+  "--minimap-width": `${MINIMAP.width}px`,
+  "--minimap-height": `${MINIMAP.height}px`,
+} as CSSProperties;
 
 interface Props {
   patch: Patch;
@@ -61,6 +69,7 @@ export function PatchCanvas({
       {...edits}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
+      style={MINIMAP_VARS}
       onPaneClick={(event) => {
         if (event.detail !== 2 || !onPaneDoubleClick) return;
         const screen = { x: event.clientX, y: event.clientY };
@@ -94,7 +103,8 @@ export function PatchCanvas({
     >
       <Background variant={BackgroundVariant.Lines} gap={GRID} lineWidth={1} />
       <Controls showInteractive={false} />
-      <MiniMap pannable zoomable nodeBorderRadius={2} />
+      <MiniMap pannable zoomable nodeBorderRadius={2} style={MINIMAP} />
+      <SignalLegend />
     </ReactFlow>
   );
 }

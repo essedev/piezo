@@ -3,7 +3,10 @@
 @import "@fontsource-variable/geist-mono";
 
 /* The theme: every color, font and radius of the UI lives here, never in components.
-   Minimal tech: near-black room, flat devices with printed labels, colored cables. */
+   Minimal tech: near-black room, graphite devices with printed labels, cables colored by the
+   signal they carry. One color, one meaning: the signal colors are only on cables and jacks,
+   the family only in the ink of a module's name, the accent only on LEDs, knobs and
+   selection. */
 @theme {
   --color-surface: #0b0c0e;
   --color-grid: #15161a;
@@ -17,15 +20,9 @@
   --color-accent: #ff6a1f;
   --color-danger: #ff4d4d;
 
-  /* Devices: faceplate, print, jack strip and the inverted plate that marks outputs. */
+  /* Devices: one graphite faceplate for every module, print, jack strip and the inverted plate
+     that marks outputs. */
   --color-device: #1d1f23;
-  /* Faceplates by family: each family has its own colored panel, read before any label. */
-  --color-device-time: #3b2f16;
-  --color-device-chance: #2d2445;
-  --color-device-sound: #42231a;
-  --color-device-timbre: #16304b;
-  --color-device-dynamics: #153b30;
-  --color-device-io: #26282d;
   --color-device-edge: #31343a;
   --color-device-ink: #eef0f3;
   --color-device-print: #8d939c;
@@ -34,13 +31,20 @@
   --color-device-plate-ink: #17181c;
   --color-jack: #070708;
 
-  /* Cables. */
-  --color-cable-0: #ff6a1f;
-  --color-cable-1: #ffd23f;
-  --color-cable-2: #3ddc97;
-  --color-cable-3: #4cc9f0;
-  --color-cable-4: #8b7bff;
-  --color-cable-5: #ff5d8f;
+  /* Families: only the ink of the module's name, at low chroma, so the saturated colors on the
+     canvas stay the signal's. Ingressi e uscite keep the plain device ink. */
+  --color-family-time: oklch(0.82 0.1 84);
+  --color-family-chance: oklch(0.78 0.1 295);
+  --color-family-sound: oklch(0.78 0.1 30);
+  --color-family-timbre: oklch(0.78 0.09 245);
+  --color-family-dynamics: oklch(0.8 0.09 168);
+  --color-family-io: var(--color-device-ink);
+
+  /* Signals: what a cable carries, from the output it starts at; the jacks show what they
+     carry or expect. */
+  --color-signal-audio: #ffd23f;
+  --color-signal-control: #4cc9f0;
+  --color-signal-gate: #ff5d8f;
 
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
@@ -69,9 +73,10 @@ body {
   }
 }
 
-/* Devices. */
+/* Devices: graphite for everyone; the family is the ink of the name. */
 .device {
   --device-bg: var(--color-device);
+  --name-ink: var(--color-device-ink);
   /* Every line and shade derives from the panel color, lit from above. */
   --device-line: color-mix(in srgb, var(--device-bg) 72%, white);
   --device-light: color-mix(in srgb, var(--device-bg) 80%, white);
@@ -93,22 +98,44 @@ body {
   border-color: var(--device-line);
 }
 .device-time {
-  --device-bg: var(--color-device-time);
+  --name-ink: var(--color-family-time);
 }
 .device-chance {
-  --device-bg: var(--color-device-chance);
+  --name-ink: var(--color-family-chance);
 }
 .device-sound {
-  --device-bg: var(--color-device-sound);
+  --name-ink: var(--color-family-sound);
 }
 .device-timbre {
-  --device-bg: var(--color-device-timbre);
+  --name-ink: var(--color-family-timbre);
 }
 .device-dynamics {
-  --device-bg: var(--color-device-dynamics);
+  --name-ink: var(--color-family-dynamics);
 }
 .device-io {
-  --device-bg: var(--color-device-io);
+  --name-ink: var(--color-family-io);
+}
+.device-name {
+  color: var(--name-ink);
+}
+/* The kind ("oscillatore") opens the module's Studio page: always lightly underlined, so the
+   way in is visible without one more control on the faceplate. */
+.device-kind {
+  cursor: pointer;
+  color: var(--color-device-print);
+  text-decoration: underline dotted 1px
+    color-mix(in srgb, var(--color-device-print) 70%, transparent);
+  text-underline-offset: 2px;
+}
+.device-kind:hover,
+.device-kind:focus-visible {
+  color: var(--color-device-ink);
+  text-decoration: underline solid 1px var(--color-accent);
+}
+.device-kind:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 .device-strip {
   background: color-mix(in srgb, var(--device-bg) 72%, black);
@@ -173,7 +200,9 @@ body {
   stroke: var(--color-accent);
 }
 
-/* Jacks: the handle itself is the jack, laid out in the strip rather than on the edge. */
+/* Jacks: the handle itself is the jack, laid out in the strip rather than on the edge. Its ring
+   takes the signal it carries or expects, toned down into the strip; it lights up in full when
+   the pointer or a cable reaches it. */
 .react-flow__handle.jack {
   position: relative;
   inset: auto;
@@ -181,13 +210,23 @@ body {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 3px solid var(--color-device-edge);
+  border: 3px solid
+    color-mix(in srgb, var(--signal, var(--color-device-edge)) 70%, var(--color-device-edge));
   background: var(--color-jack);
   box-shadow: inset 0 0 0 2px var(--color-device-strip);
 }
 .react-flow__handle.jack:hover,
 .react-flow__handle.jack.connectingto {
-  border-color: var(--color-accent);
+  border-color: var(--signal, var(--color-device-ink));
+}
+.signal-audio {
+  --signal: var(--color-signal-audio);
+}
+.signal-control {
+  --signal: var(--color-signal-control);
+}
+.signal-gate {
+  --signal: var(--color-signal-gate);
 }
 
 /* React Flow, dressed in the theme. Cables hang over the devices, as on a real rack. */
@@ -215,36 +254,18 @@ body {
   background: transparent;
 }
 
+/* A cable is the color of its signal; one whose source is unknown stays neutral. */
 .cable {
-  --cable: var(--color-cable-0);
-}
-.cable-c0 {
-  --cable: var(--color-cable-0);
-}
-.cable-c1 {
-  --cable: var(--color-cable-1);
-}
-.cable-c2 {
-  --cable: var(--color-cable-2);
-}
-.cable-c3 {
-  --cable: var(--color-cable-3);
-}
-.cable-c4 {
-  --cable: var(--color-cable-4);
-}
-.cable-c5 {
-  --cable: var(--color-cable-5);
+  --cable: var(--signal, var(--color-device-print));
 }
 .cable-dragging {
-  --cable: var(--color-device-ink);
   pointer-events: none;
 }
-/* A cable is a flat ribbon of two conductors in one solid color, its own. Only a hairline
+/* A cable is a flat ribbon of two conductors in one solid color, its signal's. Only a hairline
    darker groove and the shadow on the canvas tell its shape; the signal is brighter pulses of
    the same color. */
 .cable,
-.swatch {
+.signal-key {
   --cable-line: color-mix(in srgb, var(--cable) 55%, black);
   --cable-pulse: color-mix(in oklab, var(--cable) 62%, white);
 }
@@ -331,27 +352,40 @@ body {
   fill: var(--cable-line);
 }
 
-/* In immersive mode, zoom controls and minimap fade with the floating panels. */
+/* In immersive mode, zoom controls, minimap and the signal legend fade with the floating
+   panels. */
 .react-flow__controls,
-.react-flow__minimap {
+.react-flow__minimap,
+.signal-legend {
   transition: opacity 500ms;
 }
 .chrome-idle .react-flow__controls,
-.chrome-idle .react-flow__minimap {
+.chrome-idle .react-flow__minimap,
+.chrome-idle .signal-legend {
   opacity: 0;
 }
 
-/* Cable color swatches in the cable menu: the plug's cap, in the cable's solid color. */
-.swatch {
-  border-radius: 4px;
-  background: radial-gradient(circle, var(--cable-line) 0 1.6px, transparent 2px), var(--cable);
-  box-shadow: inset 0 0 0 1px var(--cable-line);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
+/* The legend of the signal colors: a short length of each ribbon. A companion of the minimap,
+   at its left on the same bottom line; on a narrow canvas, where it would reach the zoom
+   controls, it moves above the minimap instead. */
+.react-flow {
+  container: canvas / inline-size;
 }
-.swatch:hover,
-.swatch-current {
-  outline-color: var(--color-ink);
+.react-flow__panel.bottom.signal-legend {
+  margin: 0;
+  right: calc(15px + var(--minimap-width) + 8px);
+  bottom: 15px;
+}
+@container canvas (max-width: 440px) {
+  .react-flow__panel.bottom.signal-legend {
+    right: 15px;
+    bottom: calc(15px + var(--minimap-height) + 8px);
+  }
+}
+.signal-key {
+  --cable: var(--signal);
+  background: var(--cable);
+  box-shadow: inset 0 0 0 0.6px var(--cable-line);
 }
 
 /* On/off switches: a light that turns on with the accent. */

@@ -75,7 +75,6 @@ def test_every_operation_is_covered() -> None:
         "move_module",
         "connect",
         "disconnect",
-        "set_cable_color",
         "set_param",
         "replace_patch",
     }

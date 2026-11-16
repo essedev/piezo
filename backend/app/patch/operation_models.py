@@ -36,13 +36,11 @@ class MoveModule(StrictModel):
 
 
 class Connect(StrictModel):
-    """Adds a cable; color and index default to the least used color and the end of the list."""
+    """Adds a cable; index restores its place in the list on undo, the end by default."""
 
     op: Literal["connect"] = "connect"
     from_: PortRef = Field(alias="from")
     to: PortRef
-    # A JavaScript number: 2.0 is a valid color, 2.5 is rejected by the operation, not here.
-    color: int | float | None = None
     index: int | None = None
 
 
@@ -52,15 +50,6 @@ class Disconnect(StrictModel):
     op: Literal["disconnect"] = "disconnect"
     from_: PortRef = Field(alias="from")
     to: PortRef
-
-
-class SetCableColor(StrictModel):
-    """Recolors a cable."""
-
-    op: Literal["set_cable_color"] = "set_cable_color"
-    from_: PortRef = Field(alias="from")
-    to: PortRef
-    color: int | float
 
 
 class SetParam(StrictModel):
@@ -80,14 +69,7 @@ class ReplacePatch(StrictModel):
 
 
 type Operation = Annotated[
-    AddModule
-    | RemoveModule
-    | MoveModule
-    | Connect
-    | Disconnect
-    | SetCableColor
-    | SetParam
-    | ReplacePatch,
+    AddModule | RemoveModule | MoveModule | Connect | Disconnect | SetParam | ReplacePatch,
     Field(discriminator="op"),
 ]
 

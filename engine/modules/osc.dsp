@@ -6,8 +6,8 @@ declare piezo_kind "oscillatore";
 declare piezo_jargon "oscillator (VCO)";
 declare piezo_family "sound";
 declare piezo_behavior "active";
-declare piezo_inputs "pitch=Altezza";
-declare piezo_outputs "out=Uscita";
+declare piezo_inputs "pitch=Altezza:control";
+declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 

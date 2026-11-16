@@ -4,9 +4,7 @@ import type { Catalog } from "@engine/piezo_engine";
 import {
   MODULE_ID,
   cableKey,
-  isCableColor,
   moduleSpec,
-  nextCableColor,
   patchErrors,
   withAllParams,
   type Cable,
@@ -28,9 +26,8 @@ export type Operation =
     }
   | { op: "remove_module"; id: string }
   | { op: "move_module"; id: string; position: Position }
-  | { op: "connect"; from: PortRef; to: PortRef; color?: number; index?: number }
+  | { op: "connect"; from: PortRef; to: PortRef; index?: number }
   | { op: "disconnect"; from: PortRef; to: PortRef }
-  | { op: "set_cable_color"; from: PortRef; to: PortRef; color: number }
   | { op: "set_param"; module: string; param: string; value: number }
   | { op: "replace_patch"; patch: Patch };
 
@@ -86,12 +83,8 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
       const module = patch.modules[index];
       const touches = (c: Cable) => c.from.module === op.id || c.to.module === op.id;
       const reconnect: Operation[] = [];
-      const colors = { ...patch.layout.cables };
       patch.cables.forEach((c, i) => {
-        if (!touches(c)) return;
-        const key = cableKey(c);
-        reconnect.push({ op: "connect", from: c.from, to: c.to, color: colors[key], index: i });
-        delete colors[key];
+        if (touches(c)) reconnect.push({ op: "connect", from: c.from, to: c.to, index: i });
       });
       const { [op.id]: position, ...positions } = patch.layout.modules;
       return {
@@ -99,7 +92,7 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
           ...patch,
           modules: patch.modules.filter((m) => m.id !== op.id),
           cables: patch.cables.filter((c) => !touches(c)),
-          layout: { modules: positions, cables: colors },
+          layout: { modules: positions },
         },
         inverse: [
           {
@@ -141,18 +134,10 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
       if (patch.cables.some((c) => cableKey(c) === key)) {
         throw new OperationError(`il cavo ${key} esiste già`);
       }
-      if (op.color !== undefined && !isCableColor(op.color)) {
-        throw new OperationError(`colore del cavo non valido: ${op.color}`);
-      }
       const cables = [...patch.cables];
       cables.splice(op.index ?? cables.length, 0, cable);
-      const color = op.color ?? nextCableColor(patch);
       return {
-        patch: {
-          ...patch,
-          cables,
-          layout: { ...patch.layout, cables: { ...patch.layout.cables, [key]: color } },
-        },
+        patch: { ...patch, cables },
         inverse: [{ op: "disconnect", from: cable.from, to: cable.to }],
       };
     }
@@ -160,30 +145,9 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
       const key = cableKey(op);
       const index = patch.cables.findIndex((c) => cableKey(c) === key);
       if (index < 0) throw new OperationError(`il cavo ${key} non esiste`);
-      const { [key]: color, ...colors } = patch.layout.cables;
       return {
-        patch: {
-          ...patch,
-          cables: patch.cables.filter((_, i) => i !== index),
-          layout: { ...patch.layout, cables: colors },
-        },
-        inverse: [{ op: "connect", from: op.from, to: op.to, color, index }],
-      };
-    }
-    case "set_cable_color": {
-      const key = cableKey(op);
-      if (!patch.cables.some((c) => cableKey(c) === key)) {
-        throw new OperationError(`il cavo ${key} non esiste`);
-      }
-      if (!isCableColor(op.color))
-        throw new OperationError(`colore del cavo non valido: ${op.color}`);
-      const before = patch.layout.cables[key] ?? 0;
-      return {
-        patch: {
-          ...patch,
-          layout: { ...patch.layout, cables: { ...patch.layout.cables, [key]: op.color } },
-        },
-        inverse: [{ op: "set_cable_color", from: op.from, to: op.to, color: before }],
+        patch: { ...patch, cables: patch.cables.filter((_, i) => i !== index) },
+        inverse: [{ op: "connect", from: op.from, to: op.to, index }],
       };
     }
     case "set_param": {

@@ -2,7 +2,7 @@
   "name": "Voce semplice",
   "description": "La catena di base di ogni synth: la nota della Tastiera fa vibrare il Cristallo, il Prisma lo scolpisce, il Respiro apre la Valvola.",
   "patch": {
-    "schema_version": 1,
+    "schema_version": 2,
     "modules": [
       {
         "id": "tastiera-1",

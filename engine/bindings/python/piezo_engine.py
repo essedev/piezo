@@ -18,6 +18,10 @@ STATUS = {
 }
 
 
+# What a port carries: audio, a control signal (pitch, envelopes, random values) or a gate.
+SIGNAL_KINDS = ("audio", "control", "gate")
+
+
 class EngineError(RuntimeError):
     def __init__(self, call: str, code: int) -> None:
         super().__init__(f"{call}: {STATUS.get(code, f'error {code}')}")
@@ -46,6 +50,8 @@ class PiezoEngine:
         self._call("_initialize")
         self.sample_rate = float(sample_rate)
         _check("piezo_init", self._call("piezo_init", self.sample_rate))
+        # Module types as JSON, the same as catalog in bindings/js: every port has its id, label
+        # and signal (one of SIGNAL_KINDS).
         self.catalog: dict[str, Any] = json.loads(
             self._read_cstring(self._call("piezo_catalog_json"))
         )

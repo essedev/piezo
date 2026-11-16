@@ -1,5 +1,5 @@
 import type { Catalog } from "@engine/piezo_engine";
-import { CABLE_COLORS, cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
+import { cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
 import { freeModuleId, type Operation } from "../../patch/lib/operations";
 import type { CanvasTarget } from "../../canvas/components/patch-canvas";
 import { Menu, MenuItem } from "./menu";
@@ -64,7 +64,7 @@ export function CanvasMenu({ target, at, patch, catalog, apply, onStudy, onClose
             onClose();
           }}
         >
-          Come funziona
+          Studio
         </MenuItem>
         <MenuItem
           onSelect={() =>
@@ -104,7 +104,6 @@ export function CanvasMenu({ target, at, patch, catalog, apply, onStudy, onClose
 
   const cable = patch.cables.find((c) => cableKey(c) === target.key);
   if (!cable) return null;
-  const current = patch.layout.cables[target.key];
   return (
     <Menu
       at={at}
@@ -112,25 +111,8 @@ export function CanvasMenu({ target, at, patch, catalog, apply, onStudy, onClose
       label="Cavo"
       onClose={onClose}
     >
-      <div
-        className="flex gap-1.5 border-b border-line px-3 py-2.5"
-        role="group"
-        aria-label="Colore"
-      >
-        {Array.from({ length: CABLE_COLORS }, (_, color) => (
-          <button
-            key={color}
-            type="button"
-            aria-label={`Colore ${color + 1}`}
-            aria-pressed={color === current}
-            onClick={() => run([{ op: "set_cable_color", from: cable.from, to: cable.to, color }])}
-            className={`swatch cable-c${color} size-5 cursor-pointer rounded-full ${
-              color === current ? "swatch-current" : ""
-            }`}
-          />
-        ))}
-      </div>
       <MenuItem
+        autoFocus
         danger
         hint="Canc"
         onSelect={() => run([{ op: "disconnect", from: cable.from, to: cable.to }])}

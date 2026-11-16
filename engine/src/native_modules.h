@@ -2,6 +2,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <vector>
 
 #include "module.h"
@@ -63,6 +64,49 @@ class Output final : public Module {
   float volume_target_ = 0.8f;
   float smoothing_ = 0;
   bool right_connected_ = false;
+};
+
+// The Carillon: an eight-step sequencer. Each rising edge on the clock input moves to the next
+// step, which sets the pitch (semitones from C4) and lets the gate through while the clock
+// stays high, if the step is on. A rising edge on reset goes back to the first step.
+class Sequencer final : public Module {
+ public:
+  static constexpr int kSteps = 8;
+  static ModuleType type();
+
+  void init(float sample_rate) override;
+  void set_param(int index, float value) override;
+  void process(const float* const* in, float* const* out) override;
+
+ private:
+  std::array<float, kSteps> notes_{};
+  std::array<bool, kSteps> on_{};
+  int length_ = kSteps;
+  int step_ = -1;  // before the first clock edge
+  bool clock_high_ = false;
+  bool reset_high_ = false;
+  bool step_on_ = false;
+};
+
+// The Die: on each rising clock edge, a new random value held until the next one. Its own
+// seeded generator makes the sequence the same in every host; changing the seed restarts it.
+class Random final : public Module {
+ public:
+  static ModuleType type();
+
+  void init(float sample_rate) override;
+  void set_param(int index, float value) override;
+  void process(const float* const* in, float* const* out) override;
+
+ private:
+  float next_unit();  // uniform in [-1, 1)
+
+  uint32_t state_ = 1;
+  float amount_ = 1;
+  bool quantize_ = true;
+  int seed_ = 1;
+  float value_ = 0;
+  bool clock_high_ = false;
 };
 
 }  // namespace piezo

@@ -16,6 +16,8 @@ import { defaultPatch, downloadPatch, readPatchFile } from "../../patch/lib/stor
 import { useIdle } from "../hooks/use-idle";
 import { useImmersive } from "../hooks/use-immersive";
 import type { CanvasTarget } from "../../canvas/components/patch-canvas";
+import { StudyPanel } from "../../study/components/study-panel";
+import { moduleSpec } from "@engine/patch";
 import { CanvasMenu } from "./canvas-menu";
 
 export function Workspace({ engine }: { engine: EngineModule }) {
@@ -42,7 +44,8 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
   const { octave } = useComputerKeyboard(player);
   const midi = useMidiInput(player);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
-  const { immersive, setImmersive } = useImmersive(menu === null);
+  const [studying, setStudying] = useState<string | null>(null);
+  const { immersive, setImmersive } = useImmersive(menu === null && studying === null);
   const idle = useIdle(immersive);
   const flow = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -61,6 +64,23 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [undo, redo]);
+
+  // Esc closes the study panel first; menus handle their own Esc.
+  useEffect(() => {
+    if (studying === null || menu !== null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setStudying(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [studying, menu]);
+
+  const studied = patch.modules.find((m) => m.id === studying);
+  const studiedSpec = studied && moduleSpec(catalog, studied.type);
+  const study =
+    studied && studiedSpec ? (
+      <StudyPanel moduleId={studied.id} spec={studiedSpec} onClose={() => setStudying(null)} />
+    ) : null;
 
   // From the palette: the new module lands in the middle of the view.
   const addModule = (type: string) => {
@@ -125,6 +145,8 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
         apply={apply}
         onPaneDoubleClick={(screen, at) => openCatalog(screen, at)}
         onContextMenu={(target, at) => setMenu({ target, at })}
+        onStudy={setStudying}
+        onModuleClick={(id) => studying !== null && setStudying(id)}
       />
     </div>
   );
@@ -173,6 +195,11 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
               <AudioControls audio={audio} midi={midi} start={start} />
             </Floating>
           </div>
+          {study && (
+            <div className="absolute top-16 right-3 bottom-16 flex overflow-hidden rounded-block border border-line shadow-2xl shadow-black/60">
+              {study}
+            </div>
+          )}
           {message && (
             <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center">
               <Floating>
@@ -207,6 +234,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
           <div className="flex min-h-0 flex-1">
             <ModulePalette catalog={catalog} onAdd={addModule} />
             {canvas}
+            {study}
           </div>
           <footer className="border-t border-line bg-panel px-4 py-1.5">
             <Hints octave={octave} active={active} />
@@ -221,6 +249,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
           patch={patch}
           catalog={catalog}
           apply={apply}
+          onStudy={setStudying}
           onClose={closeMenu}
         />
       )}
@@ -264,7 +293,7 @@ function Hints({ octave, active }: { octave: number; active: ReadonlySet<number>
       <span>
         Tasto destro per il menu, doppio clic sul canvas per aggiungere, Canc per eliminare
       </span>
-      <span className="text-accent">
+      <span className="text-accent" role="status" aria-label="Note suonate">
         {[...active]
           .sort((a, b) => a - b)
           .map(noteName)

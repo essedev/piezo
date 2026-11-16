@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace piezo {
 
@@ -9,6 +10,7 @@ ModuleType Keyboard::type() {
   ModuleType t;
   t.id = "keyboard";
   t.label = "Tastiera";
+  t.kind = "note dal vivo";
   t.outputs = {{"pitch", "Altezza"}, {"gate", "Gate"}, {"velocity", "Velocità"}};
   t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Keyboard>(); };
   return t;
@@ -76,7 +78,8 @@ void Keyboard::process(const float* const* /*in*/, float* const* out) {
 ModuleType Output::type() {
   ModuleType t;
   t.id = "output";
-  t.label = "Uscita";
+  t.label = "Altoparlante";
+  t.kind = "uscita";
   t.inputs = {{"left", "Sinistra"}, {"right", "Destra"}};
   t.params = {{"volume", "Volume", "", 0, 1, 0.8f, 0.001f, false}};
   t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Output>(); };
@@ -106,5 +109,102 @@ void Output::process(const float* const* in, float* const* /*out*/) {
 }
 
 const float* Output::sink(int channel) const { return channel == 0 ? left_.data() : right_.data(); }
+
+ModuleType Sequencer::type() {
+  ModuleType t;
+  t.id = "sequencer";
+  t.label = "Carillon";
+  t.kind = "sequencer a 8 passi";
+  t.columns = kSteps;
+  t.inputs = {{"clock", "Clock"}, {"reset", "Reset"}};
+  t.outputs = {{"pitch", "Altezza"}, {"gate", "Gate"}};
+  for (int i = 1; i <= kSteps; ++i) {
+    std::string n = std::to_string(i);
+    t.params.push_back({"note" + n, "Nota " + n, "nota", -24, 24, 0, 1, false});
+  }
+  for (int i = 1; i <= kSteps; ++i) {
+    std::string n = std::to_string(i);
+    t.params.push_back({"on" + n, "Attivo " + n, "", 0, 1, 1, 1, false});
+  }
+  t.params.push_back({"length", "Lunghezza", "passi", 1, kSteps, kSteps, 1, false});
+  t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Sequencer>(); };
+  return t;
+}
+
+void Sequencer::init(float /*sample_rate*/) { on_.fill(true); }
+
+void Sequencer::set_param(int index, float value) {
+  if (index >= 0 && index < kSteps) {
+    notes_[index] = std::round(std::clamp(value, -24.0f, 24.0f));
+  } else if (index >= kSteps && index < 2 * kSteps) {
+    on_[index - kSteps] = value >= 0.5f;
+  } else if (index == 2 * kSteps) {
+    length_ = static_cast<int>(std::round(std::clamp(value, 1.0f, static_cast<float>(kSteps))));
+  }
+}
+
+void Sequencer::process(const float* const* in, float* const* out) {
+  for (int i = 0; i < kBlock; ++i) {
+    bool clock = in[0][i] > 0.5f;
+    bool reset = in[1][i] > 0.5f;
+    if (reset && !reset_high_) step_ = -1;
+    if (clock && !clock_high_) {
+      step_ = (step_ + 1) % length_;
+      step_on_ = on_[step_];
+    }
+    clock_high_ = clock;
+    reset_high_ = reset;
+    out[0][i] = step_ < 0 ? 0.0f : notes_[step_] / 12.0f;
+    out[1][i] = clock && step_on_ ? 1.0f : 0.0f;
+  }
+}
+
+ModuleType Random::type() {
+  ModuleType t;
+  t.id = "random";
+  t.label = "Dado";
+  t.kind = "valori casuali";
+  t.inputs = {{"clock", "Clock"}};
+  t.outputs = {{"out", "Uscita"}};
+  t.params = {
+      {"amount", "Ampiezza", "oct", 0, 2, 1, 0.01f, false},
+      {"quantize", "Su note", "", 0, 1, 1, 1, false},
+      {"seed", "Seme", "", 0, 9999, 1, 1, false},
+  };
+  t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Random>(); };
+  return t;
+}
+
+void Random::init(float /*sample_rate*/) { set_param(2, static_cast<float>(seed_)); }
+
+void Random::set_param(int index, float value) {
+  if (index == 0) amount_ = std::clamp(value, 0.0f, 2.0f);
+  if (index == 1) quantize_ = value >= 0.5f;
+  if (index == 2) {
+    seed_ = static_cast<int>(std::round(std::clamp(value, 0.0f, 9999.0f)));
+    // Spread the seed so nearby seeds give unrelated sequences; xorshift needs a non-zero state.
+    state_ = static_cast<uint32_t>(seed_) * 2654435761u + 0x9E3779B9u;
+    if (state_ == 0) state_ = 1;
+  }
+}
+
+float Random::next_unit() {
+  state_ ^= state_ << 13;
+  state_ ^= state_ >> 17;
+  state_ ^= state_ << 5;
+  return static_cast<float>(state_ >> 8) * (2.0f / 16777216.0f) - 1.0f;
+}
+
+void Random::process(const float* const* in, float* const* out) {
+  for (int i = 0; i < kBlock; ++i) {
+    bool clock = in[0][i] > 0.5f;
+    if (clock && !clock_high_) {
+      float v = next_unit() * amount_;
+      value_ = quantize_ ? std::round(v * 12.0f) / 12.0f : v;
+    }
+    clock_high_ = clock;
+    out[0][i] = value_;
+  }
+}
 
 }  // namespace piezo

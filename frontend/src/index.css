@@ -233,3 +233,19 @@ body {
 .swatch-current {
   outline-color: var(--color-ink);
 }
+
+/* On/off switches: a light that turns on with the accent. */
+.switch-light {
+  background: var(--color-line-strong);
+}
+.switch-on .switch-light {
+  background: var(--color-accent);
+  box-shadow: 0 0 6px var(--color-accent);
+}
+.switch:hover {
+  border-color: var(--color-ink-faint);
+}
+.switch:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}

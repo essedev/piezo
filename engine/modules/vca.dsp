@@ -1,6 +1,7 @@
-// Voltage-controlled amplifier: the signal times a non-negative control.
+// The Valve: voltage-controlled amplifier, the signal times a non-negative control.
 declare name "vca";
-declare piezo_label "VCA";
+declare piezo_label "Valvola";
+declare piezo_kind "amplificatore (VCA)";
 declare piezo_inputs "in=Ingresso,cv=Controllo";
 declare piezo_outputs "out=Uscita";
 

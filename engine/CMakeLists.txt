@@ -15,7 +15,7 @@ endif()
 find_program(FAUST faust REQUIRED)
 
 # Faust modules: one engine/modules/<name>.dsp each, compiled to C++ in its own unit.
-set(PIEZO_FAUST_MODULES osc ladder env vca)
+set(PIEZO_FAUST_MODULES osc ladder env vca clock)
 
 set(GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/gen)
 file(MAKE_DIRECTORY ${GEN_DIR})
@@ -25,8 +25,9 @@ foreach(name IN LISTS PIEZO_FAUST_MODULES)
   set(CLASS "faust_${name}")
   add_custom_command(
     OUTPUT ${GEN_DIR}/${name}_dsp.hpp
-    # -ftz 2: flush denormals in code, since WebAssembly has no CPU flush-to-zero.
-    COMMAND ${FAUST} -lang cpp -single -ftz 2 -cn ${CLASS}
+    # -ftz 1: flush denormals in code, since WebAssembly has no CPU flush-to-zero. Not -ftz 2:
+    # Faust 2.88 emits invalid C++ for it on negated recursive signals (&-x).
+    COMMAND ${FAUST} -lang cpp -single -ftz 1 -cn ${CLASS}
             ${CMAKE_CURRENT_SOURCE_DIR}/modules/${name}.dsp -o ${GEN_DIR}/${name}_dsp.hpp
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/modules/${name}.dsp
     COMMENT "Faust: ${name}.dsp"

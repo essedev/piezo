@@ -1,6 +1,7 @@
-// Four-pole ladder low-pass (TPT), cutoff modulated in octaves by a CV input.
+// The Prism: four-pole ladder low-pass (TPT), cutoff modulated in octaves by a CV input.
 declare name "ladder";
-declare piezo_label "Filtro ladder";
+declare piezo_label "Prisma";
+declare piezo_kind "filtro passa-basso";
 declare piezo_inputs "in=Ingresso,cutoff_cv=CV taglio";
 declare piezo_outputs "out=Uscita";
 

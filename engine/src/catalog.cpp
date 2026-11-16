@@ -25,6 +25,8 @@ std::optional<std::vector<ModuleType>> build() {
   }
 #include "faust_registry.inc"
 #undef PIEZO_FAUST_MODULE
+  types.push_back(Sequencer::type());
+  types.push_back(Random::type());
   types.push_back(Output::type());
   return types;
 }
@@ -81,6 +83,10 @@ std::string catalog_json(const std::vector<ModuleType>& types) {
     append_string(out, type.id);
     out += ",\"label\":";
     append_string(out, type.label);
+    out += ",\"kind\":";
+    append_string(out, type.kind);
+    out += ",\"columns\":";
+    out += std::to_string(type.columns);
     out += ",\"inputs\":";
     append_ports(out, type.inputs);
     out += ",\"outputs\":";

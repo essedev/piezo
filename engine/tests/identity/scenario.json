@@ -1,5 +1,5 @@
 {
-  "description": "Mono synth with the ladder near self-oscillation, a sub oscillator summed into the filter and frequency-modulated by the filter output (a feedback loop): notes off the block grid, legato, a same-sample off/on pair and parameter sweeps.",
+  "description": "Mono synth with the ladder near self-oscillation, a sub oscillator summed into the filter and frequency-modulated by the filter output (a feedback loop): notes off the block grid, legato, a same-sample off/on pair and parameter sweeps; a clock driving the eight-step sequencer (with a reset) and the random module modulating the filter.",
   "sample_rate": 48000,
   "frames": 288000,
   "patch": {
@@ -51,6 +51,35 @@
         "type": "output",
         "params": {
           "volume": 0.7
+        }
+      },
+      {
+        "id": "clock",
+        "type": "clock",
+        "params": {
+          "bpm": 137,
+          "division": 4
+        }
+      },
+      {
+        "id": "seq",
+        "type": "sequencer",
+        "params": {
+          "note1": 0,
+          "note2": 3,
+          "note3": 7,
+          "note4": -5,
+          "note5": 12,
+          "on3": 0,
+          "length": 5
+        }
+      },
+      {
+        "id": "dado",
+        "type": "random",
+        "params": {
+          "amount": 0.8,
+          "seed": 42
         }
       }
     ],
@@ -154,6 +183,66 @@
           "module": "sub",
           "port": "pitch"
         }
+      },
+      {
+        "from": {
+          "module": "clock",
+          "port": "tick"
+        },
+        "to": {
+          "module": "seq",
+          "port": "clock"
+        }
+      },
+      {
+        "from": {
+          "module": "seq",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "osc",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "seq",
+          "port": "gate"
+        },
+        "to": {
+          "module": "env",
+          "port": "gate"
+        }
+      },
+      {
+        "from": {
+          "module": "clock",
+          "port": "tick"
+        },
+        "to": {
+          "module": "dado",
+          "port": "clock"
+        }
+      },
+      {
+        "from": {
+          "module": "dado",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "cutoff_cv"
+        }
+      },
+      {
+        "from": {
+          "module": "kbd",
+          "port": "gate"
+        },
+        "to": {
+          "module": "seq",
+          "port": "reset"
+        }
       }
     ],
     "schema_version": 1,
@@ -186,6 +275,18 @@
         "sub": {
           "x": 260,
           "y": 300
+        },
+        "clock": {
+          "x": 0,
+          "y": 600
+        },
+        "seq": {
+          "x": 260,
+          "y": 600
+        },
+        "dado": {
+          "x": 520,
+          "y": 600
         }
       }
     }
@@ -273,6 +374,20 @@
       "time": 250000,
       "type": "note_off",
       "note": 33
+    },
+    {
+      "time": 220000,
+      "type": "set_param",
+      "module": "seq",
+      "param": "length",
+      "value": 8
+    },
+    {
+      "time": 230003,
+      "type": "set_param",
+      "module": "dado",
+      "param": "seed",
+      "value": 7
     }
   ]
 }

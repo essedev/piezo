@@ -1,4 +1,16 @@
 import type { ParamSpec } from "@engine/piezo_engine";
+import { noteName } from "../../../lib/notes";
+
+/** Whether a parameter is an on/off switch rather than a continuous control. */
+export function isSwitch(spec: ParamSpec): boolean {
+  return spec.min === 0 && spec.max === 1 && spec.step === 1;
+}
+
+/** The value snapped to the parameter's step when the step is whole (semitones, steps). */
+export function snap(spec: ParamSpec, value: number): number {
+  if (spec.step < 1) return value;
+  return Math.min(spec.max, Math.max(spec.min, Math.round(value / spec.step) * spec.step));
+}
 
 // Normalized position (0..1) of a value and back, logarithmic where the parameter asks for it.
 export function toNormalized(spec: ParamSpec, value: number): number {
@@ -17,6 +29,10 @@ export function fromNormalized(spec: ParamSpec, t: number): number {
 
 // Three significant digits at most, so 5 ms reads 0.005 and not 0.00.
 export function formatValue(spec: ParamSpec, value: number): string {
+  // Semitones from middle C read as note names: 7 is Sol4.
+  if (spec.unit === "nota") return noteName(60 + Math.round(value));
+  if (spec.step >= 1)
+    return spec.unit ? `${Math.round(value)} ${spec.unit}` : `${Math.round(value)}`;
   const size = Math.abs(value);
   const digits = size >= 100 ? 0 : size >= 10 ? 1 : size >= 1 || size === 0 ? 2 : 3;
   return spec.unit ? `${value.toFixed(digits)} ${spec.unit}` : value.toFixed(digits);

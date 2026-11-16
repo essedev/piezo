@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import type { ParamSpec } from "@engine/piezo_engine";
-import { formatValue, fromNormalized, toNormalized } from "../lib/param-scale";
+import { formatValue, fromNormalized, snap, toNormalized } from "../lib/param-scale";
 
 const SIZE = 34;
 const SWEEP = 270; // degrees of travel, centered at the top
@@ -43,13 +43,16 @@ export function Knob({ spec, value, onChange }: Props) {
     // Restart the reference on every move, so pressing Shift mid-drag does not jump.
     const next = drag.current.t + ((drag.current.y - event.clientY) / DRAG_PX) * scale;
     drag.current = { y: event.clientY, t: Math.min(1, Math.max(0, next)) };
-    onChange(fromNormalized(spec, drag.current.t));
+    const value = snap(spec, fromNormalized(spec, drag.current.t));
+    if (value !== snap(spec, fromNormalized(spec, t)) || spec.step < 1) onChange(value);
   };
   const onPointerUp = () => {
     drag.current = null;
   };
   const onKeyDown = (event: React.KeyboardEvent) => {
-    const step = event.shiftKey ? 0.001 : 0.01;
+    // Whole-step parameters move one step per press, the others by a slice of the range.
+    const whole = spec.step >= 1 ? spec.step / (spec.max - spec.min) : 0;
+    const step = whole || (event.shiftKey ? 0.001 : 0.01);
     const moves: Record<string, number> = {
       ArrowUp: t + step,
       ArrowRight: t + step,
@@ -61,7 +64,7 @@ export function Knob({ spec, value, onChange }: Props) {
     if (!(event.key in moves)) return;
     event.preventDefault();
     event.stopPropagation(); // arrows must not reach the computer keyboard or the canvas
-    onChange(fromNormalized(spec, moves[event.key]));
+    onChange(snap(spec, fromNormalized(spec, moves[event.key])));
   };
 
   return (

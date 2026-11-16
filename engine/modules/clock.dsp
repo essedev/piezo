@@ -1,0 +1,14 @@
+// The Pendulum: a clock of regular gate pulses, half the period high.
+declare name "clock";
+declare piezo_label "Pendolo";
+declare piezo_kind "clock";
+declare piezo_inputs "";
+declare piezo_outputs "tick=Battito";
+
+import("stdfaust.lib");
+
+bpm = hslider("bpm[label:Tempo][unit:bpm]", 110, 30, 300, 1);
+division = hslider("division[label:Suddivisione]", 2, 1, 4, 1);
+
+// Starts high on the first sample: the first beat sounds as soon as the patch runs.
+process = os.lf_sawpos(bpm / 60 * division) < 0.5;

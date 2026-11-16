@@ -20,7 +20,9 @@ export interface ParamSpec {
 
 export interface ModuleSpec {
   type: string;
-  label: string;
+  label: string; // character name, as printed on the device
+  kind: string; // technical name
+  columns: number; // controls per row; 0 lets the UI decide
   inputs: PortSpec[];
   outputs: PortSpec[];
   params: ParamSpec[];

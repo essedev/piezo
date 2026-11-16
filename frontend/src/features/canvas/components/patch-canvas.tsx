@@ -34,6 +34,9 @@ interface Props {
   onPaneDoubleClick?: (screen: Position, flow: Position) => void;
   // Right click: the page owns the menu, the browser's never shows on the canvas.
   onContextMenu?: (target: CanvasTarget, screen: Position) => void;
+  onStudy: (moduleId: string) => void;
+  // A module clicked: the study panel follows the selection while open.
+  onModuleClick?: (moduleId: string) => void;
 }
 
 export type CanvasTarget =
@@ -43,7 +46,15 @@ export type CanvasTarget =
 
 // The canvas is drawn from the patch: every change goes back as an operation. Only what is
 // transient (a drag in progress, selection, measured sizes) is held here.
-export function PatchCanvas({ patch, catalog, apply, onPaneDoubleClick, onContextMenu }: Props) {
+export function PatchCanvas({
+  patch,
+  catalog,
+  apply,
+  onPaneDoubleClick,
+  onContextMenu,
+  onStudy,
+  onModuleClick,
+}: Props) {
   const flow = useReactFlow();
   const [dragging, setDragging] = useState<Record<string, Position>>({});
   const [measured, setMeasured] = useState<Record<string, { width: number; height: number }>>({});
@@ -66,13 +77,13 @@ export function PatchCanvas({ patch, catalog, apply, onPaneDoubleClick, onContex
             id: m.id,
             type: "module" as const,
             position: dragging[m.id] ?? patch.layout.modules[m.id] ?? { x: 0, y: 0 },
-            data: { spec, params: m.params, onParam },
+            data: { spec, params: m.params, onParam, onStudy },
             selected: selectedNodes.has(m.id),
             measured: measured[m.id],
           },
         ];
       }),
-    [patch, catalog, dragging, measured, selectedNodes, onParam],
+    [patch, catalog, dragging, measured, selectedNodes, onParam, onStudy],
   );
 
   const edges = useMemo<CableEdgeType[]>(
@@ -196,6 +207,7 @@ export function PatchCanvas({ patch, catalog, apply, onPaneDoubleClick, onContex
         onContextMenu?.({ kind: "cable", key: edge.id }, { x: event.clientX, y: event.clientY });
       }}
       onSelectionContextMenu={(event) => event.preventDefault()}
+      onNodeClick={(_event, node) => onModuleClick?.(node.id)}
       connectionLineComponent={ConnectionLine}
       connectionMode={ConnectionMode.Strict}
       deleteKeyCode={["Backspace", "Delete"]}

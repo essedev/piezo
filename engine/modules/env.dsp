@@ -1,6 +1,8 @@
-// ADSR envelope, triggered while the gate input is above 0.5.
+// The Breath: ADSR envelope, triggered while the gate input is above 0.5.
 declare name "env";
-declare piezo_label "Inviluppo";
+declare piezo_label "Respiro";
+declare piezo_kind "inviluppo ADSR";
+declare piezo_columns "4";
 declare piezo_inputs "gate=Gate";
 declare piezo_outputs "out=Uscita";
 

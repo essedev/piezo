@@ -38,7 +38,7 @@ describe("history", () => {
     const dragged = run(cutoff(700, 0), cutoff(900, 100), cutoff(1500, 200));
     expect(dragged.past).toHaveLength(1);
     expect(cutoffOf(dragged)).toBe(1500);
-    expect(cutoffOf(reduce(dragged, { type: "undo" }))).toBe(600);
+    expect(cutoffOf(reduce(dragged, { type: "undo" }))).toBe(cutoffOf(start));
   });
 
   it("a pause splits a drag into separate entries", () => {

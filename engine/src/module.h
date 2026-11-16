@@ -45,7 +45,9 @@ class Module {
 
 struct ModuleType {
   std::string id;
-  std::string label;
+  std::string label;  // the character name shown on the device
+  std::string kind;   // the technical name, so the user learns the real vocabulary
+  int columns = 0;    // controls per row on the device; 0 lets the UI decide
   std::vector<PortSpec> inputs;
   std::vector<PortSpec> outputs;
   std::vector<ParamSpec> params;

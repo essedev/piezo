@@ -14,7 +14,8 @@ Regole specifiche di questo progetto. Per gli standard trasversali vedi il CLAUD
 ## Motore (C++ e Faust)
 
 - C++20, nessuna dipendenza da framework (né JUCE né Web Audio)
-- Un blocco Faust per file in `engine/modules/`, con `declare piezo_label`, `piezo_inputs` e `piezo_outputs` (`id=Etichetta`); i parametri hanno id inglese, che vede l'LLM, ed etichetta italiana in `[label:...]`, che vede l'utente
+- Un blocco Faust per file in `engine/modules/`, con `declare piezo_label` (nome di carattere), `piezo_kind` (nome tecnico), `piezo_inputs` e `piezo_outputs` (`id=Etichetta`) e, se serve, `piezo_columns`; i parametri hanno id inglese, che vede l'LLM, ed etichetta italiana in `[label:...]`, che vede l'utente
+- Ogni modulo, Faust o C++, ha la sua scheda in `engine/modules/docs/<tipo>.md`: titolo uguale al nome di carattere, seconda riga il nome tecnico, e ogni controllo e presa spiegato in grassetto. Un test lo verifica
 - Nel percorso audio (`process()`): niente allocazioni, lock, eccezioni o I/O
 - Ogni parametro ha un intervallo e un valore di default dichiarati, e viene interpolato per evitare click
 - Determinismo bit per bit: stessa patch, stessa sequenza e stesso seed producono gli stessi campioni nel browser e nel backend. Per questo:

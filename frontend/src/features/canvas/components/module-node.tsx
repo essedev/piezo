@@ -1,11 +1,14 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { ModuleSpec, PortSpec } from "@engine/piezo_engine";
+import { isSwitch } from "../lib/param-scale";
 import { Knob } from "./knob";
+import { SwitchControl } from "./switch-control";
 
 export interface ModuleNodeData extends Record<string, unknown> {
   spec: ModuleSpec;
   params: Record<string, number>;
   onParam: (moduleId: string, paramId: string, value: number) => void;
+  onStudy: (moduleId: string) => void;
 }
 
 export type ModuleNodeType = Node<ModuleNodeData, "module">;
@@ -13,19 +16,23 @@ export type ModuleNodeType = Node<ModuleNodeData, "module">;
 const UNIT = 60; // px: one knob or one jack wide, like a hardware module's HP
 const PADDING = 16;
 
-// Width in units: room for the knobs (up to four in a row) and for every jack in one row.
+// Controls per row: what the module asks for, otherwise up to four in one row.
+function controlColumns(spec: ModuleSpec): number {
+  if (spec.columns > 0) return spec.columns;
+  return spec.params.length <= 4 ? spec.params.length : 3;
+}
+
+// Width in units: room for a row of controls and for every jack in one row.
 function moduleUnits(spec: ModuleSpec): number {
-  const params = spec.params.length;
-  const knobColumns = params <= 4 ? params : 3;
-  return Math.max(2, knobColumns, spec.inputs.length + spec.outputs.length);
+  return Math.max(3, controlColumns(spec), spec.inputs.length + spec.outputs.length);
 }
 
 // A module drawn as a flat device: faceplate with screws, printed name, knobs, then the
 // jack strip. Outputs sit on an inverted plate, as on hardware.
 export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
-  const { spec, params, onParam } = data;
+  const { spec, params, onParam, onStudy } = data;
   const units = moduleUnits(spec);
-  const columns = Math.min(units, spec.params.length <= 4 ? Math.max(spec.params.length, 1) : 3);
+  const columns = Math.max(1, Math.min(units, controlColumns(spec)));
   return (
     <div
       style={{ width: units * UNIT + PADDING }}
@@ -34,11 +41,24 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
       }`}
     >
       <Screws />
-      <header className="flex items-baseline justify-between gap-2 px-3 pt-2.5 pb-2">
-        <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-device-ink uppercase">
-          {spec.label}
-        </h2>
-        <span className="font-mono text-[9px] text-device-print">{id}</span>
+      <header className="group/head flex items-start justify-between gap-2 px-3 pt-2.5 pb-2">
+        <div className="min-w-0">
+          <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-device-ink uppercase">
+            {spec.label}
+          </h2>
+          <p className="truncate font-mono text-[9px] text-device-print">
+            {spec.kind} · {id}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onStudy(id)}
+          aria-label={`Come funziona: ${spec.label}`}
+          title="Come funziona"
+          className="nodrag flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-device-edge font-mono text-[10px] text-device-print hover:border-accent hover:text-accent"
+        >
+          ?
+        </button>
       </header>
 
       {spec.params.length > 0 && (
@@ -46,14 +66,17 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
           className="nodrag nowheel grid justify-center gap-y-2 px-2 pb-3"
           style={{ gridTemplateColumns: `repeat(${columns}, ${UNIT}px)` }}
         >
-          {spec.params.map((param) => (
-            <Knob
-              key={param.id}
-              spec={param}
-              value={params[param.id] ?? param.default}
-              onChange={(value) => onParam(id, param.id, value)}
-            />
-          ))}
+          {spec.params.map((param) => {
+            const Control = isSwitch(param) ? SwitchControl : Knob;
+            return (
+              <Control
+                key={param.id}
+                spec={param}
+                value={params[param.id] ?? param.default}
+                onChange={(value) => onParam(id, param.id, value)}
+              />
+            );
+          })}
         </div>
       )}
 

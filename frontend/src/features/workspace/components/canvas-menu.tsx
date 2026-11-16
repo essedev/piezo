@@ -10,11 +10,12 @@ interface Props {
   patch: Patch;
   catalog: Catalog;
   apply: (ops: Operation[]) => void;
+  onStudy: (moduleId: string) => void;
   onClose: () => void;
 }
 
 // What a right click (or a double click on the empty canvas) offers, by target.
-export function CanvasMenu({ target, at, patch, catalog, apply, onClose }: Props) {
+export function CanvasMenu({ target, at, patch, catalog, apply, onStudy, onClose }: Props) {
   const run = (ops: Operation[]) => {
     apply(ops);
     onClose();
@@ -58,6 +59,14 @@ export function CanvasMenu({ target, at, patch, catalog, apply, onClose }: Props
       <Menu at={at} title={`${spec.label} · ${module.id}`} label="Modulo" onClose={onClose}>
         <MenuItem
           autoFocus
+          onSelect={() => {
+            onStudy(module.id);
+            onClose();
+          }}
+        >
+          Come funziona
+        </MenuItem>
+        <MenuItem
           onSelect={() =>
             run([
               {

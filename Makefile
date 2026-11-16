@@ -32,7 +32,7 @@ test-engine: engine
 	node --test engine/tests/identity/identity.test.ts
 	$(PYTEST) -q engine/tests/identity
 
-# Patch operations and history, against the catalog of the built engine.
+# Frontend unit tests (Vitest), against the catalog of the built engine.
 test-frontend: engine
 	cd frontend && pnpm test
 

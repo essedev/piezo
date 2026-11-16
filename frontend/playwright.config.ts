@@ -5,6 +5,8 @@ import { AUTH_STATE, BASE_URL } from "./e2e/account.ts";
 // first; servers already running (make dev) are reused.
 export default defineConfig({
   testDir: "e2e",
+  // Every test edits the one live patch of the E2E user on the server: one at a time.
+  workers: 1,
   use: { baseURL: BASE_URL, ...devices["Desktop Chrome"] },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },

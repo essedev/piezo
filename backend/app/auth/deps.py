@@ -6,6 +6,8 @@ The entry points for every feature that needs a logged-in user:
   missing, unknown, expired, revoked or its user deleted.
 - `websocket_user(websocket, session)`: for the WebSocket handshake, None when the Origin is
   not allowed or there is no valid session; the caller closes with 1008 (policy violation).
+  `websocket_session` is the same with the web session, for sockets that must close when it is
+  revoked.
 """
 
 from datetime import UTC, datetime
@@ -15,7 +17,7 @@ from fastapi import Depends, HTTPException, Request, Response, WebSocket, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.origin import origin_allowed
-from app.auth.sessions import SESSION_LIFETIME, resolve_web_session
+from app.auth.sessions import SESSION_LIFETIME, ResolvedSession, resolve_web_session
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.users.models import User
@@ -68,7 +70,13 @@ CurrentUser = Annotated[User, Depends(current_user)]
 
 
 async def websocket_user(websocket: WebSocket, session: AsyncSession) -> User | None:
-    """The logged-in user of a WebSocket handshake, None if refused; commits a touched expiry.
+    """The logged-in user of a WebSocket handshake, None if refused; commits a touched expiry."""
+    resolved = await websocket_session(websocket, session)
+    return resolved.user if resolved else None
+
+
+async def websocket_session(websocket: WebSocket, session: AsyncSession) -> ResolvedSession | None:
+    """The web session and user of a WebSocket handshake, None if refused.
 
     The handshake has no CORS preflight: without the Origin check any site could open a socket
     with the user's cookie.
@@ -83,4 +91,4 @@ async def websocket_user(websocket: WebSocket, session: AsyncSession) -> User | 
         return None
     if resolved.touched:
         await session.commit()
-    return resolved.user
+    return resolved

@@ -30,7 +30,12 @@ export default function App() {
     return (
       <Workspace
         engine={engine.engine}
-        account={{ user: state.user, error: state.error, onLogout: () => void auth.logout() }}
+        account={{
+          user: state.user,
+          error: state.error,
+          onLogout: () => void auth.logout(),
+          onSessionEnded: auth.retry,
+        }}
       />
     );
   }

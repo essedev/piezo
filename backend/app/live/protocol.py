@@ -1,0 +1,98 @@
+"""The messages of the live session on /ws/live (docs/features/live-session.md#Protocollo).
+
+Client messages are parsed with Pydantic, as strictly as the operations they carry; server
+messages are plain JSON objects built here, so their shape is in one place.
+"""
+
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+
+from app.patch.history import History
+from app.patch.operation_models import Operation
+from app.patch.schema import Patch
+from app.patch.service import Committed
+
+
+class _Message(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Apply(_Message):
+    """A group of operations; the server applies it on its current version."""
+
+    type: Literal["apply"]
+    # Chosen by the client: it recognizes its own change, and a resend is not applied twice.
+    id: str = Field(min_length=1, max_length=64)
+    # The version the client saw: for the logs, never a reason to refuse.
+    base_version: int = Field(ge=0)
+    ops: list[Operation]
+    coalesce_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class Undo(_Message):
+    """Undo the newest step of the shared stack."""
+
+    type: Literal["undo"]
+
+
+class Redo(_Message):
+    """Redo the newest undone step."""
+
+    type: Literal["redo"]
+
+
+class Init(_Message):
+    """The first live patch of a user who has none, at version 0."""
+
+    type: Literal["init"]
+    patch: Patch
+
+
+type ClientMessage = Annotated[Apply | Undo | Redo | Init, Field(discriminator="type")]
+
+CLIENT_MESSAGE: TypeAdapter[ClientMessage] = TypeAdapter(ClientMessage)
+
+
+def snapshot_message(
+    patch: dict[str, Any] | None, version: int, history: History, client: str
+) -> dict[str, Any]:
+    """The whole live patch, sent on opening and when the first patch is created.
+
+    client is the id the server gave this connection: the page finds its own changes by it.
+    """
+    return {
+        "type": "snapshot",
+        "version": version,
+        "patch": patch,
+        "can_undo": history.can_undo,
+        "can_redo": history.can_redo,
+        "client": client,
+    }
+
+
+def change_message(committed: Committed) -> dict[str, Any]:
+    """A change written to the live patch, for every connection of its user."""
+    change = committed.change
+    return {
+        "type": "change",
+        "version": change.version,
+        "ops": change.ops,
+        "kind": committed.kind,
+        "actor": change.actor,
+        "client": change.client,
+        "id": change.request_id,
+        "can_undo": committed.history.can_undo,
+        "can_redo": committed.history.can_redo,
+    }
+
+
+def reject_message(
+    request_id: str | None, error: str | None, version: int | None
+) -> dict[str, Any]:
+    """A message the server did not apply, for its sender only.
+
+    id is the apply's (None for undo, redo, init and unreadable messages). error is None only
+    for an apply that was already applied before a reconnection: the snapshot has it.
+    """
+    return {"type": "reject", "id": request_id, "error": error, "version": version}

@@ -1,6 +1,6 @@
 # Database Schema
 
-`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda; le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
+`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza; le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
 
 ## Convenzioni
 
@@ -66,11 +66,11 @@ La patch dal vivo di un utente, quella che pagina e client MCP modificano insiem
 | patch | JSONB | la patch completa, suono e layout |
 | version | INT | parte da 0 e cresce di uno a ogni modifica; serve a riallineare i client |
 
-Una modifica blocca la riga (`SELECT ... FOR UPDATE`), applica le operazioni e scrive patch, versione e `patch_change` nella stessa transazione (`backend/app/patch/service.py`).
+Una modifica blocca la riga (`SELECT ... FOR UPDATE`), applica le operazioni sulla versione corrente e scrive patch, versione, `patch_change` e pile di annulla nella stessa transazione (`backend/app/patch/service.py`).
 
 ### patch_change
 
-La cronologia della patch dal vivo: ogni gruppo di operazioni con il suo inverso e il suo autore. Annulla e ripeti sono a loro volta modifiche, che indicano quale modifica annullano o ripetono.
+La cronologia della patch dal vivo: ogni gruppo di operazioni con il suo inverso e il suo autore. Annulla e ripeti sono a loro volta modifiche, che indicano quale modifica annullano o ripetono. Le righe sono immutabili, tranne `stack`.
 
 | Campo | Tipo | Note |
 |-------|------|------|
@@ -84,6 +84,18 @@ La cronologia della patch dal vivo: ogni gruppo di operazioni con il suo inverso
 | inverse | JSONB | le operazioni che la annullano |
 | undoes | UUID | FK patch_change, nullable: la modifica che questa annulla |
 | redoes | UUID | FK patch_change, nullable: la modifica che questa ripete; mai insieme a `undoes` |
+| client | TEXT | nullable: la connessione da cui è arrivata, una scheda della pagina (`page:…`, un id per socket) e da M4 il client OAuth |
+| request_id | TEXT | nullable: l'`id` che il client ha scelto per la sua `apply`; unico per `live_patch_id` (indice parziale), così una `apply` rimandata dopo una riconnessione non si applica due volte |
+| coalesce_key | TEXT | nullable: la chiave di raggruppamento delle modifiche continue |
+| stack | TEXT | nullable, `undo` o `redo` (vincolo `CHECK`): la pila su cui sta la modifica, se ci sta. L'unico campo che cambia dopo l'inserimento |
+| created_at | TIMESTAMPTZ | scritto dal backend all'applicazione: misura gli 800 ms del raggruppamento |
+
+Le pile di annulla e ripeti vivono qui, non in memoria: un riavvio del backend non le perde, e non serve rigiocare la cronologia per ricostruirle (`backend/app/patch/history.py`). La cima di una pila è la sua riga con la versione più alta, letta con l'indice parziale `ix_patch_change_stack` (`live_patch_id`, `stack`, `version`).
+
+- Una modifica nuova entra nella pila `undo` e svuota la pila `redo`. Se si unisce alla precedente (stessa chiave, attore e client, meno di 800 ms, niente nel mezzo) resta fuori dalle pile: il passo è la riga della prima modifica, e annullarlo applica il suo inverso.
+- Annulla applica l'inverso della cima di `undo`, che esce dalla pila; la riga dell'annulla entra in `redo`.
+- Ripeti applica l'inverso della cima di `redo` (una riga di annulla), che esce dalla pila; la riga del ripeti entra in `undo`, con `redoes` uguale alla modifica che quell'annulla aveva tolto.
+- La pila `undo` tiene le 500 righe più recenti: le altre restano nella cronologia con `stack` vuoto.
 
 ### oauth_client
 

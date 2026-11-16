@@ -1,6 +1,6 @@
 # Sessione dal vivo
 
-Stato: progetto, si realizza in M3 (vedi [ROADMAP](../ROADMAP.md)). Il perché del backend padrone della patch è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave; qui stanno protocollo e regole.
+Stato: realizzata in M3 (vedi [ROADMAP](../ROADMAP.md)): server in `backend/app/live/` e `backend/app/patch/`, pagina in `frontend/src/features/patch/` (`lib/live-session.ts` e `hooks/use-patch-session.ts`). Il perché del backend padrone della patch è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave; qui stanno protocollo e regole.
 
 ## Modello
 
@@ -28,7 +28,7 @@ Scartato il rifiuto per versione diversa: con l'LLM e chi suona al lavoro insiem
 - Scartato l'annulla per autore: annullare una modifica vecchia sopra modifiche più nuove può fallire o dare un risultato che nessuno ha mai visto. Con la pila unica l'inverso dell'ultima modifica si applica sempre, perché ogni cambio passa dalla pila, sostituzioni di patch comprese.
 - Annulla e ripeti sono a loro volta modifiche: alzano la versione, finiscono in `patch_change` con `undoes` o `redoes` e si trasmettono come le altre. Una modifica nuova svuota la pila di ripeti.
 - La pila ha al massimo 500 voci: le più vecchie escono dalla pila ma restano nella cronologia.
-- La pila si ricostruisce dal database: un riavvio del backend non la perde.
+- La pila si ricostruisce dal database: un riavvio del backend non la perde. Sta nelle righe di `patch_change` (campo `stack`, vedi [DATABASE_SCHEMA](../DATABASE_SCHEMA.md)), non in memoria.
 - Annulla e ripeti non sono ottimistici: la pagina li chiede al server e mostra il risultato quando arriva. Viaggiano sullo stesso canale delle modifiche, quindi arrivano dopo quelle già inviate.
 
 ## Raggruppamento
@@ -40,16 +40,20 @@ Le modifiche continue, come una manopola trascinata o un modulo spostato, portan
 WebSocket su `/ws/live`, autenticato dal cookie della pagina, con controllo dell'`Origin` all'apertura. Messaggi JSON con un campo `type`.
 
 Dal client:
-- `apply`: `id` scelto dal client, `base_version`, `ops`, `coalesce_key` facoltativa.
+- `apply`: `id` scelto dal client (la pagina usa un UUID), `base_version`, `ops`, `coalesce_key` facoltativa.
 - `undo`, `redo`.
-- `init`: `patch`. Si manda solo se il server ha detto che l'utente non ha ancora una patch dal vivo: diventa la sua patch alla versione 0. Così i modelli di partenza restano nel frontend.
+- `init`: `patch`. Si manda solo se il server ha detto che l'utente non ha ancora una patch dal vivo: diventa la sua patch alla versione 0. Così i modelli di partenza restano nel frontend. La pagina manda la patch che una versione precedente di piezo aveva lasciato nel browser, se c'è e il server la accetta, altrimenti il primo modello; poi la toglie dal browser.
 
 Dal server:
-- `snapshot`: `version`, `patch` (o `null` se non c'è ancora), `can_undo`, `can_redo`. Arriva all'apertura e a ogni riconnessione.
-- `change`: `version`, `ops`, `kind` (`do`, `undo`, `redo`), `actor`, `client`, `id` del client che l'ha mandata (se è una sua `apply`), `can_undo`, `can_redo`.
-- `reject`: `id`, `error` con il messaggio dell'operazione, `version` corrente.
+- `snapshot`: `version`, `patch` (o `null` se non c'è ancora), `can_undo`, `can_redo`, `client`. Arriva all'apertura, a ogni riconnessione e, dopo un `init` riuscito, a tutte le schede dell'utente. `client` è l'id che il server ha dato a questa connessione (`page:…`): la pagina riconosce le sue modifiche da `client` e `id`.
+- `change`: `version`, `ops`, `kind` (`do`, `undo`, `redo`), `actor`, `client`, `id` della `apply` che l'ha prodotta (`null` per annulla e ripeti), `can_undo`, `can_redo`. Arriva a tutte le schede dell'utente, nello stesso ordine di versione.
+- `reject`: `id`, `error` con il messaggio dell'operazione, `version` corrente (`null` se la patch dal vivo non c'è ancora). Solo a chi ha mandato il messaggio. `id` è `null` per annulla e ripeti con la pila vuota, per un `init` non valido e per un messaggio illeggibile. `error` è `null` in un caso solo: una `apply` con un `id` già nella cronologia, cioè rimandata dopo una riconnessione quando il server l'aveva già applicata; lo `snapshot` la contiene già, e la pagina la toglie dalla coda in silenzio.
 
-Riconnessione: la pagina riceve un nuovo `snapshot`, lo prende come patch confermata e rimanda le modifiche ancora in attesa. Mentre il canale è chiuso si può continuare a suonare e modificare: le modifiche aspettano in coda, e la pagina mostra che è scollegata.
+Un secondo `init`, da una scheda arrivata seconda, non ha risposta: lo `snapshot` della prima ha già raggiunto anche lei.
+
+Riconnessione: la pagina riceve un nuovo `snapshot`, lo prende come patch confermata e rimanda le modifiche ancora in attesa. Mentre il canale è chiuso si può continuare a suonare e modificare: le modifiche aspettano in coda, e la pagina mostra che è scollegata ("Scollegato dal server, riconnessione in corso"). Riprova con attese che raddoppiano da mezzo secondo a dieci. Se arriva una `change` con una versione che non segue quella confermata, o che non si applica, la pagina chiude il canale e riparte da uno `snapshot`.
+
+Chiusura con 1008: la sessione di login non vale (all'apertura) o non vale più. La pagina non riprova e torna al login. Il logout chiude subito i canali della sua sessione; una revoca da un altro processo (cambio password o disattivazione dal comando degli account) o la scadenza si scoprono al controllo periodico, ogni 30 secondi (`live_session_check_seconds`).
 
 ## Processo
 

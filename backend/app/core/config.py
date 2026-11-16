@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     allowed_origins: list[str] = ["http://localhost:4690", "http://127.0.0.1:4690"]
     # The session cookie only travels over HTTPS; off in development, which runs on plain HTTP.
     cookie_secure: bool = False
+    # How often an open live socket checks that its session is still valid, in seconds. Logout
+    # closes the sockets of its session at once; this catches revocations from other processes
+    # (the account CLI) and expiry.
+    live_session_check_seconds: float = 30.0
 
 
 @lru_cache

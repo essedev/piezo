@@ -54,4 +54,6 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - In `backend/` la cartella `alembic/` delle migrazioni ombreggia il pacchetto per l'isort di ruff: è dichiarato `known-third-party` in `pyproject.toml`.
 - Una route nuova del backend fuori da `/api`, `/ws`, `/mcp`, `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` e `/health` va aggiunta anche a `deploy/Caddyfile`: altrimenti in produzione risponde la pagina.
 - Un file Python nuovo fuori da `backend/app` e `backend/alembic`, o un file del motore che il backend legge a runtime, va copiato anche in `deploy/Dockerfile`.
+- Il backend distribuisce le modifiche della sessione dal vivo in memoria: gira come un processo solo (`--workers 1`), finché la distribuzione non passa da `LISTEN/NOTIFY` (`docs/features/live-session.md`).
+- La patch dal vivo dell'utente E2E sta sul server e passa da un test all'altro: ogni spec parte da `resetLivePatch` (`frontend/e2e/live-patch.ts`) e Playwright gira con un worker solo.
 - Le immagini di riferimento per la skin si generano con la skill `image` (API a pagamento: stima e conferma prima del batch).

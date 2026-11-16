@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { E2E_USER } from "./account.ts";
+import { resetLivePatch } from "./live-patch.ts";
 
 // A browser that has never logged in.
 test.use({ storageState: { cookies: [], origins: [] } });
+test.beforeEach(resetLivePatch);
 
 test("the page asks to log in and lets the user out", async ({ page }) => {
   await page.goto("/");

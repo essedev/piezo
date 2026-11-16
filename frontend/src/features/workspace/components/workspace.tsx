@@ -5,7 +5,7 @@ import type { EngineModule } from "../../../audio/engine-module";
 import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
 import { PatchCanvas } from "../../canvas/components/patch-canvas";
-import { usePatchSession } from "../../patch/hooks/use-patch-session";
+import { usePatchSession, type PatchSession } from "../../patch/hooks/use-patch-session";
 import { freeModuleId } from "../../patch/lib/operations";
 import { StudyPanel } from "../../study/components/study-panel";
 import { useIdle } from "../hooks/use-idle";
@@ -22,11 +22,13 @@ import { Toolbar } from "./toolbar";
 import { UndoToast } from "./undo-toast";
 import { ClassicLayout, ImmersiveLayout } from "./workspace-layouts";
 
-/** The logged-in user, a failed logout to report and the way out. */
+/** The logged-in user, a failed logout to report, the way out and what to do when it ends. */
 export interface Account {
   user: User;
   error: string | null;
   onLogout: () => void;
+  // The server closed the live session because the login is no longer valid.
+  onSessionEnded: () => void;
 }
 
 interface Props {
@@ -42,11 +44,24 @@ export function Workspace({ engine, account }: Props) {
   );
 }
 
+// The live patch comes from the server: until its first snapshot there is nothing to draw.
+function WorkspaceContent({ engine, account }: Props) {
+  const live = usePatchSession(engine.catalog, account.onSessionEnded);
+  if (live.status === "loading") {
+    return (
+      <main className="flex h-screen flex-col items-center justify-center gap-4 p-6">
+        <p className="font-mono text-xs text-ink-muted">Carico la patch…</p>
+        {live.notice && <p className="font-mono text-xs text-danger">{live.notice}</p>}
+      </main>
+    );
+  }
+  return <WorkspaceView engine={engine} account={account} session={live.session} />;
+}
+
 // Two layouts over the same canvas: the classic one with bars and palette, and the immersive
 // one where the canvas fills the screen and the controls float, fading when you play.
-function WorkspaceContent({ engine, account }: Props) {
+function WorkspaceView({ engine, account, session }: Props & { session: PatchSession }) {
   const { catalog } = engine;
-  const session = usePatchSession(catalog);
   const { patch, apply } = session;
   const { audio, start, stop, running, active, octave, midi } = usePlayback(engine, patch);
   const overlays = useOverlays();

@@ -1,0 +1,247 @@
+import { describe, expect, it } from "vitest";
+import type { Patch } from "@engine/patch";
+import { catalog } from "../../../test/catalog";
+import { defaultPatch } from "./default-patch";
+import {
+  THROTTLE_MS,
+  canRedo,
+  canUndo,
+  disconnected,
+  flush,
+  initialLiveState,
+  localApply,
+  nextFlushAt,
+  receive,
+  request,
+  sameJson,
+  type LiveContext,
+  type LiveState,
+  type ServerMessage,
+  type Step,
+} from "./live-session";
+import type { Operation } from "./operations";
+
+const start = defaultPatch(catalog);
+const context = (stored: Patch | null = null): LiveContext => ({
+  catalog,
+  storedPatch: () => stored,
+  defaultPatch: () => start,
+});
+
+const snapshot = (patch: Patch | null, version = 0): ServerMessage => ({
+  type: "snapshot",
+  version,
+  patch,
+  can_undo: false,
+  can_redo: false,
+  client: "page:me",
+});
+
+const cutoff = (value: number): Operation[] => [
+  { op: "set_param", module: "prisma-1", param: "cutoff", value },
+];
+const resonance = (value: number): Operation[] => [
+  { op: "set_param", module: "prisma-1", param: "resonance", value },
+];
+const param = (patch: Patch | null, name: string) =>
+  patch!.modules.find((m) => m.id === "prisma-1")!.params[name];
+
+function change(
+  version: number,
+  ops: Operation[],
+  from: { client?: string; id?: string } = {},
+): ServerMessage {
+  return {
+    type: "change",
+    version,
+    ops,
+    kind: "do",
+    actor: "user",
+    client: from.client ?? "page:other",
+    id: from.id ?? null,
+    can_undo: true,
+    can_redo: false,
+  };
+}
+
+function online(): LiveState {
+  return receive(initialLiveState(), snapshot(start), context(), 0).state;
+}
+
+function edit(state: LiveState, id: string, ops: Operation[], now: number, key?: string): Step {
+  return localApply(state, { id, ops, coalesceKey: key }, catalog, now);
+}
+
+describe("live session", () => {
+  it("first connection: init with the stored patch, then forget it", () => {
+    const stored = { ...start, modules: start.modules.slice(0, 0), cables: [] };
+    stored.layout = { modules: {}, cables: {} };
+    const asked = receive(initialLiveState(), snapshot(null), context(stored), 0);
+    expect(asked.send).toEqual([{ type: "init", patch: stored }]);
+    const created = receive(asked.state, snapshot(stored), context(stored), 1);
+    expect(created.clearStored).toBe(true);
+    expect(created.state.view).toEqual(stored);
+  });
+
+  it("first connection without a stored patch: init with the default, nothing to forget", () => {
+    const asked = receive(initialLiveState(), snapshot(null), context(), 0);
+    expect(asked.send).toEqual([{ type: "init", patch: start }]);
+    expect(receive(asked.state, snapshot(start), context(), 1).clearStored).toBe(false);
+  });
+
+  it("a refused stored patch falls back to the default", () => {
+    const asked = receive(initialLiveState(), snapshot(null), context(start), 0);
+    const refused = receive(
+      asked.state,
+      { type: "reject", id: null, error: "patch non valida", version: null },
+      context(start),
+      1,
+    );
+    expect(refused.send).toEqual([{ type: "init", patch: start }]);
+    expect(refused.state.initFrom).toBe("default");
+  });
+
+  it("an edit shows at once and is sent with the version it saw", () => {
+    const step = edit(online(), "a", cutoff(700), 0);
+    expect(param(step.state.view, "cutoff")).toBe(700);
+    expect(param(step.state.confirmed, "cutoff")).not.toBe(700);
+    expect(step.send).toEqual([{ type: "apply", id: "a", base_version: 0, ops: cutoff(700) }]);
+    expect(canUndo(step.state)).toBe(true);
+  });
+
+  it("an invalid edit is refused locally and sends nothing", () => {
+    const step = edit(online(), "a", [{ op: "remove_module", id: "nope" }], 0);
+    expect(step.send).toEqual([]);
+    expect(step.state.pending).toEqual([]);
+    expect(step.state.error).toContain("non esiste");
+  });
+
+  it("the own change confirms the group, keeping the same view object", () => {
+    const sent = edit(online(), "a", cutoff(700), 0).state;
+    const confirmed = receive(
+      sent,
+      change(1, cutoff(700), { client: "page:me", id: "a" }),
+      context(),
+      1,
+    );
+    expect(confirmed.state.pending).toEqual([]);
+    expect(confirmed.state.version).toBe(1);
+    expect(confirmed.state.view).toBe(sent.view);
+  });
+
+  it("a remote change rebases the pending groups on top", () => {
+    const sent = edit(online(), "a", cutoff(700), 0).state;
+    const remote = receive(sent, change(1, resonance(0.9)), context(), 1).state;
+    expect(remote.pending.map((g) => g.id)).toEqual(["a"]);
+    expect(param(remote.view, "cutoff")).toBe(700);
+    expect(param(remote.view, "resonance")).toBe(0.9);
+    expect(param(remote.confirmed, "cutoff")).not.toBe(700);
+  });
+
+  it("a group that no longer applies is dropped in silence", () => {
+    const connect: Operation[] = [
+      {
+        op: "connect",
+        from: { module: "valvola-1", port: "out" },
+        to: { module: "altoparlante-1", port: "right" },
+      },
+    ];
+    const ready = edit(online(), "a", cutoff(700), 0).state;
+    const sent = edit(ready, "b", connect, 1).state;
+    const removed = receive(
+      sent,
+      change(1, [{ op: "remove_module", id: "valvola-1" }]),
+      context(),
+      2,
+    );
+    expect(removed.state.pending.map((g) => g.id)).toEqual(["a"]);
+    expect(removed.state.error).toBeNull();
+  });
+
+  it("a reject drops the group and says why", () => {
+    const sent = edit(online(), "a", cutoff(700), 0).state;
+    const rejected = receive(
+      sent,
+      { type: "reject", id: "a", error: "no", version: 0 },
+      context(),
+      1,
+    ).state;
+    expect(rejected.pending).toEqual([]);
+    expect(rejected.view).toEqual(start);
+    expect(rejected.error).toBe("no");
+  });
+
+  it("a reject without error (already applied) drops the group silently", () => {
+    const sent = edit(online(), "a", cutoff(700), 0).state;
+    const reject: ServerMessage = { type: "reject", id: "a", error: null, version: 1 };
+    expect(receive(sent, reject, context(), 1).state.error).toBeNull();
+  });
+
+  it("a gap in the versions asks for a new snapshot", () => {
+    expect(receive(online(), change(2, cutoff(700)), context(), 0).resync).toBe(true);
+  });
+
+  it("a drag sends at most one message per key every 50 ms, and always the last value", () => {
+    const key = "param:prisma-1.cutoff";
+    let step = edit(online(), "a", cutoff(700), 0, key);
+    expect(step.send).toHaveLength(1);
+    step = edit(step.state, "b", cutoff(800), 16, key);
+    expect(step.send).toEqual([]);
+    step = edit(step.state, "c", cutoff(900), 32, key);
+    expect(step.send).toEqual([]);
+    expect(param(step.state.view, "cutoff")).toBe(900);
+    expect(nextFlushAt(step.state)).toBe(THROTTLE_MS);
+    expect(flush(step.state, 40).send).toEqual([]);
+    const flushed = flush(step.state, THROTTLE_MS);
+    expect(flushed.send).toEqual([
+      { type: "apply", id: "b", base_version: 0, ops: cutoff(900), coalesce_key: key },
+    ]);
+    expect(nextFlushAt(flushed.state)).toBeNull();
+  });
+
+  it("another edit sends the held group first, in order", () => {
+    const key = "param:prisma-1.cutoff";
+    let step = edit(online(), "a", cutoff(700), 0, key);
+    step = edit(step.state, "b", cutoff(800), 10, key);
+    step = edit(step.state, "c", resonance(0.5), 20);
+    expect(step.send.map((m) => (m.type === "apply" ? m.id : m.type))).toEqual(["b", "c"]);
+  });
+
+  it("undo is asked of the server after the held edits, never applied locally", () => {
+    const key = "param:prisma-1.cutoff";
+    let step = edit(online(), "a", cutoff(700), 0, key);
+    step = edit(step.state, "b", cutoff(800), 10, key);
+    const undo = request(step.state, "undo", 20);
+    expect(undo.send.map((m) => m.type)).toEqual(["apply", "undo"]);
+    expect(undo.state.view).toBe(step.state.view);
+    expect(canRedo(undo.state)).toBe(false);
+  });
+
+  it("offline, edits wait and go again after the next snapshot", () => {
+    const sent = edit(online(), "a", cutoff(700), 0).state;
+    const offline = disconnected(sent);
+    expect(canUndo(offline)).toBe(false);
+    expect(request(offline, "undo", 1).send).toEqual([]);
+    const queued = edit(offline, "b", resonance(0.5), 1);
+    expect(queued.send).toEqual([]);
+    expect(param(queued.state.view, "resonance")).toBe(0.5);
+    // The server had applied "a" before the connection dropped.
+    const applied = receive(initialLiveState(), snapshot(start), context(), 0).state;
+    const serverPatch = edit(applied, "x", cutoff(700), 0).state.view;
+    const back = receive(queued.state, snapshot(serverPatch, 1), context(), 2);
+    expect(back.send.map((m) => (m.type === "apply" ? [m.id, m.base_version] : m.type))).toEqual([
+      ["a", 1],
+      ["b", 1],
+    ]);
+    expect(back.state.pending.every((g) => g.sent)).toBe(true);
+    expect(param(back.state.view, "resonance")).toBe(0.5);
+  });
+});
+
+describe("sameJson", () => {
+  it("ignores the order of object keys, not of arrays", () => {
+    expect(sameJson({ a: 1, b: [1, 2] }, { b: [1, 2], a: 1 })).toBe(true);
+    expect(sameJson({ a: [1, 2] }, { a: [2, 1] })).toBe(false);
+    expect(sameJson({ a: 1 }, { a: 1, b: undefined })).toBe(false);
+  });
+});

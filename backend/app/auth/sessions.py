@@ -77,13 +77,35 @@ async def resolve_web_session(
     return ResolvedSession(user=user, web_session=web_session, touched=touched)
 
 
-async def revoke_web_session(session: AsyncSession, token: str, now: datetime) -> None:
-    """Revokes the session of a token, if it is still active."""
-    await session.execute(
+async def revoke_web_session(session: AsyncSession, token: str, now: datetime) -> uuid.UUID | None:
+    """Revokes the session of a token; its id, or None if it was not active."""
+    revoked: uuid.UUID | None = await session.scalar(
         update(WebSession)
         .where(WebSession.token_hash == hash_token(token), WebSession.revoked_at.is_(None))
         .values(revoked_at=now)
+        .returning(WebSession.id)
     )
+    return revoked
+
+
+async def web_session_active(
+    session: AsyncSession, web_session_id: uuid.UUID, now: datetime
+) -> bool:
+    """Whether a session is still valid: not revoked, not expired, its user not deleted.
+
+    For connections that outlive the request that opened them (the live WebSocket).
+    """
+    found = await session.scalar(
+        select(WebSession.id)
+        .join(User, User.id == WebSession.user_id)
+        .where(
+            WebSession.id == web_session_id,
+            WebSession.revoked_at.is_(None),
+            WebSession.expires_at > now,
+            User.deleted_at.is_(None),
+        )
+    )
+    return found is not None
 
 
 async def revoke_user_sessions(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> None:

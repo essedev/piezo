@@ -13,6 +13,7 @@ from app.auth.service import InvalidCredentials, login
 from app.auth.sessions import revoke_web_session
 from app.auth.throttle import LoginThrottled
 from app.core.db import get_session
+from app.live.hub import hub_of
 from app.users.models import User
 
 router = APIRouter(prefix="/api")
@@ -76,11 +77,16 @@ async def post_login(
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def post_logout(request: Request, response: Response, session: SessionDep) -> None:
-    """Revokes the session of the cookie, if any, and drops the cookie. Always succeeds."""
+    """Revokes the session of the cookie, if any, and drops the cookie. Always succeeds.
+
+    The live sockets of that session close at once.
+    """
     token = request.cookies.get(COOKIE_NAME)
     if token is not None:
-        await revoke_web_session(session, token, datetime.now(UTC))
+        revoked = await revoke_web_session(session, token, datetime.now(UTC))
         await session.commit()
+        if revoked is not None:
+            hub_of(request.app).close_web_session(revoked)
     clear_session_cookie(response)
 
 

@@ -13,8 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.origin import OriginGuard
 from app.auth.passwords import warm_up
 from app.auth.router import router as auth_router
+from app.core.config import get_settings
 from app.core.db import get_engine, get_session
 from app.engine.catalog import get_catalog
+from app.live.hub import LiveHub
+from app.live.router import router as live_router
 
 
 @asynccontextmanager
@@ -26,12 +29,6 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await get_engine().dispose()
 
 
-app = FastAPI(title="piezo", lifespan=lifespan)
-# Every unsafe request under /api passes the CSRF check, whatever router serves it.
-app.add_middleware(OriginGuard)
-app.include_router(auth_router)
-
-
 class Health(BaseModel):
     """Whether the backend and its database answer."""
 
@@ -39,7 +36,6 @@ class Health(BaseModel):
     database: bool
 
 
-@app.get("/health")
 async def health(
     response: Response, session: Annotated[AsyncSession, Depends(get_session)]
 ) -> Health:
@@ -50,3 +46,18 @@ async def health(
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return Health(status="unavailable", database=False)
     return Health(status="ok", database=True)
+
+
+def create_app() -> FastAPI:
+    """A new application with its own hub of live sockets (tests make one per restart)."""
+    app = FastAPI(title="piezo", lifespan=lifespan)
+    app.state.live_hub = LiveHub(check_interval=get_settings().live_session_check_seconds)
+    # Every unsafe request under /api passes the CSRF check, whatever router serves it.
+    app.add_middleware(OriginGuard)
+    app.include_router(auth_router)
+    app.include_router(live_router)
+    app.get("/health")(health)
+    return app
+
+
+app = create_app()

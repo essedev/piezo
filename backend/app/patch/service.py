@@ -1,27 +1,64 @@
 """The live patch on the server: the backend applies every change and keeps its history.
 
-Each change runs inside the caller's transaction: the patch, its version and the history row
-are written together or not at all.
+Each change runs inside the caller's transaction: the patch, its version, the history row and
+the undo stacks (app/patch/history.py) are written together or not at all. The row lock on
+live_patch serializes the changes to one patch. Changes apply on the current version, not on
+the one the client saw (docs/features/live-session.md); the strict check is opt-in.
 """
 
 import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine.catalog import Catalog
+from app.patch.history import (
+    History,
+    clear_redo,
+    history_of,
+    merges_with_last,
+    top_of,
+    trim_undo,
+)
 from app.patch.models import LivePatch, PatchChange
-from app.patch.operation_models import Actor, Operation, operations_json
+from app.patch.operation_models import OPERATIONS, Actor, Operation, operations_json
 from app.patch.operations import OperationError, apply_operations
 from app.patch.schema import Patch, patch_errors
+
+type ChangeKind = Literal["do", "undo", "redo"]
 
 
 class LivePatchNotFound(Exception):
     """The user has no live patch."""
 
 
+class LivePatchExists(Exception):
+    """The user already has a live patch: init is only for the first one."""
+
+
+class NothingToUndo(OperationError):
+    """The undo stack is empty."""
+
+    def __init__(self) -> None:
+        super().__init__("non c'è niente da annullare")
+
+
+class NothingToRedo(OperationError):
+    """The redo stack is empty."""
+
+    def __init__(self) -> None:
+        super().__init__("non c'è niente da ripetere")
+
+
+class AlreadyApplied(Exception):
+    """An apply whose id is already in the history: a resend after a reconnection."""
+
+
 class VersionConflict(Exception):
-    """The client edited an older version than the server's: it must realign first."""
+    """The client asked for the strict check and edited an older version than the server's."""
 
     def __init__(self, expected: int, actual: int) -> None:
         super().__init__(f"the client is at version {expected}, the live patch at {actual}")
@@ -29,16 +66,44 @@ class VersionConflict(Exception):
         self.actual = actual
 
 
+@dataclass(frozen=True)
+class Author:
+    """Who makes a change: the actor, and the connection it comes through."""
+
+    actor: Actor
+    client: str | None = None
+    oauth_client_id: uuid.UUID | None = None
+
+
+@dataclass(frozen=True)
+class Committed:
+    """A change written to the live patch, with the state of the stacks after it."""
+
+    change: PatchChange
+    kind: ChangeKind
+    history: History
+
+
 async def create_live_patch(
     session: AsyncSession, user_id: uuid.UUID, patch: Patch, catalog: Catalog
 ) -> LivePatch:
-    """Gives a user their live patch, at version 0."""
+    """Gives a user their live patch, at version 0; LivePatchExists if they have one."""
     errors = patch_errors(patch, catalog)
     if errors:
         raise OperationError(f"patch non valida: {'; '.join(errors)}")
+    if await find_live_patch(session, user_id) is not None:
+        raise LivePatchExists(str(user_id))
     live = LivePatch(user_id=user_id, patch=patch.to_json(), version=0)
     session.add(live)
     await session.flush()
+    return live
+
+
+async def find_live_patch(session: AsyncSession, user_id: uuid.UUID) -> LivePatch | None:
+    """The user's live patch, without locking it; None if they have none yet."""
+    live: LivePatch | None = await session.scalar(
+        select(LivePatch).where(LivePatch.user_id == user_id, LivePatch.deleted_at.is_(None))
+    )
     return live
 
 
@@ -46,38 +111,153 @@ async def apply_change(
     session: AsyncSession,
     user_id: uuid.UUID,
     ops: list[Operation],
-    actor: Actor,
+    author: Author,
     catalog: Catalog,
-    base_version: int | None = None,
-    oauth_client_id: uuid.UUID | None = None,
-) -> PatchChange:
-    """Applies operations to the user's live patch and records them with their inverse.
+    *,
+    request_id: str | None = None,
+    coalesce_key: str | None = None,
+    expected_version: int | None = None,
+    now: datetime | None = None,
+) -> Committed:
+    """Applies operations to the current live patch and records them with their inverse.
 
-    base_version is the version the client edited; None skips the check. The row lock
-    serializes concurrent changes to the same patch, and the unique (live_patch_id, version)
-    is the backstop if a caller forgets it.
+    expected_version turns on the strict check (VersionConflict when the patch moved on), for
+    the clients that ask for it; the page does not. request_id makes a resend harmless:
+    AlreadyApplied when the history has it. OperationError leaves no trace, as long as the
+    caller rolls back.
     """
-    live = await session.scalar(
+    now = now or datetime.now(UTC)
+    live = await _lock(session, user_id)
+    if request_id is not None and await _has_request(session, live, request_id):
+        raise AlreadyApplied(request_id)
+    if expected_version is not None and expected_version != live.version:
+        raise VersionConflict(expected_version, live.version)
+    if not ops:
+        raise OperationError("nessuna operazione da applicare")
+    applied = apply_operations(Patch.model_validate(live.patch), ops, catalog)
+    merge = coalesce_key is not None and await merges_with_last(
+        session,
+        live,
+        actor=author.actor,
+        client=author.client,
+        coalesce_key=coalesce_key,
+        now=now,
+    )
+    change = _record(session, live, applied.patch, ops, applied.inverse, author, now)
+    change.request_id = request_id
+    change.coalesce_key = coalesce_key
+    if not merge:
+        await clear_redo(session, live)
+        change.stack = "undo"
+    await session.flush()
+    await trim_undo(session, live)
+    return Committed(change, "do", await history_of(session, live))
+
+
+async def undo_change(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    author: Author,
+    catalog: Catalog,
+    now: datetime | None = None,
+) -> Committed:
+    """Undoes the newest step on the shared stack, whoever made it; NothingToUndo if none."""
+    live = await _lock(session, user_id)
+    top = await top_of(session, live, "undo")
+    if top is None:
+        raise NothingToUndo
+    change = _step(session, live, top, author, catalog, now)
+    change.undoes = top.id
+    change.stack = "redo"
+    await session.flush()
+    return Committed(change, "undo", await history_of(session, live))
+
+
+async def redo_change(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    author: Author,
+    catalog: Catalog,
+    now: datetime | None = None,
+) -> Committed:
+    """Redoes the newest undone step; NothingToRedo if a new change cleared the stack."""
+    live = await _lock(session, user_id)
+    top = await top_of(session, live, "redo")
+    if top is None:
+        raise NothingToRedo
+    change = _step(session, live, top, author, catalog, now)
+    # The top is an undo row: the change it undid is the one this repeats.
+    change.redoes = top.undoes
+    change.stack = "undo"
+    await session.flush()
+    await trim_undo(session, live)
+    return Committed(change, "redo", await history_of(session, live))
+
+
+async def _lock(session: AsyncSession, user_id: uuid.UUID) -> LivePatch:
+    live: LivePatch | None = await session.scalar(
         select(LivePatch)
         .where(LivePatch.user_id == user_id, LivePatch.deleted_at.is_(None))
         .with_for_update()
     )
     if live is None:
         raise LivePatchNotFound(str(user_id))
-    if base_version is not None and base_version != live.version:
-        raise VersionConflict(base_version, live.version)
+    return live
+
+
+async def _has_request(session: AsyncSession, live: LivePatch, request_id: str) -> bool:
+    found = await session.scalar(
+        select(
+            exists().where(
+                PatchChange.live_patch_id == live.id, PatchChange.request_id == request_id
+            )
+        )
+    )
+    return bool(found)
+
+
+def _step(
+    session: AsyncSession,
+    live: LivePatch,
+    top: PatchChange,
+    author: Author,
+    catalog: Catalog,
+    now: datetime | None,
+) -> PatchChange:
+    """Applies the inverse of the top of a stack and records it; the top leaves its stack.
+
+    With one stack for everyone the inverse of the top always applies, because every change
+    passes through the stack, whole patch replacements included.
+    """
+    ops = OPERATIONS.validate_python(top.inverse)
     applied = apply_operations(Patch.model_validate(live.patch), ops, catalog)
-    live.patch = applied.patch.to_json()
+    top.stack = None
+    return _record(
+        session, live, applied.patch, ops, applied.inverse, author, now or datetime.now(UTC)
+    )
+
+
+def _record(
+    session: AsyncSession,
+    live: LivePatch,
+    patch: Patch,
+    ops: list[Operation],
+    inverse: list[Operation],
+    author: Author,
+    now: datetime,
+) -> PatchChange:
+    live.patch = patch.to_json()
     live.version += 1
     change = PatchChange(
         live_patch_id=live.id,
-        user_id=user_id,
+        user_id=live.user_id,
         version=live.version,
-        actor=actor,
-        oauth_client_id=oauth_client_id,
+        actor=author.actor,
+        client=author.client,
+        oauth_client_id=author.oauth_client_id,
         ops=operations_json(ops),
-        inverse=operations_json(applied.inverse),
+        inverse=operations_json(inverse),
+        created_at=now,
     )
     session.add(change)
-    await session.flush()
     return change

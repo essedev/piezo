@@ -19,6 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import Entity
 
 ACTOR_CHECK = "actor IN ('user', 'llm')"
+STACK_CHECK = "stack IN ('undo', 'redo')"
 
 
 class LivePatch(Entity):
@@ -53,6 +54,23 @@ class PatchChange(Entity):
         CheckConstraint(ACTOR_CHECK, name="actor"),
         CheckConstraint("version > 0", name="version_positive"),
         CheckConstraint("undoes IS NULL OR redoes IS NULL", name="undo_or_redo"),
+        CheckConstraint(STACK_CHECK, name="stack"),
+        # The top of each stack is its highest version: undo and redo read it through this.
+        Index(
+            "ix_patch_change_stack",
+            "live_patch_id",
+            "stack",
+            "version",
+            postgresql_where=text("stack IS NOT NULL"),
+        ),
+        # A resent apply (after a reconnection) is recognized by its id and not applied twice.
+        Index(
+            "uq_patch_change_request_id",
+            "live_patch_id",
+            "request_id",
+            unique=True,
+            postgresql_where=text("request_id IS NOT NULL"),
+        ),
     )
 
     live_patch_id: Mapped[uuid.UUID]
@@ -65,6 +83,15 @@ class PatchChange(Entity):
     inverse: Mapped[list[Any]] = mapped_column(JSONB)
     undoes: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("patch_change.id"))
     redoes: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("patch_change.id"))
+    # The connection that sent it: a page socket today, the OAuth client too from M4.
+    client: Mapped[str | None] = mapped_column(Text)
+    # The id the client chose for its apply; undo and redo have none.
+    request_id: Mapped[str | None] = mapped_column(Text)
+    # Continuous edits with the same key merge into one undo step (see app/patch/history.py).
+    coalesce_key: Mapped[str | None] = mapped_column(Text)
+    # Which stack the change sits on, if any: the shared undo and redo stacks live here, so a
+    # restart loses nothing. Mutable, unlike the rest of the row.
+    stack: Mapped[str | None] = mapped_column(Text)
 
 
 class SavedPatch(Entity):

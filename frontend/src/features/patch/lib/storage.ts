@@ -1,65 +1,31 @@
-// The patch survives reloads in local storage, and travels as a JSON file.
+// The patch as a JSON file, in and out, and the copy an older piezo kept in this browser.
 import type { Catalog } from "@engine/piezo_engine";
 import { parsePatch, type Patch } from "@engine/patch";
-import { defaultPatch } from "./default-patch";
 
+// Before the live session the patch lived here: the first connection sends it to the server
+// as the user's live patch, then forgets it.
 const KEY = "piezo.patch";
 
-export interface LoadedPatch {
-  patch: Patch;
-  notice: string | null;
-}
-
-export function loadStoredPatch(catalog: Catalog): LoadedPatch {
-  const fallback = { patch: defaultPatch(catalog) };
-  let raw: string | null = null;
+/** The patch an older piezo left in this browser, if any and still valid. */
+export function storedPatch(catalog: Catalog): Patch | null {
   try {
-    raw = localStorage.getItem(KEY);
-  } catch {
-    return {
-      patch: fallback.patch,
-      notice: "Salvataggio locale non disponibile in questo browser.",
-    };
-  }
-  if (raw === null) return { patch: fallback.patch, notice: null };
-  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw === null) return null;
     const parsed = parsePatch(JSON.parse(raw), catalog);
-    if (parsed.ok) return { patch: parsed.patch, notice: null };
-    return {
-      patch: fallback.patch,
-      notice: `La patch salvata non era valida (${parsed.errors[0]}): riparto da quella iniziale.`,
-    };
+    return parsed.ok ? parsed.patch : null;
   } catch {
-    return {
-      patch: fallback.patch,
-      notice: "La patch salvata era illeggibile: riparto da quella iniziale.",
-    };
+    // Storage blocked or the copy unreadable: the first template takes its place.
+    return null;
   }
 }
 
-// Whether the last save failed (private mode, quota), as a tiny store React can subscribe to.
-let saveFailed = false;
-const saveListeners = new Set<() => void>();
-
-export function subscribeSaveStatus(listener: () => void): () => void {
-  saveListeners.add(listener);
-  return () => saveListeners.delete(listener);
-}
-
-export function lastSaveFailed(): boolean {
-  return saveFailed;
-}
-
-export function storePatch(patch: Patch): void {
-  let failed = false;
+/** Forgets the patch kept in this browser, once the server has it. */
+export function clearStoredPatch(): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(patch));
+    localStorage.removeItem(KEY);
   } catch {
-    failed = true;
+    // Blocked storage has nothing to clear.
   }
-  if (failed === saveFailed) return;
-  saveFailed = failed;
-  for (const listener of saveListeners) listener();
 }
 
 export function downloadPatch(patch: Patch): void {

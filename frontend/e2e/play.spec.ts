@@ -77,6 +77,18 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Vista immersiva" })).toBeVisible();
 
+  // A template replaces the patch: "Voce semplice" waits for the keyboard.
+  await page.getByRole("button", { name: "Modelli" }).click();
+  await page.getByRole("menuitem", { name: /Voce semplice/ }).click();
+  await expect(page.locator('.react-flow__node[data-id="sequencer"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Avvia l'audio" }).click();
+  await expect(page.getByText("Latenza")).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(await leftLevel(page)).toBeLessThan(0.001);
+  await page.keyboard.down("a");
+  await expect.poll(() => leftLevel(page), { timeout: 2000 }).toBeGreaterThan(0.05);
+  await page.keyboard.up("a");
+
   await expect(page.getByText("Eventi persi")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -1,7 +1,7 @@
 // The patch survives reloads in local storage, and travels as a JSON file.
 import type { Catalog } from "@engine/piezo_engine";
 import { parsePatch, type Patch } from "@engine/patch";
-import { DEFAULT_PATCH } from "./default-patch";
+import { defaultPatch } from "./default-patch";
 
 const KEY = "piezo.patch";
 
@@ -60,12 +60,6 @@ export function storePatch(patch: Patch): void {
   if (failed === saveFailed) return;
   saveFailed = failed;
   for (const listener of saveListeners) listener();
-}
-
-export function defaultPatch(catalog: Catalog): Patch {
-  const parsed = parsePatch(DEFAULT_PATCH, catalog);
-  if (!parsed.ok) throw new Error(`default patch is invalid: ${parsed.errors.join("; ")}`);
-  return parsed.patch;
 }
 
 export function downloadPatch(patch: Patch): void {

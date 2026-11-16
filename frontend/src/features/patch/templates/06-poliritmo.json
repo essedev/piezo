@@ -1,0 +1,210 @@
+{
+  "name": "Poliritmo",
+  "description": "Lo stesso Pendolo fa girare due Carillon: uno di 5 passi suona le note, uno di 7 muove il Prisma. I due giri si incontrano di nuovo solo ogni 35 battiti.",
+  "plays": "self",
+  "patch": {
+    "schema_version": 1,
+    "modules": [
+      {
+        "id": "clock",
+        "type": "clock",
+        "params": {
+          "bpm": 112,
+          "division": 4
+        }
+      },
+      {
+        "id": "melodia",
+        "type": "sequencer",
+        "params": {
+          "note1": 0,
+          "note2": 7,
+          "note3": 3,
+          "note4": 10,
+          "note5": 5,
+          "length": 5
+        }
+      },
+      {
+        "id": "timbro",
+        "type": "sequencer",
+        "params": {
+          "note1": 0,
+          "note2": 12,
+          "note3": 5,
+          "note4": 19,
+          "note5": 7,
+          "note6": 24,
+          "note7": 3,
+          "length": 7
+        }
+      },
+      {
+        "id": "osc",
+        "type": "osc",
+        "params": {
+          "shape": 0.3
+        }
+      },
+      {
+        "id": "filter",
+        "type": "ladder",
+        "params": {
+          "cutoff": 300,
+          "resonance": 0.6,
+          "cv_amount": 1
+        }
+      },
+      {
+        "id": "env",
+        "type": "env",
+        "params": {
+          "attack": 0.003,
+          "decay": 0.12,
+          "sustain": 0.3,
+          "release": 0.15
+        }
+      },
+      {
+        "id": "vca",
+        "type": "vca",
+        "params": {}
+      },
+      {
+        "id": "output",
+        "type": "output",
+        "params": {
+          "volume": 0.5
+        }
+      }
+    ],
+    "cables": [
+      {
+        "from": {
+          "module": "clock",
+          "port": "tick"
+        },
+        "to": {
+          "module": "melodia",
+          "port": "clock"
+        }
+      },
+      {
+        "from": {
+          "module": "clock",
+          "port": "tick"
+        },
+        "to": {
+          "module": "timbro",
+          "port": "clock"
+        }
+      },
+      {
+        "from": {
+          "module": "melodia",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "osc",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "melodia",
+          "port": "gate"
+        },
+        "to": {
+          "module": "env",
+          "port": "gate"
+        }
+      },
+      {
+        "from": {
+          "module": "timbro",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "filter",
+          "port": "cutoff_cv"
+        }
+      },
+      {
+        "from": {
+          "module": "osc",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "filter",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "cv"
+        }
+      },
+      {
+        "from": {
+          "module": "vca",
+          "port": "out"
+        },
+        "to": {
+          "module": "output",
+          "port": "left"
+        }
+      }
+    ],
+    "layout": {
+      "modules": {
+        "clock": {
+          "x": 0,
+          "y": 0
+        },
+        "melodia": {
+          "x": 0,
+          "y": 224
+        },
+        "timbro": {
+          "x": 0,
+          "y": 608
+        },
+        "osc": {
+          "x": 576,
+          "y": 0
+        },
+        "filter": {
+          "x": 896,
+          "y": 0
+        },
+        "env": {
+          "x": 896,
+          "y": 288
+        },
+        "vca": {
+          "x": 1152,
+          "y": 0
+        },
+        "output": {
+          "x": 1408,
+          "y": 32
+        }
+      }
+    }
+  }
+}

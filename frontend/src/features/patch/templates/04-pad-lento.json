@@ -1,0 +1,189 @@
+{
+  "name": "Pad lento",
+  "description": "Due Cristalli appena scordati tra loro battono piano e rendono il suono largo; un Respiro lento lo fa entrare e svanire. Tieni premuti gli accordi.",
+  "plays": "keys",
+  "patch": {
+    "schema_version": 1,
+    "modules": [
+      {
+        "id": "keyboard",
+        "type": "keyboard",
+        "params": {}
+      },
+      {
+        "id": "osc",
+        "type": "osc",
+        "params": {
+          "shape": 0.6,
+          "drift": 0.25,
+          "level": 0.6
+        }
+      },
+      {
+        "id": "osc-2",
+        "type": "osc",
+        "params": {
+          "shape": 0.6,
+          "drift": 0.3,
+          "level": 0.6,
+          "tune": 0.12
+        }
+      },
+      {
+        "id": "filter",
+        "type": "ladder",
+        "params": {
+          "cutoff": 380,
+          "resonance": 0.3,
+          "cv_amount": 2
+        }
+      },
+      {
+        "id": "env",
+        "type": "env",
+        "params": {
+          "attack": 1.2,
+          "decay": 1,
+          "sustain": 0.8,
+          "release": 2.5
+        }
+      },
+      {
+        "id": "vca",
+        "type": "vca",
+        "params": {}
+      },
+      {
+        "id": "output",
+        "type": "output",
+        "params": {
+          "volume": 0.55
+        }
+      }
+    ],
+    "cables": [
+      {
+        "from": {
+          "module": "keyboard",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "osc",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "keyboard",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "osc-2",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "keyboard",
+          "port": "gate"
+        },
+        "to": {
+          "module": "env",
+          "port": "gate"
+        }
+      },
+      {
+        "from": {
+          "module": "osc",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "osc-2",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "cutoff_cv"
+        }
+      },
+      {
+        "from": {
+          "module": "filter",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "cv"
+        }
+      },
+      {
+        "from": {
+          "module": "vca",
+          "port": "out"
+        },
+        "to": {
+          "module": "output",
+          "port": "left"
+        }
+      }
+    ],
+    "layout": {
+      "modules": {
+        "keyboard": {
+          "x": 0,
+          "y": 96
+        },
+        "osc": {
+          "x": 256,
+          "y": 0
+        },
+        "osc-2": {
+          "x": 256,
+          "y": 256
+        },
+        "filter": {
+          "x": 576,
+          "y": 96
+        },
+        "env": {
+          "x": 576,
+          "y": 368
+        },
+        "vca": {
+          "x": 832,
+          "y": 96
+        },
+        "output": {
+          "x": 1088,
+          "y": 128
+        }
+      }
+    }
+  }
+}

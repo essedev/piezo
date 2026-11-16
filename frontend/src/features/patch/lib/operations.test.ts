@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "../../../test/catalog";
-import { defaultPatch } from "./storage";
+import { defaultPatch } from "./default-patch";
 import { OperationError, applyOperations, freeModuleId, type Operation } from "./operations";
 
 const start = defaultPatch(catalog);

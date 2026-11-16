@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalog } from "../../../test/catalog";
 import { initialState, patchReducer, type PatchAction } from "./history";
-import { defaultPatch } from "./storage";
+import { defaultPatch } from "./default-patch";
 
 const reduce = patchReducer(catalog);
 const start = initialState(defaultPatch(catalog));

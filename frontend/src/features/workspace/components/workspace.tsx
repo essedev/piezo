@@ -12,13 +12,15 @@ import { isTyping, useComputerKeyboard } from "../../input/hooks/use-computer-ke
 import { useMidiInput, type MidiState } from "../../input/hooks/use-midi-input";
 import { usePatch } from "../../patch/hooks/use-patch";
 import { freeModuleId } from "../../patch/lib/operations";
-import { defaultPatch, downloadPatch, readPatchFile } from "../../patch/lib/storage";
+import { downloadPatch, readPatchFile } from "../../patch/lib/storage";
+import { templatePatch } from "../../patch/lib/templates";
 import { useIdle } from "../hooks/use-idle";
 import { useImmersive } from "../hooks/use-immersive";
 import type { CanvasTarget } from "../../canvas/components/patch-canvas";
 import { StudyPanel } from "../../study/components/study-panel";
 import { moduleSpec } from "@engine/patch";
 import { CanvasMenu } from "./canvas-menu";
+import { TemplatesMenu } from "./templates-menu";
 
 export function Workspace({ engine }: { engine: EngineModule }) {
   return (
@@ -45,7 +47,10 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
   const midi = useMidiInput(player);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [studying, setStudying] = useState<string | null>(null);
-  const { immersive, setImmersive } = useImmersive(menu === null && studying === null);
+  const [templatesAt, setTemplatesAt] = useState<Position | null>(null);
+  const { immersive, setImmersive } = useImmersive(
+    menu === null && studying === null && templatesAt === null,
+  );
   const idle = useIdle(immersive);
   const flow = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -121,8 +126,13 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
       </ToolButton>
       <ToolButton onClick={() => downloadPatch(patch)}>Esporta</ToolButton>
       <ToolButton onClick={() => fileRef.current?.click()}>Importa</ToolButton>
-      <ToolButton onClick={() => apply([{ op: "replace_patch", patch: defaultPatch(catalog) }])}>
-        Patch iniziale
+      <ToolButton
+        onClick={(event) => {
+          const r = event.currentTarget.getBoundingClientRect();
+          setTemplatesAt({ x: r.left, y: r.bottom + 6 });
+        }}
+      >
+        Modelli
       </ToolButton>
       <ToolButton
         onClick={() => setImmersive(!immersive)}
@@ -242,6 +252,17 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
         </>
       )}
 
+      {templatesAt && (
+        <TemplatesMenu
+          at={templatesAt}
+          onClose={() => setTemplatesAt(null)}
+          onPick={(template) => {
+            apply([{ op: "replace_patch", patch: templatePatch(template, catalog) }]);
+            setTemplatesAt(null);
+            requestAnimationFrame(() => void flow.fitView({ duration: 300, padding: 0.12 }));
+          }}
+        />
+      )}
       {menu && (
         <CanvasMenu
           target={menu.target}

@@ -1,0 +1,187 @@
+{
+  "name": "Basso acido",
+  "description": "Sedicesimi veloci, onda a dente di sega e un Prisma molto risonante che si apre e si chiude a ogni nota: il suono dei bassi acid.",
+  "plays": "self",
+  "patch": {
+    "schema_version": 1,
+    "modules": [
+      {
+        "id": "clock",
+        "type": "clock",
+        "params": {
+          "bpm": 126,
+          "division": 4
+        }
+      },
+      {
+        "id": "sequencer",
+        "type": "sequencer",
+        "params": {
+          "note1": -12,
+          "note2": 0,
+          "note3": -12,
+          "note4": -9,
+          "note5": -12,
+          "note6": 3,
+          "note7": -2,
+          "note8": -12,
+          "on4": 0
+        }
+      },
+      {
+        "id": "osc",
+        "type": "osc",
+        "params": {
+          "shape": 0,
+          "tune": -12,
+          "drift": 0.05
+        }
+      },
+      {
+        "id": "filter",
+        "type": "ladder",
+        "params": {
+          "cutoff": 180,
+          "resonance": 0.88,
+          "cv_amount": 4.2
+        }
+      },
+      {
+        "id": "env",
+        "type": "env",
+        "params": {
+          "attack": 0.002,
+          "decay": 0.15,
+          "sustain": 0,
+          "release": 0.08
+        }
+      },
+      {
+        "id": "vca",
+        "type": "vca",
+        "params": {}
+      },
+      {
+        "id": "output",
+        "type": "output",
+        "params": {
+          "volume": 0.5
+        }
+      }
+    ],
+    "cables": [
+      {
+        "from": {
+          "module": "clock",
+          "port": "tick"
+        },
+        "to": {
+          "module": "sequencer",
+          "port": "clock"
+        }
+      },
+      {
+        "from": {
+          "module": "sequencer",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "osc",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "sequencer",
+          "port": "gate"
+        },
+        "to": {
+          "module": "env",
+          "port": "gate"
+        }
+      },
+      {
+        "from": {
+          "module": "osc",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "cutoff_cv"
+        }
+      },
+      {
+        "from": {
+          "module": "filter",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "cv"
+        }
+      },
+      {
+        "from": {
+          "module": "vca",
+          "port": "out"
+        },
+        "to": {
+          "module": "output",
+          "port": "left"
+        }
+      }
+    ],
+    "layout": {
+      "modules": {
+        "clock": {
+          "x": 0,
+          "y": 0
+        },
+        "sequencer": {
+          "x": 0,
+          "y": 224
+        },
+        "osc": {
+          "x": 576,
+          "y": 0
+        },
+        "filter": {
+          "x": 896,
+          "y": 0
+        },
+        "env": {
+          "x": 896,
+          "y": 288
+        },
+        "vca": {
+          "x": 1152,
+          "y": 0
+        },
+        "output": {
+          "x": 1408,
+          "y": 32
+        }
+      }
+    }
+  }
+}

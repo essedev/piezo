@@ -1,10 +1,9 @@
 import { useEffect } from "react";
 import type { Position } from "@engine/patch";
 
-const WIDTH = 210;
-
 interface Props {
   at: Position; // screen point
+  width?: number;
   title: string;
   label: string; // accessible name
   onClose: () => void;
@@ -13,7 +12,7 @@ interface Props {
 
 // A floating menu opened at a point (right click, double click): closes on Esc, on a click
 // elsewhere and when the window loses focus. Kept inside the viewport.
-export function Menu({ at, title, label, onClose, children }: Props) {
+export function Menu({ at, width = 210, title, label, onClose, children }: Props) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -42,10 +41,10 @@ export function Menu({ at, title, label, onClose, children }: Props) {
           if (!el) return;
           // Flip into the viewport once the real height is known.
           const height = el.offsetHeight;
-          el.style.left = `${Math.max(8, Math.min(at.x, window.innerWidth - WIDTH - 8))}px`;
+          el.style.left = `${Math.max(8, Math.min(at.x, window.innerWidth - width - 8))}px`;
           el.style.top = `${Math.max(8, Math.min(at.y, window.innerHeight - height - 8))}px`;
         }}
-        style={{ left: at.x, top: at.y, width: WIDTH }}
+        style={{ left: at.x, top: at.y, width }}
         className="panel-in absolute overflow-hidden rounded-block border border-line bg-panel/95 shadow-2xl shadow-black/60 backdrop-blur"
         onPointerDown={(event) => event.stopPropagation()}
       >

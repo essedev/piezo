@@ -1,0 +1,154 @@
+{
+  "name": "Voce semplice",
+  "description": "La catena di base di ogni synth: la nota della Tastiera fa vibrare il Cristallo, il Prisma lo scolpisce, il Respiro apre la Valvola.",
+  "plays": "keys",
+  "patch": {
+    "schema_version": 1,
+    "modules": [
+      {
+        "id": "keyboard",
+        "type": "keyboard",
+        "params": {}
+      },
+      {
+        "id": "osc",
+        "type": "osc",
+        "params": {
+          "shape": 0.1,
+          "drift": 0.1
+        }
+      },
+      {
+        "id": "filter",
+        "type": "ladder",
+        "params": {
+          "cutoff": 700,
+          "resonance": 0.35,
+          "cv_amount": 2.5
+        }
+      },
+      {
+        "id": "env",
+        "type": "env",
+        "params": {
+          "attack": 0.01,
+          "decay": 0.3,
+          "sustain": 0.5,
+          "release": 0.4
+        }
+      },
+      {
+        "id": "vca",
+        "type": "vca",
+        "params": {}
+      },
+      {
+        "id": "output",
+        "type": "output",
+        "params": {
+          "volume": 0.6
+        }
+      }
+    ],
+    "cables": [
+      {
+        "from": {
+          "module": "keyboard",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "osc",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "keyboard",
+          "port": "gate"
+        },
+        "to": {
+          "module": "env",
+          "port": "gate"
+        }
+      },
+      {
+        "from": {
+          "module": "osc",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "cutoff_cv"
+        }
+      },
+      {
+        "from": {
+          "module": "filter",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "cv"
+        }
+      },
+      {
+        "from": {
+          "module": "vca",
+          "port": "out"
+        },
+        "to": {
+          "module": "output",
+          "port": "left"
+        }
+      }
+    ],
+    "layout": {
+      "modules": {
+        "keyboard": {
+          "x": 0,
+          "y": 32
+        },
+        "osc": {
+          "x": 256,
+          "y": 0
+        },
+        "filter": {
+          "x": 576,
+          "y": 0
+        },
+        "env": {
+          "x": 576,
+          "y": 288
+        },
+        "vca": {
+          "x": 832,
+          "y": 0
+        },
+        "output": {
+          "x": 1088,
+          "y": 32
+        }
+      }
+    }
+  }
+}

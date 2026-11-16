@@ -19,7 +19,7 @@ make dev      # http://localhost:4690 in Chrome
 make check    # format, lint, typecheck, build e test
 ```
 
-Si suona con la tastiera del computer (tasti bianchi su A S D F G H J K L, neri su W E T Y U O P, Z e X per l'ottava) o con una tastiera MIDI.
+Dal menu Modelli si parte da una patch già pronta, da un giro che suona da solo a un pad da suonare con i tasti. Si suona con la tastiera del computer (tasti bianchi su A S D F G H J K L, neri su W E T Y U O P, Z e X per l'ottava) o con una tastiera MIDI.
 
 ## Documentazione
 

@@ -8,7 +8,7 @@ Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e c
 
 - `engine/`: C++20 + blocchi Faust; un solo build WASM (Emscripten), usato dal browser e dal backend (wasmtime)
 - `frontend/`: React + TS strict + Vite, AudioWorklet, Web MIDI
-- `backend/` (da M3): FastAPI + SQLAlchemy async + Alembic, server MCP, LLM via OpenRouter
+- `backend/` (da M3): FastAPI + SQLAlchemy async + Alembic, account e login, server MCP (specifica 2026-07-28, OAuth 2.1, da M4), LLM via OpenRouter
 - DB: PostgreSQL + pgvector
 
 Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.

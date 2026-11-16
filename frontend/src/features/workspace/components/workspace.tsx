@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { moduleSpec } from "@engine/patch";
 import type { EngineModule } from "../../../audio/engine-module";
+import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
 import { PatchCanvas } from "../../canvas/components/patch-canvas";
 import { usePatchSession } from "../../patch/hooks/use-patch-session";
@@ -21,17 +22,29 @@ import { Toolbar } from "./toolbar";
 import { UndoToast } from "./undo-toast";
 import { ClassicLayout, ImmersiveLayout } from "./workspace-layouts";
 
-export function Workspace({ engine }: { engine: EngineModule }) {
+/** The logged-in user, a failed logout to report and the way out. */
+export interface Account {
+  user: User;
+  error: string | null;
+  onLogout: () => void;
+}
+
+interface Props {
+  engine: EngineModule;
+  account: Account;
+}
+
+export function Workspace({ engine, account }: Props) {
   return (
     <ReactFlowProvider>
-      <WorkspaceContent engine={engine} />
+      <WorkspaceContent engine={engine} account={account} />
     </ReactFlowProvider>
   );
 }
 
 // Two layouts over the same canvas: the classic one with bars and palette, and the immersive
 // one where the canvas fills the screen and the controls float, fading when you play.
-function WorkspaceContent({ engine }: { engine: EngineModule }) {
+function WorkspaceContent({ engine, account }: Props) {
   const { catalog } = engine;
   const session = usePatchSession(catalog);
   const { patch, apply } = session;
@@ -99,12 +112,13 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
         onToggleImmersive={() => setImmersive(!immersive)}
         onImport={() => fileRef.current?.click()}
         onTemplates={overlays.openTemplates}
+        account={account}
       />
     ),
     audio: <AudioControls audio={audio} midi={midi} start={start} stop={stop} />,
     study,
     hints: <Hints octave={octave} active={active} />,
-    message: session.error ?? loader.loadError ?? session.notice,
+    message: account.error ?? session.error ?? loader.loadError ?? session.notice,
   };
 
   return (

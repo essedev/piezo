@@ -8,7 +8,7 @@ Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e c
 
 - `engine/`: C++20 + blocchi Faust; un solo build WASM (Emscripten), usato dal browser e dal backend (wasmtime)
 - `frontend/`: React + TS strict + Vite, AudioWorklet, Web MIDI
-- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `users`). In arrivo: account e login, sessione dal vivo (M3), server MCP (specifica 2026-07-28, OAuth 2.1, da M4), LLM via OpenRouter
+- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `users`, `auth`). In arrivo: sessione dal vivo (M3), server MCP (specifica 2026-07-28, OAuth 2.1, da M4), LLM via OpenRouter
 - DB: PostgreSQL 17 + pgvector in Docker Compose (`docker-compose.yml`, credenziali in `.env.example`)
 - `contracts/`: casi di test condivisi fra TypeScript e Python (operazioni sulla patch)
 
@@ -17,11 +17,11 @@ Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 ## Comandi
 
 - `make install`: controlla i tool del README, installa le dipendenze del frontend (con Chromium per Playwright) e del backend
-- `make dev`: compila `engine.wasm`, lo copia in `frontend/public/` e avvia Vite
-- `make dev-be`: compila il motore, avvia Postgres, applica le migrazioni e avvia FastAPI con reload su 4691
+- `make dev`: compila `engine.wasm` (copiato in `frontend/public/`), avvia Postgres, applica le migrazioni e avvia insieme FastAPI con reload su 4691 e Vite su 4690; `make dev-be` e `make dev-fe` uno solo dei due
+- `make user-create email=... name="..."`: crea un account (la registrazione è chiusa), chiede la password senza eco; cambio password e disattivazione con `cd backend && uv run python -m app.users.cli set-password|deactivate --email ...`
 - `make engine`: solo il build del motore
 - `make db-up`, `make db-migrate`, `make db-revision msg="..."`: Postgres in Docker, `alembic upgrade head`, nuova migrazione autogenerata
-- `make test`: identità del motore (Node e wasmtime), test Vitest del frontend, test pytest del backend, E2E Playwright in Chromium; `make test-backend` solo il backend
+- `make test`: identità del motore (Node e wasmtime), test Vitest del frontend, test pytest del backend, E2E Playwright in Chromium (avvia o riusa backend e Vite; il progetto `setup` crea l'utente `e2e@piezo.test` nel database di sviluppo e fa login); `make test-backend` solo il backend
 - `make check`: format, lint, typecheck, build e test; prima di ogni push
 
 ## Convenzioni
@@ -47,6 +47,8 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Gli id dei moduli sono ASCII minuscolo: il motore ordina calcoli e somme per id ordinati (rank), e l'ordine deve essere lo stesso in JS e in Python.
 - Nell'AudioWorklet mancano API comuni come `TextDecoder`: il binding JS (`engine/bindings/js`) usa solo ciò che c'è anche lì.
 - Il backend legge il catalogo dei moduli da `engine/build/engine.wasm` con il binding Python di `engine/bindings/python`: senza `make engine` non parte, e i suoi test nemmeno.
+- La pagina parla col backend solo attraverso il proxy di Vite (`/api`, `/ws`): stessa origine, così il cookie di sessione funziona. Senza backend su 4691 la pagina mostra l'errore e non arriva al login.
+- Le richieste non sicure sotto `/api` vogliono `Origin` fra `ALLOWED_ORIGINS` e un corpo JSON, altrimenti 403 (difesa CSRF in `backend/app/auth/origin.py`); anche il logout manda `{}`. Una feature che usa l'utente corrente importa `current_user` (HTTP) o `websocket_user` (handshake WebSocket) da `backend/app/auth/deps.py`.
 - I test del backend droppano e ricreano il database `piezo_test` sul Postgres di Compose: un solo `pytest` alla volta.
 - In `backend/` la cartella `alembic/` delle migrazioni ombreggia il pacchetto per l'isort di ruff: è dichiarato `known-third-party` in `pyproject.toml`.
 - Le immagini di riferimento per la skin si generano con la skill `image` (API a pagamento: stima e conferma prima del batch).

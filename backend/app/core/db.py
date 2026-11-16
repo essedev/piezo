@@ -32,8 +32,8 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
-class Entity(Base):
-    """An entity table: UUID primary key, timestamps and soft delete."""
+class Record(Base):
+    """A table with a UUID primary key and timestamps, but no soft delete (expiring access)."""
 
     __abstract__ = True
 
@@ -42,6 +42,13 @@ class Entity(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class Entity(Record):
+    """An entity table: UUID primary key, timestamps and soft delete."""
+
+    __abstract__ = True
+
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

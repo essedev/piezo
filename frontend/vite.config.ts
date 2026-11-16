@@ -9,6 +9,13 @@ const isolation = {
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
+// The backend sits behind Vite, so the page, the API and the session cookie share one origin.
+// 127.0.0.1, not localhost: Node may resolve localhost to ::1, where uvicorn does not listen.
+const backend = {
+  "/api": "http://127.0.0.1:4691",
+  "/ws": { target: "ws://127.0.0.1:4691", ws: true },
+};
+
 const engineBindings = fileURLToPath(new URL("../engine/bindings/js", import.meta.url));
 const moduleDocs = fileURLToPath(new URL("../engine/modules/docs", import.meta.url));
 
@@ -21,11 +28,13 @@ export default defineConfig({
     port: 4690,
     strictPort: true,
     headers: isolation,
+    proxy: backend,
     fs: { allow: [".", engineBindings, moduleDocs] },
   },
   preview: {
     port: 4690,
     strictPort: true,
     headers: isolation,
+    proxy: backend,
   },
 });

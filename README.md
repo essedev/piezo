@@ -6,7 +6,7 @@ Synth modulare software che si suona nel browser e si co-crea con un LLM: blocch
 
 - Motore audio: C++ con blocchi DSP scritti in Faust, compilato in un unico WebAssembly che gira nel browser e nel backend (wasmtime)
 - Frontend: React + TypeScript + Vite, AudioWorklet, Web MIDI (solo Chrome)
-- Backend: Python, FastAPI; in arrivo login, sessione dal vivo, server MCP, LLM via OpenRouter
+- Backend: Python, FastAPI, account con login; in arrivo sessione dal vivo, server MCP, LLM via OpenRouter
 - DB: PostgreSQL con pgvector, in Docker
 
 ## Setup rapido
@@ -15,8 +15,8 @@ Servono Chrome, Node 24 o più recente, `pnpm`, `faust`, `emscripten`, `cmake`, 
 
 ```bash
 make install
-make dev      # http://localhost:4690 in Chrome
-make dev-be   # backend su http://localhost:4691 (Postgres in Docker)
+make user-create email=tu@example.com name="Il tuo nome"   # la registrazione è chiusa
+make dev      # backend (Postgres in Docker) e pagina su http://localhost:4690 in Chrome
 make check    # format, lint, typecheck, build e test
 ```
 

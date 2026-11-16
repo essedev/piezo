@@ -1,6 +1,7 @@
 # piezo: engine (C++/Faust -> engine.wasm), frontend (Vite), backend (FastAPI), tests.
-.PHONY: install engine dev dev-fe dev-be db-up db-migrate db-revision test test-engine \
-	test-frontend test-backend test-e2e lint format format-check typecheck build check clean
+.PHONY: install engine dev dev-fe dev-be db-up db-migrate db-revision user-create test \
+	test-engine test-frontend test-backend test-e2e lint format format-check typecheck build \
+	check clean
 
 ENGINE_BUILD := engine/build
 ENGINE_WASM := $(ENGINE_BUILD)/engine.wasm
@@ -24,9 +25,11 @@ engine:
 	cmake --build $(ENGINE_BUILD) -j 8
 	cp $(ENGINE_WASM) frontend/public/engine.wasm
 
-dev: engine dev-fe
+# The page needs the backend (login, API behind Vite's proxy): both run, Ctrl+C stops both.
+dev:
+	$(MAKE) -j 2 dev-be dev-fe
 
-dev-fe:
+dev-fe: engine
 	cd frontend && pnpm dev
 
 # The backend reads the module catalog from engine.wasm and needs a migrated database.
@@ -43,6 +46,11 @@ db-revision: db-migrate
 	@test -n "$(msg)" || { echo 'uso: make db-revision msg="..."'; exit 1; }
 	$(BACKEND) alembic revision --autogenerate -m "$(msg)"
 
+# Registration is closed: accounts come from here. The password is asked without echo.
+user-create: db-migrate
+	@test -n "$(email)" -a -n "$(name)" || { echo 'uso: make user-create email=... name="..."'; exit 1; }
+	$(BACKEND) python -m app.users.cli create --email "$(email)" --name "$(name)"
+
 test: test-engine test-frontend test-backend test-e2e
 
 # Same samples whatever the chunk size, and the same in Node (browser) and wasmtime (backend).
@@ -58,7 +66,8 @@ test-frontend: engine
 test-backend: engine db-up
 	$(BACKEND) pytest
 
-test-e2e: engine
+# Playwright starts (or reuses) Vite and the backend; the setup project creates the E2E user.
+test-e2e: engine db-migrate
 	cd frontend && pnpm test:e2e
 
 lint:

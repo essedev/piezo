@@ -29,3 +29,6 @@ public/engine.wasm
 # Playwright
 test-results
 playwright-report
+
+# Cookies of the E2E user (Playwright setup)
+e2e/.auth

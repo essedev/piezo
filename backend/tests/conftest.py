@@ -11,11 +11,14 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import URL, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from app.core.config import get_settings
+from app.core.db import get_session
 from app.engine.catalog import Catalog, get_catalog
+from app.main import app
 
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -84,3 +87,22 @@ async def session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
 def catalog() -> Catalog:
     """The real catalog of the built engine.wasm."""
     return get_catalog()
+
+
+@pytest.fixture
+async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    """An HTTP client on the app, with the test's session and a page Origin by default."""
+
+    async def test_session() -> AsyncIterator[AsyncSession]:
+        yield session
+
+    app.dependency_overrides[get_session] = test_session
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Origin": get_settings().allowed_origins[0]},
+        ) as http:
+            yield http
+    finally:
+        app.dependency_overrides.clear()

@@ -2,6 +2,7 @@ import type { Position } from "@engine/patch";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { downloadPatch } from "../../patch/lib/storage";
 import { ToolButton } from "./chrome";
+import type { Account } from "./workspace";
 
 interface Props {
   session: PatchSession;
@@ -10,9 +11,11 @@ interface Props {
   onImport: () => void;
   // Where the templates menu opens: just under its button.
   onTemplates: (at: Position) => void;
+  account: Account;
 }
 
-export function Toolbar({ session, immersive, onToggleImmersive, onImport, onTemplates }: Props) {
+export function Toolbar(props: Props) {
+  const { session, immersive, onToggleImmersive, onImport, onTemplates, account } = props;
   return (
     <>
       <ToolButton onClick={session.undo} disabled={!session.canUndo} title="Annulla (Cmd+Z)">
@@ -36,6 +39,9 @@ export function Toolbar({ session, immersive, onToggleImmersive, onImport, onTem
         title={immersive ? "Torna alla vista classica (Esc o I)" : "Passa alla vista immersiva (I)"}
       >
         {immersive ? "Vista classica" : "Vista immersiva"}
+      </ToolButton>
+      <ToolButton onClick={account.onLogout} title={`Esci da ${account.user.email}`}>
+        Esci
       </ToolButton>
     </>
   );

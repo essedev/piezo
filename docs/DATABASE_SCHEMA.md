@@ -1,6 +1,6 @@
 # Database Schema
 
-`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
+`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda; le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
 
 ## Convenzioni
 
@@ -13,6 +13,7 @@
 - I blocchi DSP non stanno nel database: sono codice in `engine/`, con la loro definizione versionata insieme al motore
 - Segreti mai in chiaro: password con hash argon2, codici e token OAuth salvati come hash
 - Accessi che scadono o si revocano usano `expires_at` e `revoked_at`, non il soft delete
+- Fanno eccezione i registri tecnici come `login_attempt`: niente `updated_at` né `deleted_at`, e le righe vecchie si cancellano davvero, perché non sono dati dell'utente ma la memoria di un limite
 
 ## Entità
 
@@ -26,6 +27,33 @@ Chi usa piezo. La registrazione è chiusa: gli account si creano con un comando.
 | email | TEXT | in minuscolo (vincolo `CHECK`), unica fra gli utenti non cancellati |
 | password_hash | TEXT | argon2 |
 | display_name | TEXT | |
+
+### web_session
+
+Un browser che ha fatto login. Il cookie `piezo_session` (HttpOnly, SameSite=Lax, Secure in produzione) porta un token casuale da 256 bit; nel database c'è solo il suo SHA-256. Sessione lato server e non JWT: uscire, cambiare password o disattivare l'utente revocano davvero (`backend/app/auth/sessions.py`).
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| user_id | UUID | FK user, indicizzata: le revoche per utente la usano |
+| token_hash | TEXT | unico: SHA-256 del token del cookie |
+| expires_at | TIMESTAMPTZ | 30 giorni dall'ultimo uso: la scadenza scorre |
+| revoked_at | TIMESTAMPTZ | nullable: logout, cambio password, utente disattivato |
+| last_seen_at | TIMESTAMPTZ | aggiornato al più ogni 5 minuti, insieme a `expires_at`, per non scrivere a ogni richiesta |
+
+Una sessione vale se non è revocata, non è scaduta e il suo utente non è cancellato.
+
+### login_attempt
+
+Il registro dei tentativi di login, la memoria del limite ai tentativi sbagliati (`backend/app/auth/throttle.py`): sta nel database perché il processo può ripartire o girare in più copie. Oltre 5 errori per email o 20 per IP in 15 minuti il login risponde 429 con `Retry-After`, prima di controllare la password e senza scrivere la riga. Un login riuscito azzera il conto dell'email, non quello dell'IP. Ogni nuovo tentativo cancella le righe più vecchie di un giorno.
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| email | TEXT | come scritta, normalizzata; anche se l'utente non esiste. Indice con `created_at` |
+| ip | TEXT | l'indirizzo del client. Indice con `created_at` |
+| succeeded | BOOLEAN | |
+| created_at | TIMESTAMPTZ | indicizzata, per la pulizia |
 
 ### live_patch
 
@@ -175,6 +203,7 @@ Quello che succede in una sessione con l'LLM fuori dalla patch dal vivo, che ha 
 
 ## Relazioni
 
+- `user` 1-N `web_session`
 - `user` 1-1 `live_patch`, `live_patch` 1-N `patch_change`
 - `user` 1-N `oauth_grant`, `oauth_client` 1-N `oauth_grant`, `oauth_grant` 1-N `oauth_token`
 - `user` 1-N `patch`, `user` 1-N `session`

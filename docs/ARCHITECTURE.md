@@ -18,14 +18,14 @@ Tre principi guidano il progetto:
 │ frontend/  React + TS        │        │ backend/  FastAPI              │
 │ pannelli, cavi, tastiera     │◄──────►│ - API REST + server MCP        │
 │                              │  patch │ - orchestrazione LLM           │
-│ AudioWorklet + engine.wasm   │  JSON  │ - render offline (engine.so)   │
+│ AudioWorklet + engine.wasm   │  JSON  │ - render offline (engine.wasm) │
 │ (suona in tempo reale)       │        │ - analisi audio ed emozioni    │
 └──────────────────────────────┘        └───────────────┬────────────────┘
                                                         │
                                         PostgreSQL + pgvector
 ```
 
-- **Motore** (`engine/`): C++ puro, senza dipendenze da framework. Contiene i blocchi DSP (scritti in Faust e generati in C++) e il grafo che li collega secondo la patch. Si compila in due bersagli dallo stesso codice: WebAssembly con Emscripten per il browser, modulo Python con nanobind per il backend.
+- **Motore** (`engine/`): C++ puro, senza dipendenze da framework. Contiene i blocchi DSP (scritti in Faust e generati in C++) e il grafo che li collega secondo la patch. Si compila in un solo bersaglio, WebAssembly con Emscripten: lo stesso `engine.wasm` gira nell'AudioWorklet del browser e nel backend tramite wasmtime. I test unitari del C++ possono girare in nativo per velocità, ma i render che contano escono solo dal WASM.
 - **Frontend** (`frontend/`): disegna il rack e i pannelli a partire dalla patch e dalle definizioni dei blocchi, gestisce MIDI e tastiera del computer, ospita il motore in un AudioWorklet.
 - **Backend** (`backend/`): salva patch, momenti, render ed etichette; renderizza le patch offline con lo stesso motore; misura le feature audio e calcola gli embedding; espone gli strumenti all'LLM via MCP; orchestra le chiamate all'LLM.
 - **DB** (PostgreSQL + pgvector): libreria personale di suoni, etichette emotive, embedding per la ricerca per somiglianza, cronologia delle sessioni.
@@ -33,7 +33,7 @@ Tre principi guidano il progetto:
 ## Decisioni chiave
 
 - **Web app per Chrome, non app nativa (per ora)**. Il cuore del progetto è il ciclo con l'LLM e la libreria, che vivono in Python e nel database; una UI web si costruisce più in fretta e si integra meglio. Per synth suonati via MIDI Chrome su Mac regge qualità e latenza. Scartato JUCE come primo contenitore: serve solo per chitarra in ingresso, plugin AU/VST3 o app installata, nessuno dei quali è un requisito oggi. Resta la strada per dopo: JUCE 8 può ospitare la stessa UI React in una WebView, e il motore è già C++.
-- **Un solo motore C++ per browser e backend**. Il backend deve poter renderizzare una patch senza browser per misurarla e farla correggere all'LLM; il suono deve essere identico nei due posti, altrimenti le misure non valgono.
+- **Un solo binario WASM per browser e backend, non un modulo nativo**. Il backend deve poter renderizzare una patch senza browser per misurarla e farla correggere all'LLM; il suono deve essere identico nei due posti, altrimenti le misure non valgono. WASM ha un'aritmetica in virgola mobile definita dallo standard, quindi lo stesso binario dà gli stessi campioni ovunque giri. Un modulo nativo no, e l'abbiamo misurato: su un blocco con retroazione non lineare il nativo arm64 diverge dal WASM dal primo campione, con un errore intorno a -30 dB rispetto al segnale, anche compilato senza FMA (le funzioni matematiche delle due librerie standard sono diverse). Lo stesso WASM in Node e in wasmtime dà invece lo stesso hash, e lo dà anche a blocchi da 128 e da 512. Il costo è un render più lento (25 ms per 10 s di audio contro circa 15 del nativo), irrilevante offline. Scartato nanobind.
 - **Il grafo dei blocchi è nostro, non quello di Web Audio**. Web Audio collega i nodi a pacchetti da 128 campioni: modulazioni e retroazioni funzionerebbero male e il render offline non sarebbe identico. Tutto il grafo gira dentro un unico AudioWorklet.
 - **Blocchi DSP in Faust**. La libreria standard di Faust copre oscillatori senza aliasing, filtri ladder, inviluppi, delay e riverberi; un blocco si scrive in poche decine di righe e diventa C++. Le licenze dei singoli moduli della libreria vanno verificate quando si sceglie un blocco.
 - **La patch JSON è il contratto unico**. Motore, frontend, backend e LLM leggono e scrivono lo stesso formato, versionato con `schema_version`.

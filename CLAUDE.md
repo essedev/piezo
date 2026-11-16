@@ -6,7 +6,7 @@ Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP collegati 
 
 ## Stack e layout
 
-- `engine/`: C++20 + blocchi Faust; due build, WASM (Emscripten) e modulo Python (nanobind)
+- `engine/`: C++20 + blocchi Faust; un solo build WASM (Emscripten), usato dal browser e dal backend (wasmtime)
 - `frontend/`: React + TS strict + Vite, AudioWorklet, Web MIDI
 - `backend/`: FastAPI + SQLAlchemy async + Alembic, server MCP, LLM via OpenRouter
 - DB: PostgreSQL + pgvector
@@ -30,5 +30,5 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 
 - Solo Chrome: Web MIDI non c'è su Safari.
 - SharedArrayBuffer richiede gli header COOP/COEP, anche sul dev server di Vite.
-- Il render del backend deve restare identico a quello del browser: stesso motore, stesso seed. Se divergono, le misure sulle emozioni non valgono.
+- Il render del backend deve restare identico bit per bit a quello del browser: stesso `engine.wasm` (via wasmtime), mai un build nativo per i render. Se divergono, le misure sulle emozioni non valgono.
 - Le immagini di riferimento per la skin si generano con la skill `image` (API a pagamento: stima e conferma prima del batch).

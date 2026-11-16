@@ -4,7 +4,7 @@ Synth modulare software che si suona nel browser e si co-crea con un LLM: blocch
 
 ## Stack
 
-- Motore audio: C++ con blocchi DSP scritti in Faust, compilato in WebAssembly (browser) e come modulo Python (backend)
+- Motore audio: C++ con blocchi DSP scritti in Faust, compilato in un unico WebAssembly che gira nel browser e nel backend (wasmtime)
 - Frontend: React + TypeScript + Vite, AudioWorklet, Web MIDI (solo Chrome)
 - Backend: Python, FastAPI, server MCP, LLM via OpenRouter
 - DB: PostgreSQL con pgvector

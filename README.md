@@ -11,7 +11,15 @@ Synth modulare software che si suona nel browser e si co-crea con un LLM: blocch
 
 ## Setup rapido
 
-Il progetto è in fase di progettazione: i comandi arrivano con la milestone M1 (vedi [Roadmap](docs/ROADMAP.md)).
+Servono Chrome, `faust`, `emscripten`, `uv` e `pnpm` (su Mac: `brew install faust emscripten uv pnpm`).
+
+```bash
+make install
+make dev      # http://localhost:4690 in Chrome
+make check    # format, lint, typecheck, build e test
+```
+
+Si suona con la tastiera del computer (A W S E D F T G Y H U J K, Z e X per l'ottava) o con una tastiera MIDI.
 
 ## Documentazione
 

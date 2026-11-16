@@ -15,7 +15,11 @@ Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 
 ## Comandi
 
-Nessuno ancora: Makefile e scaffold arrivano con la milestone M1 (`docs/ROADMAP.md`).
+- `make install`: controlla faust, emcc e uv, installa le dipendenze del frontend
+- `make dev`: compila `engine.wasm`, lo copia in `frontend/public/` e avvia Vite
+- `make engine`: solo il build del motore
+- `make test`: identità del motore (Node e wasmtime) ed E2E Playwright in Chromium
+- `make check`: format, lint, typecheck, build e test; prima di ogni push
 
 ## Convenzioni
 
@@ -31,4 +35,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Solo Chrome: Web MIDI non c'è su Safari.
 - SharedArrayBuffer richiede gli header COOP/COEP, anche sul dev server di Vite.
 - Il render del backend deve restare identico bit per bit a quello del browser: stesso `engine.wasm` (via wasmtime), mai un build nativo per i render. Se divergono, le misure sulle emozioni non valgono.
+- Vite serve la copia `frontend/public/engine.wasm`: dopo una modifica in `engine/` serve `make engine`, non c'è rebuild automatico.
+- Un modulo Faust nuovo va aggiunto anche a `PIEZO_FAUST_MODULES` in `engine/CMakeLists.txt`, con `declare piezo_inputs` e `piezo_outputs` coerenti con il DSP: altrimenti `piezo_init` fallisce.
+- Nell'AudioWorklet mancano API comuni come `TextDecoder`: il binding JS (`engine/bindings/js`) usa solo ciò che c'è anche lì.
 - Le immagini di riferimento per la skin si generano con la skill `image` (API a pagamento: stima e conferma prima del batch).

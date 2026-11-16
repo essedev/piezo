@@ -55,7 +55,8 @@ Tre principi guidano il progetto:
 
 - L'AudioContext si crea a 48 kHz con `latencyHint: "interactive"`; la latenza si misura con `baseLatency + outputLatency` e si mostra in UI.
 - Nel thread audio non si alloca memoria: niente garbage collector, niente click.
-- I parametri passano dalla UI al motore via SharedArrayBuffer, che richiede gli header COOP/COEP sul server.
+- Il thread della pagina compila `engine.wasm` e lo passa al worklet, che lo istanzia in modo sincrono tramite il binding JS (`engine/bindings/js`).
+- Note e parametri passano dalla UI al worklet su una coda lock-free in SharedArrayBuffer; il worklet risponde con livelli e contatori di errori su un secondo buffer condiviso. SharedArrayBuffer richiede gli header COOP/COEP sul server.
 - Oversampling 2-4x su filtri e distorsioni contro l'aliasing.
 - Web MIDI c'è solo su Chrome: è il browser supportato.
 

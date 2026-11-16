@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/* The theme: every color, font and radius of the UI lives here, never in components.
+   Brass and ivory as material, cyan light as information (docs/features/ui-skin.md). */
+@theme {
+  --color-surface: #15120e;
+  --color-panel: #221c16;
+  --color-panel-edge: #3b3128;
+  --color-ink: #efe6d6;
+  --color-ink-muted: #a6977f;
+  --color-brass: #d4a24c;
+  --color-signal: #67d4c4;
+  --color-danger: #e2674f;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cormorant Garamond", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --radius-panel: 0.5rem;
+}
+
+body {
+  @apply bg-surface font-sans text-ink antialiased;
+}

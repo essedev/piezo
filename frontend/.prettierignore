@@ -1,0 +1,5 @@
+dist
+public/engine.wasm
+pnpm-lock.yaml
+test-results
+playwright-report

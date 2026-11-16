@@ -33,14 +33,12 @@ export function StatusBar({ engine, midi }: { engine: AudioEngine; midi: MidiSta
 
   const lost = problems.dropped + problems.rejected;
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[11px] text-ink-muted">
       <span>
-        Latenza <span className="font-mono text-signal tabular-nums">{latency.toFixed(1)} ms</span>
+        Latenza <span className="text-ink tabular-nums">{latency.toFixed(1)} ms</span>
       </span>
-      <span className="text-ink-muted">{(engine.sampleRate() / 1000).toFixed(1)} kHz</span>
-      <span className={midi.status === "ready" ? "text-ink-muted" : "text-danger"}>
-        {midiLabel(midi)}
-      </span>
+      <span>{(engine.sampleRate() / 1000).toFixed(1)} kHz</span>
+      <span className={midi.status === "ready" ? "" : "text-danger"}>{midiLabel(midi)}</span>
       {lost > 0 && <span className="text-danger">Eventi persi: {lost}</span>}
       <LevelMeter engine={engine} />
     </div>

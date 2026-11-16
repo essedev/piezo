@@ -1,6 +1,6 @@
 # Skin della UI
 
-Stato: esplorazione archiviata. Si parte con una UI semplice ma a tema; la skin definitiva si riprende quando motore, rack e ciclo con l'LLM funzionano. Grazie alla UI guidata dai dati (vedi [ARCHITECTURE.md](../ARCHITECTURE.md)) la skin è un tema da applicare, non una riscrittura.
+Stato: esplorazione archiviata. Il tema attuale è un minimal tech provvisorio (neutri quasi neri, linee sottili, un solo accento arancione, Geist e Geist Mono), tutto in `frontend/src/index.css`; la skin definitiva si riprende quando motore, canvas e ciclo con l'LLM funzionano. Grazie alla UI guidata dai dati (vedi [ARCHITECTURE.md](../ARCHITECTURE.md)) la skin è un tema da applicare, non una riscrittura.
 
 ## Il modulo di partenza: il cristallo
 

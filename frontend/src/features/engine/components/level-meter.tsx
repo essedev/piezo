@@ -19,16 +19,17 @@ export function LevelMeter({ engine }: { engine: AudioEngine }) {
   }, [engine]);
 
   return (
-    <div className="flex w-40 flex-col gap-1" aria-label="Livello di uscita">
+    <div className="flex w-32 flex-col gap-1" aria-label="Livello di uscita">
       {["S", "D"].map((label, channel) => (
-        <div key={label} className="flex items-center gap-2 text-xs text-ink-muted">
-          <span className="w-3">{label}</span>
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel-edge">
+        <div key={label} className="flex items-center gap-2 font-mono text-[9px] text-ink-faint">
+          <span className="w-2">{label}</span>
+          <div className="h-1 flex-1 overflow-hidden bg-line">
             <div
               ref={(el) => {
                 bars.current[channel] = el;
               }}
-              className="h-full origin-left scale-x-0 bg-signal"
+              data-level={label}
+              className="h-full origin-left scale-x-0 bg-accent"
             />
           </div>
         </div>

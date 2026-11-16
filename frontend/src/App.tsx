@@ -8,9 +8,9 @@ export default function App() {
   return (
     <main className="flex h-screen items-center justify-center p-6">
       {engine.status === "loading" ? (
-        <p className="text-ink-muted">Carico il motore…</p>
+        <p className="font-mono text-xs text-ink-muted">Carico il motore…</p>
       ) : (
-        <p className="max-w-lg text-danger">{engine.message}</p>
+        <p className="max-w-lg font-mono text-xs text-danger">{engine.message}</p>
       )}
     </main>
   );

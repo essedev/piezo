@@ -71,8 +71,11 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
   const message = error ?? importError ?? notice;
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-panel-edge bg-panel px-4 py-2">
-        <h1 className="font-display text-2xl text-brass">piezo</h1>
+      <header className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-1.5">
+        <h1 className="flex items-center gap-2 font-mono text-sm font-semibold tracking-[0.04em]">
+          <span className="size-2 bg-accent" aria-hidden />
+          piezo
+        </h1>
         <div className="flex gap-1">
           <ToolButton onClick={undo} disabled={!canUndo} title="Annulla (Cmd+Z)">
             Annulla
@@ -100,10 +103,12 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
         </div>
         <div className="ml-auto flex items-center gap-4">
           {audio.status === "idle" && <PrimaryButton onClick={start}>Avvia l'audio</PrimaryButton>}
-          {audio.status === "loading" && <span className="text-ink-muted">Avvio l'audio…</span>}
+          {audio.status === "loading" && (
+            <span className="font-mono text-[11px] text-ink-muted">Avvio l'audio…</span>
+          )}
           {audio.status === "error" && (
             <>
-              <span className="max-w-md text-sm text-danger">{audio.message}</span>
+              <span className="max-w-md font-mono text-[11px] text-danger">{audio.message}</span>
               <PrimaryButton onClick={start}>Riprova</PrimaryButton>
             </>
           )}
@@ -114,7 +119,7 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
       {message && (
         <p
           role="status"
-          className="border-b border-panel-edge bg-surface px-4 py-2 text-sm text-danger"
+          className="border-b border-line bg-surface px-4 py-1.5 font-mono text-[11px] text-danger"
         >
           {message}
         </p>
@@ -127,13 +132,13 @@ function WorkspaceContent({ engine }: { engine: EngineModule }) {
         </div>
       </div>
 
-      <footer className="flex flex-wrap items-center gap-x-4 border-t border-panel-edge bg-panel px-4 py-1.5 text-xs text-ink-muted">
+      <footer className="flex flex-wrap items-center gap-x-5 border-t border-line bg-panel px-4 py-1.5 font-mono text-[10.5px] text-ink-faint">
         <span>
           Suona con <Keys>A W S E D F T G Y H U J K</Keys>, ottava con <Keys>Z</Keys> <Keys>X</Keys>{" "}
           (da {noteName((octave + 1) * 12)})
         </span>
         <span>Trascina da un jack all'altro per collegare, Canc per eliminare</span>
-        <span className="font-mono text-signal">
+        <span className="text-accent">
           {[...active]
             .sort((a, b) => a - b)
             .map(noteName)
@@ -149,7 +154,7 @@ function ToolButton(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
     <button
       type="button"
       {...props}
-      className="cursor-pointer rounded-panel px-2.5 py-1 text-sm text-ink hover:bg-panel-edge disabled:cursor-default disabled:text-ink-muted/50 disabled:hover:bg-transparent"
+      className="cursor-pointer rounded-block px-2 py-1 font-mono text-[11px] tracking-[0.06em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
     />
   );
 }
@@ -159,7 +164,7 @@ function PrimaryButton({ onClick, children }: { onClick: () => void; children: R
     <button
       type="button"
       onClick={onClick}
-      className="cursor-pointer rounded-panel bg-brass px-4 py-1.5 text-sm font-medium text-surface hover:brightness-110"
+      className="cursor-pointer rounded-block border border-accent px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-accent hover:text-surface"
     >
       {children}
     </button>
@@ -167,5 +172,5 @@ function PrimaryButton({ onClick, children }: { onClick: () => void; children: R
 }
 
 function Keys({ children }: { children: React.ReactNode }) {
-  return <kbd className="font-mono text-ink">{children}</kbd>;
+  return <kbd className="text-ink-muted">{children}</kbd>;
 }

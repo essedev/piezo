@@ -1,7 +1,8 @@
 import { PATCH_SCHEMA_VERSION, type Patch } from "@engine/patch";
 
 // The starting instrument: keyboard, oscillator, ladder opened by the envelope, VCA, output.
-// Parameters not listed take the catalog defaults when the patch is parsed.
+// Parameters not listed take the catalog defaults when the patch is parsed. Positions sit on
+// the 16 px grid of the canvas.
 export const DEFAULT_PATCH: Patch = {
   schema_version: PATCH_SCHEMA_VERSION,
   modules: [
@@ -23,12 +24,12 @@ export const DEFAULT_PATCH: Patch = {
   ],
   layout: {
     modules: {
-      keyboard: { x: 0, y: 40 },
-      osc: { x: 300, y: 0 },
-      env: { x: 300, y: 380 },
-      filter: { x: 600, y: 0 },
-      vca: { x: 900, y: 0 },
-      output: { x: 1200, y: 40 },
+      keyboard: { x: 0, y: 48 },
+      osc: { x: 288, y: 0 },
+      env: { x: 288, y: 384 },
+      filter: { x: 576, y: 0 },
+      vca: { x: 864, y: 0 },
+      output: { x: 1152, y: 48 },
     },
   },
 };

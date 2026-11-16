@@ -57,9 +57,10 @@ export function ParamSlider({ spec, value, onChange }: Props) {
     input.addEventListener("pointercancel", end);
   };
 
+  const fill = (toPosition(spec, value) / STEPS) * 100;
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="flex justify-between gap-3">
+    <label className="flex flex-col gap-0.5">
+      <span className="flex items-baseline justify-between gap-3 text-[11px]">
         <span className="text-ink-muted">{spec.label}</span>
         <span className="font-mono text-ink tabular-nums">{format(spec, value)}</span>
       </span>
@@ -72,7 +73,8 @@ export function ParamSlider({ spec, value, onChange }: Props) {
         onChange={(event) => onChange(toValue(spec, Number(event.target.value)))}
         onDoubleClick={() => onChange(spec.default)}
         onPointerDown={fineDrag}
-        className="w-full cursor-pointer accent-brass"
+        style={{ "--fill": `${fill}%` } as React.CSSProperties}
+        className="param-range w-full cursor-pointer"
       />
     </label>
   );

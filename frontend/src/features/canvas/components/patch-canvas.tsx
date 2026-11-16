@@ -22,6 +22,7 @@ import { CableEdge } from "./cable-edge";
 import { ModuleNode, type ModuleNodeType } from "./module-node";
 
 const nodeTypes = { module: ModuleNode };
+const GRID = 16;
 const edgeTypes = { cable: CableEdge };
 
 interface Props {
@@ -166,13 +167,15 @@ export function PatchCanvas({ patch, catalog, apply }: Props) {
       connectionMode={ConnectionMode.Strict}
       deleteKeyCode={["Backspace", "Delete"]}
       colorMode="dark"
+      snapToGrid
+      snapGrid={[GRID, GRID]}
       minZoom={0.2}
       maxZoom={2}
       fitView
     >
-      <Background variant={BackgroundVariant.Dots} gap={24} size={1.2} />
+      <Background variant={BackgroundVariant.Lines} gap={GRID} lineWidth={1} />
       <Controls showInteractive={false} />
-      <MiniMap pannable zoomable />
+      <MiniMap pannable zoomable nodeBorderRadius={2} />
     </ReactFlow>
   );
 }

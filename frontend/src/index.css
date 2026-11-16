@@ -1,68 +1,111 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 /* The theme: every color, font and radius of the UI lives here, never in components.
-   Brass and ivory as material, cyan light as information (docs/features/ui-skin.md). */
+   Minimal tech for now: near-black neutrals, hairlines, one accent. */
 @theme {
-  --color-surface: #15120e;
-  --color-panel: #221c16;
-  --color-panel-edge: #3b3128;
-  --color-ink: #efe6d6;
-  --color-ink-muted: #a6977f;
-  --color-brass: #d4a24c;
-  --color-signal: #67d4c4;
-  --color-danger: #e2674f;
+  --color-surface: #0c0d0f;
+  --color-grid: #17181b;
+  --color-panel: #141518;
+  --color-panel-head: #1b1c20;
+  --color-line: #2a2c31;
+  --color-line-strong: #3a3d44;
+  --color-ink: #e8e9ec;
+  --color-ink-muted: #8b9099;
+  --color-ink-faint: #555a63;
+  --color-accent: #ff6a1f;
+  --color-cable: #b9bec7;
+  --color-danger: #ff4d4d;
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Cormorant Garamond", ui-serif, Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 
-  --radius-panel: 0.5rem;
+  --radius-block: 3px;
 }
 
 body {
   @apply bg-surface font-sans text-ink antialiased;
 }
 
+/* Parameter slider: a hairline track filled up to the value, a small square thumb.
+   The fill amount comes from the component as --fill. */
+.param-range {
+  appearance: none;
+  height: 14px;
+  background: transparent;
+}
+.param-range::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--fill, 0%),
+    var(--color-line-strong) var(--fill, 0%)
+  );
+}
+.param-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 8px;
+  height: 12px;
+  margin-top: -5px;
+  border-radius: 1px;
+  background: var(--color-ink);
+}
+.param-range:hover::-webkit-slider-thumb,
+.param-range:focus-visible::-webkit-slider-thumb {
+  background: var(--color-accent);
+}
+.param-range:focus-visible {
+  outline: none;
+}
+
 /* React Flow, dressed in the theme. */
 .react-flow {
   --xy-background-color: var(--color-surface);
-  --xy-background-pattern-color: var(--color-panel-edge);
+  --xy-background-pattern-color: var(--color-grid);
   --xy-minimap-background-color: var(--color-panel);
-  --xy-minimap-mask-background-color: rgb(21 18 14 / 0.7);
-  --xy-minimap-node-background-color: var(--color-panel-edge);
+  --xy-minimap-mask-background-color: rgb(12 13 15 / 0.75);
+  --xy-minimap-node-background-color: var(--color-line-strong);
   --xy-controls-button-background-color: var(--color-panel);
-  --xy-controls-button-background-color-hover: var(--color-panel-edge);
-  --xy-controls-button-color: var(--color-ink);
-  --xy-controls-button-border-color: var(--color-panel-edge);
-  --xy-connectionline-stroke-default: var(--color-brass);
-  --xy-connectionline-stroke-width-default: 3;
+  --xy-controls-button-background-color-hover: var(--color-panel-head);
+  --xy-controls-button-color: var(--color-ink-muted);
+  --xy-controls-button-color-hover: var(--color-ink);
+  --xy-controls-button-border-color: var(--color-line);
+  --xy-connectionline-stroke-default: var(--color-accent);
+  --xy-connectionline-stroke-width-default: 2;
+  --xy-attribution-background-color: transparent;
 }
 
 .react-flow__node-module {
   padding: 0;
   border: 0;
+  border-radius: var(--radius-block);
   background: transparent;
 }
 
 .react-flow__handle.jack {
-  width: 14px;
-  height: 14px;
-  border: 3px solid var(--color-panel-edge);
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--color-ink-faint);
+  border-radius: 1px;
   background: var(--color-surface);
 }
-
 .react-flow__handle.jack:hover,
 .react-flow__handle.jack.connectingto {
-  border-color: var(--color-brass);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
 }
 
 .react-flow__edge-path.cable {
-  stroke: var(--color-signal);
-  stroke-width: 3;
+  stroke: var(--color-cable);
+  stroke-width: 1.5;
   stroke-linecap: round;
 }
-
-.react-flow__edge-path.cable-selected {
-  stroke: var(--color-brass);
-  stroke-width: 4;
+.react-flow__edge:hover .react-flow__edge-path.cable {
+  stroke: var(--color-ink);
+}
+.react-flow__edge-path.cable-selected,
+.react-flow__edge:hover .react-flow__edge-path.cable-selected {
+  stroke: var(--color-accent);
+  stroke-width: 2;
 }

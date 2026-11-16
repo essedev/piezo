@@ -1,9 +1,9 @@
 import { BaseEdge, type EdgeProps } from "@xyflow/react";
 
-// A patch cable: it leaves and enters the jacks horizontally and sags under its own weight.
+// A patch cable: it leaves and enters the jacks horizontally, with a slight sag.
 export function CableEdge({ id, sourceX, sourceY, targetX, targetY, selected }: EdgeProps) {
-  const reach = Math.max(40, Math.abs(targetX - sourceX) * 0.4);
-  const sag = Math.min(140, 25 + Math.hypot(targetX - sourceX, targetY - sourceY) * 0.12);
+  const reach = Math.max(32, Math.abs(targetX - sourceX) * 0.45);
+  const sag = Math.min(60, 10 + Math.hypot(targetX - sourceX, targetY - sourceY) * 0.06);
   const path =
     `M ${sourceX} ${sourceY} ` +
     `C ${sourceX + reach} ${sourceY + sag}, ${targetX - reach} ${targetY + sag}, ` +
@@ -12,7 +12,7 @@ export function CableEdge({ id, sourceX, sourceY, targetX, targetY, selected }: 
     <BaseEdge
       id={id}
       path={path}
-      interactionWidth={18}
+      interactionWidth={16}
       className={selected ? "cable cable-selected" : "cable"}
     />
   );

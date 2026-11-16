@@ -2,13 +2,13 @@
 
 ## Cos'è
 
-Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP collegati in un rack, un motore audio unico per browser e backend, una libreria personale di suoni etichettati per emozione. Il perché delle scelte è in `docs/ARCHITECTURE.md`.
+Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e collegati su un canvas illimitato, comandabile anche via MCP, un motore audio unico per browser e backend, una libreria personale di suoni etichettati per emozione. Il perché delle scelte è in `docs/ARCHITECTURE.md`.
 
 ## Stack e layout
 
 - `engine/`: C++20 + blocchi Faust; un solo build WASM (Emscripten), usato dal browser e dal backend (wasmtime)
 - `frontend/`: React + TS strict + Vite, AudioWorklet, Web MIDI
-- `backend/`: FastAPI + SQLAlchemy async + Alembic, server MCP, LLM via OpenRouter
+- `backend/` (da M3): FastAPI + SQLAlchemy async + Alembic, server MCP, LLM via OpenRouter
 - DB: PostgreSQL + pgvector
 
 Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.

@@ -9,7 +9,7 @@ PYTEST := uv run --no-project --with wasmtime==50.0.1 --with pytest pytest
 RUFF := uvx ruff@0.15.2
 
 install:
-	@for tool in faust emcc uv node pnpm clang-format; do \
+	@for tool in faust emcc cmake uv node pnpm clang-format; do \
 		command -v $$tool >/dev/null || { echo "manca $$tool (vedi README)"; exit 1; }; \
 	done
 	cd frontend && pnpm install && pnpm exec playwright install chromium

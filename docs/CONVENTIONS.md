@@ -41,7 +41,7 @@ Regole specifiche di questo progetto. Per gli standard trasversali vedi il CLAUD
 - State management: TanStack Query per lo stato del server, useState per lo stato della UI
 - Il thread audio e la UI comunicano solo via SharedArrayBuffer e messaggi del worklet; nessuna logica audio nei componenti
 - I pannelli si disegnano dalla definizione dei blocchi; colori, materiali e font stanno nel tema, mai nei componenti
-- Ogni manopola: valore visibile al passaggio del mouse, regolazione fine con Shift, doppio clic per il default
+- Ogni controllo continuo (slider oggi, manopole con la skin): valore sempre visibile, regolazione fine trascinando con Shift premuto, doppio clic per il default
 - Max righe per componente: ~200
 - `cursor-pointer` esplicito sugli elementi interattivi
 - Ogni vista gestisce loading, empty, error e success

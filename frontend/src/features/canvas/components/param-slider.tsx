@@ -1,6 +1,8 @@
 import type { ParamSpec } from "@engine/piezo_engine";
 
 const STEPS = 1000;
+// With Shift held, dragging the whole slider width moves a tenth of the range.
+const FINE = 0.1;
 
 // Slider position (0..STEPS) to value and back, logarithmic where the parameter asks for it.
 function toValue(spec: ParamSpec, position: number): number {
@@ -30,8 +32,31 @@ interface Props {
   onChange: (value: number) => void;
 }
 
-// Double click restores the default value.
+// Double click restores the default value; dragging with Shift held adjusts finely.
 export function ParamSlider({ spec, value, onChange }: Props) {
+  const fineDrag = (event: React.PointerEvent<HTMLInputElement>) => {
+    if (!event.shiftKey) return;
+    event.preventDefault();
+    const input = event.currentTarget;
+    input.setPointerCapture(event.pointerId);
+    const width = input.getBoundingClientRect().width || 1;
+    const startX = event.clientX;
+    const startPosition = toPosition(spec, value);
+    const move = (e: PointerEvent) => {
+      const delta = ((e.clientX - startX) / width) * STEPS * FINE;
+      const position = Math.min(STEPS, Math.max(0, startPosition + delta));
+      onChange(toValue(spec, position));
+    };
+    const end = () => {
+      input.removeEventListener("pointermove", move);
+      input.removeEventListener("pointerup", end);
+      input.removeEventListener("pointercancel", end);
+    };
+    input.addEventListener("pointermove", move);
+    input.addEventListener("pointerup", end);
+    input.addEventListener("pointercancel", end);
+  };
+
   return (
     <label className="flex flex-col gap-1 text-sm">
       <span className="flex justify-between gap-3">
@@ -42,9 +67,11 @@ export function ParamSlider({ spec, value, onChange }: Props) {
         type="range"
         min={0}
         max={STEPS}
+        step="any"
         value={toPosition(spec, value)}
         onChange={(event) => onChange(toValue(spec, Number(event.target.value)))}
         onDoubleClick={() => onChange(spec.default)}
+        onPointerDown={fineDrag}
         className="w-full cursor-pointer accent-brass"
       />
     </label>

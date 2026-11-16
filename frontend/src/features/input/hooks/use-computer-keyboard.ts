@@ -25,7 +25,7 @@ const VELOCITY = 0.8;
 const MIN_OCTAVE = 1;
 const MAX_OCTAVE = 7;
 
-function isTyping(target: EventTarget | null): boolean {
+export function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   return target instanceof HTMLInputElement

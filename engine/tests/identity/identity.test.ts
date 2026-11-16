@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { PatchSound } from "../../bindings/js/patch.ts";
 import { ENGINE_DIR, renderScenario, scenario } from "./scenario.ts";
 
 const reference = renderScenario(128);
@@ -10,6 +11,27 @@ test("chunk size does not change a single sample", () => {
   for (const chunk of [1, 31, 100, 512, 4096]) {
     assert.equal(renderScenario(chunk).sha256, reference.sha256, `chunk of ${chunk} frames`);
   }
+});
+
+test("a patch sounds the same however it was built", () => {
+  const { modules, cables } = scenario.patch;
+  // Built in another order, with a module and cables that are later removed and a module
+  // that changes type: slots differ from a fresh load, the sound must not.
+  const detour: PatchSound = {
+    modules: [
+      { id: "zz-extra", type: "osc", params: {} },
+      ...[...modules].reverse().map((m) => (m.id === "vca" ? { ...m, type: "env" } : m)),
+    ],
+    cables: [
+      { from: { module: "zz-extra", port: "out" }, to: { module: "filter", port: "in" } },
+      ...cables.filter((c) => c.to.module !== "vca" && c.from.module !== "vca"),
+    ],
+  };
+  const partial: PatchSound = {
+    modules: modules.filter((m) => m.id !== "filter"),
+    cables: cables.filter((c) => c.from.module !== "filter" && c.to.module !== "filter"),
+  };
+  assert.equal(renderScenario(128, [detour, partial]).sha256, reference.sha256);
 });
 
 test("output is finite, within full scale and not silent", () => {

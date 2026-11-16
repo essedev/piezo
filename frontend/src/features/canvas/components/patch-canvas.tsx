@@ -1,0 +1,178 @@
+import { useMemo, useState } from "react";
+import {
+  Background,
+  BackgroundVariant,
+  ConnectionMode,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  type Connection,
+  type Edge,
+  type EdgeChange,
+  type IsValidConnection,
+  type NodeChange,
+  type OnDelete,
+  type OnNodeDrag,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import type { Catalog } from "@engine/piezo_engine";
+import { cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
+import type { Operation } from "../../patch/lib/operations";
+import { CableEdge } from "./cable-edge";
+import { ModuleNode, type ModuleNodeType } from "./module-node";
+
+const nodeTypes = { module: ModuleNode };
+const edgeTypes = { cable: CableEdge };
+
+interface Props {
+  patch: Patch;
+  catalog: Catalog;
+  apply: (ops: Operation[], coalesceKey?: string) => void;
+}
+
+// The canvas is drawn from the patch: every change goes back as an operation. Only what is
+// transient (a drag in progress, selection, measured sizes) is held here.
+export function PatchCanvas({ patch, catalog, apply }: Props) {
+  const [dragging, setDragging] = useState<Record<string, Position>>({});
+  const [measured, setMeasured] = useState<Record<string, { width: number; height: number }>>({});
+  const [selectedNodes, setSelectedNodes] = useState<ReadonlySet<string>>(new Set());
+  const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(new Set());
+
+  const onParam = useMemo(
+    () => (module: string, param: string, value: number) =>
+      apply([{ op: "set_param", module, param, value }], `param:${module}.${param}`),
+    [apply],
+  );
+
+  const nodes = useMemo<ModuleNodeType[]>(
+    () =>
+      patch.modules.flatMap((m) => {
+        const spec = moduleSpec(catalog, m.type);
+        if (!spec) return [];
+        return [
+          {
+            id: m.id,
+            type: "module" as const,
+            position: dragging[m.id] ?? patch.layout.modules[m.id] ?? { x: 0, y: 0 },
+            data: { spec, params: m.params, onParam },
+            selected: selectedNodes.has(m.id),
+            measured: measured[m.id],
+          },
+        ];
+      }),
+    [patch, catalog, dragging, measured, selectedNodes, onParam],
+  );
+
+  const edges = useMemo<Edge[]>(
+    () =>
+      patch.cables.map((c) => {
+        const id = cableKey(c);
+        return {
+          id,
+          type: "cable",
+          source: c.from.module,
+          sourceHandle: c.from.port,
+          target: c.to.module,
+          targetHandle: c.to.port,
+          selected: selectedEdges.has(id),
+        };
+      }),
+    [patch, selectedEdges],
+  );
+
+  const onNodesChange = (changes: NodeChange<ModuleNodeType>[]) => {
+    const moved: Record<string, Position> = {};
+    const sized: Record<string, { width: number; height: number }> = {};
+    let selection: Set<string> | null = null;
+    for (const change of changes) {
+      if (change.type === "position" && change.dragging && change.position) {
+        moved[change.id] = change.position;
+      } else if (change.type === "dimensions" && change.dimensions) {
+        sized[change.id] = change.dimensions;
+      } else if (change.type === "select") {
+        selection ??= new Set(selectedNodes);
+        if (change.selected) selection.add(change.id);
+        else selection.delete(change.id);
+      }
+    }
+    if (Object.keys(moved).length > 0) setDragging((prev) => ({ ...prev, ...moved }));
+    if (Object.keys(sized).length > 0) setMeasured((prev) => ({ ...prev, ...sized }));
+    if (selection) setSelectedNodes(selection);
+  };
+
+  const onEdgesChange = (changes: EdgeChange[]) => {
+    let selection: Set<string> | null = null;
+    for (const change of changes) {
+      if (change.type !== "select") continue;
+      selection ??= new Set(selectedEdges);
+      if (change.selected) selection.add(change.id);
+      else selection.delete(change.id);
+    }
+    if (selection) setSelectedEdges(selection);
+  };
+
+  // One history entry for the whole drag, even with several modules selected.
+  const onNodeDragStop: OnNodeDrag<ModuleNodeType> = (_event, _node, dragged) => {
+    apply(dragged.map((n) => ({ op: "move_module", id: n.id, position: n.position })));
+    setDragging({});
+  };
+
+  const onConnect = (c: Connection) => {
+    if (!c.sourceHandle || !c.targetHandle) return;
+    apply([
+      {
+        op: "connect",
+        from: { module: c.source, port: c.sourceHandle },
+        to: { module: c.target, port: c.targetHandle },
+      },
+    ]);
+  };
+
+  const isValidConnection: IsValidConnection = (c) => {
+    if (!c.sourceHandle || !c.targetHandle) return false;
+    const key = cableKey({
+      from: { module: c.source, port: c.sourceHandle },
+      to: { module: c.target, port: c.targetHandle },
+    });
+    return !patch.cables.some((cable) => cableKey(cable) === key);
+  };
+
+  // Cables first, then modules: removing a module would take its cables with it anyway.
+  const onDelete: OnDelete<ModuleNodeType> = ({ nodes: removed, edges: cut }) => {
+    const removedIds = new Set(removed.map((n) => n.id));
+    const ops: Operation[] = [];
+    for (const edge of cut) {
+      const cable = patch.cables.find((c) => cableKey(c) === edge.id);
+      if (cable && !removedIds.has(cable.from.module) && !removedIds.has(cable.to.module)) {
+        ops.push({ op: "disconnect", from: cable.from, to: cable.to });
+      }
+    }
+    for (const id of removedIds) ops.push({ op: "remove_module", id });
+    apply(ops);
+  };
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onNodeDragStop={onNodeDragStop}
+      onConnect={onConnect}
+      isValidConnection={isValidConnection}
+      onDelete={onDelete}
+      connectionMode={ConnectionMode.Strict}
+      deleteKeyCode={["Backspace", "Delete"]}
+      colorMode="dark"
+      minZoom={0.2}
+      maxZoom={2}
+      fitView
+    >
+      <Background variant={BackgroundVariant.Dots} gap={24} size={1.2} />
+      <Controls showInteractive={false} />
+      <MiniMap pannable zoomable />
+    </ReactFlow>
+  );
+}

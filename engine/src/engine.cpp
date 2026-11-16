@@ -11,6 +11,10 @@ Engine::Engine(const std::vector<ModuleType>& types, float sample_rate)
       out_left_(kMaxRenderFrames, 0.0f),
       out_right_(kMaxRenderFrames, 0.0f) {}
 
+bool Engine::alive(int module) const {
+  return module >= 0 && module < static_cast<int>(nodes_.size()) && nodes_[module].module;
+}
+
 int Engine::add_module(int type) {
   if (type < 0 || type >= static_cast<int>(types_.size())) return kErrInvalidArgument;
   const ModuleType& spec = types_[type];
@@ -23,14 +27,43 @@ int Engine::add_module(int type) {
   }
   node.outputs.resize(spec.outputs.size());
   node.sources.resize(spec.inputs.size());
-  nodes_.push_back(std::move(node));
   committed_ = false;
+  for (size_t slot = 0; slot < nodes_.size(); ++slot) {
+    if (!nodes_[slot].module) {
+      nodes_[slot] = std::move(node);
+      return static_cast<int>(slot);
+    }
+  }
+  nodes_.push_back(std::move(node));
   return static_cast<int>(nodes_.size()) - 1;
 }
 
+int Engine::remove_module(int module) {
+  if (!alive(module)) return kErrInvalidArgument;
+  std::erase_if(cables_, [module](const Cable& c) { return c.src == module || c.dst == module; });
+  nodes_[module] = Node{};
+  committed_ = false;
+  return kOk;
+}
+
+int Engine::set_rank(int module, int rank) {
+  if (!alive(module)) return kErrInvalidArgument;
+  nodes_[module].rank = rank;
+  committed_ = false;
+  return kOk;
+}
+
+int Engine::disconnect(int src, int output, int dst, int input) {
+  auto removed = std::erase_if(cables_, [&](const Cable& c) {
+    return c.src == src && c.output == output && c.dst == dst && c.input == input;
+  });
+  if (removed == 0) return kErrInvalidArgument;
+  committed_ = false;
+  return kOk;
+}
+
 int Engine::connect(int src, int output, int dst, int input) {
-  int count = static_cast<int>(nodes_.size());
-  if (src < 0 || src >= count || dst < 0 || dst >= count) return kErrInvalidArgument;
+  if (!alive(src) || !alive(dst)) return kErrInvalidArgument;
   if (output < 0 || output >= static_cast<int>(types_[nodes_[src].type].outputs.size())) {
     return kErrInvalidArgument;
   }
@@ -49,14 +82,26 @@ int Engine::connect(int src, int output, int dst, int input) {
 
 int Engine::commit() {
   int count = static_cast<int>(nodes_.size());
+  // Lower rank first, slot only as a last resort for equal ranks.
+  auto before = [this](int a, int b) {
+    return nodes_[a].rank != nodes_[b].rank ? nodes_[a].rank < nodes_[b].rank : a < b;
+  };
+
+  // Sources in rank order: float sums are not associative, so their order is part of the sound.
+  std::vector<Cable> sorted = cables_;
+  std::sort(sorted.begin(), sorted.end(), [&](const Cable& x, const Cable& y) {
+    if (x.src != y.src) return before(x.src, y.src);
+    return x.output < y.output;
+  });
   for (Node& node : nodes_) {
     for (auto& sources : node.sources) sources.clear();
   }
-  for (const Cable& c : cables_) {
+  for (const Cable& c : sorted) {
     nodes_[c.dst].sources[c.input].push_back(nodes_[c.src].outputs[c.output].data());
   }
 
   for (Node& node : nodes_) {
+    if (!node.module) continue;
     int inputs = static_cast<int>(node.sources.size());
     node.mixes.assign(inputs, {});
     node.in.assign(inputs, zeros_.data());
@@ -71,21 +116,30 @@ int Engine::commit() {
     node.module->set_connected(connected);
   }
 
-  // Topological order, lowest id first among the ready ones. In a cycle the lowest pending id
-  // goes first and reads its sources' previous block: a fixed one-block feedback delay.
+  // Topological order, lowest rank first among the ready ones. In a cycle the lowest pending
+  // rank goes first and reads its sources' previous block: a fixed one-block feedback delay.
   std::vector<int> pending_inputs(count, 0);
   for (const Cable& c : cables_) {
     if (c.src != c.dst) ++pending_inputs[c.dst];
   }
   std::vector<bool> placed(count, false);
+  int live = 0;
+  for (int n = 0; n < count; ++n) {
+    if (nodes_[n].module)
+      ++live;
+    else
+      placed[n] = true;
+  }
   order_.clear();
-  while (static_cast<int>(order_.size()) < count) {
+  while (static_cast<int>(order_.size()) < live) {
     int next = -1;
-    for (int n = 0; n < count && next < 0; ++n) {
-      if (!placed[n] && pending_inputs[n] == 0) next = n;
+    for (int n = 0; n < count; ++n) {
+      if (!placed[n] && pending_inputs[n] == 0 && (next < 0 || before(n, next))) next = n;
     }
-    for (int n = 0; n < count && next < 0; ++n) {
-      if (!placed[n]) next = n;
+    if (next < 0) {  // only cycles left
+      for (int n = 0; n < count; ++n) {
+        if (!placed[n] && (next < 0 || before(n, next))) next = n;
+      }
     }
     placed[next] = true;
     order_.push_back(next);
@@ -101,9 +155,7 @@ int Engine::commit() {
 int Engine::push(const Event& event) {
   if (!std::isfinite(event.time)) return kErrInvalidArgument;
   if (event.type == EventType::kSetParam) {
-    if (event.module < 0 || event.module >= static_cast<int>(nodes_.size())) {
-      return kErrInvalidArgument;
-    }
+    if (!alive(event.module)) return kErrInvalidArgument;
     const ModuleType& type = types_[nodes_[event.module].type];
     if (event.index < 0 || event.index >= static_cast<int>(type.params.size())) {
       return kErrInvalidArgument;
@@ -131,13 +183,14 @@ void Engine::dispatch(const Event& event, uint64_t block_start) {
   int offset = offset_time <= 0 ? 0 : static_cast<int>(std::floor(offset_time));
   switch (event.type) {
     case EventType::kSetParam:
-      nodes_[event.module].module->set_param(event.index, event.value);
+      // The module may have been removed after the event was queued.
+      if (alive(event.module)) nodes_[event.module].module->set_param(event.index, event.value);
       break;
     case EventType::kNoteOn:
-      for (Node& node : nodes_) node.module->note_on(offset, event.index, event.value);
+      for (int id : order_) nodes_[id].module->note_on(offset, event.index, event.value);
       break;
     case EventType::kNoteOff:
-      for (Node& node : nodes_) node.module->note_off(offset, event.index);
+      for (int id : order_) nodes_[id].module->note_off(offset, event.index);
       break;
   }
 }
@@ -166,7 +219,8 @@ void Engine::render_block() {
 
   block_left_.fill(0.0f);
   block_right_.fill(0.0f);
-  for (const Node& node : nodes_) {
+  for (int id : order_) {
+    const Node& node = nodes_[id];
     const float* left = node.module->sink(0);
     if (left == nullptr) continue;
     const float* right = node.module->sink(1);

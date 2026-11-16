@@ -18,7 +18,7 @@ Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 - `make install`: controlla faust, emcc e uv, installa le dipendenze del frontend
 - `make dev`: compila `engine.wasm`, lo copia in `frontend/public/` e avvia Vite
 - `make engine`: solo il build del motore
-- `make test`: identità del motore (Node e wasmtime) ed E2E Playwright in Chromium
+- `make test`: identità del motore (Node e wasmtime), test di operazioni e cronologia (Vitest), E2E Playwright in Chromium
 - `make check`: format, lint, typecheck, build e test; prima di ogni push
 
 ## Convenzioni
@@ -29,6 +29,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Nel percorso audio niente allocazioni, lock, eccezioni o I/O, in C++ come nel worklet.
 - Nessun DSP in JavaScript e nessun grafo Web Audio fra i blocchi: il grafo vive nel motore.
 - I pannelli si disegnano dalla definizione dei blocchi; stile solo nel tema.
+- Il canvas è derivato dalla patch: ogni modifica passa da un'operazione con il suo inverso (`frontend/src/features/patch/lib/operations.ts`), mai stato parallelo.
 
 ## Gotcha
 
@@ -37,5 +38,6 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Il render del backend deve restare identico bit per bit a quello del browser: stesso `engine.wasm` (via wasmtime), mai un build nativo per i render. Se divergono, le misure sulle emozioni non valgono.
 - Vite serve la copia `frontend/public/engine.wasm`: dopo una modifica in `engine/` serve `make engine`, non c'è rebuild automatico.
 - Un modulo Faust nuovo va aggiunto anche a `PIEZO_FAUST_MODULES` in `engine/CMakeLists.txt`, con `declare piezo_inputs` e `piezo_outputs` coerenti con il DSP: altrimenti `piezo_init` fallisce.
+- Gli id dei moduli sono ASCII minuscolo: il motore ordina calcoli e somme per id ordinati (rank), e l'ordine deve essere lo stesso in JS e in Python.
 - Nell'AudioWorklet mancano API comuni come `TextDecoder`: il binding JS (`engine/bindings/js`) usa solo ciò che c'è anche lì.
 - Le immagini di riferimento per la skin si generano con la skill `image` (API a pagamento: stima e conferma prima del batch).

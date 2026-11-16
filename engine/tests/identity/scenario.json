@@ -1,44 +1,278 @@
 {
-  "description": "Mono synth with the ladder near self-oscillation: notes off the block grid, legato, a same-sample off/on pair and parameter sweeps.",
+  "description": "Mono synth with the ladder near self-oscillation, a sub oscillator summed into the filter and frequency-modulated by the filter output (a feedback loop): notes off the block grid, legato, a same-sample off/on pair and parameter sweeps.",
   "sample_rate": 48000,
   "frames": 288000,
   "patch": {
     "modules": [
-      { "id": "kbd", "type": "keyboard" },
-      { "id": "osc", "type": "osc", "params": { "shape": 0.3 } },
+      {
+        "id": "kbd",
+        "type": "keyboard",
+        "params": {}
+      },
+      {
+        "id": "osc",
+        "type": "osc",
+        "params": {
+          "shape": 0.3
+        }
+      },
+      {
+        "id": "sub",
+        "type": "osc",
+        "params": {
+          "tune": -12,
+          "level": 0.5
+        }
+      },
       {
         "id": "filter",
         "type": "ladder",
-        "params": { "cutoff": 400, "resonance": 0.97, "cv_amount": 3 }
+        "params": {
+          "cutoff": 400,
+          "resonance": 0.97,
+          "cv_amount": 3
+        }
       },
-      { "id": "env", "type": "env", "params": { "attack": 0.003, "release": 0.4 } },
-      { "id": "vca", "type": "vca" },
-      { "id": "out", "type": "output", "params": { "volume": 0.7 } }
+      {
+        "id": "env",
+        "type": "env",
+        "params": {
+          "attack": 0.003,
+          "release": 0.4
+        }
+      },
+      {
+        "id": "vca",
+        "type": "vca",
+        "params": {}
+      },
+      {
+        "id": "out",
+        "type": "output",
+        "params": {
+          "volume": 0.7
+        }
+      }
     ],
     "cables": [
-      { "from": ["kbd", "pitch"], "to": ["osc", "pitch"] },
-      { "from": ["kbd", "gate"], "to": ["env", "gate"] },
-      { "from": ["osc", "out"], "to": ["filter", "in"] },
-      { "from": ["env", "out"], "to": ["filter", "cutoff_cv"] },
-      { "from": ["filter", "out"], "to": ["vca", "in"] },
-      { "from": ["env", "out"], "to": ["vca", "cv"] },
-      { "from": ["vca", "out"], "to": ["out", "left"] }
-    ]
+      {
+        "from": {
+          "module": "kbd",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "osc",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "kbd",
+          "port": "gate"
+        },
+        "to": {
+          "module": "env",
+          "port": "gate"
+        }
+      },
+      {
+        "from": {
+          "module": "osc",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "cutoff_cv"
+        }
+      },
+      {
+        "from": {
+          "module": "filter",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "cv"
+        }
+      },
+      {
+        "from": {
+          "module": "vca",
+          "port": "out"
+        },
+        "to": {
+          "module": "out",
+          "port": "left"
+        }
+      },
+      {
+        "from": {
+          "module": "kbd",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "sub",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "sub",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "filter",
+          "port": "out"
+        },
+        "to": {
+          "module": "sub",
+          "port": "pitch"
+        }
+      }
+    ],
+    "schema_version": 1,
+    "layout": {
+      "modules": {
+        "kbd": {
+          "x": 0,
+          "y": 0
+        },
+        "osc": {
+          "x": 260,
+          "y": 0
+        },
+        "filter": {
+          "x": 520,
+          "y": 0
+        },
+        "env": {
+          "x": 780,
+          "y": 0
+        },
+        "vca": {
+          "x": 1040,
+          "y": 0
+        },
+        "out": {
+          "x": 1300,
+          "y": 0
+        },
+        "sub": {
+          "x": 260,
+          "y": 300
+        }
+      }
+    }
   },
   "events": [
-    { "time": 1000, "type": "note_on", "note": 45, "velocity": 0.9 },
-    { "time": 20017, "type": "note_on", "note": 52, "velocity": 0.7 },
-    { "time": 30001, "type": "note_off", "note": 52 },
-    { "time": 45555, "type": "note_off", "note": 45 },
-    { "time": 60000, "type": "set_param", "module": "filter", "param": "cutoff", "value": 2500 },
-    { "time": 60013, "type": "set_param", "module": "osc", "param": "tune", "value": 7 },
-    { "time": 72000, "type": "note_on", "note": 57, "velocity": 1.0 },
-    { "time": 96000, "type": "note_off", "note": 57 },
-    { "time": 96000, "type": "note_on", "note": 57, "velocity": 0.5 },
-    { "time": 130123, "type": "set_param", "module": "filter", "param": "resonance", "value": 1.0 },
-    { "time": 150000, "type": "note_off", "note": 57 },
-    { "time": 160007, "type": "note_on", "note": 33, "velocity": 0.8 },
-    { "time": 200000, "type": "set_param", "module": "filter", "param": "cutoff", "value": 90 },
-    { "time": 250000, "type": "note_off", "note": 33 }
+    {
+      "time": 1000,
+      "type": "note_on",
+      "note": 45,
+      "velocity": 0.9
+    },
+    {
+      "time": 20017,
+      "type": "note_on",
+      "note": 52,
+      "velocity": 0.7
+    },
+    {
+      "time": 30001,
+      "type": "note_off",
+      "note": 52
+    },
+    {
+      "time": 45555,
+      "type": "note_off",
+      "note": 45
+    },
+    {
+      "time": 60000,
+      "type": "set_param",
+      "module": "filter",
+      "param": "cutoff",
+      "value": 2500
+    },
+    {
+      "time": 60013,
+      "type": "set_param",
+      "module": "osc",
+      "param": "tune",
+      "value": 7
+    },
+    {
+      "time": 72000,
+      "type": "note_on",
+      "note": 57,
+      "velocity": 1.0
+    },
+    {
+      "time": 96000,
+      "type": "note_off",
+      "note": 57
+    },
+    {
+      "time": 96000,
+      "type": "note_on",
+      "note": 57,
+      "velocity": 0.5
+    },
+    {
+      "time": 130123,
+      "type": "set_param",
+      "module": "filter",
+      "param": "resonance",
+      "value": 1.0
+    },
+    {
+      "time": 150000,
+      "type": "note_off",
+      "note": 57
+    },
+    {
+      "time": 160007,
+      "type": "note_on",
+      "note": 33,
+      "velocity": 0.8
+    },
+    {
+      "time": 200000,
+      "type": "set_param",
+      "module": "filter",
+      "param": "cutoff",
+      "value": 90
+    },
+    {
+      "time": 250000,
+      "type": "note_off",
+      "note": 33
+    }
   ]
 }

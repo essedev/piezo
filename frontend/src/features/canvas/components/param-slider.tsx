@@ -18,7 +18,9 @@ function toPosition(spec: ParamSpec, value: number): number {
 }
 
 function format(spec: ParamSpec, value: number): string {
-  const digits = Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2;
+  const size = Math.abs(value);
+  // Three significant digits at most, so 5 ms reads 0.005 and not 0.00.
+  const digits = size >= 100 ? 0 : size >= 10 ? 1 : size >= 1 || size === 0 ? 2 : 3;
   return spec.unit ? `${value.toFixed(digits)} ${spec.unit}` : value.toFixed(digits);
 }
 

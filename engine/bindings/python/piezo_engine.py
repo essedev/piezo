@@ -53,7 +53,11 @@ class PiezoEngine:
         self._modules: dict[str, tuple[int, dict[str, Any]]] = {}
 
     def load_patch(self, patch: dict[str, Any]) -> None:
-        """Replaces the whole engine state (patch, clock, queue) with the given patch."""
+        """Starts over from an empty engine and loads the sound part of a patch.
+
+        Mirrors PiezoEngine.loadPatch in bindings/js: same ranks (sorted module ids) and only
+        the parameters that differ from the defaults, so both hosts give the same samples.
+        """
         _check("piezo_init", self._call("piezo_init", self.sample_rate))
         self._modules = {}
         types = [m["type"] for m in self.catalog["modules"]]
@@ -63,18 +67,25 @@ class PiezoEngine:
             if m["id"] in self._modules:
                 raise ValueError(f'duplicate module id "{m["id"]}"')
             type_index = types.index(m["type"])
-            index = _check("piezo_add_module", self._call("piezo_add_module", type_index))
-            self._modules[m["id"]] = (index, self.catalog["modules"][type_index])
+            slot = _check("piezo_add_module", self._call("piezo_add_module", type_index))
+            self._modules[m["id"]] = (slot, self.catalog["modules"][type_index])
         for cable in patch["cables"]:
-            src, src_spec = self._module(cable["from"][0])
-            dst, dst_spec = self._module(cable["to"][0])
+            src, src_spec = self._module(cable["from"]["module"])
+            dst, dst_spec = self._module(cable["to"]["module"])
             output = _port_index(src_spec["outputs"], cable["from"])
             input_ = _port_index(dst_spec["inputs"], cable["to"])
             _check("piezo_connect", self._call("piezo_connect", src, output, dst, input_))
+        for rank, module_id in enumerate(sorted(self._modules)):
+            slot = self._modules[module_id][0]
+            _check("piezo_set_rank", self._call("piezo_set_rank", slot, rank))
         _check("piezo_commit", self._call("piezo_commit"))
+        now = self.now()
         for m in patch["modules"]:
-            for param, value in m.get("params", {}).items():
-                self.set_param(0, m["id"], param, value)
+            _, spec = self._modules[m["id"]]
+            for p in spec["params"]:
+                value = m.get("params", {}).get(p["id"], p["default"])
+                if value != p["default"]:
+                    self.set_param(now, m["id"], p["id"], value)
 
     def note_on(self, time: float, note: int, velocity: float) -> None:
         _check("piezo_note_on", self._call("piezo_note_on", float(time), note, float(velocity)))
@@ -125,8 +136,8 @@ class PiezoEngine:
             data += chunk
 
 
-def _port_index(ports: list[dict[str, Any]], ref: list[str]) -> int:
+def _port_index(ports: list[dict[str, Any]], ref: dict[str, str]) -> int:
     ids = [p["id"] for p in ports]
-    if ref[1] not in ids:
-        raise ValueError(f'no port "{ref[1]}" on "{ref[0]}"')
-    return ids.index(ref[1])
+    if ref["port"] not in ids:
+        raise ValueError(f'no port "{ref["port"]}" on "{ref["module"]}"')
+    return ids.index(ref["port"])

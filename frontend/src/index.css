@@ -22,3 +22,47 @@
 body {
   @apply bg-surface font-sans text-ink antialiased;
 }
+
+/* React Flow, dressed in the theme. */
+.react-flow {
+  --xy-background-color: var(--color-surface);
+  --xy-background-pattern-color: var(--color-panel-edge);
+  --xy-minimap-background-color: var(--color-panel);
+  --xy-minimap-mask-background-color: rgb(21 18 14 / 0.7);
+  --xy-minimap-node-background-color: var(--color-panel-edge);
+  --xy-controls-button-background-color: var(--color-panel);
+  --xy-controls-button-background-color-hover: var(--color-panel-edge);
+  --xy-controls-button-color: var(--color-ink);
+  --xy-controls-button-border-color: var(--color-panel-edge);
+  --xy-connectionline-stroke-default: var(--color-brass);
+  --xy-connectionline-stroke-width-default: 3;
+}
+
+.react-flow__node-module {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.react-flow__handle.jack {
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--color-panel-edge);
+  background: var(--color-surface);
+}
+
+.react-flow__handle.jack:hover,
+.react-flow__handle.jack.connectingto {
+  border-color: var(--color-brass);
+}
+
+.react-flow__edge-path.cable {
+  stroke: var(--color-signal);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.react-flow__edge-path.cable-selected {
+  stroke: var(--color-brass);
+  stroke-width: 4;
+}

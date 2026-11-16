@@ -37,9 +37,16 @@ class Engine {
 
   Engine(const std::vector<ModuleType>& types, float sample_rate);
 
-  // Graph edits: each one invalidates the patch until the next commit().
+  // Graph edits, also while playing: untouched modules keep their state. Each edit invalidates
+  // the patch until the next commit(). Module slots stay stable until removed; a removed
+  // slot can be reused by a later add_module().
   int add_module(int type);
+  int remove_module(int module);
   int connect(int src, int output, int dst, int input);
+  int disconnect(int src, int output, int dst, int input);
+  // Rank of a module in the patch (hosts use the order of module ids). Processing order and
+  // signal sums follow ranks, not slots, so a patch sounds the same however it was built.
+  int set_rank(int module, int rank);
   int commit();
 
   // Events apply in time order. Notes land on their exact sample; parameter changes on the
@@ -57,7 +64,8 @@ class Engine {
  private:
   struct Node {
     int type;
-    std::unique_ptr<Module> module;
+    int rank = 0;
+    std::unique_ptr<Module> module;  // null when the slot is free
     std::vector<std::array<float, kBlock>> outputs;
     std::vector<std::array<float, kBlock>> mixes;
     std::vector<std::vector<const float*>> sources;
@@ -68,6 +76,7 @@ class Engine {
     int src, output, dst, input;
   };
 
+  bool alive(int module) const;
   void render_block();
   void dispatch(const Event& event, uint64_t block_start);
 

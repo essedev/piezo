@@ -8,6 +8,8 @@ Regole specifiche di questo progetto. Per gli standard trasversali vedi il CLAUD
 - Filename: kebab-case per il frontend, snake_case per backend e motore
 - Identificatori in inglese, testi della UI in italiano
 - La patch JSON ha un solo schema, versionato: chi lo cambia alza `schema_version` e aggiorna motore, frontend e backend nello stesso commit
+- Patch v1 (`engine/bindings/js/patch.ts`): una patch salvata porta tutti i parametri di ogni modulo, così un default cambiato nel catalogo non cambia il suono delle patch vecchie; il layout sta in una sezione a parte e non entra mai nel suono
+- Ogni modifica alla patch è un'operazione con il suo inverso; un'operazione nuova arriva con il test che la applica e la annulla tornando alla patch di partenza
 
 ## Motore (C++ e Faust)
 
@@ -35,7 +37,7 @@ Regole specifiche di questo progetto. Per gli standard trasversali vedi il CLAUD
 ## Frontend React
 
 - Componenti funzionali, mai class
-- Custom hooks in `src/features/<nome>/hooks/`
+- Custom hooks in `src/features/<nome>/hooks/`, logica pura in `src/features/<nome>/lib/`
 - State management: TanStack Query per lo stato del server, useState per lo stato della UI
 - Il thread audio e la UI comunicano solo via SharedArrayBuffer e messaggi del worklet; nessuna logica audio nei componenti
 - I pannelli si disegnano dalla definizione dei blocchi; colori, materiali e font stanno nel tema, mai nei componenti

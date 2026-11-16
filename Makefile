@@ -1,5 +1,5 @@
 # piezo: engine (C++/Faust -> engine.wasm), frontend (Vite), tests.
-.PHONY: install engine dev dev-fe test test-engine test-e2e lint format format-check typecheck build check clean
+.PHONY: install engine dev dev-fe test test-engine test-frontend test-e2e lint format format-check typecheck build check clean
 
 ENGINE_BUILD := engine/build
 ENGINE_WASM := $(ENGINE_BUILD)/engine.wasm
@@ -25,12 +25,16 @@ dev: engine dev-fe
 dev-fe:
 	cd frontend && pnpm dev
 
-test: test-engine test-e2e
+test: test-engine test-frontend test-e2e
 
 # Same samples whatever the chunk size, and the same in Node (browser) and wasmtime (backend).
 test-engine: engine
 	node --test engine/tests/identity/identity.test.ts
 	$(PYTEST) -q engine/tests/identity
+
+# Patch operations and history, against the catalog of the built engine.
+test-frontend: engine
+	cd frontend && pnpm test
 
 test-e2e: engine
 	cd frontend && pnpm test:e2e

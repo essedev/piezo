@@ -1,8 +1,10 @@
-// UI-thread side of the engine: owns the AudioContext and the worklet node, and sends
-// events through the shared ring. It never touches the engine itself.
-import { paramAddress, type Catalog, type PatchSpec } from "@engine/piezo_engine";
+// Page-thread side of the engine: owns the AudioContext and the worklet node. Structural
+// patch changes go as messages, parameters and notes through the shared ring.
+import type { Catalog } from "@engine/piezo_engine";
+import { cableKey, type Patch } from "@engine/patch";
 import workletUrl from "./engine-worklet.ts?worker&url";
-import type { ProcessorMessage, ProcessorOptions } from "./engine-worklet";
+import type { FromProcessor, ProcessorOptions, ToProcessor } from "./engine-worklet";
+import type { EngineModule } from "./engine-module";
 import {
   EventKind,
   EventRingWriter,
@@ -15,21 +17,31 @@ import {
 const SAMPLE_RATE = 48000;
 const READY_TIMEOUT_MS = 5000;
 
+// Same modules (id and type, in order) and same cables: only parameters or layout differ.
+function sameStructure(a: Patch, b: Patch): boolean {
+  if (a.modules.length !== b.modules.length || a.cables.length !== b.cables.length) return false;
+  const modulesMatch = a.modules.every(
+    (m, i) => m.id === b.modules[i].id && m.type === b.modules[i].type,
+  );
+  return modulesMatch && a.cables.every((c, i) => cableKey(c) === cableKey(b.cables[i]));
+}
+
 export class AudioEngine {
-  readonly catalog: Catalog;
-  readonly patch: PatchSpec;
   private readonly context: AudioContext;
   private readonly node: AudioWorkletNode;
+  private readonly catalog: Catalog;
   private readonly writer: EventRingWriter;
   private readonly peaks: Float32Array;
   private readonly counters: Int32Array;
+  private patch: Patch;
+  private generation = 0;
   private droppedEvents = 0;
 
   private constructor(
     context: AudioContext,
     node: AudioWorkletNode,
     catalog: Catalog,
-    patch: PatchSpec,
+    patch: Patch,
     events: SharedArrayBuffer,
     telemetry: SharedArrayBuffer,
   ) {
@@ -42,7 +54,7 @@ export class AudioEngine {
   }
 
   // Must run from a user gesture: Chrome keeps an AudioContext suspended otherwise.
-  static async start(patch: PatchSpec): Promise<AudioEngine> {
+  static async start(engine: EngineModule, patch: Patch): Promise<AudioEngine> {
     if (!globalThis.crossOriginIsolated) {
       throw new Error(
         "La pagina non è isolata (header COOP/COEP mancanti): SharedArrayBuffer non è disponibile.",
@@ -51,26 +63,51 @@ export class AudioEngine {
     const context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: "interactive" });
     try {
       await context.resume();
-      const [wasm] = await Promise.all([
-        WebAssembly.compileStreaming(fetch("/engine.wasm")),
-        context.audioWorklet.addModule(workletUrl),
-      ]);
+      await context.audioWorklet.addModule(workletUrl);
       const events = createEventRing();
       const telemetry = createTelemetry();
-      const processorOptions: ProcessorOptions = { wasm, patch, events, telemetry };
+      const processorOptions: ProcessorOptions = {
+        wasm: engine.wasm,
+        patch,
+        generation: 0,
+        events,
+        telemetry,
+      };
       const node = new AudioWorkletNode(context, "piezo-engine", {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [2],
         processorOptions,
       });
-      const catalog = await waitForReady(node);
+      await waitForReady(node);
       node.connect(context.destination);
-      return new AudioEngine(context, node, catalog, patch, events, telemetry);
+      return new AudioEngine(context, node, engine.catalog, patch, events, telemetry);
     } catch (error) {
       await context.close();
       throw error;
     }
+  }
+
+  // Brings the engine to the patch: a message for structural changes, ring events otherwise.
+  sync(patch: Patch): void {
+    const previous = this.patch;
+    this.patch = patch;
+    if (!sameStructure(previous, patch)) {
+      this.generation++;
+      const message: ToProcessor = { type: "patch", generation: this.generation, patch };
+      this.node.port.postMessage(message);
+      return;
+    }
+    patch.modules.forEach((module, index) => {
+      const before = previous.modules[index].params;
+      const spec = this.catalog.modules.find((m) => m.type === module.type);
+      spec?.params.forEach((param, paramIndex) => {
+        const value = module.params[param.id];
+        if (value !== before[param.id]) {
+          this.send(EventKind.SetParam, index, paramIndex, value);
+        }
+      });
+    });
   }
 
   noteOn(note: number, velocity: number): void {
@@ -79,11 +116,6 @@ export class AudioEngine {
 
   noteOff(note: number): void {
     this.send(EventKind.NoteOff, note, 0, 0);
-  }
-
-  setParam(moduleId: string, paramId: string, value: number): void {
-    const { module, param } = paramAddress(this.catalog, this.patch, moduleId, paramId);
-    this.send(EventKind.SetParam, module, param, value);
   }
 
   // Output latency as Chrome reports it: buffer of the context plus the device's.
@@ -108,7 +140,7 @@ export class AudioEngine {
   }
 
   onError(listener: (message: string) => void): void {
-    this.node.port.addEventListener("message", (event: MessageEvent<ProcessorMessage>) => {
+    this.node.port.addEventListener("message", (event: MessageEvent<FromProcessor>) => {
       if (event.data.type === "error") listener(event.data.message);
     });
   }
@@ -119,21 +151,21 @@ export class AudioEngine {
   }
 
   private send(kind: number, a: number, b: number, value: number): void {
-    if (!this.writer.push(kind, a, b, value)) this.droppedEvents++;
+    if (!this.writer.push(kind, this.generation, a, b, value)) this.droppedEvents++;
   }
 }
 
-function waitForReady(node: AudioWorkletNode): Promise<Catalog> {
+function waitForReady(node: AudioWorkletNode): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new Error("Il motore audio non ha risposto entro 5 secondi.")),
       READY_TIMEOUT_MS,
     );
-    node.port.onmessage = (event: MessageEvent<ProcessorMessage>) => {
+    node.port.onmessage = (event: MessageEvent<FromProcessor>) => {
       clearTimeout(timer);
       node.port.onmessage = null;
       node.port.start();
-      if (event.data.type === "ready") resolve(event.data.catalog);
+      if (event.data.type === "ready") resolve();
       else reject(new Error(`Il motore audio non è partito: ${event.data.message}`));
     };
     node.onprocessorerror = () => {

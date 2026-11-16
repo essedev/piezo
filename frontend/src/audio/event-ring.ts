@@ -3,7 +3,9 @@
 
 export const EventKind = { NoteOn: 1, NoteOff: 2, SetParam: 3 } as const;
 
-const SLOT = 4; // kind, a, b, value
+// kind, patch generation, a, b, value. Parameter events address modules by their index in a
+// given patch, so the reader holds them back until it has that patch.
+const SLOT = 5;
 const CAPACITY = 512;
 const HEADER_BYTES = 8; // write index, read index (Int32)
 
@@ -21,15 +23,16 @@ export class EventRingWriter {
   }
 
   // False when the audio thread is too far behind: the event is dropped.
-  push(kind: number, a: number, b: number, value: number): boolean {
+  push(kind: number, generation: number, a: number, b: number, value: number): boolean {
     const write = Atomics.load(this.indices, 0);
     const read = Atomics.load(this.indices, 1);
     if (((write - read) | 0) >= CAPACITY) return false;
     const at = (write % CAPACITY) * SLOT;
     this.slots[at] = kind;
-    this.slots[at + 1] = a;
-    this.slots[at + 2] = b;
-    this.slots[at + 3] = value;
+    this.slots[at + 1] = generation;
+    this.slots[at + 2] = a;
+    this.slots[at + 3] = b;
+    this.slots[at + 4] = value;
     Atomics.store(this.indices, 0, (write + 1) | 0);
     return true;
   }
@@ -44,17 +47,18 @@ export class EventRingReader {
     this.slots = new Float64Array(buffer, HEADER_BYTES, CAPACITY * SLOT);
   }
 
-  // Copies the next event into out (length 4); false when the queue is empty.
-  pop(out: Float64Array): boolean {
+  // Copies the next event into out (length 5) without consuming it; false when empty.
+  peek(out: Float64Array): boolean {
     const read = Atomics.load(this.indices, 1);
     if (read === Atomics.load(this.indices, 0)) return false;
     const at = (((read % CAPACITY) + CAPACITY) % CAPACITY) * SLOT;
-    out[0] = this.slots[at];
-    out[1] = this.slots[at + 1];
-    out[2] = this.slots[at + 2];
-    out[3] = this.slots[at + 3];
-    Atomics.store(this.indices, 1, (read + 1) | 0);
+    for (let i = 0; i < SLOT; i++) out[i] = this.slots[at + i];
     return true;
+  }
+
+  // Consumes the event last returned by peek().
+  advance(): void {
+    Atomics.store(this.indices, 1, (Atomics.load(this.indices, 1) + 1) | 0);
   }
 }
 

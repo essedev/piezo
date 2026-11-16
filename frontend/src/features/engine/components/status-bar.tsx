@@ -33,7 +33,7 @@ export function StatusBar({ engine, midi }: { engine: AudioEngine; midi: MidiSta
 
   const lost = problems.dropped + problems.rejected;
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-panel border border-panel-edge bg-panel px-4 py-3 text-sm">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
       <span>
         Latenza <span className="font-mono text-signal tabular-nums">{latency.toFixed(1)} ms</span>
       </span>
@@ -42,9 +42,7 @@ export function StatusBar({ engine, midi }: { engine: AudioEngine; midi: MidiSta
         {midiLabel(midi)}
       </span>
       {lost > 0 && <span className="text-danger">Eventi persi: {lost}</span>}
-      <span className="ml-auto">
-        <LevelMeter engine={engine} />
-      </span>
+      <LevelMeter engine={engine} />
     </div>
   );
 }

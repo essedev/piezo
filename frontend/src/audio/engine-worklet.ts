@@ -1,6 +1,7 @@
 // AudioWorklet processor: hosts engine.wasm on the audio thread. The graph lives in the
 // engine; this file only moves events in and samples out, without allocating in process().
-import { PiezoEngine, type PatchSpec } from "@engine/piezo_engine";
+import { PiezoEngine } from "@engine/piezo_engine";
+import type { Patch } from "@engine/patch";
 import { EventKind, EventRingReader, Telemetry, telemetryViews } from "./event-ring";
 
 // AudioWorkletGlobalScope is not in the TypeScript DOM lib.
@@ -12,20 +13,26 @@ declare class AudioWorkletProcessor {
 
 export interface ProcessorOptions {
   wasm: WebAssembly.Module;
-  patch: PatchSpec;
+  patch: Patch;
+  generation: number;
   events: SharedArrayBuffer;
   telemetry: SharedArrayBuffer;
 }
 
-export type ProcessorMessage =
-  { type: "ready"; catalog: PiezoEngine["catalog"] } | { type: "error"; message: string };
+// Structural edits travel as messages (rare, may allocate); parameters and notes on the ring.
+export type ToProcessor = { type: "patch"; generation: number; patch: Patch };
+
+export type FromProcessor = { type: "ready" } | { type: "error"; message: string };
 
 const PEAK_DECAY = 0.95; // per 128-frame block: about 60 ms to fall by half
 
 class EngineProcessor extends AudioWorkletProcessor {
   private engine: PiezoEngine | null = null;
+  private generation = -1;
+  // Engine slot of each module, by its index in the patch of the current generation.
+  private slots: number[] = [];
   private readonly events: EventRingReader;
-  private readonly event = new Float64Array(4);
+  private readonly event = new Float64Array(5);
   private readonly peaks: Float32Array;
   private readonly counters: Int32Array;
   private views: [Float32Array, Float32Array] | null = null;
@@ -34,14 +41,16 @@ class EngineProcessor extends AudioWorkletProcessor {
 
   constructor(options: { processorOptions: ProcessorOptions }) {
     super();
-    const { wasm, patch, events, telemetry } = options.processorOptions;
+    const { wasm, patch, generation, events, telemetry } = options.processorOptions;
     this.events = new EventRingReader(events);
     ({ peaks: this.peaks, counters: this.counters } = telemetryViews(telemetry));
     try {
-      const engine = new PiezoEngine(wasm, sampleRate);
+      const engine = PiezoEngine.fromModule(wasm, sampleRate);
       engine.loadPatch(patch);
       this.engine = engine;
-      this.post({ type: "ready", catalog: engine.catalog });
+      this.adopt(patch, generation);
+      this.port.onmessage = (event: MessageEvent<ToProcessor>) => this.receive(event.data);
+      this.post({ type: "ready" });
     } catch (error) {
       this.post({ type: "error", message: String(error) });
     }
@@ -54,16 +63,18 @@ class EngineProcessor extends AudioWorkletProcessor {
 
     const now = engine.now();
     const e = this.event;
-    while (this.events.pop(e)) {
+    while (this.events.peek(e)) {
       // Indexed reads: destructuring a typed array would allocate an iterator.
       const kind = e[0];
-      const a = e[1];
-      const b = e[2];
-      const value = e[3];
+      const generation = e[1];
+      if (kind === EventKind.SetParam && generation > this.generation) break; // patch not here yet
+      this.events.advance();
       try {
-        if (kind === EventKind.NoteOn) engine.noteOn(now, a, value);
-        else if (kind === EventKind.NoteOff) engine.noteOff(now, a);
-        else if (kind === EventKind.SetParam) engine.setParamAt(now, a, b, value);
+        if (kind === EventKind.NoteOn) engine.noteOn(now, e[2], e[4]);
+        else if (kind === EventKind.NoteOff) engine.noteOff(now, e[2]);
+        // Older generations addressed another patch; the newer one already carries the value.
+        else if (generation === this.generation)
+          engine.setParamAt(now, this.slots[e[2]], e[3], e[4]);
       } catch {
         // A rejected event (queue full, bad address) is counted, never fatal for the audio.
         Atomics.add(this.counters, Telemetry.EngineErrors, 1);
@@ -73,9 +84,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const frames = out[0].length;
     const rendered = engine.render(frames);
     if (typeof rendered === "number") {
-      Atomics.add(this.counters, Telemetry.RenderErrors, 1);
-      this.failed = true;
-      this.post({ type: "error", message: `render failed with code ${rendered}` });
+      this.fail(`render failed with code ${rendered}`);
       return true;
     }
     if (rendered !== this.source || !this.views || this.views[0].length !== frames) {
@@ -93,7 +102,29 @@ class EngineProcessor extends AudioWorkletProcessor {
     return true;
   }
 
-  private post(message: ProcessorMessage): void {
+  private receive(message: ToProcessor): void {
+    if (!this.engine || this.failed) return;
+    try {
+      this.engine.syncPatch(message.patch);
+      this.adopt(message.patch, message.generation);
+    } catch (error) {
+      this.fail(`patch rejected: ${String(error)}`);
+    }
+  }
+
+  private adopt(patch: Patch, generation: number): void {
+    const engine = this.engine!;
+    this.slots = patch.modules.map((m) => engine.slotOf(m.id));
+    this.generation = generation;
+  }
+
+  private fail(message: string): void {
+    Atomics.add(this.counters, Telemetry.RenderErrors, 1);
+    this.failed = true;
+    this.post({ type: "error", message });
+  }
+
+  private post(message: FromProcessor): void {
     this.port.postMessage(message);
   }
 }

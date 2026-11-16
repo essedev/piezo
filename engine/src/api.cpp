@@ -41,6 +41,18 @@ PIEZO_EXPORT int piezo_connect(int src, int output, int dst, int input) {
   return g_engine ? g_engine->connect(src, output, dst, input) : piezo::kErrNotInitialized;
 }
 
+PIEZO_EXPORT int piezo_remove_module(int module) {
+  return g_engine ? g_engine->remove_module(module) : piezo::kErrNotInitialized;
+}
+
+PIEZO_EXPORT int piezo_disconnect(int src, int output, int dst, int input) {
+  return g_engine ? g_engine->disconnect(src, output, dst, input) : piezo::kErrNotInitialized;
+}
+
+PIEZO_EXPORT int piezo_set_rank(int module, int rank) {
+  return g_engine ? g_engine->set_rank(module, rank) : piezo::kErrNotInitialized;
+}
+
 PIEZO_EXPORT int piezo_commit() {
   return g_engine ? g_engine->commit() : piezo::kErrNotInitialized;
 }

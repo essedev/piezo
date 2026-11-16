@@ -1,38 +1,47 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PatchSpec } from "@engine/piezo_engine";
+import type { Patch } from "@engine/patch";
 import { AudioEngine } from "../../../audio/audio-engine";
+import type { EngineModule } from "../../../audio/engine-module";
 
-export type EngineState =
+export type AudioState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "running"; engine: AudioEngine }
+  | { status: "running"; audio: AudioEngine }
   | { status: "error"; message: string };
 
-export function useAudioEngine(patch: PatchSpec) {
-  const [state, setState] = useState<EngineState>({ status: "idle" });
-  const engineRef = useRef<AudioEngine | null>(null);
+// Audio starts on a user gesture with the patch of that moment, then follows every change.
+export function useAudioEngine(engine: EngineModule, patch: Patch) {
+  const [state, setState] = useState<AudioState>({ status: "idle" });
+  const audioRef = useRef<AudioEngine | null>(null);
+  const patchRef = useRef(patch);
+
+  useEffect(() => {
+    patchRef.current = patch;
+    audioRef.current?.sync(patch);
+  }, [patch]);
 
   const start = useCallback(async () => {
     setState({ status: "loading" });
-    await engineRef.current?.close();
-    engineRef.current = null;
+    await audioRef.current?.close();
+    audioRef.current = null;
     try {
-      const engine = await AudioEngine.start(patch);
-      engineRef.current = engine;
-      engine.onError((message) => setState({ status: "error", message }));
-      setState({ status: "running", engine });
+      const audio = await AudioEngine.start(engine, patchRef.current);
+      audio.sync(patchRef.current); // the patch may have changed while starting
+      audio.onError((message) => setState({ status: "error", message }));
+      audioRef.current = audio;
+      setState({ status: "running", audio });
     } catch (error) {
       setState({
         status: "error",
         message: error instanceof Error ? error.message : String(error),
       });
     }
-  }, [patch]);
+  }, [engine]);
 
   useEffect(
     () => () => {
-      void engineRef.current?.close();
-      engineRef.current = null;
+      void audioRef.current?.close();
+      audioRef.current = null;
     },
     [],
   );

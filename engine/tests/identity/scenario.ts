@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { PiezoEngine, type PatchSpec } from "../../bindings/js/piezo_engine.ts";
+import { PiezoEngine } from "../../bindings/js/piezo_engine.ts";
+import type { Patch, PatchSound } from "../../bindings/js/patch.ts";
 
 export const ENGINE_DIR = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -19,7 +20,7 @@ interface ScenarioEvent {
 interface Scenario {
   sample_rate: number;
   frames: number;
-  patch: PatchSpec;
+  patch: Patch;
   events: ScenarioEvent[];
 }
 
@@ -36,9 +37,12 @@ export interface Rendered {
 }
 
 // Events are all queued up front, at their absolute sample: chunking must not change the audio.
-export function renderScenario(chunk: number): Rendered {
-  const engine = new PiezoEngine(wasm, scenario.sample_rate);
-  engine.loadPatch(scenario.patch);
+// Optional edits are synced before the final patch, as the canvas does while the user works.
+export function renderScenario(chunk: number, edits: PatchSound[] = []): Rendered {
+  const engine = PiezoEngine.fromModule(wasm, scenario.sample_rate);
+  engine.loadPatch(edits[0] ?? scenario.patch);
+  for (const edit of edits.slice(1)) engine.syncPatch(edit);
+  if (edits.length > 0) engine.syncPatch(scenario.patch);
   for (const e of scenario.events) {
     if (e.type === "note_on") engine.noteOn(e.time, e.note!, e.velocity!);
     if (e.type === "note_off") engine.noteOff(e.time, e.note!);

@@ -1,5 +1,6 @@
-// JavaScript host for engine.wasm, shared by the AudioWorklet and the Node tests.
+// JavaScript host for engine.wasm, shared by the AudioWorklet, the page and the Node tests.
 // Erasable TypeScript only: Node runs this file directly, without a build step.
+import { cableKey, soundErrors, type PatchSound } from "./patch.ts";
 
 export interface PortSpec {
   id: string;
@@ -29,19 +30,16 @@ export interface Catalog {
   modules: ModuleSpec[];
 }
 
-// Provisional patch shape for M1; the versioned patch JSON replaces it in M2.
-export interface PatchSpec {
-  modules: { id: string; type: string; params?: Record<string, number> }[];
-  cables: { from: [string, string]; to: [string, string] }[];
-}
-
 interface Exports {
   memory: WebAssembly.Memory;
   _initialize(): void;
   piezo_init(sampleRate: number): number;
   piezo_catalog_json(): number;
   piezo_add_module(type: number): number;
+  piezo_remove_module(module: number): number;
   piezo_connect(src: number, output: number, dst: number, input: number): number;
+  piezo_disconnect(src: number, output: number, dst: number, input: number): number;
+  piezo_set_rank(module: number, rank: number): number;
   piezo_commit(): number;
   piezo_note_on(time: number, note: number, velocity: number): number;
   piezo_note_off(time: number, note: number): number;
@@ -74,31 +72,22 @@ function check(call: string, code: number): number {
   return code;
 }
 
-export interface ParamAddress {
-  module: number;
-  param: number;
-}
-
-// Engine address of a parameter: modules are numbered in patch order, as loadPatch adds them.
-// Lets another thread send numeric events without holding the engine.
-export function paramAddress(
-  catalog: Catalog,
-  patch: PatchSpec,
-  moduleId: string,
-  paramId: string,
-): ParamAddress {
-  const module = patch.modules.findIndex((m) => m.id === moduleId);
-  if (module < 0) throw new Error(`unknown module "${moduleId}"`);
-  const spec = catalog.modules.find((m) => m.type === patch.modules[module].type);
-  const param = spec ? spec.params.findIndex((p) => p.id === paramId) : -1;
-  if (param < 0) throw new Error(`no parameter "${paramId}" on "${moduleId}"`);
-  return { module, param };
-}
-
 interface PlacedModule {
-  index: number;
+  slot: number;
+  type: string;
   spec: ModuleSpec;
+  params: Record<string, number>;
 }
+
+interface PlacedCable {
+  src: number;
+  output: number;
+  dst: number;
+  input: number;
+}
+
+// The only import engine.wasm needs; memory growth needs no action from the host.
+export const ENGINE_IMPORTS = { env: { emscripten_notify_memory_growth: () => {} } };
 
 export class PiezoEngine {
   readonly catalog: Catalog;
@@ -106,13 +95,12 @@ export class PiezoEngine {
   readonly maxRenderFrames: number;
   private readonly wasm: Exports;
   private modules = new Map<string, PlacedModule>();
+  private cables = new Map<string, PlacedCable>();
+  private bySlot: (PlacedModule | undefined)[] = [];
   private outputBuffer: ArrayBuffer | null = null;
   private outputs: [Float32Array, Float32Array] = [new Float32Array(0), new Float32Array(0)];
 
-  // Instantiates synchronously, so it also works inside an AudioWorklet constructor.
-  constructor(module: WebAssembly.Module, sampleRate: number) {
-    const imports = { env: { emscripten_notify_memory_growth: () => {} } };
-    const instance = new WebAssembly.Instance(module, imports);
+  constructor(instance: WebAssembly.Instance, sampleRate: number) {
     this.wasm = instance.exports as unknown as Exports;
     this.wasm._initialize();
     this.sampleRate = sampleRate;
@@ -121,32 +109,91 @@ export class PiezoEngine {
     this.maxRenderFrames = this.wasm.piezo_max_render_frames();
   }
 
-  // Replaces the whole engine state (patch, clock, queue) with the given patch.
-  loadPatch(patch: PatchSpec): void {
+  // Synchronous instantiation, for the AudioWorklet constructor. The page thread must use
+  // WebAssembly.instantiate(module, ENGINE_IMPORTS) instead: Chrome forbids it there.
+  static fromModule(module: WebAssembly.Module, sampleRate: number): PiezoEngine {
+    return new PiezoEngine(new WebAssembly.Instance(module, ENGINE_IMPORTS), sampleRate);
+  }
+
+  // Starts over from an empty engine (patch, clock, queue) and loads the patch.
+  loadPatch(patch: PatchSound): void {
     check("piezo_init", this.wasm.piezo_init(this.sampleRate));
     this.modules.clear();
-    for (const m of patch.modules) {
-      const type = this.catalog.modules.findIndex((spec) => spec.type === m.type);
-      if (type < 0) throw new Error(`unknown module type "${m.type}"`);
-      if (this.modules.has(m.id)) throw new Error(`duplicate module id "${m.id}"`);
-      const index = check("piezo_add_module", this.wasm.piezo_add_module(type));
-      this.modules.set(m.id, { index, spec: this.catalog.modules[type] });
-    }
-    for (const cable of patch.cables) {
-      const src = this.module(cable.from[0]);
-      const dst = this.module(cable.to[0]);
-      const output = src.spec.outputs.findIndex((p) => p.id === cable.from[1]);
-      const input = dst.spec.inputs.findIndex((p) => p.id === cable.to[1]);
-      if (output < 0) throw new Error(`no output "${cable.from[1]}" on "${cable.from[0]}"`);
-      if (input < 0) throw new Error(`no input "${cable.to[1]}" on "${cable.to[0]}"`);
-      check("piezo_connect", this.wasm.piezo_connect(src.index, output, dst.index, input));
-    }
-    check("piezo_commit", this.wasm.piezo_commit());
-    for (const m of patch.modules) {
-      for (const [param, value] of Object.entries(m.params ?? {})) {
-        this.setParam(0, m.id, param, value);
+    this.cables.clear();
+    this.bySlot = [];
+    this.syncPatch(patch);
+  }
+
+  // Brings the engine to the given patch with the smallest set of edits: modules that stay
+  // keep their state, so the sound does not restart. Parameters land at the current time.
+  syncPatch(patch: PatchSound): void {
+    const errors = soundErrors(patch, this.catalog);
+    if (errors.length > 0) throw new Error(`invalid patch: ${errors.join("; ")}`);
+
+    const next = new Map(patch.modules.map((m) => [m.id, m]));
+    for (const [id, placed] of this.modules) {
+      if (next.get(id)?.type === placed.type) continue;
+      check("piezo_remove_module", this.wasm.piezo_remove_module(placed.slot));
+      this.modules.delete(id);
+      this.bySlot[placed.slot] = undefined;
+      // The engine drops the module's cables with it.
+      for (const [key, c] of this.cables) {
+        if (c.src === placed.slot || c.dst === placed.slot) this.cables.delete(key);
       }
     }
+    for (const m of patch.modules) {
+      if (this.modules.has(m.id)) continue;
+      const type = this.catalog.modules.findIndex((spec) => spec.type === m.type);
+      const slot = check("piezo_add_module", this.wasm.piezo_add_module(type));
+      const spec = this.catalog.modules[type];
+      const params = Object.fromEntries(spec.params.map((p) => [p.id, p.default]));
+      const placed = { slot, type: m.type, spec, params };
+      this.modules.set(m.id, placed);
+      this.bySlot[slot] = placed;
+    }
+
+    const wanted = new Map(patch.cables.map((c) => [cableKey(c), c]));
+    for (const [key, c] of this.cables) {
+      if (wanted.has(key)) continue;
+      check("piezo_disconnect", this.wasm.piezo_disconnect(c.src, c.output, c.dst, c.input));
+      this.cables.delete(key);
+    }
+    for (const [key, cable] of wanted) {
+      if (this.cables.has(key)) continue;
+      const src = this.module(cable.from.module);
+      const dst = this.module(cable.to.module);
+      const placed = {
+        src: src.slot,
+        output: src.spec.outputs.findIndex((p) => p.id === cable.from.port),
+        dst: dst.slot,
+        input: dst.spec.inputs.findIndex((p) => p.id === cable.to.port),
+      };
+      check(
+        "piezo_connect",
+        this.wasm.piezo_connect(placed.src, placed.output, placed.dst, placed.input),
+      );
+      this.cables.set(key, placed);
+    }
+
+    // Ranks from the sorted ids: the same order the Python host uses.
+    [...this.modules.keys()].sort().forEach((id, rank) => {
+      check("piezo_set_rank", this.wasm.piezo_set_rank(this.module(id).slot, rank));
+    });
+    check("piezo_commit", this.wasm.piezo_commit());
+
+    const now = this.now();
+    for (const m of patch.modules) {
+      const placed = this.module(m.id);
+      placed.spec.params.forEach((p, index) => {
+        const value = m.params[p.id] ?? p.default;
+        if (value !== placed.params[p.id]) this.setParamAt(now, placed.slot, index, value);
+      });
+    }
+  }
+
+  // Engine slot of a module of the current patch, for setParamAt().
+  slotOf(moduleId: string): number {
+    return this.module(moduleId).slot;
   }
 
   noteOn(time: number, note: number, velocity: number): void {
@@ -161,12 +208,15 @@ export class PiezoEngine {
     const target = this.module(moduleId);
     const param = target.spec.params.findIndex((p) => p.id === paramId);
     if (param < 0) throw new Error(`no parameter "${paramId}" on "${moduleId}"`);
-    this.setParamAt(time, target.index, param, value);
+    this.setParamAt(time, target.slot, param, value);
   }
 
-  // Allocation-free variant for the audio thread, with numbers from paramAddress().
-  setParamAt(time: number, module: number, param: number, value: number): void {
-    check("piezo_set_param", this.wasm.piezo_set_param(time, module, param, value));
+  // Allocation-free variant for the audio thread, with a slot from slotOf() and the index of
+  // the parameter in the catalog. The value is recorded, so syncPatch() knows what is set.
+  setParamAt(time: number, slot: number, param: number, value: number): void {
+    check("piezo_set_param", this.wasm.piezo_set_param(time, slot, param, value));
+    const placed = this.bySlot[slot];
+    if (placed) placed.params[placed.spec.params[param].id] = value;
   }
 
   now(): number {

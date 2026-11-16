@@ -164,7 +164,7 @@ function Card({ children, label }: { children: React.ReactNode; label?: string }
         aria-label={label}
         className="panel-in flex w-full max-w-sm flex-col gap-4 rounded-block border border-line bg-panel p-6 shadow-2xl shadow-black/60"
       >
-        <Logo />
+        <Logo className="h-10" />
         {children}
       </section>
     </main>

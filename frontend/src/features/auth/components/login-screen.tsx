@@ -33,7 +33,7 @@ export function LoginScreen({ onLoggedIn }: Props) {
         aria-label="Accesso"
         className="panel-in flex w-full max-w-xs flex-col gap-4 rounded-block border border-line bg-panel p-6 shadow-2xl shadow-black/60"
       >
-        <Logo />
+        <Logo className="h-10" />
         <Field label="Email">
           <input
             type="email"

@@ -58,14 +58,17 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
       )}
 
       {spec.inputs.length + spec.outputs.length > 0 && (
-        <div className="mt-auto flex items-end justify-between gap-2 rounded-b-device border-t border-device-edge bg-device-strip px-2 pt-1.5 pb-2">
-          <div className="flex">
+        // One two-row grid for the whole strip (labels, then jacks), shared through subgrid:
+        // every jack sits on the same line and the label row is only as tall as the longest
+        // label, so the output plate keeps equal margins above and below.
+        <div className="mt-auto grid grid-cols-[auto_auto] grid-rows-[auto_auto] justify-between gap-y-1 rounded-b-device border-t border-device-edge bg-device-strip px-2 py-1.5">
+          <div className="row-span-2 grid auto-cols-[60px] grid-flow-col grid-rows-subgrid py-1.5">
             {spec.inputs.map((port) => (
               <Jack key={port.id} port={port} side="input" />
             ))}
           </div>
           {spec.outputs.length > 0 && (
-            <div className="flex rounded-[3px] bg-device-plate pt-0.5">
+            <div className="col-start-2 row-span-2 grid auto-cols-[60px] grid-flow-col grid-rows-subgrid rounded-[3px] bg-device-plate py-1.5">
               {spec.outputs.map((port) => (
                 <Jack key={port.id} port={port} side="output" />
               ))}
@@ -80,9 +83,9 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
 function Jack({ port, side }: { port: PortSpec; side: "input" | "output" }) {
   const output = side === "output";
   return (
-    <div className="flex w-[60px] flex-col items-center gap-1">
+    <div className="row-span-2 grid grid-rows-subgrid justify-items-center">
       <span
-        className={`flex h-[18px] items-end text-center font-mono text-[8px] leading-[9px] tracking-[0.06em] uppercase ${
+        className={`self-center px-1 text-center font-mono text-[8px] leading-[9px] tracking-[0.06em] uppercase ${
           output ? "text-device-plate-ink" : "text-device-print"
         }`}
       >

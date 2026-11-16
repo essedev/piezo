@@ -1,6 +1,6 @@
 # Skin della UI
 
-Stato: esplorazione archiviata. Il tema attuale è un minimal tech provvisorio: moduli come dispositivi piatti, neutri quasi neri, un accento arancione, cavi in sei colori, Geist e Geist Mono, tutto in `frontend/src/index.css`; la skin definitiva si riprende quando motore, canvas e ciclo con l'LLM funzionano. Grazie alla UI guidata dai dati (vedi [ARCHITECTURE.md](../ARCHITECTURE.md)) la skin è un tema da applicare, non una riscrittura.
+Stato: esplorazione archiviata. Il tema attuale è un minimal tech provvisorio: moduli come dispositivi piatti con il pannello tinto dal colore della famiglia, neutri quasi neri, un accento arancione, cavi in sei colori, Geist e Geist Mono, tutto in `frontend/src/index.css`; la skin definitiva si riprende quando motore, canvas e ciclo con l'LLM funzionano. Grazie alla UI guidata dai dati (vedi [ARCHITECTURE.md](../ARCHITECTURE.md)) la skin è un tema da applicare, non una riscrittura.
 
 ## Il modulo di partenza: il cristallo
 

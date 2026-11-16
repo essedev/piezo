@@ -2,7 +2,7 @@
 
 ## Stato corrente
 
-M2 chiusa: la patch v1 si modifica su un canvas illimitato (moduli trascinabili, cavi, palette, annulla e ripeti, salvataggio locale, importa ed esporta) mentre il motore suona, senza ripartire. Prossimo: M3, backend online e sessione dal vivo, poi M4 con l'MCP. Da provare a mano una tastiera MIDI vera. Storia dei cicli in [CYCLES.md](CYCLES.md), architettura in [ARCHITECTURE.md](ARCHITECTURE.md), idee e lavoro futuro in [BACKLOG.md](BACKLOG.md).
+M2 chiusa: la patch v1 si modifica su un canvas illimitato mentre il motore suona, senza ripartire. Dopo, un ciclo sullo strumento (moduli come dispositivi, moduli che suonano da soli, modelli di partenza, schede Studio) e il piano per portarlo online. Prossimo: M3, backend online e sessione dal vivo, poi M4 con l'MCP. Da provare a mano una tastiera MIDI vera. Storia dei cicli in [CYCLES.md](CYCLES.md), architettura in [ARCHITECTURE.md](ARCHITECTURE.md), idee e lavoro futuro in [BACKLOG.md](BACKLOG.md).
 
 ## Prossime milestone
 

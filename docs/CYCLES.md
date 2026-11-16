@@ -2,6 +2,28 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 3: uno strumento da suonare e il piano per l'online
+
+**Obiettivo**: prima del backend, rendere piezo uno strumento che si suona e si capisce anche senza essere musicisti; poi fissare come va online, con account e MCP protetto.
+
+**Fatto**:
+
+- Moduli disegnati come dispositivi piatti, larghi in unità, con manopole e fascia di jack; cavi come corde Verlet con spinotti, appese sopra i moduli, con il colore salvato nel layout della patch. Tema minimal tech (neutri quasi neri, accento arancione, Geist servito in locale per via di COEP), pannelli tinti col colore della famiglia, luce dall'alto.
+- Modalità immersiva a tutta finestra con pannelli flottanti, senza schermo intero del browser; menu del tasto destro per modulo, cavo e spazio vuoto; nuova operazione `set_cable_color`; Shift per la regolazione fine delle manopole.
+- Moduli che suonano da soli: Pendolo (orologio), Carillon (sequenziatore a 8 passi), Dado (valori casuali con seed); deriva lenta e deterministica del Cristallo. Faust passa a `-ftz 1`.
+- Nomi di carattere accanto al tipo tecnico in italiano, termine del gergo in `piezo_jargon`; id dei moduli `<nome di carattere>-<n>`. Ogni modulo ha la scheda di studio in `engine/modules/docs/`, mostrata nel pannello Studio e verificata da un test.
+- Famiglie e comportamenti dei moduli: palette raggruppata per famiglia, LED per i moduli attivi e dal vivo, etichetta "si muove da solo" ricavata dai moduli.
+- Menu Modelli con sei patch di partenza in JSON, ognuna su un'idea, suonate dal motore in un test. Sostituire la patch sfuma l'audio, salva una copia in "Le mie patch" e si annulla (`replace_patch`); pulsante di stop.
+- Piano per M3 e M4: piezo online con account a registrazione chiusa, backend padrone della patch dal vivo con le operazioni anche in Python, MCP sulla specifica 2026-07-28 con OAuth 2.1 nel backend. Schema DB in bozza e requisiti di dettaglio in [features/mcp.md](features/mcp.md).
+
+**Decisioni**:
+
+- Moduli con nome di carattere, tipo tecnico italiano e scheda di studio; famiglia e comportamento dichiarati da ogni modulo ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- Online e con account per utente fin da M3, scartata la password unica; backend padrone della patch, scartato il browser padrone con il backend come ponte; server di autorizzazione OAuth nel backend, scartato un fornitore di identità esterno (tutte in [ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- Sostituire la patch non chiede mai conferma: salva una copia e si annulla ([CONVENTIONS.md](CONVENTIONS.md) #Generali).
+
+**Prossimo passo**: M3 (backend online e sessione dal vivo). La tastiera MIDI vera resta da provare a mano.
+
 ## Ciclo 2: canvas e operazioni (M2)
 
 **Obiettivo**: modificare la patch su un canvas illimitato mentre il motore suona, con un livello di operazioni che servirà anche all'MCP.

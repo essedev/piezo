@@ -18,7 +18,7 @@ Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 - `make install`: controlla i tool del README, installa le dipendenze del frontend e Chromium per Playwright
 - `make dev`: compila `engine.wasm`, lo copia in `frontend/public/` e avvia Vite
 - `make engine`: solo il build del motore
-- `make test`: identità del motore (Node e wasmtime), test di operazioni e cronologia (Vitest), E2E Playwright in Chromium
+- `make test`: identità del motore (Node e wasmtime), test Vitest del frontend (operazioni, cronologia, modelli, schede Studio), E2E Playwright in Chromium
 - `make check`: format, lint, typecheck, build e test; prima di ogni push
 
 ## Convenzioni

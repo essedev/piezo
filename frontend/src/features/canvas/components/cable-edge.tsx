@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Edge, EdgeProps } from "@xyflow/react";
 import { Rope, type Point } from "../lib/rope";
 
@@ -59,25 +59,72 @@ export function CableEdge({
   return (
     <g className={`cable ${color} ${selected ? "cable-selected" : ""}`}>
       <path
-        ref={(el) => void (paths.current[0] = el)}
+        ref={(el) => void (paths.current[STRANDS.length] = el)}
         d={d}
         className="react-flow__edge-interaction cable-hit"
       />
-      <path ref={(el) => void (paths.current[1] = el)} d={d} className="cable-shadow" />
-      <path ref={(el) => void (paths.current[2] = el)} d={d} className="cable-body" />
+      <CableStrands d={d} paths={paths} />
       <Plug at={a} />
       <Plug at={b} />
     </g>
   );
 }
 
-// A plug seen from the front: colored sleeve, darker ring, the metal tip inside.
+// A cable is drawn as stacked strokes on the same path, back to front: the shadow on the
+// panel, a soft halo in its own color, the tube (dark rim, lit core, specular stripe) and
+// the pulses that run from the output to the input while audio plays. Plain strokes, no
+// filters: dozens of cables redraw every frame while they swing.
+const STRANDS = [
+  "cable-shadow",
+  "cable-halo",
+  "cable-glow",
+  "cable-body",
+  "cable-core",
+  "cable-highlight",
+  "cable-flow",
+] as const;
+
+// The strokes of a cable; with `paths`, each one registers itself to follow the rope.
+export function CableStrands({
+  d,
+  paths,
+}: {
+  d: string;
+  paths?: RefObject<(SVGPathElement | null)[]>;
+}) {
+  return STRANDS.map((strand, i) => (
+    <path
+      key={strand}
+      ref={paths ? (el) => void (paths.current[i] = el) : undefined}
+      d={d}
+      className={strand}
+    />
+  ));
+}
+
+// A plug seen from the front: colored sleeve lit from the top left, darker ring, the metal
+// tip inside with its own glint.
 export function Plug({ at }: { at: Point }) {
   return (
     <g transform={`translate(${at.x} ${at.y})`} className="plug">
+      <circle r={JACK_RADIUS + 1.5} className="plug-glow" />
       <circle r={JACK_RADIUS - 1} className="plug-sleeve" />
+      <path d={SLEEVE_GLINT} className="plug-glint" />
       <circle r={JACK_RADIUS - 4} className="plug-ring" />
       <circle r={2} className="plug-tip" />
+      <circle cx={-0.6} cy={-0.7} r={0.8} className="plug-tip-glint" />
     </g>
   );
+}
+
+// An arc along the upper left of the sleeve, where the light from above catches it.
+const GLINT_RADIUS = JACK_RADIUS - 2.5;
+const SLEEVE_GLINT = arc(GLINT_RADIUS, 200, 290);
+
+function arc(r: number, fromDeg: number, toDeg: number): string {
+  const at = (deg: number) => {
+    const t = (deg * Math.PI) / 180;
+    return `${(r * Math.cos(t)).toFixed(2)} ${(r * Math.sin(t)).toFixed(2)}`;
+  };
+  return `M ${at(fromDeg)} A ${r} ${r} 0 0 1 ${at(toDeg)}`;
 }

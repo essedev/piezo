@@ -1,5 +1,5 @@
 import type { ConnectionLineComponentProps } from "@xyflow/react";
-import { JACK_RADIUS, Plug } from "./cable-edge";
+import { CableStrands, JACK_RADIUS, Plug } from "./cable-edge";
 
 // The cable while it is being patched: a loose curve from the jack to the pointer.
 export function ConnectionLine({ fromX, fromY, toX, toY }: ConnectionLineComponentProps) {
@@ -8,8 +8,7 @@ export function ConnectionLine({ fromX, fromY, toX, toY }: ConnectionLineCompone
   const d = `M ${a.x} ${a.y} C ${a.x} ${a.y + sag}, ${toX} ${toY + sag}, ${toX} ${toY}`;
   return (
     <g className="cable cable-dragging">
-      <path d={d} className="cable-shadow" />
-      <path d={d} className="cable-body" />
+      <CableStrands d={d} />
       <Plug at={a} />
       <Plug at={{ x: toX, y: toY }} />
     </g>

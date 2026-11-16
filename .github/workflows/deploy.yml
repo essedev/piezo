@@ -87,7 +87,7 @@ jobs:
           echo "$HOME/.local/faust/bin" >> "$GITHUB_PATH"
           "$HOME/.local/faust/bin/faust" --version
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.3.3
         with:
           python-version: ${{ steps.versions.outputs.python }}
           enable-cache: true

@@ -19,13 +19,13 @@
 
   /* Devices: faceplate, print, jack strip and the inverted plate that marks outputs. */
   --color-device: #1d1f23;
-  /* Faceplates by family: a barely tinted panel, read before any label. */
-  --color-device-time: #24211a;
-  --color-device-chance: #211e27;
-  --color-device-sound: #261e1b;
-  --color-device-timbre: #1b2127;
-  --color-device-dynamics: #1b2320;
-  --color-device-io: #1e1f22;
+  /* Faceplates by family: each family has its own colored panel, read before any label. */
+  --color-device-time: #3b2f16;
+  --color-device-chance: #2d2445;
+  --color-device-sound: #42231a;
+  --color-device-timbre: #16304b;
+  --color-device-dynamics: #153b30;
+  --color-device-io: #26282d;
   --color-device-edge: #31343a;
   --color-device-ink: #eef0f3;
   --color-device-print: #8d939c;

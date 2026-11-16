@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="it">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Concept A - logo</title>
+		<!--
+			Concept A: quale segno porta il nome piezo (marchio, wordmark, favicon, icona dell'app).
+			Tasti: cifra 1..6 per la sottovariante (f1..f6), f torna a F1, t tema della pagina,
+			p nasconde la barra.
+
+			Il problema: piezo non ha ancora un segno. Deve reggere a 16 px nella scheda di Chrome,
+			stare sulla stanza quasi nera della UI e su fondo chiaro, e accompagnare il wordmark
+			minuscolo "piezo".
+
+			Giro 1, otto direzioni:
+			A  Quarzo: il cristallo a doppia punta, facce piatte come i pannelli, una faccetta arancione.
+			B  Scarica: il cristallo e l'onda che ne nasce, il nome raccontato in un gesto.
+			C  Presa: la punta del quarzo vista dall'alto è un esagono, come il dado di una presa jack.
+			D  Risonanza: la vibrazione prende la forma del cristallo, faccette al posto degli archi.
+			E  Taglio: un alfabeto tagliato come un cristallo; la p ha il cristallo nella pancia.
+			F  Cavo: la p è un cavo di patch con il suo spinotto.
+			G  Disco: il disco piezoelettrico vero dei microfoni a contatto.
+			H  Modulo: il logo è un modulo di piezo, pannello piatto con manopola e presa.
+
+			Giro 2: Simone sceglie F e vuole che la p del cavo sia la p del nome, con "iezo" in un
+			lettering coerente. A, B, C, D, E, G, H tolti. Sei sottovarianti di F:
+			F1 Gamba: la gamba della p è il cavo che scende e finisce nello spinotto.
+			F2 Occhiello: la pancia della p è lo spinotto visto di fronte, il cavo pende da lì.
+			F3 Collegato: un solo cavo fa la p e la i, e lo spinotto entra nel punto della i, che è una presa.
+			F4 Corda: la pancia della p è il cavo lento che si abbassa sotto il suo peso, come sul canvas.
+			F5 Sei colori: la p prende uno dei sei colori dei cavi, come ogni cavo nuovo sul canvas.
+			F6 Inchiostro: tutto in un colore solo, per stampa, timbro e incisione.
+
+			Lettering: "iezo" è disegnato a mano a tratto unico con le punte tonde, con lo stesso
+			spessore del cavo, così cavo e lettere sono lo stesso filo. Geometria: altezza x 40,
+			cerchi di raggio 20, tratto 9; niente Geist nel wordmark (Geist resta nella UI).
+			Canone: i token di frontend/src/index.css (stanza #0b0c0e, pannello #121316, inchiostro
+			#e8e9ec, grigi #8b9099 e #555a63, cavi #ff6a1f #ffd23f #3ddc97 #4cc9f0 #8b7bff #ff5d8f).
+			Fondo chiaro: #f4f4f2, inchiostro #0b0c0e; i colori dei cavi su fondo chiaro sono versioni
+			più scure inventate qui (#f0600f #d9a300 #16a86a #1597c4 #6f5cf0 #ec3f74), perché il
+			giallo e il ciano originali sul chiaro non si leggono.
+			Icona dell'app: sempre sul pannello scuro #121316, come la UI.
+			16 px: il marchio è la sola p, con tratto più spesso e spinotto semplificato; i riquadri
+			ingranditi mostrano i pixel veri, disegnati su un canvas a 16 e 32 px.
+			Dati: nessuno; tutto vettoriale, disegnato a mano qui dentro.
+		-->
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+		<style>
+			:root {
+				--bg: #0b0c0e;
+				--surface: #121316;
+				--text: #e8e9ec;
+				--muted: #8b9099;
+				--line: #26282d;
+				--sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+				--mono: 'Geist Mono', ui-monospace, monospace;
+			}
+			:root[data-theme='light'] {
+				--bg: #e9e9e6;
+				--surface: #f4f4f2;
+				--text: #17181c;
+				--muted: #555a63;
+				--line: #d4d5d2;
+			}
+			* { box-sizing: border-box; }
+			html, body { margin: 0; }
+			body { min-height: 100vh; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+			[hidden] { display: none !important; }
+
+			/* Concept chrome. */
+			.switch { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; background: #111; color: #aaa; font: 12px/1.4 var(--mono); }
+			.switch button { font: inherit; border: 0; padding: 5px 9px; border-radius: 6px; background: #262626; color: #eee; cursor: pointer; }
+			.switch button[aria-pressed='true'] { background: #eee; color: #111; }
+			.switch p { margin: 0 0 0 8px; flex: 1 1 240px; min-width: 0; }
+			body[data-chrome='off'] .switch { display: none; }
+
+			.stage { padding: 32px 32px 64px; }
+			.head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 20px; }
+			.head .letter { font: 500 13px/1 var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 4px 7px; }
+			.head h1 { margin: 0; font-weight: 500; font-size: 28px; letter-spacing: -0.02em; }
+			.why { margin: -8px 0 24px; color: var(--muted); max-width: 80ch; }
+
+			.label { font: 11px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+			.tile .label { position: absolute; top: 12px; left: 14px; margin: 0; }
+			.tile.dark .label { color: #555a63; }
+			.tile.light .label { color: #8b9099; }
+
+			.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+			.tile { position: relative; border-radius: 8px; display: grid; place-items: center; overflow: hidden; }
+			.tile.dark { background: #0b0c0e; box-shadow: inset 0 0 0 1px #1d1f23; }
+			.tile.light { background: #f4f4f2; box-shadow: inset 0 0 0 1px #dedfdc; }
+			.tile.big { aspect-ratio: 16 / 9; }
+			.tile.big svg { width: 58%; height: auto; }
+
+			.colors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; }
+			.colors .tile { padding: 22px 14px; }
+			.colors svg { width: 100%; height: auto; }
+
+			.small { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; margin-top: 12px; }
+			.panel { border-radius: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); padding: 14px; }
+
+			/* Chrome tab strips, to see the favicon where it lives. */
+			.tabs { border-radius: 6px; padding: 8px 8px 0; margin-bottom: 8px; }
+			.tabs.dark { background: #1f2023; }
+			.tabs.light { background: #dee1e6; }
+			.tab { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 8px 8px 0 0; font: 12px/1 system-ui, sans-serif; min-width: 180px; }
+			.tabs.dark .tab { background: #35363a; color: #e8eaed; }
+			.tabs.light .tab { background: #fff; color: #202124; }
+			.tab .ghost { opacity: 0.5; }
+			.tab svg { width: 16px; height: 16px; flex: none; }
+			.tab + .tab { background: transparent !important; }
+
+			.pix { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+			.pix figure { margin: 0; display: grid; gap: 6px; justify-items: start; }
+			.pix figcaption { font: 11px/1 var(--mono); color: var(--muted); }
+			.pix canvas { image-rendering: pixelated; border-radius: 2px; }
+
+			.icons { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+			.icons figcaption { font: 11px/1 var(--mono); color: var(--muted); }
+			.appicon { display: grid; place-items: center; background: #121316; box-shadow: inset 0 0 0 1px #26282d, 0 10px 24px rgb(0 0 0 / 0.35); }
+			.appicon svg { width: 74%; height: 74%; }
+
+			/* Every sub-variant side by side: the comparison that decides. */
+			.all { margin-top: 40px; }
+			.all .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+			.all .cell { border-radius: 6px; padding: 14px 10px 10px; display: grid; justify-items: center; gap: 10px; cursor: pointer; }
+			.all .cell.dark { background: #0b0c0e; box-shadow: inset 0 0 0 1px #1d1f23; }
+			.all .cell.light { background: #f4f4f2; box-shadow: inset 0 0 0 1px #dedfdc; }
+			.all .cell.on { box-shadow: inset 0 0 0 1px #ff6a1f; }
+			.all .sizes { display: flex; gap: 10px; align-items: center; }
+			.all .sizes svg:nth-child(1) { width: 16px; height: 16px; }
+			.all .sizes svg:nth-child(2) { width: 32px; height: 32px; }
+			.all .sizes svg:nth-child(3) { width: 48px; height: 48px; }
+			.all .wm { width: 78%; height: auto; }
+			.all .cell span { font: 11px/1 var(--mono); color: #8b9099; }
+			.all .row + .row { margin-top: 8px; }
+
+			@media (max-width: 900px) {
+				.small, .grid2 { grid-template-columns: 1fr; }
+				.colors, .all .row { grid-template-columns: repeat(3, 1fr); }
+			}
+		</style>
+	</head>
+	<body data-v="f1">
+		<div class="switch">
+			<span data-buttons></span>
+			<p data-desc></p>
+			<button data-theme-toggle>t tema</button>
+		</div>
+
+		<main class="stage">
+			<div class="head">
+				<span class="letter" data-letter></span>
+				<h1 data-name></h1>
+			</div>
+			<p class="why" data-why></p>
+
+			<div class="grid2">
+				<div class="tile big dark"><p class="label">wordmark, stanza scura</p><div data-slot="big-dark" style="display: contents"></div></div>
+				<div class="tile big light"><p class="label">wordmark, fondo chiaro</p><div data-slot="big-light" style="display: contents"></div></div>
+			</div>
+
+			<div data-only="f5">
+				<div class="colors" data-slot="colors-dark"></div>
+				<div class="colors" data-slot="colors-light"></div>
+			</div>
+
+			<div class="small">
+				<div class="panel">
+					<p class="label">favicon nella scheda di Chrome, 16 px</p>
+					<div class="tabs dark"><span class="tab" data-slot="tab-dark"></span><span class="tab"><span class="ghost">Nuova scheda</span></span></div>
+					<div class="tabs light"><span class="tab" data-slot="tab-light"></span><span class="tab"><span class="ghost">Nuova scheda</span></span></div>
+				</div>
+				<div class="panel">
+					<p class="label">pixel veri, ingranditi</p>
+					<div class="pix" data-slot="pix"></div>
+				</div>
+				<div class="panel">
+					<p class="label">icona dell'app</p>
+					<div class="icons" data-slot="icons"></div>
+				</div>
+			</div>
+
+			<section class="all">
+				<p class="label">tutte le sottovarianti: la p a 16, 32 e 48 px e il wordmark (clic per aprire)</p>
+				<div class="row" data-all="dark"></div>
+				<div class="row" data-all="light"></div>
+			</section>
+		</main>
+
+		<script>
+			// Palettes: only the tokens of the UI. `bg` is whatever the mark sits on, used for cuts.
+			const CABLES = {
+				dark: ['#ff6a1f', '#ffd23f', '#3ddc97', '#4cc9f0', '#8b7bff', '#ff5d8f'],
+				light: ['#f0600f', '#d9a300', '#16a86a', '#1597c4', '#6f5cf0', '#ec3f74']
+			};
+			const DARK = { bg: '#0b0c0e', ink: '#e8e9ec', mid: '#8b9099', dim: '#555a63', cable: CABLES.dark[0], tone: 'dark' };
+			const LIGHT = { bg: '#f4f4f2', ink: '#0b0c0e', mid: '#555a63', dim: '#8b9099', cable: CABLES.light[0], tone: 'light' };
+			const ICON = { ...DARK, bg: '#121316' };
+
+			// Letter geometry, on the centerline: x-height 40..80, bowls of radius 20, one stroke for all.
+			const T = 40, B = 80, M = 60, W = 9, PX = 10;
+			const line = (d, color, w = W, cap = 'round') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"/>`;
+
+			// A jack plug: body with a grip line, then the sleeve with the cut between tip and ring.
+			const plugDown = (cx, y0, c, sm, body = c.mid, sleeve = c.dim) => sm
+				? `<rect x="${cx - 9.5}" y="${y0}" width="19" height="15" rx="3" fill="${body}"/><rect x="${cx - 3.5}" y="${y0 + 15}" width="7" height="9" rx="1.5" fill="${sleeve}"/>`
+				: `<rect x="${cx - 7.5}" y="${y0}" width="15" height="14" rx="2.5" fill="${body}"/>` +
+					`<rect x="${cx - 7.5}" y="${y0 + 4}" width="15" height="1.6" fill="${c.bg}" opacity="0.55"/>` +
+					`<rect x="${cx - 2.6}" y="${y0 + 14}" width="5.2" height="11" rx="1.2" fill="${sleeve}"/>` +
+					`<rect x="${cx - 2.6}" y="${y0 + 19.5}" width="5.2" height="1.3" fill="${c.bg}"/>`;
+			const plugUp = (cx, yBottom, c, body = c.mid, sleeve = c.dim) =>
+				`<rect x="${cx - 7.5}" y="${yBottom - 14}" width="15" height="14" rx="2.5" fill="${body}"/>` +
+				`<rect x="${cx - 7.5}" y="${yBottom - 5.6}" width="15" height="1.6" fill="${c.bg}" opacity="0.55"/>` +
+				`<rect x="${cx - 2.6}" y="${yBottom - 23}" width="5.2" height="9" rx="1.2" fill="${sleeve}"/>` +
+				`<rect x="${cx - 2.6}" y="${yBottom - 19.5}" width="5.2" height="1.3" fill="${c.bg}"/>`;
+
+			// "iezo" as one wire: monoline, round ends, the same weight as the cable.
+			const IX = 68, EX = 86, ZX = 144, OX = 194;
+			const letterI = (c) => line(`M${IX} ${T} V${B}`, c.ink) + `<circle cx="${IX}" cy="22" r="5.6" fill="${c.ink}"/>`;
+			const rest = (c) => {
+				const a = (40 * Math.PI) / 180;
+				const eEnd = [EX + 20 + 20 * Math.cos(a), M + 20 * Math.sin(a)].map((n) => n.toFixed(2));
+				return line(`M${EX} ${M} H${EX + 40} A20 20 0 1 0 ${eEnd[0]} ${eEnd[1]}`, c.ink) +
+					line(`M${ZX} ${T} H${ZX + 32} L${ZX} ${B} H${ZX + 32}`, c.ink) +
+					`<circle cx="${OX + 20}" cy="${M}" r="20" fill="none" stroke="${c.ink}" stroke-width="${W}"/>`;
+			};
+
+			// The p of every sub-variant, drawn for the wordmark (sm false) or alone at favicon size.
+			const loop = (px) => `M${px} 92 V${M} A20 20 0 1 1 ${px + 40} ${M} A20 20 0 0 1 ${px + 1.2} ${M + 6.8}`;
+			const P = {
+				gamba(c, sm, color = c.cable, plug = true) {
+					const w = sm ? 13 : W;
+					const bodyC = color === c.ink ? c.ink : c.mid;
+					return line(loop(PX), color, w) + (plug ? plugDown(PX, 90, c, sm, bodyC, color === c.ink ? c.ink : c.dim) : '');
+				},
+				occhiello(c, sm) {
+					const w = sm ? 13 : W;
+					return `<circle cx="${PX + 20}" cy="${M}" r="20" fill="none" stroke="${c.mid}" stroke-width="${w}"/>` +
+						(sm ? '' : `<circle cx="${PX + 20}" cy="${M}" r="12.5" fill="none" stroke="${c.dim}" stroke-width="1.6"/>`) +
+						`<circle cx="${PX + 20}" cy="${M}" r="${sm ? 8 : 6}" fill="${c.cable}"/>` +
+						line(`M${PX} ${T} V${sm ? 112 : 108}`, c.cable, w);
+				},
+				collegato(c, sm, inWord) {
+					const w = sm ? 13 : W;
+					// Alone, the p keeps only the start of the run toward the i.
+					if (!inWord) return line(`M${PX} 92 V${M} A20 20 0 1 1 ${PX + 40} ${M} A20 20 0 0 1 ${PX + 20} ${B} H${PX + 46}`, c.cable, w) + plugDown(PX, 90, c, sm);
+					return line(`M${PX} 92 V${M} A20 20 0 1 1 ${PX + 40} ${M} A20 20 0 0 1 ${PX + 20} ${B} H${IX - 12} A12 12 0 0 0 ${IX} ${B - 12} V54`, c.cable, w) +
+						plugDown(PX, 90, c, false) + plugUp(IX, 56, c) +
+						`<circle cx="${IX}" cy="24" r="7.5" fill="none" stroke="${c.ink}" stroke-width="4"/>`;
+				},
+				corda(c, sm) {
+					const w = sm ? 13 : W;
+					const d = `M${PX} 92 V${T} C${PX + 26} ${T - 1} ${PX + 46} ${M - 6} ${PX + 42} ${B - 4} C${PX + 39} ${B + 10} ${PX + 13} ${B + 9} ${PX + 1.5} ${B - 1}`;
+					return line(d, c.cable, w) + plugDown(PX, 90, c, sm);
+				}
+			};
+
+			const MARKS = {
+				f1: { name: 'Gamba', why: "La gamba della p è il cavo che scende e finisce nello spinotto; la pancia è il cavo che gira su se stesso. Il resto del nome è lo stesso filo, in inchiostro.", p: (c, sm) => P.gamba(c, sm) },
+				f2: { name: 'Occhiello', why: "La pancia della p è lo spinotto visto di fronte, infilato nella presa, e il cavo pende da lì come sul pannello di un modulo.", p: (c, sm) => P.occhiello(c, sm) },
+				f3: { name: 'Collegato', why: "Un solo cavo fa la p e la i: parte dallo spinotto sotto la p e si infila nel punto della i, che è una presa. Il nome è già una patch.", p: (c, sm, inWord) => P.collegato(c, sm, inWord), noI: true },
+				f4: { name: 'Corda', why: "La pancia della p è il cavo lento che si abbassa sotto il suo peso, come le corde appese sopra i moduli sul canvas: tesa in alto, piena in basso.", p: (c, sm) => P.corda(c, sm) },
+				f5: { name: 'Sei colori', why: "La p prende uno dei sei colori dei cavi, come ogni cavo nuovo sul canvas: il segno è sempre lo stesso, il colore cambia con il contesto.", p: (c, sm) => P.gamba({ ...c, cable: CABLES[c.tone][3] }, sm) },
+				f6: { name: 'Inchiostro', why: "Tutto in un colore solo, spinotto compreso: la versione per stampa, timbro e incisione, e la prova che il segno regge senza l'arancione.", p: (c, sm) => P.gamba(c, sm, c.ink) }
+			};
+
+			const wordmark = (v, c, cls = '') => `<svg ${cls ? `class="${cls}"` : ''} viewBox="0 12 252 108" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="piezo">${MARKS[v].p(c, false, true)}${MARKS[v].noI ? '' : letterI(c)}${rest(c)}</svg>`;
+			const mark = (v, c, sm) => `<svg viewBox="-13 30 86 86" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="piezo">${MARKS[v].p(c, sm)}</svg>`;
+
+			// True pixels: rasterize the small mark into a 16 and 32 px canvas, then enlarge without smoothing.
+			const raster = (v, c, size, scale) => {
+				const canvas = document.createElement('canvas');
+				canvas.width = canvas.height = size;
+				canvas.style.width = canvas.style.height = `${size * scale}px`;
+				const ctx = canvas.getContext('2d');
+				ctx.fillStyle = c.bg;
+				ctx.fillRect(0, 0, size, size);
+				const img = new Image();
+				img.onload = () => ctx.drawImage(img, 0, 0, size, size);
+				img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(mark(v, c, size <= 16))}`;
+				return canvas;
+			};
+
+			const slot = (n) => document.querySelector(`[data-slot="${n}"]`);
+			const render = (v) => {
+				const m = MARKS[v];
+				document.querySelector('[data-letter]').textContent = v.toUpperCase();
+				document.querySelector('[data-name]').textContent = m.name;
+				document.querySelector('[data-why]').textContent = m.why;
+				slot('big-dark').innerHTML = wordmark(v, DARK);
+				slot('big-light').innerHTML = wordmark(v, LIGHT);
+				// F5 only: the same mark in each of the six cable colors.
+				['dark', 'light'].forEach((tone) => {
+					const c = tone === 'dark' ? DARK : LIGHT;
+					slot(`colors-${tone}`).innerHTML = CABLES[tone]
+						.map((col) => `<div class="tile ${tone}">${`<svg viewBox="0 12 252 108" xmlns="http://www.w3.org/2000/svg">${P.gamba({ ...c, cable: col }, false)}${letterI(c)}${rest(c)}</svg>`}</div>`)
+						.join('');
+				});
+				slot('tab-dark').innerHTML = `${mark(v, { ...DARK, bg: '#35363a' }, true)}<span>piezo</span>`;
+				slot('tab-light').innerHTML = `${mark(v, { ...LIGHT, bg: '#ffffff' }, true)}<span>piezo</span>`;
+				const pix = slot('pix');
+				pix.innerHTML = '';
+				[[DARK, 16], [LIGHT, 16], [DARK, 32]].forEach(([c, s]) => {
+					const f = document.createElement('figure');
+					f.append(raster(v, c, s, s === 16 ? 5 : 2.5));
+					f.insertAdjacentHTML('beforeend', `<figcaption>${s} px</figcaption>`);
+					pix.append(f);
+				});
+				slot('icons').innerHTML = [[112, 25], [64, 14], [32, 7]]
+					.map(([s, r]) => `<figure style="margin:0;display:grid;gap:6px"><div class="appicon" style="width:${s}px;height:${s}px;border-radius:${r}px">${mark(v, ICON, s <= 32)}</div><figcaption>${s}</figcaption></figure>`)
+					.join('');
+				document.querySelectorAll('.all .cell').forEach((el) => el.classList.toggle('on', el.dataset.pick === v));
+			};
+
+			document.querySelectorAll('[data-all]').forEach((row) => {
+				const c = row.dataset.all === 'dark' ? DARK : LIGHT;
+				row.innerHTML = Object.keys(MARKS)
+					.map((v) => `<div class="cell ${row.dataset.all}" data-pick="${v}"><div class="sizes">${mark(v, c, true)}${mark(v, c, false)}${mark(v, c, false)}</div>${wordmark(v, c, 'wm')}<span>${v.toUpperCase()} ${MARKS[v].name}</span></div>`)
+					.join('');
+			});
+			document.querySelector('.all').addEventListener('click', (e) => {
+				const cell = e.target.closest('[data-pick]');
+				if (cell) pick(cell.dataset.pick);
+			});
+
+			const DESC = Object.fromEntries(Object.entries(MARKS).map(([k, m]) => [k, `${m.name}: ${m.why}`]));
+			const KEY = `concept:${location.pathname}`;
+			const root = document.documentElement;
+			const body = document.body;
+			const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+			const save = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+
+			document.querySelector('[data-buttons]').innerHTML = Object.keys(DESC)
+				.map((v) => `<button data-v="${v}">${v.toUpperCase()} ${MARKS[v].name}</button>`)
+				.join(' ');
+
+			function pick(v) {
+				if (!DESC[v]) return;
+				body.dataset.v = v;
+				document.querySelectorAll('.switch [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+				document.querySelector('[data-desc]').textContent = DESC[v];
+				document.querySelectorAll('[data-only]').forEach((el) => (el.hidden = !el.dataset.only.split(/\s+/).includes(v)));
+				render(v);
+				history.replaceState(null, '', `${location.search}#${v}`);
+			}
+			const setTheme = (t) => { root.dataset.theme = t; save({ ...load(), theme: t }); };
+
+			document.querySelector('.switch').addEventListener('click', (e) => {
+				const b = e.target.closest('[data-v]');
+				if (b) pick(b.dataset.v);
+			});
+			document.querySelector('[data-theme-toggle]').addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+			addEventListener('keydown', (e) => {
+				if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
+				const k = e.key.toLowerCase();
+				if (k === 't') setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+				else if (k === 'p') body.dataset.chrome = body.dataset.chrome === 'off' ? 'on' : 'off';
+				else if (k === 'f') pick('f1');
+				else if (/^\d$/.test(k)) pick(`f${k}`);
+			});
+
+			root.dataset.theme = load().theme || 'dark';
+			pick(DESC[location.hash.slice(1)] ? location.hash.slice(1) : 'f1');
+		</script>
+	</body>
+</html>

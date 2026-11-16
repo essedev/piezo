@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="it">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Concept A - cavi</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+		<!--
+			Concept A: che aspetto ha un cavo di patch sul canvas (tubo, spina, flusso del segnale, selezione).
+			Tasti: lettera per la variante (a-h), spazio audio acceso/spento, s selezionato,
+			z stress (40 cavi in moto), p nasconde la barra. Moduli e spine si trascinano;
+			una spina lasciata vicino a un altro jack ci si aggancia, altrimenti torna dov'era.
+			Un clic su un cavo lo seleziona, un clic sul fondo deseleziona.
+
+			Il problema: il cavo di oggi (A) funziona, ma è una sola idea (tubo luminoso con alone).
+			Prima di investire nella skin si guardano le alternative accanto, con lo stesso grafo,
+			la stessa fisica e gli stessi stati (fermo, audio, selezionato, hover, trascinato).
+
+			A  oggi: replica fedele di cable-edge.tsx + index.css (7 stroke, spina frontale, impulsi).
+			B  treccia: tessile, opaco, jack 3,5 visto dall'alto con pressacavo che segue il cavo.
+			C  nastro: flat cable piatto e opaco, conduttori in rilievo, spina rettangolare orientata.
+			D  neon: filo sottile con bagliore forte, la luce respira con l'ampiezza.
+			E  respiro: il tubo di oggi che si gonfia con l'ampiezza del segnale.
+			F  oscilloscopio: la forma d'onda corre lungo il cavo.
+			G  vetro: guaina traslucida con un'anima di luce.
+			H  spirale: cavo spiralato ed elastico, spina a banana impilabile.
+			Il selettore "spina" monta qualunque spina su qualunque cavo: la spina è un asse a parte.
+
+			Mappatura sul codice di oggi (fattibilità, non piano):
+			- Tutte poggiano su Rope (rope.ts, portata qui 1:1) e su CableEdge, che riscrive "d" sui
+			  path a ogni frame di simulazione. A, B, C, G sono solo CSS su CableStrands: nuove classi,
+			  zero JS in più.
+			- H richiede un path derivato (la spirale) calcolato dai punti della corda: nuova funzione
+			  pura accanto a Rope.path(), chiamata solo mentre la corda si muove; Rope prende la
+			  lunghezza a riposo per stile (qui slack 1.0 + 22 px invece di 1.06 + 70).
+			- Le spine orientate (jack 3,5, piatta) ruotano con la tangente all'estremo: Plug riceve
+			  un angolo, che Rope sa già dare (primi due punti).
+			- D usa un filtro SVG su uno strato unico di aloni, sotto i cavi: in React Flow vuol dire
+			  un secondo layer SVG o un <g> per tutti gli aloni, cosa che oggi non c'è (ogni cavo è
+			  un edge a sé). Con un filtro per cavo il costo sale con il numero dei cavi.
+			- E e F hanno bisogno di dati che il motore oggi non espone: c'è solo il picco per canale
+			  dell'uscita master (level-meter.tsx). E vuole un livello per porta d'uscita (un float
+			  per cavo per frame, via SharedArrayBuffer come i livelli); F vuole un buffer di campioni
+			  decimati per porta. Entrambi lato worklet, nel percorso audio: niente allocazioni.
+			Dati: moduli, nomi, prese e valori dei parametri presi dai .dsp e dal template "Voce
+			semplice"; i segnali sono simulati in JS (sequenza di 8 note a 0,42 s per passo, gate al
+			55%, inviluppo, onda audio rallentata per essere visibile). Solo tema scuro (il prodotto
+			non ha il chiaro), solo desktop.
+		-->
+		<style>
+			:root {
+				--color-surface: #0b0c0e;
+				--color-grid: #15161a;
+				--color-panel: #121316;
+				--color-panel-head: #1a1b1f;
+				--color-line: #26282d;
+				--color-line-strong: #383b42;
+				--color-ink: #e8e9ec;
+				--color-ink-muted: #8b9099;
+				--color-ink-faint: #555a63;
+				--color-accent: #ff6a1f;
+				--color-device: #1d1f23;
+				--color-device-time: #3b2f16;
+				--color-device-chance: #2d2445;
+				--color-device-sound: #42231a;
+				--color-device-timbre: #16304b;
+				--color-device-dynamics: #153b30;
+				--color-device-io: #26282d;
+				--color-device-edge: #31343a;
+				--color-device-ink: #eef0f3;
+				--color-device-print: #8d939c;
+				--color-device-strip: #17181c;
+				--color-device-plate: #d9dce1;
+				--color-device-plate-ink: #17181c;
+				--color-jack: #070708;
+				--color-cable-0: #ff6a1f;
+				--color-cable-1: #ffd23f;
+				--color-cable-2: #3ddc97;
+				--color-cable-3: #4cc9f0;
+				--color-cable-4: #8b7bff;
+				--color-cable-5: #ff5d8f;
+				--font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+				--font-mono: 'Geist Mono', ui-monospace, monospace;
+				--radius-device: 5px;
+				color-scheme: dark;
+			}
+			* { box-sizing: border-box; }
+			html, body { margin: 0; }
+			body { min-height: 100vh; background: var(--color-surface); color: var(--color-ink); font: 13px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
+			[hidden] { display: none !important; }
+
+			/* Concept chrome: variant bar and controls. Not part of the design. */
+			.switch { position: sticky; top: 0; z-index: 100; padding: 8px 16px; background: #111; color: #aaa; font: 12px/1.4 var(--font-mono); border-bottom: 1px solid #222; }
+			.switch .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+			.switch .row + .row { margin-top: 6px; }
+			.switch button, .switch select { font: inherit; border: 0; padding: 5px 9px; border-radius: 6px; background: #262626; color: #eee; cursor: pointer; }
+			.switch button[aria-pressed='true'] { background: #eee; color: #111; }
+			.switch .desc { margin: 6px 0 0; color: #ddd; }
+			.switch .note { margin: 2px 0 0; color: #8b9099; }
+			.switch .note b { color: #ffd23f; font-weight: 500; }
+			.switch .spacer { flex: 1; }
+			.switch .fps { color: #8b9099; min-width: 150px; text-align: right; }
+			.switch label { display: inline-flex; gap: 6px; align-items: center; }
+			body[data-chrome='off'] .switch { display: none; }
+
+			/* The scene: a piece of the canvas at a fixed size, scaled to the window. */
+			.frame { padding: 16px; }
+			.viewport { position: relative; overflow: hidden; margin: 0 auto; border-radius: 6px; box-shadow: 0 0 0 1px var(--color-line); }
+			.world {
+				position: absolute; left: 0; top: 0; transform-origin: 0 0;
+				background-color: var(--color-surface);
+				background-image:
+					linear-gradient(var(--color-grid) 1px, transparent 1px),
+					linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+				background-size: 24px 24px;
+				touch-action: none; user-select: none;
+			}
+			.layer { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+
+			/* Devices, as in index.css. */
+			.device {
+				--device-bg: var(--color-device);
+				--device-line: color-mix(in srgb, var(--device-bg) 72%, white);
+				--device-light: color-mix(in srgb, var(--device-bg) 80%, white);
+				--device-shade: color-mix(in srgb, var(--device-bg) 55%, black);
+				position: absolute; display: flex; flex-direction: column; border: 1px solid var(--device-line); border-radius: var(--radius-device); cursor: grab;
+				background: linear-gradient(180deg, color-mix(in srgb, var(--device-bg) 93%, white) 0%, var(--device-bg) 30%, color-mix(in srgb, var(--device-bg) 86%, black) 100%);
+				box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -1px 0 rgb(0 0 0 / 0.35), 0 2px 0 rgb(0 0 0 / 0.45), 0 12px 26px rgb(0 0 0 / 0.45);
+			}
+			.device.dragging { cursor: grabbing; }
+			.device-sound { --device-bg: var(--color-device-sound); }
+			.device-timbre { --device-bg: var(--color-device-timbre); }
+			.device-dynamics { --device-bg: var(--color-device-dynamics); }
+			.device-io { --device-bg: var(--color-device-io); }
+			.device header { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px 8px; }
+			.device h2 { margin: 0; font: 600 10.5px/1.3 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-device-ink); }
+			.device header p { margin: 0; font: 9px/1.4 var(--font-mono); color: var(--color-device-print); }
+			.device .help { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--device-line); display: grid; place-items: center; font: 10px var(--font-mono); color: var(--color-device-print); }
+			.knobs { display: grid; grid-auto-flow: column; grid-auto-columns: 60px; justify-content: center; gap: 0; padding: 0 8px 12px; }
+			.knob { display: grid; justify-items: center; gap: 3px; }
+			.knob span { font: 8px/9px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-device-print); text-align: center; min-height: 18px; display: flex; align-items: end; }
+			.knob output { font: 10px var(--font-mono); color: var(--color-device-ink); }
+			.knob svg { filter: drop-shadow(0 1.5px 1px rgb(0 0 0 / 0.55)); }
+			.strip {
+				margin-top: auto; display: flex; justify-content: space-between; align-items: stretch; gap: 8px; padding: 6px 8px;
+				border-top: 1px solid var(--device-shade); border-radius: 0 0 var(--radius-device) var(--radius-device);
+				background: color-mix(in srgb, var(--device-bg) 72%, black); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+			}
+			.ports { display: grid; grid-auto-flow: column; grid-auto-columns: 60px; padding: 6px 0; }
+			.plate {
+				border-radius: 3px; background: linear-gradient(180deg, #e7e9ed 0%, var(--color-device-plate) 45%, #c6cad1 100%);
+				box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 1px 2px rgb(0 0 0 / 0.4);
+			}
+			.port { display: grid; justify-items: center; gap: 4px; }
+			.port span { font: 8px/9px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-device-print); }
+			.plate .port span { color: var(--color-device-plate-ink); }
+			.jack { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--color-device-edge); background: var(--color-jack); box-shadow: inset 0 0 0 2px var(--color-device-strip); }
+			.jack.target { border-color: var(--color-accent); }
+
+			/* Cables: the colors and their derived shades, as in index.css. */
+			.cable { --cable: var(--color-cable-0); }
+			.c0 { --cable: var(--color-cable-0); }
+			.c1 { --cable: var(--color-cable-1); }
+			.c2 { --cable: var(--color-cable-2); }
+			.c3 { --cable: var(--color-cable-3); }
+			.c4 { --cable: var(--color-cable-4); }
+			.c5 { --cable: var(--color-cable-5); }
+			.cable {
+				--cable-rim: color-mix(in srgb, var(--cable) 62%, black);
+				--cable-lit: color-mix(in srgb, var(--cable) 88%, white);
+				--cable-specular: color-mix(in srgb, var(--cable) 35%, white);
+				--cable-pulse: color-mix(in srgb, var(--cable) 25%, white);
+			}
+			.cable path, .cable circle, .cable rect { pointer-events: none; }
+			.cable > path { fill: none; stroke-linecap: round; }
+			.cable .hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+			.cable .plug-hit { fill: transparent; pointer-events: all; cursor: grab; }
+			@keyframes flow48 { to { stroke-dashoffset: -48; } }
+			@keyframes flow140 { to { stroke-dashoffset: -140; } }
+			@keyframes flow27 { to { stroke-dashoffset: -27; } }
+			@keyframes flow36 { to { stroke-dashoffset: -36; } }
+			@keyframes flow29 { to { stroke-dashoffset: -29; } }
+
+			/* A, today: copied from index.css. */
+			.a-shadow { stroke: rgb(0 0 0 / 0.35); stroke-width: 6; transform: translate(2px, 4px); }
+			.a-halo, .a-glow { stroke: var(--cable); transition: opacity 150ms, stroke-width 150ms; }
+			.a-halo { stroke-width: 14; opacity: 0.06; }
+			.a-glow { stroke-width: 8; opacity: 0.13; }
+			.a-body { stroke: var(--cable-rim); stroke-width: 4; transition: stroke-width 150ms; }
+			.a-core { stroke: var(--cable-lit); stroke-width: 2.6; transition: stroke-width 150ms; }
+			.a-highlight { stroke: var(--cable-specular); stroke-width: 0.9; opacity: 0.85; transform: translate(-0.3px, -0.7px); }
+			.a-flow { stroke: var(--cable-pulse); stroke-width: 1.8; stroke-dasharray: 8 40; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .a-flow { opacity: 0.9; animation: flow48 1.1s linear infinite; }
+			.cable:hover .a-halo { opacity: 0.09; stroke-width: 16; }
+			.cable:hover .a-glow { opacity: 0.2; stroke-width: 9; }
+			.cable:hover .a-body { stroke-width: 5; }
+			.cable:hover .a-core { stroke-width: 3.4; }
+			.sel .a-halo { opacity: 0.12; stroke-width: 22; }
+			.sel .a-glow { opacity: 0.26; stroke-width: 12; }
+			.sel .a-body { stroke: var(--cable-specular); stroke-width: 6; }
+			.sel .a-core { stroke-width: 3.6; }
+
+			/* B, braid: a dark jacket, two checkered dash layers make the weave, no halo. */
+			.b-shadow { stroke: rgb(0 0 0 / 0.45); stroke-width: 7; transform: translate(2px, 4px); }
+			.b-body { stroke: color-mix(in srgb, var(--cable) 38%, black); stroke-width: 5.6; transition: stroke-width 150ms; }
+			.b-weave { stroke: color-mix(in srgb, var(--cable) 85%, black); stroke-width: 5.6; stroke-dasharray: 1.6 1.6; stroke-linecap: butt !important; transition: stroke-width 150ms; }
+			.b-weave2 { stroke: var(--cable-lit); stroke-width: 2.4; stroke-dasharray: 1.6 1.6; stroke-dashoffset: 1.6; stroke-linecap: butt !important; opacity: 0.85; }
+			.b-sheen { stroke: white; stroke-width: 1; opacity: 0.14; transform: translate(-0.3px, -1.4px); }
+			.b-flow { stroke: white; stroke-width: 5.6; stroke-dasharray: 22 118; stroke-linecap: butt !important; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .b-flow { opacity: 0.2; animation: flow140 2.2s linear infinite; }
+			.cable:hover .b-body, .cable:hover .b-weave { stroke-width: 6.6; }
+			.sel .b-body { stroke: var(--color-ink); stroke-width: 8; }
+			.sel .b-weave { stroke-width: 5.6; }
+
+			/* C, ribbon: flat and matte; concentric strokes draw the conductors. */
+			.c-shadow { stroke: rgb(0 0 0 / 0.55); stroke-width: 10; stroke-linecap: butt !important; transform: translate(0, 3px); }
+			.c-edge { stroke: color-mix(in srgb, var(--cable) 30%, black); stroke-width: 10; stroke-linecap: butt !important; transition: stroke-width 150ms, stroke 150ms; }
+			.c-body { stroke: color-mix(in oklab, var(--cable) 70%, #34363c); stroke-width: 8.6; stroke-linecap: butt !important; }
+			.c-groove { stroke: color-mix(in srgb, var(--cable) 42%, black); stroke-width: 4.8; stroke-linecap: butt !important; }
+			.c-mid { stroke: color-mix(in oklab, var(--cable) 70%, #34363c); stroke-width: 3.4; stroke-linecap: butt !important; }
+			.c-flow { stroke: color-mix(in srgb, var(--cable) 35%, white); stroke-width: 3.4; stroke-dasharray: 5 22; stroke-linecap: butt !important; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .c-flow { opacity: 0.85; animation: flow27 0.9s linear infinite; }
+			.cable:hover .c-edge { stroke: color-mix(in srgb, var(--cable) 55%, black); }
+			.sel .c-edge { stroke: var(--color-ink); stroke-width: 11.4; }
+
+			/* D, neon: a thin hot wire; the bloom is one blurred layer under every cable. */
+			.d-bloom { stroke: var(--cable); stroke-width: 3; opacity: calc(0.55 + var(--amp, 0) * 0.45); }
+			.sel .d-bloom { stroke-width: 6; opacity: 1; }
+			.d-core { stroke: color-mix(in srgb, var(--cable) 40%, white); stroke-width: 1.3; transition: stroke-width 150ms; }
+			.cable:hover .d-core { stroke-width: 2; }
+			.sel .d-core { stroke: white; stroke-width: 2.2; }
+			.d-flow { stroke: white; stroke-width: 1.6; stroke-dasharray: 4 32; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .d-flow { opacity: 0.9; animation: flow36 0.8s linear infinite; }
+
+			/* E, breathing: today's tube, widths follow --amp (0..1), written per frame. */
+			.e-shadow { stroke: rgb(0 0 0 / 0.35); stroke-width: calc(6px + var(--amp, 0) * 4px); transform: translate(2px, 4px); }
+			.e-glow { stroke: var(--cable); stroke-width: calc(8px + var(--amp, 0) * 16px); opacity: calc(0.12 + var(--amp, 0) * 0.16); }
+			.e-body { stroke: var(--cable-rim); stroke-width: calc(4px + var(--amp, 0) * 4.5px); }
+			.e-core { stroke: var(--cable-lit); stroke-width: calc(2.6px + var(--amp, 0) * 3.6px); }
+			.e-highlight { stroke: var(--cable-specular); stroke-width: 0.9; opacity: 0.85; transform: translate(-0.3px, -0.7px); }
+			.cable:hover .e-body { stroke: color-mix(in srgb, var(--cable) 80%, black); }
+			.sel .e-body { stroke: var(--cable-specular); stroke-width: calc(6px + var(--amp, 0) * 4.5px); }
+			[data-v='e'] .p-front-glow { opacity: calc(0.14 + var(--amp, 0) * 0.45); }
+
+			/* F, scope: a dim glass tube and a trace that draws the signal. */
+			.f-guide { stroke: var(--cable); stroke-width: 3; opacity: 0.16; transition: opacity 150ms; }
+			.f-glow { stroke: var(--cable); stroke-width: 5; opacity: 0.16; stroke-linejoin: round; }
+			.f-trace { stroke: var(--cable-lit); stroke-width: 1.5; stroke-linejoin: round; }
+			.cable:hover .f-guide { opacity: 0.28; }
+			.sel .f-guide { opacity: 0.3; stroke-width: 12; }
+			.sel .f-trace { stroke-width: 2; }
+
+			/* G, glass: translucent jacket with walls, a lit core inside. */
+			.g-shadow { stroke: rgb(0 0 0 / 0.25); stroke-width: 8; transform: translate(2px, 5px); }
+			.g-sheath { stroke: var(--cable); stroke-width: 10; opacity: 0.32; transition: stroke-width 150ms, opacity 150ms; }
+			.g-inner { stroke: color-mix(in srgb, var(--cable) 22%, #0b0c0e); stroke-width: 7.6; opacity: 0.6; transition: stroke-width 150ms; }
+			.g-coreglow { stroke: var(--cable); stroke-width: 4; opacity: 0.35; transition: opacity 300ms; }
+			.g-core { stroke: color-mix(in srgb, var(--cable) 45%, white); stroke-width: 1.4; transition: stroke-width 300ms; }
+			.g-spec { stroke: white; stroke-width: 0.9; opacity: 0.3; transform: translate(-0.4px, -3.6px); }
+			.g-flow { stroke: white; stroke-width: 2.6; stroke-dasharray: 3 26; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .g-flow { opacity: 0.85; animation: flow29 0.9s linear infinite; }
+			[data-audio='on'] .g-coreglow { opacity: 0.55; }
+			[data-audio='on'] .g-core { stroke-width: 1.8; }
+			.cable:hover .g-sheath { opacity: 0.45; }
+			.sel .g-sheath { stroke-width: 14; opacity: 0.55; }
+			.sel .g-inner { stroke-width: 9.6; }
+
+			/* H, coil: the coil path is derived from the rope; a light threads its axis. */
+			.h-shadow { stroke: rgb(0 0 0 / 0.35); stroke-width: 2.6; transform: translate(2px, 4px); }
+			.h-back { stroke: var(--cable-rim); stroke-width: 2.8; stroke-linejoin: round; transition: stroke-width 150ms; }
+			.h-lit { stroke: var(--cable-lit); stroke-width: 1.3; stroke-linejoin: round; transform: translate(-0.3px, -0.5px); }
+			.h-flow { stroke: var(--cable-pulse); stroke-width: 1.8; stroke-dasharray: 6 30; opacity: 0; transition: opacity 300ms; }
+			[data-audio='on'] .h-flow { opacity: 0.8; animation: flow36 0.9s linear infinite; }
+			.cable:hover .h-back { stroke-width: 3.6; }
+			.sel .h-back { stroke: var(--cable-specular); stroke-width: 4.2; }
+
+			/* Plugs. front = today's plug, copied from index.css. */
+			.p-front-glow { fill: var(--cable); opacity: 0.14; }
+			.cable:hover .p-front-glow { opacity: 0.22; }
+			.sel .p-front-glow { opacity: 0.32; }
+			.p-front-sleeve { fill: var(--cable-lit); stroke: var(--cable-rim); stroke-width: 1; }
+			.p-glint { fill: none; stroke: var(--cable-specular); stroke-width: 1.2; stroke-linecap: round; opacity: 0.8; }
+			.p-front-ring { fill: rgb(0 0 0 / 0.4); stroke: rgb(255 255 255 / 0.08); stroke-width: 0.6; }
+			.p-front-tip { fill: var(--color-device-plate); stroke: rgb(0 0 0 / 0.35); stroke-width: 0.5; }
+			.p-front-tip-glint { fill: white; opacity: 0.85; }
+			/* jack 3,5 from above: rubber strain relief along the cable, knurled metal collar, colored cap. */
+			.p-relief { fill: color-mix(in srgb, var(--cable) 30%, #111); stroke: rgb(0 0 0 / 0.5); stroke-width: 0.6; }
+			.p-ridge { fill: none; stroke: rgb(255 255 255 / 0.1) !important; stroke-width: 0.8; stroke-linecap: butt !important; }
+			.p-collar { fill: #2b2e34; stroke: #0a0a0b; stroke-width: 0.8; }
+			.p-knurl { fill: none; stroke: #a6acb4; stroke-width: 1.4; stroke-dasharray: 0.8 1.1; }
+			.p-cap { fill: var(--cable-lit); stroke: var(--cable-rim); stroke-width: 0.8; }
+			.p-cap-dot { fill: rgb(0 0 0 / 0.35); }
+			.sel .p-collar { stroke: var(--color-ink); stroke-width: 1.6; }
+			/* banana: smaller than the jack, a stacking socket in the back. */
+			.p-ban-body { fill: var(--cable-lit); stroke: var(--cable-rim); stroke-width: 1; }
+			.p-ban-socket { fill: var(--color-jack); stroke: var(--color-device-plate); stroke-width: 1.1; }
+			.p-ban-hole { fill: #000; }
+			.p-ban-neck { fill: var(--cable-rim); }
+			.sel .p-ban-body { stroke: var(--color-ink); stroke-width: 1.6; }
+			/* flat: a matte molded block that follows the cable. */
+			.p-flat { fill: color-mix(in oklab, var(--cable) 55%, #26282d); stroke: rgb(0 0 0 / 0.55); stroke-width: 0.8; }
+			.p-flat-grip { fill: none; stroke: rgb(0 0 0 / 0.35) !important; stroke-width: 1; stroke-linecap: butt !important; }
+			.p-flat-key { fill: color-mix(in srgb, var(--cable) 30%, black); }
+			.sel .p-flat { stroke: var(--color-ink); stroke-width: 1.4; }
+			/* neon: a ring and a hot dot. */
+			.p-dot-ring { fill: rgb(0 0 0 / 0.55); stroke: var(--cable); stroke-width: 1.2; opacity: 0.9; }
+			.p-dot-core { fill: color-mix(in srgb, var(--cable) 40%, white); }
+			.sel .p-dot-ring { stroke: white; }
+			/* bnc: the scope connector, bayonet lugs and a center pin. */
+			.p-bnc-body { fill: #16171a; stroke: var(--cable); stroke-width: 1.6; }
+			.p-bnc-lug { fill: #8d939c; }
+			.p-bnc-inner { fill: none; stroke: #8d939c; stroke-width: 1; }
+			.p-bnc-pin { fill: var(--cable-lit); }
+			.sel .p-bnc-body { stroke: white; stroke-width: 2.2; }
+			/* glass: a clear shell around a lit core. */
+			.p-glass-shell { fill: color-mix(in srgb, var(--cable) 20%, transparent); stroke: var(--cable-lit); stroke-width: 1; stroke-opacity: 0.6; }
+			.p-glass-inner { fill: color-mix(in srgb, var(--cable) 22%, #0b0c0e); fill-opacity: 0.7; }
+			.p-glass-core { fill: color-mix(in srgb, var(--cable) 45%, white); }
+			.p-glass-glint { fill: none; stroke: white; stroke-width: 1; stroke-linecap: round; opacity: 0.5; }
+			.sel .p-glass-shell { stroke: white; stroke-opacity: 1; stroke-width: 1.4; }
+		</style>
+	</head>
+	<body>
+		<div class="switch">
+			<div class="row"><span data-buttons></span></div>
+			<div class="row">
+				<button data-toggle="audio" aria-pressed="false">␣ audio</button>
+				<button data-toggle="sel" aria-pressed="false">s selezionato</button>
+				<button data-toggle="stress" aria-pressed="false">z 40 cavi in moto</button>
+				<label>spina <select data-plug>
+					<option value="var">della variante</option>
+					<option value="front">oggi (frontale)</option>
+					<option value="jack35">jack 3,5 dall’alto</option>
+					<option value="banana">banana</option>
+					<option value="flat">piatta</option>
+					<option value="dot">neon</option>
+					<option value="bnc">BNC</option>
+					<option value="glass">vetro</option>
+				</select></label>
+				<span class="spacer"></span>
+				<span class="fps" data-fps></span>
+			</div>
+			<p class="desc" data-desc></p>
+			<p class="note" data-note></p>
+		</div>
+
+		<div class="frame">
+			<div class="viewport" data-viewport>
+				<div class="world" data-world data-audio="off" data-v="a">
+					<div data-modules></div>
+					<svg class="layer" data-svg>
+						<defs>
+							<!-- One bloom for the whole layer of halos (variant D). -->
+							<filter id="bloom" filterUnits="userSpaceOnUse" x="-50" y="-50" width="1150" height="680" color-interpolation-filters="sRGB">
+								<feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="near" />
+								<feGaussianBlur in="SourceGraphic" stdDeviation="8" result="far" />
+								<feMerge><feMergeNode in="far" /><feMergeNode in="far" /><feMergeNode in="near" /><feMergeNode in="near" /></feMerge>
+							</filter>
+						</defs>
+						<g data-under filter="url(#bloom)"></g>
+						<g data-cables></g>
+					</svg>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			// ---- Variants: the bet, then feel and cost. ----
+			const DESC = {
+				a: 'oggi: tubo luminoso con alone, anima chiara, riflesso e impulsi che scorrono dall’uscita all’ingresso; il termine di paragone',
+				b: 'treccia: un cavo vero, tessile e opaco; il segnale è un riflesso che scorre lento sulla trama; jack 3,5 visto dall’alto con il pressacavo',
+				c: 'nastro: piatto e opaco come un flat cable da rack; il segnale è un treno di tacche sul conduttore centrale; spina rettangolare che segue il cavo',
+				d: 'neon: filo sottile e bagliore forte; il cavo è luce, e la luce respira con l’ampiezza del segnale',
+				e: 'respiro: il tubo di oggi che si gonfia con l’ampiezza; si vede chi suona forte senza leggere niente',
+				f: 'oscilloscopio: lungo il cavo corre la forma d’onda vera, a gradini, a gate, d’inviluppo o audio',
+				g: 'vetro: guaina traslucida con un’anima di luce; il cavo non copre i moduli, il segnale corre nell’anima',
+				h: 'spirale: cavo spiralato ed elastico, si tende invece di pendere; spina a banana impilabile'
+			};
+			const NOTE = {
+				a: ['brillante, da synth di scena; con molti cavi l’alone si somma in una nebbia colorata.', 'basso: 7 stroke per cavo, nessun filtro; impulsi in CSS (dashoffset).', false],
+				b: ['materica e calda, meno “schermo”; si legge come un oggetto, non come una linea.', 'basso: 5 stroke, nessun filtro; il tratteggio fitto costa un po’ di raster in più.', false],
+				c: ['tecnica e sobria, la più ordinata con tanti cavi; poca profondità.', 'il più basso: 5 stroke a tinta piatta, nessun filtro, flusso in CSS.', false],
+				d: ['sci-fi, molto luminosa; con tanti cavi il canvas diventa un bagliore e i moduli si leggono peggio.', 'alto: filtro SVG (doppia sfocatura) su tutto lo strato, ricalcolato a ogni frame quando un cavo si muove o respira; un filtro per cavo costerebbe di più.', true],
+				e: ['viva, informativa a colpo d’occhio; un cavo silenzioso è sottile, uno pieno è grosso.', 'basso-medio: una variabile CSS per cavo per frame mentre suona, nessun filtro; serve il livello per porta dal motore.', false],
+				f: ['didattica, da laboratorio; bellissima su pochi cavi, rumorosa su tanti.', 'medio-alto: path di circa 150 punti ricostruito ogni frame per cavo mentre suona; servono i campioni per porta dal motore.', false],
+				g: ['delicata e profonda; i moduli restano leggibili sotto i cavi.', 'basso: 7 stroke con trasparenze, nessun filtro; flusso in CSS.', false],
+				h: ['giocosa, vintage (Buchla); i cavi lunghi diventano fitti e la scena si affolla.', 'medio: path di 500-900 punti ricostruito solo mentre il cavo si muove; fermo costa come A.', false]
+			};
+
+			// ---- Scene: modules, ports and values from the .dsp files and the "Voce semplice" template. ----
+			const MODULES = [
+				{ id: 'tastiera-1', name: 'Tastiera', kind: 'note dal vivo', fam: 'io', x: 36, y: 60, knobs: [], ins: [], outs: [['pitch', 'Altezza'], ['gate', 'Gate'], ['velocity', 'Velocità']] },
+				{ id: 'cristallo-1', name: 'Cristallo', kind: 'oscillatore', fam: 'sound', x: 352, y: 28, knobs: [['Deriva', '0.150', 0.15], ['Livello', '0.800', 0.8], ['Forma', '0.250', 0.25], ['Intonazione', '0.00 st', 0.5]], ins: [['pitch', 'Altezza']], outs: [['out', 'Uscita']] },
+				{ id: 'prisma-1', name: 'Prisma', kind: 'filtro passa-basso', fam: 'timbre', x: 760, y: 92, knobs: [['Taglio', '500 Hz', 0.35], ['Quantità modulazione', '3.00 oct', 0.8], ['Risonanza', '0.550', 0.55]], ins: [['in', 'Ingresso'], ['cutoff_cv', 'CV taglio']], outs: [['out', 'Uscita']] },
+				{ id: 'respiro-1', name: 'Respiro', kind: 'inviluppo', fam: 'dynamics', x: 300, y: 340, knobs: [['Attacco', '0.005 s', 0.1], ['Decadimento', '0.180 s', 0.35], ['Sostegno', '0.600', 0.6], ['Rilascio', '0.250 s', 0.4]], ins: [['gate', 'Gate']], outs: [['out', 'Uscita']] }
+			];
+			const BASE_CABLES = [
+				{ from: ['tastiera-1', 'pitch'], to: ['cristallo-1', 'pitch'], color: 3, kind: 'pitch' },
+				{ from: ['tastiera-1', 'gate'], to: ['respiro-1', 'gate'], color: 5, kind: 'gate' },
+				{ from: ['cristallo-1', 'out'], to: ['prisma-1', 'in'], color: 2, kind: 'audio' },
+				{ from: ['respiro-1', 'out'], to: ['prisma-1', 'cutoff_cv'], color: 1, kind: 'env' }
+			];
+			const W = 1080, H = 580;
+
+			// ---- Rope: rope.ts, ported 1:1; the rest length is per style. ----
+			const SEGMENTS = 16, GRAVITY = 0.45, DAMPING = 0.965, ITERATIONS = 24, REST_SPEED = 0.03, REST_FRAMES = 20;
+			const SLACK = { ratio: 1.06, min: 70 };
+			class Rope {
+				constructor(a, b, slack) {
+					this.slack = slack;
+					this.points = hangingShape(a, b, slack);
+					this.previous = this.points.map((p) => ({ ...p }));
+					this.quiet = 0;
+					this.fit(a, b);
+				}
+				setSlack(slack) { this.slack = slack; this.fit(this.points[0], this.points[SEGMENTS]); this.quiet = 0; }
+				setEnds(a, b) { this.points[0] = { ...a }; this.points[SEGMENTS] = { ...b }; this.fit(a, b); this.quiet = 0; }
+				step() {
+					let fastest = 0;
+					for (let i = 1; i < SEGMENTS; i++) {
+						const p = this.points[i], q = this.previous[i];
+						const vx = (p.x - q.x) * DAMPING, vy = (p.y - q.y) * DAMPING;
+						q.x = p.x; q.y = p.y;
+						p.x += vx; p.y += vy + GRAVITY;
+						fastest = Math.max(fastest, Math.abs(vx), Math.abs(vy));
+					}
+					for (let k = 0; k < ITERATIONS; k++) this.constrain();
+					this.quiet = fastest < REST_SPEED ? this.quiet + 1 : 0;
+					return this.quiet < REST_FRAMES;
+				}
+				settle(max = 400) { for (let i = 0; i < max && this.step(); i++); }
+				path() {
+					const p = this.points;
+					let d = `M ${p[0].x.toFixed(1)} ${p[0].y.toFixed(1)}`;
+					for (let i = 1; i < p.length - 1; i++) {
+						const mx = (p[i].x + p[i + 1].x) / 2, my = (p[i].y + p[i + 1].y) / 2;
+						d += ` Q ${p[i].x.toFixed(1)} ${p[i].y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+					}
+					const last = p[p.length - 1];
+					return `${d} L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
+				}
+				fit(a, b) { this.segment = (Math.hypot(b.x - a.x, b.y - a.y) * this.slack.ratio + this.slack.min) / SEGMENTS; }
+				constrain() {
+					const p = this.points;
+					for (let i = 0; i < SEGMENTS; i++) {
+						const a = p[i], b = p[i + 1];
+						const dx = b.x - a.x, dy = b.y - a.y;
+						const dist = Math.hypot(dx, dy) || 1e-6;
+						const err = (dist - this.segment) / dist;
+						const wa = i === 0 ? 0 : i + 1 === SEGMENTS ? 1 : 0.5;
+						const wb = i + 1 === SEGMENTS ? 0 : i === 0 ? 1 : 0.5;
+						a.x += dx * err * wa; a.y += dy * err * wa;
+						b.x -= dx * err * wb; b.y -= dy * err * wb;
+					}
+				}
+			}
+			function hangingShape(a, b, slack) {
+				const gap = Math.hypot(b.x - a.x, b.y - a.y);
+				const sag = 0.35 * (gap * (slack.ratio - 1) + slack.min) + gap * 0.12;
+				return Array.from({ length: SEGMENTS + 1 }, (_, i) => {
+					const t = i / SEGMENTS;
+					return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + 4 * sag * t * (1 - t) };
+				});
+			}
+
+			// The same smooth curve as Rope.path(), as a dense polyline, then resampled by arc length.
+			function dense(p) {
+				const out = [{ x: p[0].x, y: p[0].y }];
+				let sx = p[0].x, sy = p[0].y;
+				for (let i = 1; i < p.length - 1; i++) {
+					const mx = (p[i].x + p[i + 1].x) / 2, my = (p[i].y + p[i + 1].y) / 2;
+					for (let k = 1; k <= 6; k++) {
+						const t = k / 6, u = 1 - t;
+						out.push({ x: u * u * sx + 2 * u * t * p[i].x + t * t * mx, y: u * u * sy + 2 * u * t * p[i].y + t * t * my });
+					}
+					sx = mx; sy = my;
+				}
+				const last = p[p.length - 1];
+				out.push({ x: last.x, y: last.y });
+				return out;
+			}
+			function resample(poly, step) {
+				const cum = [0];
+				for (let i = 1; i < poly.length; i++) cum.push(cum[i - 1] + Math.hypot(poly[i].x - poly[i - 1].x, poly[i].y - poly[i - 1].y));
+				const total = cum[cum.length - 1] || 1e-6;
+				const n = Math.max(2, Math.ceil(total / step));
+				const out = [];
+				let j = 1;
+				for (let k = 0; k <= n; k++) {
+					const s = (k / n) * total;
+					while (j < poly.length - 1 && cum[j] < s) j++;
+					const a = poly[j - 1], b = poly[j];
+					const seg = cum[j] - cum[j - 1] || 1e-6;
+					const f = Math.min(1, Math.max(0, (s - cum[j - 1]) / seg));
+					const tx = (b.x - a.x) / seg, ty = (b.y - a.y) / seg;
+					out.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, tx, ty, s });
+				}
+				out.total = total;
+				return out;
+			}
+
+			// ---- Simulated signals: 8 notes, 0.42 s a step, gate at 55%, an envelope, a slowed audio wave. ----
+			const STEP = 0.42, NOTES = [0.1, 0.35, 0.62, 0.45, 0.8, 0.3, 0.92, 0.55];
+			function sig(kind, t) {
+				const i = Math.floor(t / STEP), ph = t / STEP - i, ts = ph * STEP, gl = 0.55 * STEP;
+				if (kind === 'gate') return ph < 0.55 ? 1 : 0;
+				if (kind === 'pitch') return NOTES[((i % 8) + 8) % 8];
+				if (kind === 'env') {
+					if (ts < 0.012) return ts / 0.012;
+					const held = (x) => 0.55 + 0.45 * Math.exp(-(x - 0.012) / 0.05);
+					if (ts < gl) return held(ts);
+					return held(gl) * Math.exp(-(ts - gl) / 0.06);
+				}
+				return 0.75 + 0.12 * Math.sin(t * 7); // audio: a steady level with a slow shimmer
+			}
+			function amplitude(kind, t) {
+				if (kind === 'pitch') return 0.15 + 0.55 * sig('pitch', t);
+				return sig(kind, t);
+			}
+			// The value at a point along the cable: what left the output u * window seconds ago.
+			function traceAt(kind, u, t) {
+				if (kind === 'audio') {
+					const ph = u * 9 - t * 2.2, fr = ph - Math.floor(ph);
+					return 0.62 * Math.sin(2 * Math.PI * ph) + 0.38 * (2 * fr - 1);
+				}
+				return (sig(kind, t - u * 1.6) - 0.5) * 2;
+			}
+
+			// ---- Plugs: "tail" turns with the cable, "head" keeps the light from the top left. ----
+			function arc(r, from, to) {
+				const at = (deg) => { const t = (deg * Math.PI) / 180; return `${(r * Math.cos(t)).toFixed(2)} ${(r * Math.sin(t)).toFixed(2)}`; };
+				return `M ${at(from)} A ${r} ${r} 0 0 1 ${at(to)}`;
+			}
+			const PLUGS = {
+				front: { tail: '', head: `<circle r="10.5" class="p-front-glow"/><circle r="8" class="p-front-sleeve"/><path d="${arc(6.5, 200, 290)}" class="p-glint"/><circle r="5" class="p-front-ring"/><circle r="2" class="p-front-tip"/><circle cx="-0.6" cy="-0.7" r="0.8" class="p-front-tip-glint"/>` },
+				jack35: {
+					tail: `<path class="p-relief" d="M 5 -4.4 L 22 -2.7 Q 24.5 0 22 2.7 L 5 4.4 Z"/><path class="p-ridge" d="M 10 -3.9 V 3.9 M 13.5 -3.5 V 3.5 M 17 -3.2 V 3.2 M 20.3 -2.9 V 2.9"/>`,
+					head: `<circle r="8.6" class="p-collar"/><circle r="7.6" class="p-knurl"/><circle r="5.4" class="p-cap"/><path d="${arc(4.1, 200, 290)}" class="p-glint"/><circle r="1.4" class="p-cap-dot"/>`
+				},
+				banana: {
+					tail: `<rect x="4" y="-2.2" width="7" height="4.4" rx="1.2" class="p-ban-neck"/>`,
+					head: `<circle r="6.6" class="p-ban-body"/><path d="${arc(5.2, 200, 290)}" class="p-glint"/><circle r="3" class="p-ban-socket"/><circle r="1.3" class="p-ban-hole"/>`
+				},
+				flat: {
+					tail: `<rect x="-8" y="-7" width="20" height="14" rx="2" class="p-flat"/><path class="p-flat-grip" d="M 5 -5 V 5 M 7.5 -5 V 5 M 10 -5 V 5"/><rect x="-5" y="-2" width="6" height="4" rx="1" class="p-flat-key"/>`,
+					head: ''
+				},
+				dot: { tail: '', head: `<circle r="7.4" class="p-dot-ring"/><circle r="3" class="p-dot-core"/>` },
+				bnc: { tail: '', head: `<rect x="-10.4" y="-1.4" width="20.8" height="2.8" rx="1" class="p-bnc-lug" transform="rotate(-35)"/><circle r="8.4" class="p-bnc-body"/><circle r="3.8" class="p-bnc-inner"/><circle r="1.4" class="p-bnc-pin"/>` },
+				glass: { tail: '', head: `<circle r="8.6" class="p-glass-shell"/><circle r="5.4" class="p-glass-inner"/><circle r="2.4" class="p-glass-core"/><path d="${arc(6.9, 205, 285)}" class="p-glass-glint"/>` }
+			};
+
+			// ---- Styles: strands back to front. src: rope (Rope.path), coil or trace (derived per frame). ----
+			const S = (cls, src = 'rope') => ({ cls, src });
+			const VARIANTS = {
+				a: { plug: 'front', strands: ['a-shadow', 'a-halo', 'a-glow', 'a-body', 'a-core', 'a-highlight', 'a-flow'].map((c) => S(c)) },
+				b: { plug: 'jack35', strands: ['b-shadow', 'b-body', 'b-weave', 'b-weave2', 'b-sheen', 'b-flow'].map((c) => S(c)) },
+				c: { plug: 'flat', strands: ['c-shadow', 'c-edge', 'c-body', 'c-groove', 'c-mid', 'c-flow'].map((c) => S(c)) },
+				d: { plug: 'dot', under: ['d-bloom'], strands: ['d-core', 'd-flow'].map((c) => S(c)), amp: true },
+				e: { plug: 'front', strands: ['e-shadow', 'e-glow', 'e-body', 'e-core', 'e-highlight'].map((c) => S(c)), amp: true },
+				f: { plug: 'bnc', strands: [S('f-guide'), S('f-glow', 'trace'), S('f-trace', 'trace')], trace: true },
+				g: { plug: 'glass', strands: ['g-shadow', 'g-sheath', 'g-inner', 'g-coreglow', 'g-core', 'g-spec', 'g-flow'].map((c) => S(c)) },
+				h: { plug: 'banana', slack: { ratio: 1.0, min: 22 }, strands: [S('h-shadow', 'coil'), S('h-flow'), S('h-back', 'coil'), S('h-lit', 'coil')] }
+			};
+
+			// ---- State ----
+			const state = { v: 'a', audio: false, sel: null, plug: 'var', stress: false };
+			const world = document.querySelector('[data-world]');
+			const viewport = document.querySelector('[data-viewport]');
+			const svg = document.querySelector('[data-svg]');
+			const underLayer = document.querySelector('[data-under]');
+			const cableLayer = document.querySelector('[data-cables]');
+			const NS = 'http://www.w3.org/2000/svg';
+			let Z = 1;
+			const modules = new Map();
+			let cables = [];
+			let nextId = 0;
+
+			// ---- Modules ----
+			function knobSvg(v) {
+				const r = 15, cx = 20, cy = 20, from = 135, to = 135 + 270 * v;
+				const pt = (deg, rr) => { const t = (deg * Math.PI) / 180; return [cx + rr * Math.cos(t), cy + rr * Math.sin(t)]; };
+				const arcD = (a0, a1) => { const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r); return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+				const [px, py] = pt(to, 8), [qx, qy] = pt(to, 2.5);
+				return `<svg width="40" height="40" viewBox="0 0 40 40"><path d="${arcD(from, 405)}" fill="none" stroke="#383b42" stroke-width="2" stroke-linecap="round"/>${v > 0.01 ? `<path d="${arcD(from, to)}" fill="none" stroke="#ff6a1f" stroke-width="2" stroke-linecap="round"/>` : ''}<circle cx="20" cy="20" r="11.5" fill="#1a1b1f" stroke="var(--device-line)"/><line x1="${qx.toFixed(2)}" y1="${qy.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="#eef0f3" stroke-width="2" stroke-linecap="round"/></svg>`;
+			}
+			const port = (m, [id, label]) => `<div class="port"><span>${label}</span><div class="jack" data-jack="${m.id}:${id}"></div></div>`;
+			function buildModules() {
+				const host = document.querySelector('[data-modules]');
+				for (const m of MODULES) {
+					const el = document.createElement('div');
+					el.className = `device device-${m.fam}`;
+					el.innerHTML = `
+						<header><div><h2>${m.name}</h2><p>${m.kind} · ${m.id}</p></div><span class="help">?</span></header>
+						${m.knobs.length ? `<div class="knobs">${m.knobs.map(([l, val, v]) => `<div class="knob"><span>${l}</span>${knobSvg(v)}<output>${val}</output></div>`).join('')}</div>` : ''}
+						<div class="strip">
+							<div class="ports">${m.ins.map((p) => port(m, p)).join('')}</div>
+							<div class="ports plate">${m.outs.map((p) => port(m, p)).join('')}</div>
+						</div>`;
+					host.appendChild(el);
+					modules.set(m.id, { ...m, el, ox: 0, oy: 0, jacks: {} });
+				}
+				for (const m of modules.values()) place(m);
+			}
+			function place(m) { m.el.style.left = `${m.x + m.ox}px`; m.el.style.top = `${m.y + m.oy}px`; }
+			// Jack centers relative to their module, in world units.
+			function measure() {
+				for (const m of modules.values()) {
+					const mr = m.el.getBoundingClientRect();
+					m.el.querySelectorAll('[data-jack]').forEach((j) => {
+						const r = j.getBoundingClientRect();
+						const port = j.dataset.jack.split(':')[1];
+						m.jacks[port] = { x: (r.left + r.width / 2 - mr.left) / Z, y: (r.top + r.height / 2 - mr.top) / Z, el: j, out: !!j.closest('.plate') };
+					});
+				}
+			}
+			function jackPos([mid, pid]) {
+				const m = modules.get(mid), j = m.jacks[pid];
+				return { x: m.x + m.ox + j.x, y: m.y + m.oy + j.y };
+			}
+
+			// ---- Cables ----
+			function makeCable(def) {
+				const v = VARIANTS[state.v];
+				const c = { id: `k${nextId++}`, ...def, drag: [null, null], amp: 0, dirty: true, moving: true };
+				c.a = jackPos(c.from); c.b = jackPos(c.to);
+				c.rope = new Rope(c.a, c.b, v.slack || SLACK);
+				c.rope.settle();
+				return c;
+			}
+			function buildCable(c) {
+				const v = VARIANTS[state.v];
+				const plug = PLUGS[state.plug === 'var' ? v.plug : state.plug];
+				const g = document.createElementNS(NS, 'g');
+				g.setAttribute('class', `cable c${c.color}${state.sel === c.id ? ' sel' : ''}`);
+				g.dataset.cable = c.id;
+				const strands = v.strands.map((s) => `<path class="${s.cls}" data-src="${s.src}"/>`).join('');
+				const plugSvg = (end) => `<g class="plug" data-end="${end}"><g data-rot>${plug.tail}</g>${plug.head}<circle r="11" class="plug-hit" data-end="${end}"/></g>`;
+				g.innerHTML = `<path class="hit" data-src="rope"/>${strands}${plugSvg(0)}${plugSvg(1)}`;
+				cableLayer.appendChild(g);
+				c.g = g;
+				c.paths = { rope: [], coil: [], trace: [] };
+				g.querySelectorAll('path[data-src]').forEach((p) => c.paths[p.dataset.src].push(p));
+				c.plugs = [...g.querySelectorAll('.plug')].map((p) => ({ el: p, rot: p.querySelector('[data-rot]') }));
+				c.under = null;
+				if (v.under) {
+					const u = document.createElementNS(NS, 'g');
+					u.setAttribute('class', g.getAttribute('class'));
+					u.innerHTML = v.under.map((cls) => `<path class="${cls}"/>`).join('');
+					underLayer.appendChild(u);
+					c.under = u;
+					c.paths.rope.push(...u.querySelectorAll('path'));
+				}
+				c.dirty = true;
+			}
+			function rebuild() {
+				cableLayer.innerHTML = '';
+				underLayer.innerHTML = '';
+				const v = VARIANTS[state.v];
+				underLayer.style.display = v.under ? '' : 'none';
+				for (const c of cables) {
+					c.rope.setSlack(v.slack || SLACK);
+					c.moving = true;
+					buildCable(c);
+				}
+			}
+			function setSelClass() {
+				for (const c of cables) {
+					c.g.classList.toggle('sel', state.sel === c.id);
+					c.under?.classList.toggle('sel', state.sel === c.id);
+				}
+				setPressed('sel', !!state.sel);
+			}
+
+			// ---- Drawing ----
+			const f1 = (n) => n.toFixed(1);
+			function coilPath(c) {
+				const res = resample(dense(c.rope.points), 0.5);
+				const P = 5.2, R = 4.3, k = (2 * Math.PI) / P, lead = 9;
+				let d = '';
+				for (let i = 0; i < res.length; i++) {
+					const s = res[i], end = Math.min(s.s, res.total - s.s);
+					const r = R * Math.min(1, Math.max(0, (end - lead) / 6));
+					const nx = s.ty, ny = -s.tx, ph = s.s * k;
+					const x = s.x + nx * r * Math.sin(ph) + s.tx * r * 0.85 * Math.cos(ph);
+					const y = s.y + ny * r * Math.sin(ph) + s.ty * r * 0.85 * Math.cos(ph);
+					d += `${i ? 'L' : 'M'}${f1(x)} ${f1(y)}`;
+				}
+				return d;
+			}
+			function tracePath(c, t) {
+				if (!c.res || c.dirty) c.res = resample(dense(c.rope.points), 3);
+				const res = c.res, A = 6.5;
+				let d = '';
+				for (let i = 0; i < res.length; i++) {
+					const s = res[i], u = s.s / res.total, end = Math.min(s.s, res.total - s.s);
+					const off = A * traceAt(c.kind, u, t) * Math.min(1, Math.max(0, (end - 10) / 14));
+					d += `${i ? 'L' : 'M'}${f1(s.x + s.ty * off)} ${f1(s.y - s.tx * off)}`;
+				}
+				return d;
+			}
+			function draw(c, t) {
+				const v = VARIANTS[state.v];
+				if (c.dirty) {
+					const d = c.rope.path();
+					for (const p of c.paths.rope) p.setAttribute('d', d);
+					if (c.paths.coil.length) { const cd = coilPath(c); for (const p of c.paths.coil) p.setAttribute('d', cd); }
+					const pts = c.rope.points;
+					const ends = [[pts[0], pts[2]], [pts[SEGMENTS], pts[SEGMENTS - 2]]];
+					c.plugs.forEach((pl, i) => {
+						const [at, toward] = ends[i];
+						pl.el.setAttribute('transform', `translate(${f1(at.x)} ${f1(at.y)})`);
+						const ang = (Math.atan2(toward.y - at.y, toward.x - at.x) * 180) / Math.PI;
+						pl.rot.setAttribute('transform', `rotate(${ang.toFixed(1)})`);
+					});
+				}
+				if (v.trace && (state.audio || c.dirty || c.traceLive)) {
+					const d = state.audio ? tracePath(c, t) : c.rope.path();
+					c.traceLive = state.audio;
+					for (const p of c.paths.trace) p.setAttribute('d', d);
+				}
+				if (v.amp) {
+					const target = state.audio ? amplitude(c.kind, t) : 0;
+					const next = c.amp + (target - c.amp) * (target > c.amp ? 0.45 : 0.18);
+					if (Math.abs(next - c.amp) > 0.0005 || c.dirty) {
+						c.amp = next;
+						c.g.style.setProperty('--amp', c.amp.toFixed(3));
+						c.under?.style.setProperty('--amp', c.amp.toFixed(3));
+					}
+				}
+				c.dirty = false;
+			}
+
+			// ---- Loop ----
+			const same = (p, q) => p && q && Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01;
+			const frameTimes = [];
+			let lastNow = performance.now();
+			function loop(now) {
+				const t = now / 1000;
+				if (state.stress) {
+					let i = 0;
+					for (const m of modules.values()) { m.ox = Math.sin(t * 1.4 + i * 1.7) * 14; m.oy = Math.cos(t * 1.1 + i * 2.3) * 9; place(m); i++; }
+				}
+				let moving = 0;
+				for (const c of cables) {
+					const a = c.drag[0] || jackPos(c.from), b = c.drag[1] || jackPos(c.to);
+					if (!same(a, c.a) || !same(b, c.b)) { c.a = a; c.b = b; c.rope.setEnds(a, b); c.moving = true; }
+					if (c.moving) { c.moving = c.rope.step(); c.dirty = true; moving++; }
+					draw(c, t);
+				}
+				frameTimes.push(now - lastNow); lastNow = now;
+				if (frameTimes.length > 30) frameTimes.shift();
+				if (Math.round(t * 4) !== loop.tick) {
+					loop.tick = Math.round(t * 4);
+					const avg = frameTimes.reduce((s, x) => s + x, 0) / frameTimes.length;
+					document.querySelector('[data-fps]').textContent = `${Math.round(1000 / avg)} fps · ${cables.length} cavi · ${moving} in moto`;
+				}
+				requestAnimationFrame(loop);
+			}
+
+			// ---- Interaction ----
+			const toWorld = (e) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / Z, y: (e.clientY - r.top) / Z }; };
+			function nearestJack(p, max = 22) {
+				let best = null, bd = max;
+				for (const m of modules.values()) for (const [pid] of Object.entries(m.jacks)) {
+					const q = jackPos([m.id, pid]), d = Math.hypot(q.x - p.x, q.y - p.y);
+					if (d < bd) { bd = d; best = [m.id, pid]; }
+				}
+				return best;
+			}
+			let drag = null;
+			world.addEventListener('pointerdown', (e) => {
+				const hitPlug = e.target.closest('.plug-hit');
+				const hitCable = e.target.closest('.hit');
+				const dev = e.target.closest('.device');
+				if (hitPlug) {
+					const c = cables.find((k) => k.id === hitPlug.closest('[data-cable]').dataset.cable);
+					const end = +hitPlug.dataset.end;
+					c.drag[end] = toWorld(e);
+					drag = { kind: 'plug', c, end };
+				} else if (hitCable) {
+					const id = hitCable.closest('[data-cable]').dataset.cable;
+					state.sel = state.sel === id ? null : id;
+					setSelClass();
+					return;
+				} else if (dev) {
+					const m = [...modules.values()].find((x) => x.el === dev);
+					const p = toWorld(e);
+					drag = { kind: 'module', m, dx: p.x - m.x, dy: p.y - m.y };
+					dev.classList.add('dragging');
+				} else {
+					state.sel = null;
+					setSelClass();
+					return;
+				}
+				world.setPointerCapture(e.pointerId);
+				e.preventDefault();
+			});
+			world.addEventListener('pointermove', (e) => {
+				if (!drag) return;
+				const p = toWorld(e);
+				if (drag.kind === 'module') {
+					drag.m.x = Math.max(-40, Math.min(W - 120, p.x - drag.dx));
+					drag.m.y = Math.max(-20, Math.min(H - 80, p.y - drag.dy));
+					place(drag.m);
+				} else {
+					drag.c.drag[drag.end] = p;
+					document.querySelectorAll('.jack.target').forEach((j) => j.classList.remove('target'));
+					const near = nearestJack(p);
+					if (near) modules.get(near[0]).jacks[near[1]].el.classList.add('target');
+				}
+			});
+			const endDrag = (e) => {
+				if (!drag) return;
+				if (drag.kind === 'module') drag.m.el.classList.remove('dragging');
+				else {
+					const near = nearestJack(drag.c.drag[drag.end]);
+					if (near) drag.c[drag.end === 0 ? 'from' : 'to'] = near;
+					drag.c.drag[drag.end] = null;
+					document.querySelectorAll('.jack.target').forEach((j) => j.classList.remove('target'));
+				}
+				drag = null;
+			};
+			world.addEventListener('pointerup', endDrag);
+			world.addEventListener('pointercancel', endDrag);
+
+			// ---- Chrome ----
+			function setPressed(name, on) { document.querySelector(`[data-toggle="${name}"]`).setAttribute('aria-pressed', String(on)); }
+			function setAudio(on) { state.audio = on; world.dataset.audio = on ? 'on' : 'off'; setPressed('audio', on); }
+			function setStress(on) {
+				state.stress = on;
+				setPressed('stress', on);
+				if (on) {
+					const outs = [], ins = [];
+					for (const m of modules.values()) for (const [pid, j] of Object.entries(m.jacks)) (j.out ? outs : ins).push([m.id, pid]);
+					const kinds = ['pitch', 'gate', 'audio', 'env'];
+					let seed = 7;
+					const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+					for (let i = 0; i < 36; i++) {
+						let o, n;
+						do { o = outs[Math.floor(rnd() * outs.length)]; n = ins[Math.floor(rnd() * ins.length)]; } while (o[0] === n[0]);
+						const c = makeCable({ from: o, to: n, color: Math.floor(rnd() * 6), kind: kinds[Math.floor(rnd() * 4)], extra: true });
+						cables.push(c);
+						buildCable(c);
+					}
+				} else {
+					cables = cables.filter((c) => { if (c.extra) { c.g.remove(); c.under?.remove(); } return !c.extra; });
+					for (const m of modules.values()) { m.ox = 0; m.oy = 0; place(m); }
+				}
+			}
+			function pick(v) {
+				if (!DESC[v]) return;
+				state.v = v;
+				world.dataset.v = v;
+				document.querySelectorAll('[data-buttons] [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+				document.querySelector('[data-desc]').textContent = `${v.toUpperCase()} ${DESC[v]}`;
+				const [feel, cost, filter] = NOTE[v];
+				document.querySelector('[data-note]').innerHTML = `Resa: ${feel} Costo con decine di cavi: ${cost} ${filter ? '<b>Filtro SVG.</b>' : 'Solo stroke.'}`;
+				history.replaceState(null, '', `${location.search}#${v}`);
+				rebuild();
+			}
+			document.querySelector('[data-buttons]').innerHTML = Object.keys(DESC).map((v) => `<button data-v="${v}">${v.toUpperCase()} ${DESC[v].split(':')[0]}</button>`).join(' ');
+			document.querySelector('.switch').addEventListener('click', (e) => {
+				const b = e.target.closest('button');
+				if (!b) return;
+				if (b.dataset.v) pick(b.dataset.v);
+				else if (b.dataset.toggle === 'audio') setAudio(!state.audio);
+				else if (b.dataset.toggle === 'stress') setStress(!state.stress);
+				else if (b.dataset.toggle === 'sel') toggleSel();
+				b.blur();
+			});
+			document.querySelector('[data-plug]').addEventListener('change', (e) => { state.plug = e.target.value; rebuild(); e.target.blur(); });
+			function toggleSel() { state.sel = state.sel ? null : cables[2].id; setSelClass(); }
+			addEventListener('keydown', (e) => {
+				if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
+				const k = e.key.toLowerCase();
+				if (k === ' ') { e.preventDefault(); setAudio(!state.audio); }
+				else if (k === 's') toggleSel();
+				else if (k === 'z') setStress(!state.stress);
+				else if (k === 'p') document.body.dataset.chrome = document.body.dataset.chrome === 'off' ? 'on' : 'off';
+				else pick(k);
+			});
+			function fit() {
+				Z = Math.max(0.6, Math.min(1.4, (innerWidth - 32) / W));
+				world.style.width = `${W}px`; world.style.height = `${H}px`;
+				world.style.transform = `scale(${Z})`;
+				viewport.style.width = `${W * Z}px`; viewport.style.height = `${H * Z}px`;
+				svg.setAttribute('width', W); svg.setAttribute('height', H);
+				svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+			}
+			addEventListener('resize', () => { fit(); measure(); });
+
+			// ---- Start ----
+			fit();
+			buildModules();
+			document.fonts.ready.then(() => measure());
+			measure();
+			cables = BASE_CABLES.map(makeCable);
+			pick(DESC[location.hash.slice(1)] ? location.hash.slice(1) : 'a');
+			const q = new URLSearchParams(location.search);
+			if (q.has('audio')) setAudio(true);
+			if (q.has('sel')) toggleSel();
+			if (q.has('stress')) setStress(true);
+			requestAnimationFrame(loop);
+		</script>
+	</body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "description": "Mono synth with the ladder near self-oscillation: notes off the block grid, legato, a same-sample off/on pair and parameter sweeps.",
+  "sample_rate": 48000,
+  "frames": 288000,
+  "patch": {
+    "modules": [
+      { "id": "kbd", "type": "keyboard" },
+      { "id": "osc", "type": "osc", "params": { "shape": 0.3 } },
+      {
+        "id": "filter",
+        "type": "ladder",
+        "params": { "cutoff": 400, "resonance": 0.97, "cv_amount": 3 }
+      },
+      { "id": "env", "type": "env", "params": { "attack": 0.003, "release": 0.4 } },
+      { "id": "vca", "type": "vca" },
+      { "id": "out", "type": "output", "params": { "volume": 0.7 } }
+    ],
+    "cables": [
+      { "from": ["kbd", "pitch"], "to": ["osc", "pitch"] },
+      { "from": ["kbd", "gate"], "to": ["env", "gate"] },
+      { "from": ["osc", "out"], "to": ["filter", "in"] },
+      { "from": ["env", "out"], "to": ["filter", "cutoff_cv"] },
+      { "from": ["filter", "out"], "to": ["vca", "in"] },
+      { "from": ["env", "out"], "to": ["vca", "cv"] },
+      { "from": ["vca", "out"], "to": ["out", "left"] }
+    ]
+  },
+  "events": [
+    { "time": 1000, "type": "note_on", "note": 45, "velocity": 0.9 },
+    { "time": 20017, "type": "note_on", "note": 52, "velocity": 0.7 },
+    { "time": 30001, "type": "note_off", "note": 52 },
+    { "time": 45555, "type": "note_off", "note": 45 },
+    { "time": 60000, "type": "set_param", "module": "filter", "param": "cutoff", "value": 2500 },
+    { "time": 60013, "type": "set_param", "module": "osc", "param": "tune", "value": 7 },
+    { "time": 72000, "type": "note_on", "note": 57, "velocity": 1.0 },
+    { "time": 96000, "type": "note_off", "note": 57 },
+    { "time": 96000, "type": "note_on", "note": 57, "velocity": 0.5 },
+    { "time": 130123, "type": "set_param", "module": "filter", "param": "resonance", "value": 1.0 },
+    { "time": 150000, "type": "note_off", "note": 57 },
+    { "time": 160007, "type": "note_on", "note": 33, "velocity": 0.8 },
+    { "time": 200000, "type": "set_param", "module": "filter", "param": "cutoff", "value": 90 },
+    { "time": 250000, "type": "note_off", "note": 33 }
+  ]
+}

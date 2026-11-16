@@ -1,0 +1,75 @@
+// C API exported by engine.wasm: the only surface hosts (AudioWorklet, wasmtime) talk to.
+#include <memory>
+#include <string>
+
+#include "catalog.h"
+#include "engine.h"
+
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
+#define PIEZO_EXPORT extern "C" EMSCRIPTEN_KEEPALIVE
+#else
+#define PIEZO_EXPORT extern "C"
+#endif
+
+namespace {
+std::unique_ptr<piezo::Engine> g_engine;
+std::string g_catalog_json;
+}  // namespace
+
+using piezo::Event;
+using piezo::EventType;
+
+// Creates a fresh engine with an empty patch. Can be called again to start over.
+PIEZO_EXPORT int piezo_init(float sample_rate) {
+  if (!(sample_rate >= 8000.0f && sample_rate <= 192000.0f)) return piezo::kErrInvalidArgument;
+  const std::vector<piezo::ModuleType>* types = piezo::catalog();
+  if (types == nullptr) return piezo::kErrCatalog;
+  g_catalog_json = piezo::catalog_json(*types);
+  g_engine = std::make_unique<piezo::Engine>(*types, sample_rate);
+  return piezo::kOk;
+}
+
+// NUL-terminated UTF-8 JSON; module type indices are positions in "modules".
+PIEZO_EXPORT const char* piezo_catalog_json() { return g_catalog_json.c_str(); }
+
+PIEZO_EXPORT int piezo_add_module(int type) {
+  return g_engine ? g_engine->add_module(type) : piezo::kErrNotInitialized;
+}
+
+PIEZO_EXPORT int piezo_connect(int src, int output, int dst, int input) {
+  return g_engine ? g_engine->connect(src, output, dst, input) : piezo::kErrNotInitialized;
+}
+
+PIEZO_EXPORT int piezo_commit() {
+  return g_engine ? g_engine->commit() : piezo::kErrNotInitialized;
+}
+
+PIEZO_EXPORT int piezo_note_on(double time, int note, float velocity) {
+  if (!g_engine) return piezo::kErrNotInitialized;
+  return g_engine->push({time, EventType::kNoteOn, 0, note, velocity});
+}
+
+PIEZO_EXPORT int piezo_note_off(double time, int note) {
+  if (!g_engine) return piezo::kErrNotInitialized;
+  return g_engine->push({time, EventType::kNoteOff, 0, note, 0});
+}
+
+PIEZO_EXPORT int piezo_set_param(double time, int module, int param, float value) {
+  if (!g_engine) return piezo::kErrNotInitialized;
+  return g_engine->push({time, EventType::kSetParam, module, param, value});
+}
+
+PIEZO_EXPORT double piezo_now() { return g_engine ? g_engine->now() : 0.0; }
+
+PIEZO_EXPORT int piezo_render(int frames) {
+  return g_engine ? g_engine->render(frames) : piezo::kErrNotInitialized;
+}
+
+PIEZO_EXPORT const float* piezo_output(int channel) {
+  return g_engine ? g_engine->output(channel) : nullptr;
+}
+
+PIEZO_EXPORT int piezo_dropped_events() { return g_engine ? g_engine->dropped_events() : 0; }
+
+PIEZO_EXPORT int piezo_max_render_frames() { return piezo::Engine::kMaxRenderFrames; }

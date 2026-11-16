@@ -25,7 +25,7 @@ Tre principi guidano il progetto:
                                         PostgreSQL + pgvector
 ```
 
-- **Motore** (`engine/`): C++ puro, senza dipendenze da framework. Contiene i blocchi DSP (scritti in Faust e generati in C++) e il grafo che li collega secondo la patch. Si compila in un solo bersaglio, WebAssembly con Emscripten: lo stesso `engine.wasm` gira nell'AudioWorklet del browser e nel backend tramite wasmtime. I test unitari del C++ possono girare in nativo per velocità, ma i render che contano escono solo dal WASM.
+- **Motore** (`engine/`): C++ puro, senza dipendenze da framework. Contiene i blocchi DSP (scritti in Faust e generati in C++) e il grafo che li collega secondo la patch. Renderizza a blocchi interni fissi da 32 campioni, qualunque sia il buffer di chi lo ospita: è ciò che rende il suono indipendente dall'host. Si compila in un solo bersaglio, WebAssembly con Emscripten: lo stesso `engine.wasm` gira nell'AudioWorklet del browser e nel backend tramite wasmtime. I test unitari del C++ possono girare in nativo per velocità, ma i render che contano escono solo dal WASM.
 - **Frontend** (`frontend/`): disegna il rack e i pannelli a partire dalla patch e dalle definizioni dei blocchi, gestisce MIDI e tastiera del computer, ospita il motore in un AudioWorklet.
 - **Backend** (`backend/`): salva patch, momenti, render ed etichette; renderizza le patch offline con lo stesso motore; misura le feature audio e calcola gli embedding; espone gli strumenti all'LLM via MCP; orchestra le chiamate all'LLM.
 - **DB** (PostgreSQL + pgvector): libreria personale di suoni, etichette emotive, embedding per la ricerca per somiglianza, cronologia delle sessioni.

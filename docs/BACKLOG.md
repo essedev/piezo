@@ -27,6 +27,12 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 - Modello personale piccolo addestrato sulle etichette, quando ce ne sono qualche centinaio
 - LLM con audio in input per un ascolto diretto dei render (verificare i modelli disponibili su OpenRouter)
 
+## Motore
+
+- Polifonia: la tastiera di M1 è monofonica (ultima nota); va deciso come si duplica il grafo per voce e cosa diventa nella patch
+- Oversampling 2-4x sui blocchi non lineari, quando arrivano distorsioni o filtri saturati
+- SIMD128 nel build WASM (deterministico, a differenza di relaxed SIMD) se il carico lo richiede
+
 ## Piattaforme
 
 - Contenitore JUCE 8 con la UI React in WebView: app Mac nativa e plugin AU/VST3

@@ -1,0 +1,55 @@
+// A block of the rack: its type description (ports, params) and its runtime instance.
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace piezo {
+
+// The engine renders in fixed internal blocks: parameter changes land on this grid, and
+// feedback connections are delayed by exactly one block, whatever the host buffer size.
+inline constexpr int kBlock = 32;
+
+struct PortSpec {
+  std::string id;
+  std::string label;
+};
+
+struct ParamSpec {
+  std::string id;
+  std::string label;
+  std::string unit;
+  float min = 0;
+  float max = 1;
+  float init = 0;
+  float step = 0;
+  bool log_scale = false;
+};
+
+class Module {
+ public:
+  virtual ~Module() = default;
+  virtual void init(float sample_rate) = 0;
+  virtual void set_param(int index, float value) = 0;
+  // Renders kBlock samples; every in[i] and out[i] points to kBlock floats.
+  virtual void process(const float* const* in, float* const* out) = 0;
+  // Note events, with the sample offset inside the next block. Only the keyboard uses them.
+  virtual void note_on(int /*offset*/, int /*note*/, float /*velocity*/) {}
+  virtual void note_off(int /*offset*/, int /*note*/) {}
+  // Which inputs have at least one cable, set once when the patch is committed.
+  virtual void set_connected(const std::vector<bool>& /*inputs*/) {}
+  // Sinks feed the engine output; channel 0 is left, 1 is right.
+  virtual const float* sink(int /*channel*/) const { return nullptr; }
+};
+
+struct ModuleType {
+  std::string id;
+  std::string label;
+  std::vector<PortSpec> inputs;
+  std::vector<PortSpec> outputs;
+  std::vector<ParamSpec> params;
+  std::unique_ptr<Module> (*create)() = nullptr;
+};
+
+}  // namespace piezo

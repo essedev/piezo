@@ -12,17 +12,18 @@ Regole specifiche di questo progetto. Per gli standard trasversali vedi il CLAUD
 ## Motore (C++ e Faust)
 
 - C++20, nessuna dipendenza da framework (né JUCE né Web Audio)
-- Un blocco Faust per file in `engine/modules/`; i nomi dei parametri sono quelli che vede l'utente e l'LLM
+- Un blocco Faust per file in `engine/modules/`, con `declare piezo_label`, `piezo_inputs` e `piezo_outputs` (`id=Etichetta`); i parametri hanno id inglese, che vede l'LLM, ed etichetta italiana in `[label:...]`, che vede l'utente
 - Nel percorso audio (`process()`): niente allocazioni, lock, eccezioni o I/O
 - Ogni parametro ha un intervallo e un valore di default dichiarati, e viene interpolato per evitare click
 - Determinismo bit per bit: stessa patch, stessa sequenza e stesso seed producono gli stessi campioni nel browser e nel backend. Per questo:
   - i render che contano (backend, riferimenti dei test) escono solo da `engine.wasm`, mai da un build nativo
   - niente relaxed SIMD né `-ffast-math`
-  - eventi con timestamp al campione esatto; nel browser una sequenza si anticipa di un blocco, così ogni nota cade sul suo campione
-  - parametri interpolati per campione, mai per blocco: l'output non dipende dalla dimensione del blocco
+  - eventi con tempo assoluto in campioni: le note cadono sul campione esatto, i cambi di parametro all'inizio del blocco interno da 32 campioni che li contiene; una sequenza si accoda in anticipo con i suoi tempi, gli eventi dal vivo usano l'istante corrente
+  - parametri interpolati per campione dopo il cambio, mai a gradino
+  - l'output non dipende dal buffer dell'host: il motore lavora sempre a blocchi interni da 32 campioni, e una retroazione ritarda sempre di un blocco interno
   - generatore casuale nostro con il seed nella patch, mai `std::*_distribution`
   - denormali azzerati nel codice: WASM non ha il flush-to-zero della CPU
-- Test: render offline confrontati con riferimenti e controlli di proprietà (niente NaN, livelli nei limiti, aliasing sotto soglia); test di identità: stesso hash a blocchi da 128 e da 512, e in Node come in wasmtime
+- Test: render offline confrontati con riferimenti e controlli di proprietà (niente NaN, livelli nei limiti, aliasing sotto soglia); test di identità (`engine/tests/identity`): stesso hash con buffer da 1 a 4096 campioni, e in Node come in wasmtime
 
 ## Backend Python
 

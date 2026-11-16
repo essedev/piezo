@@ -1,0 +1,11 @@
+// Voltage-controlled amplifier: the signal times a non-negative control.
+declare name "vca";
+declare piezo_label "VCA";
+declare piezo_inputs "in=Ingresso,cv=Controllo";
+declare piezo_outputs "out=Uscita";
+
+import("stdfaust.lib");
+
+gain = hslider("gain[label:Guadagno]", 1, 0, 2, 0.001) : si.smoo;
+
+process(x, cv) = x * max(0, cv) * gain;

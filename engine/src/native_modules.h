@@ -1,0 +1,68 @@
+// Modules written directly in C++: the ones that talk to the outside of the graph.
+#pragma once
+
+#include <array>
+#include <vector>
+
+#include "module.h"
+
+namespace piezo {
+
+// Monophonic keyboard with last-note priority: pitch (V/oct, 0 = C4), gate and velocity.
+// A new note while another is held retriggers the gate with a one-sample drop.
+class Keyboard final : public Module {
+ public:
+  static ModuleType type();
+
+  void init(float sample_rate) override;
+  void set_param(int index, float value) override;
+  void process(const float* const* in, float* const* out) override;
+  void note_on(int offset, int note, float velocity) override;
+  void note_off(int offset, int note) override;
+
+ private:
+  static constexpr int kMaxHeld = 16;
+  static constexpr int kMaxPending = 64;
+  struct Pending {
+    int offset;
+    bool on;
+    int note;
+    float velocity;
+  };
+
+  void apply(const Pending& event);
+  void queue(const Pending& event);
+
+  std::array<Pending, kMaxPending> pending_{};
+  int pending_count_ = 0;
+  std::array<int, kMaxHeld> held_{};
+  int held_count_ = 0;
+  float pitch_ = 0;
+  float gate_ = 0;
+  float velocity_ = 0;
+  bool retrigger_ = false;
+  bool released_ = false;
+};
+
+// Stereo output with a smoothed volume and a hard clip at full scale. If only the left input
+// is cabled, the signal goes to both channels.
+class Output final : public Module {
+ public:
+  static ModuleType type();
+
+  void init(float sample_rate) override;
+  void set_param(int index, float value) override;
+  void process(const float* const* in, float* const* out) override;
+  void set_connected(const std::vector<bool>& inputs) override;
+  const float* sink(int channel) const override;
+
+ private:
+  std::array<float, kBlock> left_{};
+  std::array<float, kBlock> right_{};
+  float volume_ = 0;
+  float volume_target_ = 0.8f;
+  float smoothing_ = 0;
+  bool right_connected_ = false;
+};
+
+}  // namespace piezo

@@ -28,15 +28,21 @@ from app.live.hub import POLICY_VIOLATION, Connection, LiveHub, hub_of
 from app.live.protocol import (
     CLIENT_MESSAGE,
     Apply,
+    Arrange,
     ClientMessage,
     Init,
+    Presence,
     Undo,
     change_message,
     reject_message,
     snapshot_message,
 )
+from app.patch.arrange import arrange_operations
+from app.patch.document import UNTITLED_CLEAN, document_state
 from app.patch.history import History, history_of
+from app.patch.operation_models import Operation
 from app.patch.operations import OperationError
+from app.patch.schema import Patch
 from app.patch.service import (
     AlreadyApplied,
     Author,
@@ -46,6 +52,8 @@ from app.patch.service import (
     apply_change,
     create_live_patch,
     find_live_patch,
+    has_request,
+    lock_live_patch,
     redo_change,
     undo_change,
 )
@@ -56,6 +64,7 @@ logger = logging.getLogger(__name__)
 Sessions = async_sessionmaker[AsyncSession]
 NO_LIVE_PATCH = "la patch dal vivo non c'è ancora"
 UNREADABLE = "messaggio non valido"
+ALREADY_ARRANGED = "i moduli sono già in ordine"
 
 
 @router.websocket("/ws/live")
@@ -150,11 +159,16 @@ class _Channel:
                 return
 
     async def _handle(self, message: ClientMessage) -> None:
+        if isinstance(message, Presence):
+            # Memory only, read by get_session: no lock, no database, no answer.
+            self.connection.audio = message.audio
+            self.connection.notes = tuple(sorted(set(message.notes)))
+            return
         async with self.hub.lock(self.user_id):
             if isinstance(message, Init):
                 await self._init(message)
                 return
-            request_id = message.id if isinstance(message, Apply) else None
+            request_id = message.id if isinstance(message, Apply | Arrange) else None
             try:
                 async with self.sessions() as session, session.begin():
                     committed = await self._change(session, message)
@@ -185,6 +199,18 @@ class _Channel:
                 request_id=message.id,
                 coalesce_key=message.coalesce_key,
             )
+        if isinstance(message, Arrange):
+            live = await lock_live_patch(session, self.user_id)
+            if await has_request(session, live, message.id):
+                raise AlreadyApplied(message.id)
+            moves: list[Operation] = [
+                *arrange_operations(Patch.model_validate(live.patch), self.catalog)
+            ]
+            if not moves:
+                raise OperationError(ALREADY_ARRANGED)
+            return await apply_change(
+                session, self.user_id, moves, self.author, self.catalog, request_id=message.id
+            )
         if isinstance(message, Undo):
             return await undo_change(session, self.user_id, self.author, self.catalog)
         return await redo_change(session, self.user_id, self.author, self.catalog)
@@ -203,15 +229,20 @@ class _Channel:
             live = await find_live_patch(session, self.user_id)
             assert live is not None
             history = await history_of(session, live)
+            document = await document_state(session, live)
         for connection in self.hub.connections(self.user_id):
-            connection.send(snapshot_message(live.patch, live.version, history, connection.client))
+            connection.send(
+                snapshot_message(live.patch, live.version, history, connection.client, document)
+            )
 
     async def _snapshot(self, session: AsyncSession) -> dict[str, object]:
         live = await find_live_patch(session, self.user_id)
+        client = self.connection.client
         if live is None:
-            return snapshot_message(None, 0, History(False, False), self.connection.client)
+            return snapshot_message(None, 0, History(False, False), client, UNTITLED_CLEAN)
         history = await history_of(session, live)
-        return snapshot_message(live.patch, live.version, history, self.connection.client)
+        document = await document_state(session, live)
+        return snapshot_message(live.patch, live.version, history, client, document)
 
     async def _reject(self, request_id: str | None, error: str | None) -> None:
         async with self.sessions() as session:

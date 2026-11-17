@@ -48,8 +48,8 @@ Stato: realizzato in M4 (vedi [ROADMAP](../ROADMAP.md)): server di autorizzazion
 
 ## Permessi
 
-- `patch:read`: catalogo, patch dal vivo, schede Studio, cronologia.
-- `patch:write`: operazioni, annulla e ripeti, nota di prova. Implica `patch:read`.
+- `patch:read`: catalogo, patch dal vivo, schede Studio, cronologia, sessione, controllo della patch, elenco della libreria.
+- `patch:write`: operazioni, annulla e ripeti, nota di prova, disposizione, apertura e salvataggio. Implica `patch:read`.
 
 Le implicazioni si espandono quando si emette il token. Il server pubblica l'insieme completo; si restringe nella pagina di consenso.
 
@@ -66,26 +66,35 @@ Le implicazioni si espandono quando si emette il token. Il server pubblica l'ins
 - Argomenti sconosciuti rifiutati, con `additionalProperties: false` visibile in `tools/list`. Per un chiamante che è un modello, il caso peggiore è un argomento sbagliato ignorato in silenzio, con un risultato diverso da quello chiesto e nessun errore. L'SDK di suo li ignora: `strict_tool` (`backend/app/mcp/server.py`) rifà il modello degli argomenti con `extra="forbid"` e ne ricava lo schema, e nelle operazioni il campo `op` è dichiarato obbligatorio.
 - Ogni scrittura accetta una chiave di idempotenza scelta dal client: ripetuta dopo una risposta persa, l'operazione non si applica due volte. La chiave finisce in `patch_change.request_id` con il prefisso del client OAuth (`mcp:<oauth_client.id>:<chiave>`), così due client che scelgono la stessa chiave non si toccano; vale anche per annulla e ripeti. La risposta a una ripetizione dice `already_applied` e riporta la versione della modifica originale.
 - Le scritture passano dalle stesse operazioni della UI, in gruppi che sono un solo passo di annulla, e restano nella cronologia con il client che le ha fatte.
+- Ogni scrittura che diventa una modifica della patch (`apply_operations`, `add_module`, `arrange`, `undo`, `redo`, `open_patch`) accetta una `note` facoltativa: il perché, una frase breve nella lingua dell'utente, al più 160 caratteri. Finisce in `patch_change.note`, arriva alle pagine nella `change` e torna in `get_history`; la pagina la mostra nell'avviso. `save_patch` e `play_test_note` non hanno nota, perché non sono modifiche.
 - Errori leggibili dal modello: cosa non va e cosa fare, con gli stessi messaggi delle operazioni.
 - Il testo di istruzioni del server spiega il modello mentale: patch, moduli, prese, operazioni, e che ogni modifica si vede e si annulla.
 
 **Elenco.** Lettura (`patch:read`):
-- `get_catalog`: i tipi di modulo con nome di carattere, tipo tecnico, gergo, famiglia, comportamento, parametri (intervallo, default, unità) e prese, ognuna con il segnale che porta o si aspetta (`audio`, `control`, `gate`), più il significato di famiglie, comportamenti e segnali, e che collegare segnali diversi è permesso. Il colore dei cavi non è un'operazione: dalla patch v2 lo decide il segnale, e `connect` non ha più `color`.
-- `get_patch`: la patch dal vivo, la sua versione, lo stato delle pile e un riassunto leggibile (moduli con il nome, cavi, se suona da sola o con la tastiera, se manca l'uscita).
+- `get_catalog`: i tipi di modulo con nome di carattere, tipo tecnico, gergo, famiglia, comportamento, parametri (intervallo, default, unità), prese, ognuna con il segnale che porta o si aspetta (`audio`, `control`, `gate`), e ingombro (`footprint`: larghezza, altezza e centro di ogni presa in px del canvas, per la prima istanza), più il significato di famiglie, comportamenti e segnali, e che collegare segnali diversi è permesso. Il colore dei cavi non è un'operazione: dalla patch v2 lo decide il segnale, e `connect` non ha più `color`.
+- `get_patch`: la patch dal vivo, la sua versione, il documento (`{id, name, dirty}`), lo stato delle pile, il riquadro di ogni modulo sul canvas (`boxes`: x, y, larghezza, altezza) e un riassunto leggibile (moduli con il nome, cavi, se suona da sola o con la tastiera, se manca l'uscita).
 - `get_study_page`: la scheda Studio di un tipo, in Markdown italiano, la stessa della pagina.
-- `get_history`: le modifiche più recenti con tipo (modifica, annulla, ripeti), autore (la pagina o il client per nome), ora e operazioni, a pagine con `before_version`.
+- `get_history`: le modifiche più recenti con tipo (modifica, annulla, ripeti), autore (la pagina o il client per nome), ora, operazioni e nota, a pagine con `before_version`.
+- `get_session`: cosa succede intorno alla patch: quante pagine sono aperte, se l'audio è acceso su almeno una, le note tenute (l'unione delle pagine, dal messaggio `presence` di [live-session](live-session.md)), il documento, la versione e le pile.
+- `check_patch`: il controllo statico, senza render (`backend/app/patch/check.py`): nessuna uscita, uscita senza niente collegato, nessuna sorgente di suono che arriva all'uscita, moduli senza cavi o fuori dal percorso verso l'uscita, guadagno, volume o livello a zero sul percorso, una Valvola chiusa perché il suo ingresso di controllo è vuoto, un sequencer con tutti i passi spenti, cavi fra segnali diversi (informativo, è permesso), una tastiera senza pagine aperte. Ogni risultato ha gravità (`error`: non si sentirà niente; `warning`; `info`), codice, moduli, messaggio e correzione suggerita. Le istruzioni del server lo indicano come il controllo da fare prima di chiedere all'utente di ascoltare; il render audio arriva con M5.
+- `list_patches`: le patch salvate dell'utente (id, nome, ultimo salvataggio, se è il documento aperto, tipi dei moduli) e le demo (id, titolo, descrizione), più il documento aperto.
 
 Scrittura (`patch:write`):
 - `apply_operations`: le operazioni della UI, in ordine, tutto o niente, un passo di annulla; `expected_version` facoltativa per il confronto stretto.
 - `add_module`: un modulo, con l'id libero (`<carattere>-<n>`) e una posizione libera accanto a `near` o a destra della patch. Esiste perché un modello sbaglia facilmente proprio l'id libero e la posizione che non copre altri moduli; per collegare e regolare si usa `apply_operations`. Nessun'altra scorciatoia: sarebbero doppioni delle operazioni.
 - `undo`, `redo`: sulla pila unica della patch. Con `expected_version` l'annulla si rifiuta se dopo la modifica del client ne è arrivata un'altra: è il modo per togliere solo la propria.
 - `play_test_note`: chiede alle pagine aperte dell'utente di suonare una nota breve sulle tastiere della patch, come un tasto premuto. È un messaggio del canale dal vivo (`test_note`), non una modifica: non entra in cronologia e non ha chiave di idempotenza. Se nessuna pagina è aperta, o la patch non ha una tastiera, il risultato lo dice.
+- `arrange`: dispone i moduli per flusso del segnale, come "Disponi" nella pagina (`backend/app/patch/arrange.py`): colonne da sinistra a destra (sorgenti e tempo, poi suono, timbro, dinamica, l'uscita sempre ultima), in ogni colonna i moduli impilati senza sovrapposizioni, a partire dall'angolo in alto a sinistra della patch. Deterministica: la stessa patch dà la stessa disposizione in qualunque ordine siano i moduli. Si applica come `move_module` in una sola modifica, sulla versione su cui è stata calcolata; se è già in ordine non scrive niente.
+- `open_patch`: apre una patch salvata (diventa il documento) o una demo (senza nome) con una modifica `replace_patch`. Sopra modifiche non salvate non apre e lo dice nel risultato, con il documento: il modello chiede all'utente e richiama con `discard_unsaved: true`, oppure salva prima.
+- `save_patch`: senza `name` sovrascrive il documento aperto (rifiutato se la patch è senza nome); con `name` salva come patch nuova, figlia del documento aperto, con `origin` `llm`, e la apre. Le istruzioni dicono di salvare solo quando l'utente lo chiede o è d'accordo: la libreria è sua.
 
-**Patch che non c'è ancora.** Le letture rispondono con uno stato vuoto e una spiegazione. La prima scrittura crea la patch dal vivo da una patch vuota, nella stessa transazione, e le pagine aperte ricevono uno `snapshot`. Non dal primo modello: i modelli stanno nel frontend (vedi [live-session](live-session.md)), e chi arriva dall'MCP sta già costruendo qualcosa.
+**Patch che non c'è ancora.** Le letture rispondono con uno stato vuoto e una spiegazione. La prima scrittura crea la patch dal vivo da una patch vuota, nella stessa transazione, e le pagine aperte ricevono uno `snapshot`. Non dalla prima demo: chi arriva dall'MCP sta già costruendo qualcosa.
+
+**Ingombri.** La dimensione di un modulo sul canvas e la posizione delle sue prese vivono in un posto solo, `backend/app/patch/footprint.py`, ricavate da come la pagina disegna il dispositivo (colonne dei controlli, altezze fisse di manopole e interruttori, interlinea dei font, l'id che va a capo se non ci sta). Le usano `add_module` per il posto libero, `arrange`, `get_patch` e `get_catalog`. Il test E2E `frontend/e2e/footprint.spec.ts` disegna un modulo per tipo e confronta la pagina con `/api/live/footprints` entro 1 px: chi cambia il disegno di un dispositivo aggiorna la formula nello stesso commit.
 
 **Scritture.** Passano dal servizio della pagina (`backend/app/mcp/live.py`): stesso lock del canale dal vivo, una riga di `patch_change` con `actor` `llm`, `client` `oauth:<client_id>` e `oauth_client_id`, poi la `change` a tutte le schede dell'utente con il nome del client (`client_name`).
 
-**Pagina.** Una modifica di un client MCP mostra un avviso breve in basso, lo stesso degli altri avvisi, con il nome del client e cosa ha fatto ("Claude Code ha aggiunto Cristallo"), e Annulla finché è l'ultima modifica. La nota di prova si suona sulle tastiere solo con l'audio acceso; altrimenti l'avviso dice di accenderlo. Canvas e menu non cambiano.
+**Pagina.** Una modifica di un client MCP mostra un avviso breve in basso, lo stesso degli altri avvisi, con il nome del client, cosa ha fatto ("Claude Code ha aggiunto Cristallo") e la sua nota, e Annulla finché è l'ultima modifica. La nota di prova si suona sulle tastiere solo con l'audio acceso; altrimenti l'avviso dice di accenderlo. Canvas e menu non cambiano.
 
 ## Collegare un client
 
@@ -95,6 +104,7 @@ Scrittura (`patch:write`):
 ## Test
 
 - Postgres vero per tutto ciò che ha rami SQL: cascata delle revoche, codici riusati, client ritirati. Un archivio finto lascerebbe passare rami mai eseguiti.
+- I tool intorno alla patch (`backend/tests/test_mcp_session.py`): nota salvata, trasmessa e in cronologia, `get_session` con la presenza di una pagina, `check_patch`, `arrange` con la sua idempotenza, `list_patches`, `open_patch` sopra modifiche non salvate, `save_patch` sul documento e come patch nuova. Disposizione, controlli e ingombri hanno test puri in `backend/tests/test_layout_and_checks.py`.
 - Ogni adattamento fatto per un client preciso ha il suo test, che nomina il client.
 - La risoluzione DNS dello scaricamento dei metadata document è isolata in una funzione, così i test la sostituiscono senza toccare quella di tutto il processo.
 - Confronti di scadenza fatti con l'ora dell'applicazione, non con `now()` del database, che vale l'inizio della transazione.

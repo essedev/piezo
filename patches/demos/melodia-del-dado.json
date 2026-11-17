@@ -1,0 +1,198 @@
+{
+  "schema_version": 2,
+  "modules": [
+    {
+      "id": "pendolo-1",
+      "type": "clock",
+      "params": {
+        "bpm": 84,
+        "division": 2
+      }
+    },
+    {
+      "id": "dado-1",
+      "type": "random",
+      "params": {
+        "amount": 1,
+        "quantize": 1,
+        "seed": 7
+      }
+    },
+    {
+      "id": "dado-2",
+      "type": "random",
+      "params": {
+        "amount": 1.5,
+        "quantize": 0,
+        "seed": 31
+      }
+    },
+    {
+      "id": "cristallo-1",
+      "type": "osc",
+      "params": {
+        "shape": 0.5,
+        "drift": 0.2
+      }
+    },
+    {
+      "id": "prisma-1",
+      "type": "ladder",
+      "params": {
+        "cutoff": 600,
+        "resonance": 0.5,
+        "cv_amount": 1.5
+      }
+    },
+    {
+      "id": "respiro-1",
+      "type": "env",
+      "params": {
+        "attack": 0.01,
+        "decay": 0.4,
+        "sustain": 0.2,
+        "release": 0.6
+      }
+    },
+    {
+      "id": "valvola-1",
+      "type": "vca",
+      "params": {}
+    },
+    {
+      "id": "altoparlante-1",
+      "type": "output",
+      "params": {
+        "volume": 0.55
+      }
+    }
+  ],
+  "cables": [
+    {
+      "from": {
+        "module": "pendolo-1",
+        "port": "tick"
+      },
+      "to": {
+        "module": "dado-1",
+        "port": "clock"
+      }
+    },
+    {
+      "from": {
+        "module": "pendolo-1",
+        "port": "tick"
+      },
+      "to": {
+        "module": "dado-2",
+        "port": "clock"
+      }
+    },
+    {
+      "from": {
+        "module": "pendolo-1",
+        "port": "tick"
+      },
+      "to": {
+        "module": "respiro-1",
+        "port": "gate"
+      }
+    },
+    {
+      "from": {
+        "module": "dado-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "cristallo-1",
+        "port": "pitch"
+      }
+    },
+    {
+      "from": {
+        "module": "cristallo-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "prisma-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "dado-2",
+        "port": "out"
+      },
+      "to": {
+        "module": "prisma-1",
+        "port": "cutoff_cv"
+      }
+    },
+    {
+      "from": {
+        "module": "prisma-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "valvola-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "respiro-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "valvola-1",
+        "port": "cv"
+      }
+    },
+    {
+      "from": {
+        "module": "valvola-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "altoparlante-1",
+        "port": "left"
+      }
+    }
+  ],
+  "layout": {
+    "modules": {
+      "pendolo-1": {
+        "x": 0,
+        "y": 0
+      },
+      "dado-1": {
+        "x": 0,
+        "y": 224
+      },
+      "dado-2": {
+        "x": 0,
+        "y": 448
+      },
+      "cristallo-1": {
+        "x": 288,
+        "y": 0
+      },
+      "respiro-1": {
+        "x": 608,
+        "y": 288
+      },
+      "valvola-1": {
+        "x": 896,
+        "y": 0
+      },
+      "altoparlante-1": {
+        "x": 1152,
+        "y": 32
+      },
+      "prisma-1": {
+        "x": 608,
+        "y": 0
+      }
+    }
+  }
+}

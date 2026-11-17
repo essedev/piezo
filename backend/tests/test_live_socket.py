@@ -212,8 +212,10 @@ async def test_an_apply_reaches_every_socket_of_the_user(
                         "client": snapshot["client"],
                         "client_name": None,
                         "id": "r1",
+                        "note": None,
                         "can_undo": True,
                         "can_redo": False,
+                        "document": {"id": None, "name": None, "dirty": True},
                     }
 
 

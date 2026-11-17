@@ -111,6 +111,18 @@ class Patch(StrictModel):
         return self.model_dump(mode="json")
 
 
+def empty_patch() -> Patch:
+    """A patch with nothing in it: where a new patch starts."""
+    return Patch.model_validate(
+        {
+            "schema_version": PATCH_SCHEMA_VERSION,
+            "modules": [],
+            "cables": [],
+            "layout": {"modules": {}},
+        }
+    )
+
+
 class CableEnds(Protocol):
     """Anything with the two ends of a cable: a cable or a cable operation."""
 

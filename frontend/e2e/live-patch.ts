@@ -15,9 +15,9 @@ export function firstTemplate(): Patch {
     new WebAssembly.Instance(new WebAssembly.Module(wasm), ENGINE_IMPORTS),
     48000,
   ).catalog;
-  const file = new URL("../src/features/patch/templates/01-primo-giro.json", import.meta.url);
-  const template = JSON.parse(readFileSync(file, "utf8")) as { patch: unknown };
-  const parsed = parsePatch(template.patch, catalog);
+  const file = new URL("../../patches/demos/primo-giro.json", import.meta.url);
+  const template: unknown = JSON.parse(readFileSync(file, "utf8"));
+  const parsed = parsePatch(template, catalog);
   if (!parsed.ok) throw new Error(`first template invalid: ${parsed.errors.join("; ")}`);
   return parsed.patch;
 }

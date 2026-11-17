@@ -2,8 +2,8 @@
 
 Every query filters on the owner and on deleted_at, so a user never reaches another user's
 rows nor their own deleted ones: both look like a missing patch. A graph is checked like the
-patch of a replace_patch (schema and catalog) before it is stored, and never changes after:
-only the name does.
+patch of a replace_patch (schema and catalog) before it is stored. A saved patch is a
+document: saving the live patch over it replaces its graph (app/library/documents.py).
 """
 
 import uuid
@@ -22,8 +22,7 @@ from app.patch.schema import Patch, patch_errors
 
 type Origin = Literal["user", "llm"]
 
-# Auto copies pile up with every template loaded over the user's work: past this the user
-# deletes some, instead of the server dropping old ones on its own.
+# Past this the user deletes some, instead of the server dropping old ones on its own.
 MAX_PATCHES_PER_USER = 500
 
 
@@ -60,7 +59,7 @@ def _active(user_id: uuid.UUID) -> list[Any]:
 
 
 async def list_patches(session: AsyncSession, user_id: uuid.UUID) -> Sequence[Row[Any]]:
-    """The user's patches, newest first, without their graphs.
+    """The user's patches, the last saved first, without their graphs.
 
     Each row carries the module types of its graph, read inside Postgres: enough for the menu
     to tell whether a patch plays on its own, without shipping every graph.
@@ -79,7 +78,7 @@ async def list_patches(session: AsyncSession, user_id: uuid.UUID) -> Sequence[Ro
             module_types.label("module_types"),
         )
         .where(*_active(user_id))
-        .order_by(SavedPatch.created_at.desc(), SavedPatch.id.desc())
+        .order_by(SavedPatch.updated_at.desc(), SavedPatch.id.desc())
     )
     return result.all()
 
@@ -116,6 +115,7 @@ async def create_patch(
     )
     if (count or 0) >= MAX_PATCHES_PER_USER:
         raise LibraryFull(str(user_id))
+    now = datetime.now(UTC)
     row = SavedPatch(
         user_id=user_id,
         name=name,
@@ -124,7 +124,8 @@ async def create_patch(
         parent_id=parent_id,
         origin=origin,
         # The clock, not now(): the list follows the order of saving, even within a transaction.
-        created_at=datetime.now(UTC),
+        created_at=now,
+        updated_at=now,
     )
     session.add(row)
     await session.flush()
@@ -138,6 +139,7 @@ async def rename_patch(
     """Gives one of the user's patches a new name."""
     row = await get_patch(session, user_id, patch_id)
     row.name = name
+    row.updated_at = datetime.now(UTC)
     await session.flush()
     await session.refresh(row)
     return row

@@ -15,6 +15,13 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine.catalog import Catalog
+from app.patch.document import (
+    DocumentState,
+    document_state,
+    open_document,
+    settle_after_step,
+    switch_from,
+)
 from app.patch.history import (
     History,
     clear_redo,
@@ -67,6 +74,13 @@ class VersionConflict(Exception):
 
 
 @dataclass(frozen=True)
+class Opens:
+    """A change that opens a document, or starts a new untitled patch when document_id is None."""
+
+    document_id: uuid.UUID | None
+
+
+@dataclass(frozen=True)
 class Author:
     """Who makes a change: the actor, and the connection it comes through."""
 
@@ -77,11 +91,13 @@ class Author:
 
 @dataclass(frozen=True)
 class Committed:
-    """A change written to the live patch, with the state of the stacks after it."""
+    """A change written to the live patch, with the state of the stacks and the document after
+    it."""
 
     change: PatchChange
     kind: ChangeKind
     history: History
+    document: DocumentState
 
 
 async def create_live_patch(
@@ -93,7 +109,8 @@ async def create_live_patch(
         raise OperationError(f"patch non valida: {'; '.join(errors)}")
     if await find_live_patch(session, user_id) is not None:
         raise LivePatchExists(str(user_id))
-    live = LivePatch(user_id=user_id, patch=patch.to_json(), version=0)
+    # A new patch is untitled and clean: nothing in it is the user's work yet.
+    live = LivePatch(user_id=user_id, patch=patch.to_json(), version=0, saved_version=0)
     session.add(live)
     await session.flush()
     return live
@@ -117,20 +134,24 @@ async def apply_change(
     request_id: str | None = None,
     coalesce_key: str | None = None,
     expected_version: int | None = None,
+    note: str | None = None,
+    opens: Opens | None = None,
     now: datetime | None = None,
 ) -> Committed:
     """Applies operations to the current live patch and records them with their inverse.
 
     expected_version turns on the strict check (VersionConflict when the patch moved on), for
     the clients that ask for it; the page does not. request_id makes a resend harmless:
-    AlreadyApplied when the history has it. OperationError leaves no trace, as long as the
-    caller rolls back.
+    AlreadyApplied when the history has it. note is the reason an MCP client gives. opens makes
+    the change open a document or start a new patch (app/patch/document.py). OperationError
+    leaves no trace, as long as the caller rolls back.
     """
     now = now or datetime.now(UTC)
     live = await _guard(session, user_id, request_id, expected_version)
     if not ops:
         raise OperationError("nessuna operazione da applicare")
     applied = apply_operations(Patch.model_validate(live.patch), ops, catalog)
+    switch = None if opens is None else switch_from(live, opens.document_id)
     merge = coalesce_key is not None and await merges_with_last(
         session,
         live,
@@ -142,12 +163,16 @@ async def apply_change(
     change = _record(session, live, applied.patch, ops, applied.inverse, author, now)
     change.request_id = request_id
     change.coalesce_key = coalesce_key
+    change.note = note
+    if opens is not None:
+        change.document_switch = switch
+        open_document(live, opens.document_id)
     if not merge:
         await clear_redo(session, live)
         change.stack = "undo"
     await session.flush()
     await trim_undo(session, live)
-    return Committed(change, "do", await history_of(session, live))
+    return await _committed(session, live, change, "do")
 
 
 async def undo_change(
@@ -159,6 +184,7 @@ async def undo_change(
     *,
     request_id: str | None = None,
     expected_version: int | None = None,
+    note: str | None = None,
 ) -> Committed:
     """Undoes the newest step on the shared stack, whoever made it; NothingToUndo if none.
 
@@ -171,10 +197,12 @@ async def undo_change(
         raise NothingToUndo
     change = _step(session, live, top, author, catalog, now)
     change.request_id = request_id
+    change.note = note
     change.undoes = top.id
     change.stack = "redo"
+    await settle_after_step(session, live, top, "undo")
     await session.flush()
-    return Committed(change, "undo", await history_of(session, live))
+    return await _committed(session, live, change, "undo")
 
 
 async def redo_change(
@@ -186,6 +214,7 @@ async def redo_change(
     *,
     request_id: str | None = None,
     expected_version: int | None = None,
+    note: str | None = None,
 ) -> Committed:
     """Redoes the newest undone step; NothingToRedo if a new change cleared the stack."""
     live = await _guard(session, user_id, request_id, expected_version)
@@ -194,15 +223,26 @@ async def redo_change(
         raise NothingToRedo
     change = _step(session, live, top, author, catalog, now)
     change.request_id = request_id
+    change.note = note
     # The top is an undo row: the change it undid is the one this repeats.
     change.redoes = top.undoes
     change.stack = "undo"
+    await settle_after_step(session, live, top, "redo")
     await session.flush()
     await trim_undo(session, live)
-    return Committed(change, "redo", await history_of(session, live))
+    return await _committed(session, live, change, "redo")
 
 
-async def _lock(session: AsyncSession, user_id: uuid.UUID) -> LivePatch:
+async def _committed(
+    session: AsyncSession, live: LivePatch, change: PatchChange, kind: ChangeKind
+) -> Committed:
+    return Committed(
+        change, kind, await history_of(session, live), await document_state(session, live)
+    )
+
+
+async def lock_live_patch(session: AsyncSession, user_id: uuid.UUID) -> LivePatch:
+    """The user's live patch, locked until the transaction ends; LivePatchNotFound if none."""
     live: LivePatch | None = await session.scalar(
         select(LivePatch)
         .where(LivePatch.user_id == user_id, LivePatch.deleted_at.is_(None))
@@ -220,15 +260,16 @@ async def _guard(
     expected_version: int | None,
 ) -> LivePatch:
     """The locked live patch, once the resend and the strict version checks have passed."""
-    live = await _lock(session, user_id)
-    if request_id is not None and await _has_request(session, live, request_id):
+    live = await lock_live_patch(session, user_id)
+    if request_id is not None and await has_request(session, live, request_id):
         raise AlreadyApplied(request_id)
     if expected_version is not None and expected_version != live.version:
         raise VersionConflict(expected_version, live.version)
     return live
 
 
-async def _has_request(session: AsyncSession, live: LivePatch, request_id: str) -> bool:
+async def has_request(session: AsyncSession, live: LivePatch, request_id: str) -> bool:
+    """Whether the history of the live patch has a change with this request id."""
     found = await session.scalar(
         select(
             exists().where(
@@ -255,9 +296,12 @@ def _step(
     ops = OPERATIONS.validate_python(top.inverse)
     applied = apply_operations(Patch.model_validate(live.patch), ops, catalog)
     top.stack = None
-    return _record(
+    change = _record(
         session, live, applied.patch, ops, applied.inverse, author, now or datetime.now(UTC)
     )
+    # Undo and redo rows keep the switch: stepping back over them moves the document again.
+    change.document_switch = top.document_switch
+    return change
 
 
 def _record(

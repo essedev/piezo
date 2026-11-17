@@ -29,6 +29,8 @@ const backend = {
 
 const engineBindings = fileURLToPath(new URL("../engine/bindings/js", import.meta.url));
 const moduleDocs = fileURLToPath(new URL("../engine/modules/docs", import.meta.url));
+// The demos are shared with the backend, at the repo root.
+const demos = fileURLToPath(new URL("../patches/demos", import.meta.url));
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -40,7 +42,7 @@ export default defineConfig({
     strictPort: true,
     headers: isolation,
     proxy: backend,
-    fs: { allow: [".", engineBindings, moduleDocs] },
+    fs: { allow: [".", engineBindings, moduleDocs, demos] },
   },
   preview: {
     port: 4690,

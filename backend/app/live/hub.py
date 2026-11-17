@@ -33,12 +33,16 @@ class _Close:
 
 @dataclass(eq=False)
 class Connection:
-    """One open socket: its user, the web session that opened it and its client id."""
+    """One open socket: its user, the web session that opened it, its client id and what the
+    page reports about itself."""
 
     websocket: WebSocket
     user_id: uuid.UUID
     web_session_id: uuid.UUID
     client: str
+    # What the page last reported (presence message): its audio runs, these notes are held.
+    audio: bool = False
+    notes: tuple[int, ...] = ()
     _outbox: asyncio.Queue[dict[str, Any] | _Close] = field(default_factory=asyncio.Queue)
     _closing: bool = False
 

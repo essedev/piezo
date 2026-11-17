@@ -15,14 +15,14 @@ from app.engine.catalog import get_catalog
 from app.live.protocol import play_note_message
 from app.mcp.context import McpCall, current_call
 from app.mcp.describe import free_position
-from app.mcp.live import Outcome, commit, earlier_change, empty_patch, kind_of, live_state
+from app.mcp.live import Outcome, commit, earlier_change, kind_of, live_state
 from app.mcp.live import request_id as request_id_of
 from app.mcp.read_tools import as_text
 from app.oauth import scopes
-from app.patch.models import PatchChange
+from app.patch.models import MAX_NOTE, PatchChange
 from app.patch.operation_models import OPERATIONS, AddModule, Operation
 from app.patch.operations import OperationError, free_module_id
-from app.patch.schema import Patch
+from app.patch.schema import Patch, empty_patch
 from app.patch.service import (
     AlreadyApplied,
     Committed,
@@ -52,23 +52,36 @@ ExpectedVersion = Annotated[
     ),
 ]
 
+Note = Annotated[
+    str | None,
+    Field(
+        min_length=1,
+        max_length=MAX_NOTE,
+        description="Why you make this change, in one short sentence in the user's language: "
+        "the page shows it next to your client's name, and get_history keeps it.",
+    ),
+]
+
 TEST_NOTE_DEFAULT = 60
 
 
-def _result(outcome: Outcome, **extra: Any) -> str:
+def result(outcome: Outcome, **extra: Any) -> str:
+    """The JSON text a write tool returns: version, stacks, document."""
     data: dict[str, Any] = {
         "version": outcome.version,
         "kind": outcome.kind,
         "can_undo": outcome.history.can_undo,
         "can_redo": outcome.history.can_redo,
+        "document": outcome.document.to_json(),
         **extra,
     }
     if outcome.created:
-        data["note"] = "The user had no live patch: it was created from an empty patch."
+        data["detail"] = "The user had no live patch: it was created from an empty patch."
     return as_text(data)
 
 
-def _already(change: PatchChange, **extra: Any) -> str:
+def already(change: PatchChange, **extra: Any) -> str:
+    """The answer to a write retried with a key already applied."""
     return as_text(
         {
             "version": change.version,
@@ -90,19 +103,23 @@ def _operation_error(error: OperationError, ops: list[Operation]) -> ToolError:
     )
 
 
-def _conflict(error: VersionConflict) -> ToolError:
+def conflict(error: VersionConflict) -> ToolError:
+    """The error of a write refused by expected_version."""
     return ToolError(
         f"The live patch is at version {error.actual}, not {error.expected}: someone changed "
         "it meanwhile. Read it again with get_patch and decide whether your change still fits."
     )
 
 
-async def _write(
+async def write(
     call: McpCall,
     ops: list[Operation],
     key: str | None,
     expected_version: int | None,
+    note: str | None,
 ) -> Outcome:
+    """Applies operations for an MCP client, as one change; ToolError with what to do."""
+
     async def change(session: AsyncSession) -> Committed:
         return await apply_change(
             session,
@@ -112,6 +129,7 @@ async def _write(
             get_catalog(),
             request_id=None if key is None else request_id_of(call, key),
             expected_version=expected_version,
+            note=note,
         )
 
     try:
@@ -119,7 +137,7 @@ async def _write(
     except OperationError as error:
         raise _operation_error(error, ops) from error
     except VersionConflict as error:
-        raise _conflict(error) from error
+        raise conflict(error) from error
     except LivePatchNotFound as error:
         raise ToolError(
             "The user has no live patch yet, so no version can match expected_version: "
@@ -134,6 +152,7 @@ async def apply_operations_tool(
     ],
     idempotency_key: IdempotencyKey = None,
     expected_version: ExpectedVersion = None,
+    note: Note = None,
 ) -> str:
     """Changes the live patch with the same operations the page uses: add_module,
     remove_module, move_module, connect, disconnect, set_param, replace_patch. The list
@@ -143,14 +162,14 @@ async def apply_operations_tool(
     leave out with its default."""
     call = current_call(scopes.WRITE)
     if idempotency_key is not None and (earlier := await earlier_change(call, idempotency_key)):
-        return _already(earlier)
+        return already(earlier)
     try:
-        outcome = await _write(call, operations, idempotency_key, expected_version)
+        outcome = await write(call, operations, idempotency_key, expected_version, note)
     except AlreadyApplied:
         earlier = await earlier_change(call, idempotency_key or "")
         assert earlier is not None
-        return _already(earlier)
-    return _result(outcome)
+        return already(earlier)
+    return result(outcome)
 
 
 async def add_module_tool(
@@ -165,13 +184,14 @@ async def add_module_tool(
     ] = None,
     idempotency_key: IdempotencyKey = None,
     expected_version: ExpectedVersion = None,
+    note: Note = None,
 ) -> str:
     """Adds one module, picking its id (the next free `<label>-<n>`) and a free spot on the
     canvas: beside `near`, or to the right of the patch. Returns the new id, to use in connect
     and set_param with apply_operations. Same step, history and undo as apply_operations."""
     call = current_call(scopes.WRITE)
     if idempotency_key is not None and (earlier := await earlier_change(call, idempotency_key)):
-        return _already(earlier, module_id=_added_id(earlier))
+        return already(earlier, module_id=_added_id(earlier))
     catalog = get_catalog()
     if catalog.module(module_type) is None:
         known = ", ".join(spec.type for spec in catalog.modules)
@@ -188,14 +208,14 @@ async def add_module_tool(
         params=params,
     )
     try:
-        outcome = await _write(call, [op], idempotency_key, expected_version)
+        outcome = await write(call, [op], idempotency_key, expected_version, note)
     except AlreadyApplied:
         earlier = await earlier_change(call, idempotency_key or "")
         assert earlier is not None
-        return _already(earlier, module_id=_added_id(earlier))
+        return already(earlier, module_id=_added_id(earlier))
     spec = catalog.module(module_type)
     assert spec is not None
-    return _result(outcome, module_id=op.id, label=spec.label, kind=spec.kind)
+    return result(outcome, module_id=op.id, label=spec.label, kind=spec.kind)
 
 
 def _added_id(change: PatchChange) -> str | None:
@@ -203,10 +223,10 @@ def _added_id(change: PatchChange) -> str | None:
     return next((op.id for op in ops if isinstance(op, AddModule)), None)
 
 
-async def _step(kind: str, key: str | None, expected_version: int | None) -> str:
+async def _step(kind: str, key: str | None, expected_version: int | None, note: str | None) -> str:
     call = current_call(scopes.WRITE)
     if key is not None and (earlier := await earlier_change(call, key)):
-        return _already(earlier)
+        return already(earlier)
     step = undo_change if kind == "undo" else redo_change
 
     async def change(session: AsyncSession) -> Committed:
@@ -217,6 +237,7 @@ async def _step(kind: str, key: str | None, expected_version: int | None) -> str
             get_catalog(),
             request_id=None if key is None else request_id_of(call, key),
             expected_version=expected_version,
+            note=note,
         )
 
     try:
@@ -224,31 +245,35 @@ async def _step(kind: str, key: str | None, expected_version: int | None) -> str
     except LivePatchNotFound as error:
         raise ToolError(f"The user has no live patch yet: nothing to {kind}.") from error
     except VersionConflict as error:
-        raise _conflict(error) from error
+        raise conflict(error) from error
     except OperationError as error:
         raise ToolError(f"{error}.") from error
     except AlreadyApplied:
         earlier = await earlier_change(call, key or "")
         assert earlier is not None
-        return _already(earlier)
-    return _result(outcome, operations_applied=outcome.ops)
+        return already(earlier)
+    return result(outcome, operations_applied=outcome.ops)
 
 
 async def undo_tool(
-    idempotency_key: IdempotencyKey = None, expected_version: ExpectedVersion = None
+    idempotency_key: IdempotencyKey = None,
+    expected_version: ExpectedVersion = None,
+    note: Note = None,
 ) -> str:
     """Undoes the newest change of the live patch, whoever made it: the stack is shared with
     the user. To undo your own last change and nothing else, pass the version your change
     returned as expected_version: if the user changed something after it, the undo is refused
     and you can look at get_history."""
-    return await _step("undo", idempotency_key, expected_version)
+    return await _step("undo", idempotency_key, expected_version, note)
 
 
 async def redo_tool(
-    idempotency_key: IdempotencyKey = None, expected_version: ExpectedVersion = None
+    idempotency_key: IdempotencyKey = None,
+    expected_version: ExpectedVersion = None,
+    note: Note = None,
 ) -> str:
     """Redoes the newest undone change. Any new change clears what can be redone."""
-    return await _step("redo", idempotency_key, expected_version)
+    return await _step("redo", idempotency_key, expected_version, note)
 
 
 async def play_test_note_tool(

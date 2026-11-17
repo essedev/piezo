@@ -1,0 +1,182 @@
+{
+  "schema_version": 2,
+  "modules": [
+    {
+      "id": "pendolo-1",
+      "type": "clock",
+      "params": {
+        "bpm": 126,
+        "division": 4
+      }
+    },
+    {
+      "id": "carillon-1",
+      "type": "sequencer",
+      "params": {
+        "note1": -12,
+        "note2": 0,
+        "note3": -12,
+        "note4": -9,
+        "note5": -12,
+        "note6": 3,
+        "note7": -2,
+        "note8": -12,
+        "on4": 0
+      }
+    },
+    {
+      "id": "cristallo-1",
+      "type": "osc",
+      "params": {
+        "shape": 0,
+        "tune": -12,
+        "drift": 0.05
+      }
+    },
+    {
+      "id": "prisma-1",
+      "type": "ladder",
+      "params": {
+        "cutoff": 180,
+        "resonance": 0.88,
+        "cv_amount": 4.2
+      }
+    },
+    {
+      "id": "respiro-1",
+      "type": "env",
+      "params": {
+        "attack": 0.002,
+        "decay": 0.15,
+        "sustain": 0,
+        "release": 0.08
+      }
+    },
+    {
+      "id": "valvola-1",
+      "type": "vca",
+      "params": {}
+    },
+    {
+      "id": "altoparlante-1",
+      "type": "output",
+      "params": {
+        "volume": 0.5
+      }
+    }
+  ],
+  "cables": [
+    {
+      "from": {
+        "module": "pendolo-1",
+        "port": "tick"
+      },
+      "to": {
+        "module": "carillon-1",
+        "port": "clock"
+      }
+    },
+    {
+      "from": {
+        "module": "carillon-1",
+        "port": "pitch"
+      },
+      "to": {
+        "module": "cristallo-1",
+        "port": "pitch"
+      }
+    },
+    {
+      "from": {
+        "module": "carillon-1",
+        "port": "gate"
+      },
+      "to": {
+        "module": "respiro-1",
+        "port": "gate"
+      }
+    },
+    {
+      "from": {
+        "module": "cristallo-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "prisma-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "respiro-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "prisma-1",
+        "port": "cutoff_cv"
+      }
+    },
+    {
+      "from": {
+        "module": "prisma-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "valvola-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "respiro-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "valvola-1",
+        "port": "cv"
+      }
+    },
+    {
+      "from": {
+        "module": "valvola-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "altoparlante-1",
+        "port": "left"
+      }
+    }
+  ],
+  "layout": {
+    "modules": {
+      "pendolo-1": {
+        "x": 0,
+        "y": 0
+      },
+      "carillon-1": {
+        "x": 0,
+        "y": 224
+      },
+      "cristallo-1": {
+        "x": 576,
+        "y": 0
+      },
+      "respiro-1": {
+        "x": 896,
+        "y": 288
+      },
+      "valvola-1": {
+        "x": 1152,
+        "y": 0
+      },
+      "altoparlante-1": {
+        "x": 1408,
+        "y": 32
+      },
+      "prisma-1": {
+        "x": 896,
+        "y": 0
+      }
+    }
+  }
+}

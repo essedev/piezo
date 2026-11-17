@@ -1,0 +1,34 @@
+{
+  "demos": [
+    {
+      "id": "primo-giro",
+      "title": "Primo giro",
+      "description": "Il Pendolo fa girare il Carillon, che suona il Cristallo attraverso Prisma e Valvola. La Tastiera traspone il giro."
+    },
+    {
+      "id": "voce-semplice",
+      "title": "Voce semplice",
+      "description": "La catena di base di ogni synth: la nota della Tastiera fa vibrare il Cristallo, il Prisma lo scolpisce, il Respiro apre la Valvola."
+    },
+    {
+      "id": "basso-acido",
+      "title": "Basso acido",
+      "description": "Sedicesimi veloci, onda a dente di sega e un Prisma molto risonante che si apre e si chiude a ogni nota: il suono dei bassi acid."
+    },
+    {
+      "id": "pad-lento",
+      "title": "Pad lento",
+      "description": "Due Cristalli appena scordati tra loro battono piano e rendono il suono largo; un Respiro lento lo fa entrare e svanire. Tieni premuti gli accordi."
+    },
+    {
+      "id": "melodia-del-dado",
+      "title": "Melodia del Dado",
+      "description": "Un Dado sceglie le note, sempre intonate; un secondo Dado sposta il timbro. Cambia il Seme per ascoltare un'altra melodia."
+    },
+    {
+      "id": "poliritmo",
+      "title": "Poliritmo",
+      "description": "Lo stesso Pendolo fa girare due Carillon: uno di 5 passi suona le note, uno di 7 muove il Prisma. I due giri si incontrano di nuovo solo ogni 35 battiti."
+    }
+  ]
+}

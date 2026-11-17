@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     engine_bindings: Path = REPO_ROOT / "engine" / "bindings" / "python"
     # The Studio pages of the module types, which the MCP server hands to the LLM.
     module_docs: Path = REPO_ROOT / "engine" / "modules" / "docs"
+    # The demo patches, shared with the page: a manifest (order, title, description) and one
+    # patch file per demo.
+    demos_dir: Path = REPO_ROOT / "patches" / "demos"
     # Origins whose pages may call the API with the session cookie (CSRF check on unsafe
     # methods and on the WebSocket handshake). In development the page is Vite's.
     allowed_origins: list[str] = ["http://localhost:4690", "http://127.0.0.1:4690"]

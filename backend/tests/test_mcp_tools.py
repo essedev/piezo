@@ -112,7 +112,7 @@ async def test_a_write_creates_the_live_patch_and_records_the_client(
             "Cristallo",
             1,
         )
-        assert "empty patch" in added["note"]
+        assert "empty patch" in added["detail"]
         failed, second = await call_tool(
             client, token, "add_module", {"module_type": "ladder", "near": "cristallo-1"}
         )

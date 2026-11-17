@@ -20,6 +20,8 @@ from app.core.db import Entity
 
 ACTOR_CHECK = "actor IN ('user', 'llm')"
 STACK_CHECK = "stack IN ('undo', 'redo')"
+# The reason an MCP client gives for a change: one short sentence, shown in the page's notice.
+MAX_NOTE = 160
 
 
 class LivePatch(Entity):
@@ -41,6 +43,11 @@ class LivePatch(Entity):
     patch: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # Grows by one with every change; clients compare it to know they are in sync.
     version: Mapped[int] = mapped_column(Integer, server_default="0")
+    # The saved patch being edited (the document); None while the patch is untitled.
+    document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("patch.id"))
+    # The version last saved or opened: the patch has unsaved changes when version differs.
+    # None when its content is saved nowhere, as after its document was deleted.
+    saved_version: Mapped[int | None] = mapped_column(Integer)
 
 
 class PatchChange(Entity):
@@ -55,6 +62,7 @@ class PatchChange(Entity):
         CheckConstraint("version > 0", name="version_positive"),
         CheckConstraint("undoes IS NULL OR redoes IS NULL", name="undo_or_redo"),
         CheckConstraint(STACK_CHECK, name="stack"),
+        CheckConstraint(f"char_length(note) <= {MAX_NOTE}", name="note_length"),
         # The top of each stack is its highest version: undo and redo read it through this.
         Index(
             "ix_patch_change_stack",
@@ -92,10 +100,18 @@ class PatchChange(Entity):
     # Which stack the change sits on, if any: the shared undo and redo stacks live here, so a
     # restart loses nothing. Mutable, unlike the rest of the row.
     stack: Mapped[str | None] = mapped_column(Text)
+    # Why the change was made, in the words of the MCP client that made it.
+    note: Mapped[str | None] = mapped_column(Text)
+    # Set on a change that opened a document or started a new patch: the document before and
+    # after it, so undo and redo put the document back too (app/patch/document.py).
+    document_switch: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class SavedPatch(Entity):
-    """A patch in the user's library ("Le mie patch"), with where it comes from."""
+    """A patch in the user's library ("Le mie patch"), with where it comes from.
+
+    A document: the live patch opens it, and saving overwrites its graph.
+    """
 
     __tablename__ = "patch"
     __table_args__ = (

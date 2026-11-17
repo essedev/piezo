@@ -1,0 +1,149 @@
+{
+  "schema_version": 2,
+  "modules": [
+    {
+      "id": "tastiera-1",
+      "type": "keyboard",
+      "params": {}
+    },
+    {
+      "id": "cristallo-1",
+      "type": "osc",
+      "params": {
+        "shape": 0.1,
+        "drift": 0.1
+      }
+    },
+    {
+      "id": "prisma-1",
+      "type": "ladder",
+      "params": {
+        "cutoff": 700,
+        "resonance": 0.35,
+        "cv_amount": 2.5
+      }
+    },
+    {
+      "id": "respiro-1",
+      "type": "env",
+      "params": {
+        "attack": 0.01,
+        "decay": 0.3,
+        "sustain": 0.5,
+        "release": 0.4
+      }
+    },
+    {
+      "id": "valvola-1",
+      "type": "vca",
+      "params": {}
+    },
+    {
+      "id": "altoparlante-1",
+      "type": "output",
+      "params": {
+        "volume": 0.6
+      }
+    }
+  ],
+  "cables": [
+    {
+      "from": {
+        "module": "tastiera-1",
+        "port": "pitch"
+      },
+      "to": {
+        "module": "cristallo-1",
+        "port": "pitch"
+      }
+    },
+    {
+      "from": {
+        "module": "tastiera-1",
+        "port": "gate"
+      },
+      "to": {
+        "module": "respiro-1",
+        "port": "gate"
+      }
+    },
+    {
+      "from": {
+        "module": "cristallo-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "prisma-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "respiro-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "prisma-1",
+        "port": "cutoff_cv"
+      }
+    },
+    {
+      "from": {
+        "module": "prisma-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "valvola-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "respiro-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "valvola-1",
+        "port": "cv"
+      }
+    },
+    {
+      "from": {
+        "module": "valvola-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "altoparlante-1",
+        "port": "left"
+      }
+    }
+  ],
+  "layout": {
+    "modules": {
+      "tastiera-1": {
+        "x": 0,
+        "y": 32
+      },
+      "cristallo-1": {
+        "x": 256,
+        "y": 0
+      },
+      "respiro-1": {
+        "x": 576,
+        "y": 288
+      },
+      "valvola-1": {
+        "x": 832,
+        "y": 0
+      },
+      "altoparlante-1": {
+        "x": 1088,
+        "y": 32
+      },
+      "prisma-1": {
+        "x": 576,
+        "y": 0
+      }
+    }
+  }
+}

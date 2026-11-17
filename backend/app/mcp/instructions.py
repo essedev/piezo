@@ -32,17 +32,29 @@ patch move by itself.
 Every change is an operation, the same ones the page uses: add_module, remove_module, \
 move_module, connect, disconnect, set_param, replace_patch. \
 `apply_operations` applies a list in order, all or nothing, as one undo step; `add_module` \
-adds one module and picks its id and a free spot on the canvas. Operations apply on the \
+adds one module and picks its id and a free spot on the canvas; `arrange` lays the modules \
+out by signal flow. `get_catalog` gives each type's footprint (size and jack positions) and \
+`get_patch` each module's box, if you place modules yourself. Operations apply on the \
 current patch even if it changed since you read it, because the user may be playing and \
 turning knobs: pass `expected_version` to be refused instead. Give every write an \
 `idempotency_key` and reuse it only to retry after a lost answer: the write is never applied \
-twice.
+twice. Give every write a `note`: why you make it, one short sentence in the user's language; \
+the page shows it with your change.
+
+The live patch edits a document: a saved patch of the user's library, or an untitled patch. \
+`get_patch` and `get_session` say which, and whether there are unsaved changes. \
+`list_patches` lists the saved patches and the demos; `open_patch` opens one (it refuses over \
+unsaved changes until the user agrees to drop them); `save_patch` saves, only when the user \
+asks or agrees.
 
 Undo and redo share one stack with the user: `undo` removes the newest change, whoever made \
 it. `get_history` shows who changed what; pass `expected_version` to `undo` to undo only your \
 own last change.
 
 The audio plays only in the user's browser, never on the server: you cannot hear the result. \
+`check_patch` finds what would keep the patch silent or odd (no path to the output, a level at \
+zero, a closed amplifier...): run it after your changes, before asking the user to listen. \
+`get_session` says whether a page is open with its audio on and which notes the user holds; \
 `play_test_note` asks the open page to play a short note on the keyboard modules; then ask the \
 user what they hear. Start with `get_patch` and `get_catalog`.
 """

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ENGINE_IMPORTS, PiezoEngine } from "@engine/piezo_engine";
 import { catalog } from "../../../test/catalog";
@@ -25,8 +25,16 @@ function peak(template: Template, held?: number): number {
 }
 
 describe("templates", () => {
-  it("are listed in file order, the first one being the default", () => {
+  it("are listed in manifest order, the first one being the default", () => {
     expect(TEMPLATES.map((t) => t.id)[0]).toBe("primo-giro");
+  });
+
+  it("are every demo file in the shared directory, each once", () => {
+    const dir = new URL("../../../../../patches/demos/", import.meta.url);
+    const ids = readdirSync(dir)
+      .filter((name) => name.endsWith(".json") && name !== "manifest.json")
+      .map((name) => name.replace(/\.json$/, ""));
+    expect([...TEMPLATES.map((t) => t.id)].sort()).toEqual(ids.sort());
   });
 
   it.each(TEMPLATES.map((t) => [t.name, t] as const))("%s is a valid patch", (_name, template) => {

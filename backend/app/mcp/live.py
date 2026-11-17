@@ -17,9 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.engine.catalog import get_catalog
 from app.live.protocol import change_message, snapshot_message
 from app.mcp.context import McpCall
+from app.patch.document import DocumentState
 from app.patch.history import History, history_of
 from app.patch.models import LivePatch, PatchChange
-from app.patch.schema import PATCH_SCHEMA_VERSION, Patch
+from app.patch.schema import empty_patch
 from app.patch.service import Committed, create_live_patch, find_live_patch
 
 type Change = Callable[[AsyncSession], Awaitable[Committed]]
@@ -33,19 +34,8 @@ class Outcome:
     kind: str
     ops: list[dict[str, Any]]
     history: History
+    document: DocumentState
     created: bool = False
-
-
-def empty_patch() -> Patch:
-    """The patch a write starts from when the user has no live patch yet."""
-    return Patch.model_validate(
-        {
-            "schema_version": PATCH_SCHEMA_VERSION,
-            "modules": [],
-            "cables": [],
-            "layout": {"modules": {}},
-        }
-    )
 
 
 def request_id(call: McpCall, key: str) -> str:
@@ -75,6 +65,7 @@ async def commit(call: McpCall, change: Change, *, create: bool = False) -> Outc
                 kind=committed.kind,
                 ops=list(committed.change.ops),
                 history=committed.history,
+                document=committed.document,
                 created=created,
             )
             live = await find_live_patch(session, user_id)
@@ -84,7 +75,13 @@ async def commit(call: McpCall, change: Change, *, create: bool = False) -> Outc
             # The pages had no patch to apply a change to: they start from the new one.
             for connection in call.hub.connections(user_id):
                 connection.send(
-                    snapshot_message(patch, outcome.version, outcome.history, connection.client)
+                    snapshot_message(
+                        patch,
+                        outcome.version,
+                        outcome.history,
+                        connection.client,
+                        outcome.document,
+                    )
                 )
         else:
             call.hub.broadcast(user_id, change_message(committed, call.client_name))

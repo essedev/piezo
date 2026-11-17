@@ -1,15 +1,14 @@
 """The live patch and its changes as a model reads them: compact, named, with the jargon.
 
-Pure functions over the patch schema and the catalog, used by the MCP tools. The page draws the
-same modules (frontend/src/features/canvas/components/module-node.tsx): the width rule here
-follows moduleUnits there, so a module added by an MCP client lands beside its neighbour
-instead of on top of it.
+Pure functions over the patch schema and the catalog, used by the MCP tools. Sizes come from
+app/patch/footprint.py, the one place that knows how the page draws a device, so a module added
+by an MCP client lands beside its neighbour instead of on top of it.
 """
 
-import math
 from typing import Any
 
 from app.engine.catalog import Catalog, ModuleSpec
+from app.patch.footprint import Footprint, footprint
 from app.patch.operation_models import (
     AddModule,
     Connect,
@@ -22,42 +21,44 @@ from app.patch.operation_models import (
 )
 from app.patch.schema import Patch, Position, cable_key
 
-# Canvas geometry of the page: one knob or jack is UNIT px wide, plus the faceplate padding.
-UNIT = 60
-PADDING = 16
 GAP = 48
-# Heights are not declared anywhere; this is a generous estimate of a module with one row of
-# controls, enough to keep a new module from covering an existing one.
-ROW_HEIGHT = 96
-BASE_HEIGHT = 150
+# How far a new module moves down when its spot is taken.
+STEP_DOWN = 48
+# A module of a type the catalog does not know: only in a broken patch.
+UNKNOWN = Footprint(width=196, height=192, inputs={}, outputs={})
 
 
-def _control_columns(spec: ModuleSpec) -> int:
-    if spec.columns > 0:
-        return spec.columns
-    return len(spec.params) if len(spec.params) <= 4 else 3
+def module_footprint(catalog: Catalog, module_type: str, module_id: str | None = None) -> Footprint:
+    """The footprint of a module, or a generic box for an unknown type."""
+    spec = catalog.module(module_type)
+    return UNKNOWN if spec is None else footprint(spec, module_id)
 
 
-def module_size(spec: ModuleSpec | None) -> tuple[float, float]:
-    """Width and estimated height of a module on the canvas, in px."""
-    if spec is None:
-        return 3 * UNIT + PADDING, BASE_HEIGHT
-    columns = _control_columns(spec)
-    units = max(3, columns, len(spec.inputs) + len(spec.outputs))
-    rows = math.ceil(len(spec.params) / max(1, min(units, columns))) if spec.params else 0
-    return units * UNIT + PADDING, BASE_HEIGHT + rows * ROW_HEIGHT
+def module_boxes(patch: Patch, catalog: Catalog) -> dict[str, dict[str, float]]:
+    """Every placed module's box on the canvas: x, y of its top left corner, width, height."""
+    boxes: dict[str, dict[str, float]] = {}
+    for module in patch.modules:
+        at = patch.layout.modules.get(module.id)
+        if at is None:
+            continue
+        size = module_footprint(catalog, module.type, module.id)
+        boxes[module.id] = {
+            "x": at.x,
+            "y": at.y,
+            "width": size.width,
+            "height": round(size.height, 2),
+        }
+    return boxes
 
 
 def free_position(
     patch: Patch, catalog: Catalog, module_type: str, near: str | None = None
 ) -> Position:
     """Where a new module goes: right of `near` (or of the whole patch), below any overlap."""
-    boxes = []
-    for module in patch.modules:
-        at = patch.layout.modules.get(module.id)
-        if at is not None:
-            width, height = module_size(catalog.module(module.type))
-            boxes.append((module.id, at.x, at.y, width, height))
+    boxes = [
+        (module_id, b["x"], b["y"], b["width"], b["height"])
+        for module_id, b in module_boxes(patch, catalog).items()
+    ]
     if not boxes:
         return Position(x=0, y=0)
     anchor = next((b for b in boxes if b[0] == near), None)
@@ -66,7 +67,8 @@ def free_position(
     else:
         x = max(b[1] + b[3] for b in boxes) + GAP
         y = min(b[2] for b in boxes)
-    width, height = module_size(catalog.module(module_type))
+    size = module_footprint(catalog, module_type)
+    width, height = size.width, size.height
 
     def overlaps(top: float) -> bool:
         return any(
@@ -75,7 +77,7 @@ def free_position(
         )
 
     while overlaps(y):
-        y += ROW_HEIGHT
+        y += STEP_DOWN
     return Position(x=round(x), y=round(y))
 
 
@@ -103,6 +105,7 @@ def catalog_entry(spec: ModuleSpec) -> dict[str, Any]:
             }
             for p in spec.params
         ],
+        "footprint": footprint(spec).to_json(),
     }
 
 
@@ -150,3 +153,12 @@ def operation_summary(op: Operation) -> str:
             return f"set_param {op.module}.{op.param} = {op.value:g}"
         case ReplacePatch():
             return f"replace_patch with {len(op.patch.modules)} modules"
+
+
+def footprint_note() -> str:
+    """What the footprints in get_catalog mean, for the model."""
+    return (
+        "Size of a module on the canvas in px (x grows right, y grows down), from its "
+        "position, its top left corner; inputs and outputs are jack centers from there. A "
+        "very long instance id may add a line to the header."
+    )

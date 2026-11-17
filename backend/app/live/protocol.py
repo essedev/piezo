@@ -6,8 +6,9 @@ messages are plain JSON objects built here, so their shape is in one place.
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, TypeAdapter
 
+from app.patch.document import DocumentState
 from app.patch.history import History
 from app.patch.operation_models import Operation
 from app.patch.schema import Patch
@@ -49,17 +50,43 @@ class Init(_Message):
     patch: Patch
 
 
-type ClientMessage = Annotated[Apply | Undo | Redo | Init, Field(discriminator="type")]
+class Arrange(_Message):
+    """Lay the modules out by signal flow ("Disponi"): one undoable change of moves."""
+
+    type: Literal["arrange"]
+    # Chosen by the client, as for apply: its own change and a resend are recognized by it.
+    id: str = Field(min_length=1, max_length=64)
+
+
+class Presence(_Message):
+    """What the page is doing: whether its audio runs and which notes are held right now.
+
+    Sent on every change of either; never answered. MCP clients read it with get_session.
+    """
+
+    type: Literal["presence"]
+    audio: StrictBool
+    notes: list[Annotated[int, Field(ge=0, le=127)]] = Field(max_length=128)
+
+
+type ClientMessage = Annotated[
+    Apply | Undo | Redo | Init | Arrange | Presence, Field(discriminator="type")
+]
 
 CLIENT_MESSAGE: TypeAdapter[ClientMessage] = TypeAdapter(ClientMessage)
 
 
 def snapshot_message(
-    patch: dict[str, Any] | None, version: int, history: History, client: str
+    patch: dict[str, Any] | None,
+    version: int,
+    history: History,
+    client: str,
+    document: DocumentState,
 ) -> dict[str, Any]:
     """The whole live patch, sent on opening and when the first patch is created.
 
     client is the id the server gave this connection: the page finds its own changes by it.
+    document is the saved patch being edited and whether there are unsaved changes.
     """
     return {
         "type": "snapshot",
@@ -68,6 +95,7 @@ def snapshot_message(
         "can_undo": history.can_undo,
         "can_redo": history.can_redo,
         "client": client,
+        "document": document.to_json(),
     }
 
 
@@ -75,7 +103,7 @@ def change_message(committed: Committed, client_name: str | None = None) -> dict
     """A change written to the live patch, for every connection of its user.
 
     client_name is the name of the MCP client that made it (None for the page): the page
-    names it in a notice.
+    names it in a notice, with the note the client gave for it.
     """
     change = committed.change
     return {
@@ -87,9 +115,16 @@ def change_message(committed: Committed, client_name: str | None = None) -> dict
         "client": change.client,
         "client_name": client_name,
         "id": change.request_id,
+        "note": change.note,
         "can_undo": committed.history.can_undo,
         "can_redo": committed.history.can_redo,
+        "document": committed.document.to_json(),
     }
+
+
+def document_message(version: int, document: DocumentState) -> dict[str, Any]:
+    """The document changed without a change of the patch: saved, saved as, renamed, deleted."""
+    return {"type": "document", "version": version, "document": document.to_json()}
 
 
 def play_note_message(

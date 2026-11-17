@@ -14,14 +14,23 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.engine.catalog import get_catalog
 from app.mcp.context import UNNAMED_CLIENT, current_call
-from app.mcp.describe import catalog_entry, operation_summary, patch_summary
-from app.mcp.live import kind_of, live_state
+from app.mcp.describe import (
+    catalog_entry,
+    footprint_note,
+    module_boxes,
+    operation_summary,
+    patch_summary,
+)
+from app.mcp.live import kind_of
 from app.oauth import scopes
 from app.oauth.clients import metadata_of
 from app.oauth.models import OAuthClient
+from app.patch.document import document_state
+from app.patch.history import history_of
 from app.patch.models import LivePatch, PatchChange
 from app.patch.operation_models import OPERATIONS
 from app.patch.schema import Patch
+from app.patch.service import find_live_patch
 
 NO_LIVE_PATCH = (
     "The user has no live patch yet: the first page they open creates one from a template. "
@@ -59,9 +68,10 @@ def as_text(data: Any) -> str:
 async def get_catalog_tool() -> str:
     """Every module type piezo has: character name (label) and technical kind, the usual
     jargon, family and behavior, parameters with range, default and unit, input and output
-    ports with the signal each carries or expects (audio, control, gate). Use the `type` ids
-    in operations, and the label and kind when you talk to the user. The catalog does not
-    change while you work: read it once."""
+    ports with the signal each carries or expects (audio, control, gate), and the footprint:
+    the module's size on the canvas and where its jacks are. Use the `type` ids in
+    operations, and the label and kind when you talk to the user. The catalog does not change
+    while you work: read it once."""
     current_call(scopes.READ)
     catalog = get_catalog()
     return as_text(
@@ -70,27 +80,35 @@ async def get_catalog_tool() -> str:
             "families": FAMILIES,
             "behaviors": BEHAVIORS,
             "signals": SIGNALS,
+            "footprint": footprint_note(),
         }
     )
 
 
 async def get_patch_tool() -> str:
-    """The user's live patch as it is now: its version, the whole patch JSON (modules with
-    every parameter, cables, layout) and a short readable summary. Read it before changing
-    things, and again when an operation fails: the user may have changed it meanwhile."""
+    """The user's live patch as it is now: its version, the document it edits (the saved
+    patch's name, or untitled, and whether there are unsaved changes), the whole patch JSON
+    (modules with every parameter, cables, layout), each module's box on the canvas and a short
+    readable summary. Read it before changing things, and again when an operation fails: the
+    user may have changed it meanwhile."""
     call = current_call(scopes.READ)
-    state = await live_state(call)
-    if state is None:
-        return as_text({"version": None, "patch": None, "guidance": NO_LIVE_PATCH})
-    live, history = state
+    async with call.sessions() as session:
+        live = await find_live_patch(session, call.access.user_id)
+        if live is None:
+            return as_text({"version": None, "patch": None, "guidance": NO_LIVE_PATCH})
+        history = await history_of(session, live)
+        document = await document_state(session, live)
     patch = Patch.model_validate(live.patch)
+    catalog = get_catalog()
     return as_text(
         {
             "version": live.version,
+            "document": document.to_json(),
             "can_undo": history.can_undo,
             "can_redo": history.can_redo,
-            "summary": patch_summary(patch, get_catalog()),
+            "summary": patch_summary(patch, catalog),
             "patch": live.patch,
+            "boxes": module_boxes(patch, catalog),
         }
     )
 
@@ -120,9 +138,9 @@ async def get_history_tool(
     ] = None,
 ) -> str:
     """The recent changes of the live patch, newest first: version, whether it was a change,
-    an undo or a redo, who made it (the user in the page, or an MCP client by name), when, and
-    its operations. `on_undo_stack` marks the changes undo can still reach, newest first. Page
-    back with `before_version`."""
+    an undo or a redo, who made it (the user in the page, or an MCP client by name), when, its
+    operations and the note its client gave. `on_undo_stack` marks the changes undo can still
+    reach, newest first. Page back with `before_version`."""
     call = current_call(scopes.READ)
     query = (
         select(PatchChange, OAuthClient)
@@ -163,4 +181,5 @@ def _history_entry(change: PatchChange, client: OAuthClient | None) -> dict[str,
         "at": change.created_at.isoformat(),
         "on_undo_stack": change.stack == "undo",
         "operations": [operation_summary(op) for op in OPERATIONS.validate_python(change.ops)],
+        "note": change.note,
     }

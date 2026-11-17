@@ -1,6 +1,6 @@
 # Database Schema
 
-`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4), e la quinta riscrive i dati per la patch v2 (vedi Versione della patch); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
+`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4), la quinta riscrive i dati per la patch v2 (vedi Versione della patch) e la sesta aggiunge il documento della patch dal vivo e la nota delle modifiche; le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
 
 ## Convenzioni
 
@@ -65,6 +65,10 @@ La patch dal vivo di un utente, quella che pagina e client MCP modificano insiem
 | user_id | UUID | FK user, unica fra le patch non cancellate: una patch dal vivo per utente |
 | patch | JSONB | la patch completa, suono e layout |
 | version | INT | parte da 0 e cresce di uno a ogni modifica; serve a riallineare i client |
+| document_id | UUID | FK patch, nullable: la patch salvata che si sta modificando, il documento; vuota per una patch senza nome |
+| saved_version | INT | nullable: la versione quando la patch è stata salvata o aperta l'ultima volta. Ci sono modifiche non salvate se è diversa da `version`, o vuota (il contenuto non è salvato da nessuna parte, per esempio dopo aver eliminato il documento) |
+
+Una patch dal vivo nuova (`init` della pagina, prima scrittura MCP) nasce senza nome con `saved_version` 0. La migrazione del documento lascia senza nome le patch dal vivo esistenti: pulite se ancora alla versione 0, con modifiche non salvate altrimenti. Il modello del documento è in [features/live-session.md](features/live-session.md) #Documento.
 
 Una modifica blocca la riga (`SELECT ... FOR UPDATE`), applica le operazioni sulla versione corrente e scrive patch, versione, `patch_change` e pile di annulla nella stessa transazione (`backend/app/patch/service.py`).
 
@@ -88,6 +92,8 @@ La cronologia della patch dal vivo: ogni gruppo di operazioni con il suo inverso
 | request_id | TEXT | nullable: l'`id` che la pagina ha scelto per la sua `apply`, o la chiave di idempotenza di un client MCP come `mcp:<oauth_client.id>:<chiave>` (anche per annulla e ripeti); unico per `live_patch_id` (indice parziale), così una modifica rimandata dopo una riconnessione o una risposta persa non si applica due volte |
 | coalesce_key | TEXT | nullable: la chiave di raggruppamento delle modifiche continue |
 | stack | TEXT | nullable, `undo` o `redo` (vincolo `CHECK`): la pila su cui sta la modifica, se ci sta. L'unico campo che cambia dopo l'inserimento |
+| note | TEXT | nullable, al più 160 caratteri (vincolo `CHECK`): il perché che il client MCP ha dato per la modifica, mostrato dalla pagina e restituito da `get_history` |
+| document_switch | JSONB | nullable: solo sulle modifiche che aprono un documento o iniziano una patch nuova, e sui loro annulla e ripeti. `{"before": {"id", "clean"}, "after": {"id"}}`: il documento prima (con le sue modifiche non salvate o no) e dopo, così annulla e ripeti rimettono anche il documento (`backend/app/patch/document.py`) |
 | created_at | TIMESTAMPTZ | scritto dal backend all'applicazione: misura gli 800 ms del raggruppamento |
 
 Le pile di annulla e ripeti vivono qui, non in memoria: un riavvio del backend non le perde, e non serve rigiocare la cronologia per ricostruirle (`backend/app/patch/history.py`). La cima di una pila è la sua riga con la versione più alta, letta con l'indice parziale `ix_patch_change_stack` (`live_patch_id`, `stack`, `version`).
@@ -176,7 +182,7 @@ Il registro delle chiamate agli endpoint OAuth pubblici che costano lavoro (`aut
 
 ### patch
 
-Una patch salvata nella libreria dell'utente ("Le mie patch"), comprese le copie fatte prima di caricare un modello. La pagina la legge e la scrive con l'API `/api/patches` (`backend/app/library/`).
+Una patch salvata nella libreria dell'utente ("Le mie patch"): un documento, che la patch dal vivo apre e che "Salva" sovrascrive. La pagina la legge e la scrive con l'API `/api/patches` e `/api/live` (`backend/app/library/`), un client MCP con `list_patches`, `open_patch` e `save_patch`.
 
 | Campo | Tipo | Note |
 |-------|------|------|
@@ -185,10 +191,10 @@ Una patch salvata nella libreria dell'utente ("Le mie patch"), comprese le copie
 | name | TEXT | |
 | graph | JSONB | la patch JSON, contratto condiviso con motore, UI e LLM |
 | schema_version | INT | versione del formato di `graph`, oggi 2 |
-| parent_id | UUID | FK patch, nullable: la patch da cui deriva (albero genealogico) |
-| origin | TEXT | `user` o `llm`: chi l'ha proposta |
+| parent_id | UUID | FK patch, nullable: la patch da cui deriva (albero genealogico): il documento aperto per "Salva come", l'originale per "Duplica" |
+| origin | TEXT | `user` o `llm`: chi l'ha salvata (`save_patch` di un client MCP è `llm`) |
 
-Il grafo si controlla come la patch di un `replace_patch` (schema e catalogo) prima di salvarlo, e poi non cambia più: una patch salvata si rinomina o si cancella, mai si modifica. Ogni lettura filtra su `user_id` e `deleted_at`, così la patch di un altro utente o una cancellata rispondono come una che non esiste (404). Al massimo 500 patch per utente, nomi fino a 120 caratteri. `created_at` lo scrive il backend con l'orologio e non con `now()`, che dentro una transazione è fermo: la lista segue l'ordine di salvataggio.
+Il grafo si controlla come la patch di un `replace_patch` (schema e catalogo) prima di salvarlo. "Salva" lo sostituisce con la patch dal vivo e aggiorna `updated_at`; rinominare aggiorna `updated_at` anche lui. Ogni lettura filtra su `user_id` e `deleted_at`, così la patch di un altro utente o una cancellata rispondono come una che non esiste (404). Al massimo 500 patch per utente, nomi fino a 120 caratteri. `created_at` e `updated_at` li scrive il backend con l'orologio e non con `now()`, che dentro una transazione è fermo: la lista è in ordine di ultimo salvataggio. Eliminare il documento aperto lascia la patch dal vivo senza nome (`document_id` e `saved_version` vuoti).
 
 ### Versione della patch
 
@@ -257,7 +263,7 @@ Quello che succede in una sessione con l'LLM fuori dalla patch dal vivo, che ha 
 | id | UUID | PK |
 | session_id | UUID | FK session |
 | actor | TEXT | `user` o `llm` |
-| action | TEXT | es. `render`, `annotate`, `save_patch` |
+| action | TEXT | es. `render`, `annotate` |
 | target_type | TEXT | `patch`, `moment`, ... |
 | target_id | UUID | |
 | payload | JSONB | dettaglio dell'azione |
@@ -265,7 +271,7 @@ Quello che succede in una sessione con l'LLM fuori dalla patch dal vivo, che ha 
 ## Relazioni
 
 - `user` 1-N `web_session`
-- `user` 1-1 `live_patch`, `live_patch` 1-N `patch_change`
+- `user` 1-1 `live_patch`, `live_patch` 1-N `patch_change`, `patch` 1-N `live_patch` (via `document_id`: il documento aperto)
 - `user` 1-N `oauth_grant`, `oauth_client` 1-N `oauth_grant`, `oauth_grant` 1-N `oauth_token`
 - `oauth_client` 1-N `oauth_request`, `oauth_client` 1-N `patch_change`
 - `user` 1-N `patch`, `user` 1-N `session`

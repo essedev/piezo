@@ -20,7 +20,7 @@ from pydantic import ConfigDict
 from starlette.applications import Starlette
 
 from app.core.config import get_settings
-from app.mcp import read_tools, write_tools
+from app.mcp import library_tools, read_tools, session_tools, write_tools
 from app.mcp.instructions import INSTRUCTIONS
 from app.oauth.urls import public_host
 
@@ -36,6 +36,9 @@ _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("get_patch", "Live patch", read_tools.get_patch_tool),
     ("get_study_page", "Studio page of a module type", read_tools.get_study_page_tool),
     ("get_history", "History of the live patch", read_tools.get_history_tool),
+    ("get_session", "Pages, audio and held notes", session_tools.get_session_tool),
+    ("check_patch", "Check the patch without hearing it", session_tools.check_patch_tool),
+    ("list_patches", "Saved patches and demos", library_tools.list_patches_tool),
 ]
 _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("apply_operations", "Apply operations", write_tools.apply_operations_tool),
@@ -43,6 +46,9 @@ _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("undo", "Undo", write_tools.undo_tool),
     ("redo", "Redo", write_tools.redo_tool),
     ("play_test_note", "Play a test note", write_tools.play_test_note_tool),
+    ("arrange", "Arrange the modules", session_tools.arrange_tool),
+    ("open_patch", "Open a saved patch or a demo", library_tools.open_patch_tool),
+    ("save_patch", "Save the live patch", library_tools.save_patch_tool),
 ]
 
 WRITE_TOOLS = frozenset(name for name, _, _ in _WRITE)

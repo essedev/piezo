@@ -200,6 +200,12 @@ async def test_tool_schemas_refuse_unknown_arguments(
             "undo",
             "redo",
             "play_test_note",
+            "get_session",
+            "check_patch",
+            "list_patches",
+            "arrange",
+            "open_patch",
+            "save_patch",
         }
         for tool in listed:
             schema = tool["inputSchema"]

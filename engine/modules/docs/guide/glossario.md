@@ -4,6 +4,7 @@ le parole del synth, in breve
 - **ADSR**: Attacco, Decadimento, Sostegno, Rilascio, le quattro fasi di un inviluppo. Vedi il [Respiro](env).
 - **Armonici**: le frequenze più acute che accompagnano la nota e ne fanno il colore. Il [Prisma](ladder) li toglie.
 - **Battimento**: l'ondeggiare lento che senti quando due note sono quasi uguali. Vedi il [Cristallo](osc).
+- **Attenuverter**: un modulo che riduce, allarga o capovolge un segnale di controllo. La [Leva](attenuverter).
 - **bpm**: battiti al minuto, la misura del tempo. Vedi il [Pendolo](clock).
 - **Clock**: un segnale di impulsi regolari che fa avanzare gli altri moduli. Vedi [I segnali](segnali).
 - **CV**: tensione di controllo, il nome classico dei segnali di controllo. Vedi [I segnali](segnali).
@@ -15,6 +16,7 @@ le parole del synth, in breve
 - **MIDI**: il linguaggio con cui gli strumenti elettronici si scambiano le note. Vedi [Suonare](suonare).
 - **Modulare**: un synth fatto di moduli separati, collegati con i cavi. Vedi [Introduzione](introduzione).
 - **Monofonico**: che suona una nota alla volta. Vedi [Suonare](suonare).
+- **Offset**: un valore fisso sommato a un segnale, per spostarlo in su o in giù. Vedi la [Leva](attenuverter).
 - **Oscillatore**: il modulo che vibra e fa il suono grezzo. Il [Cristallo](osc).
 - **Ottava**: la distanza fra una nota e la stessa nota più acuta, il doppio della frequenza. Nell'altezza vale un'unità.
 - **Patch**: l'insieme dei moduli e dei cavi, cioè lo strumento che hai costruito. Vedi [Patch e documenti](patch-documenti).

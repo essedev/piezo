@@ -31,7 +31,7 @@ export interface ModuleSpec {
   label: string; // character name, as printed on the device
   kind: string; // technical name, in Italian
   jargon: string; // what synth players call it, often English
-  family: "sound" | "timbre" | "dynamics" | "time" | "chance" | "io";
+  family: "sound" | "timbre" | "dynamics" | "time" | "chance" | "modulation" | "io";
   behavior: "active" | "passive" | "live";
   columns: number; // controls per row; 0 lets the UI decide
   inputs: PortSpec[];

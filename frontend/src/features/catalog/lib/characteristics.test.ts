@@ -36,6 +36,7 @@ describe("characteristics", () => {
       env: ["in gate:gate", "out out:control"],
       vca: ["in in:audio", "in cv:control", "out out:audio"],
       clock: ["out tick:gate"],
+      attenuverter: ["in in:control", "out out:control"],
       sequencer: ["in clock:gate", "in reset:gate", "out pitch:control", "out gate:gate"],
       random: ["in clock:gate", "out out:control"],
       output: ["in left:audio", "in right:audio"],

@@ -40,6 +40,7 @@
      canvas stay the signal's. Ingressi e uscite keep the plain device ink. */
   --color-family-time: oklch(0.82 0.1 84);
   --color-family-chance: oklch(0.78 0.1 295);
+  --color-family-modulation: oklch(0.8 0.09 128);
   --color-family-sound: oklch(0.78 0.1 30);
   --color-family-timbre: oklch(0.78 0.09 245);
   --color-family-dynamics: oklch(0.8 0.09 168);
@@ -160,6 +161,9 @@ body {
 }
 .device-chance {
   --name-ink: var(--color-family-chance);
+}
+.device-modulation {
+  --name-ink: var(--color-family-modulation);
 }
 .device-sound {
   --name-ink: var(--color-family-sound);

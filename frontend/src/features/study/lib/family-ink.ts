@@ -5,6 +5,7 @@ import type { Family } from "../../catalog/lib/characteristics";
 export const FAMILY_INK: Record<Family, string> = {
   time: "text-family-time",
   chance: "text-family-chance",
+  modulation: "text-family-modulation",
   sound: "text-family-sound",
   timbre: "text-family-timbre",
   dynamics: "text-family-dynamics",

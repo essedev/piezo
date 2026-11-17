@@ -25,7 +25,7 @@ ROW_GAP = 40.0
 UNKNOWN_SIZE = 200.0
 
 # Where each family stands in the flow; io splits into the keyboard (a source) and the output.
-FAMILY_RANK = {"chance": 0, "time": 0, "sound": 1, "timbre": 2, "dynamics": 3}
+FAMILY_RANK = {"chance": 0, "time": 0, "modulation": 0, "sound": 1, "timbre": 2, "dynamics": 3}
 SOURCE_RANK = 0
 SINK_RANK = 4
 

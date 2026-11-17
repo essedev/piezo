@@ -42,6 +42,7 @@ FAMILIES = {
     "dynamics": "shapes its loudness over time",
     "time": "keeps time and triggers events",
     "chance": "brings randomness",
+    "modulation": "scales, inverts and shifts control signals",
     "io": "connects the patch to the outside: the user's playing, the speakers",
 }
 BEHAVIORS = {

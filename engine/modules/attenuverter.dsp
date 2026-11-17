@@ -1,0 +1,18 @@
+// The Lever: scales, inverts and shifts a control signal. With nothing in its input it holds
+// a fixed value: the shift alone.
+declare name "attenuverter";
+declare piezo_label "Leva";
+declare piezo_kind "scala e spostamento";
+declare piezo_jargon "attenuverter with offset";
+declare piezo_family "modulation";
+declare piezo_behavior "passive";
+declare piezo_inputs "in=Ingresso:control";
+declare piezo_outputs "out=Uscita:control";
+
+import("stdfaust.lib");
+
+amount = hslider("amount[label:Quantità]", 1, -2, 2, 0.001) : si.smoo;
+// In semitones, as the Crystal's tuning: 12 make one unit of control, an octave of pitch.
+shift = hslider("shift[label:Spostamento][unit:st]", 0, -48, 48, 0.01) : si.smoo;
+
+process(x) = x * amount + shift / 12;

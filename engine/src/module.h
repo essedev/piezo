@@ -54,7 +54,7 @@ struct ModuleType {
   std::string label;   // the character name shown on the device
   std::string kind;    // the technical name, in Italian
   std::string jargon;  // what synth players call it, often English: shown when studying
-  // What it does in the sound: sound, timbre, dynamics, time, chance or io.
+  // What it does in the sound: sound, timbre, dynamics, time, chance, modulation or io.
   std::string family;
   // active: produces something on its own; passive: acts on what it receives; live: played.
   std::string behavior;

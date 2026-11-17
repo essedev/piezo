@@ -15,7 +15,7 @@ endif()
 find_program(FAUST faust REQUIRED)
 
 # Faust modules: one engine/modules/<name>.dsp each, compiled to C++ in its own unit.
-set(PIEZO_FAUST_MODULES osc ladder env vca clock)
+set(PIEZO_FAUST_MODULES osc ladder env vca clock attenuverter)
 
 set(GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/gen)
 file(MAKE_DIRECTORY ${GEN_DIR})

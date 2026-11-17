@@ -11,6 +11,11 @@ export type Behavior = ModuleSpec["behavior"];
 export const FAMILIES: { id: Family; label: string; description: string }[] = [
   { id: "time", label: "Tempo", description: "scandisce il tempo e fa avanzare la musica" },
   { id: "chance", label: "Caso", description: "porta valori imprevisti, ma ripetibili" },
+  {
+    id: "modulation",
+    label: "Modulazione",
+    description: "dosa, inverte e sposta i segnali di controllo",
+  },
   { id: "sound", label: "Suono", description: "genera la vibrazione da cui nasce il suono" },
   { id: "timbre", label: "Timbro", description: "cambia il colore del suono" },
   { id: "dynamics", label: "Dinamica", description: "decide quanto e quando il suono si sente" },

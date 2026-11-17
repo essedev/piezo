@@ -18,9 +18,9 @@ technical (`osc`, `ladder`, `env`). Name modules to the user as label plus kind,
 "Cristallo, the oscillator". Instance ids are the label in lowercase ASCII with a number: \
 `cristallo-1`, `cristallo-2`. Each type declares its parameters (range, default, unit), its \
 input and output ports with their signal (audio; control, such as pitch and envelopes; gate, \
-such as gates and clock ticks), a family (sound, timbre, dynamics, time, chance, io) and a \
-behavior (active: produces something by itself; passive: acts on what it receives; live: \
-played by the user). `get_catalog` lists them; `get_study_page` returns the Studio page the \
+such as gates and clock ticks), a family (sound, timbre, dynamics, time, chance, modulation, \
+io) and a behavior (active: produces something by itself; passive: acts on what it receives; \
+live: played by the user). `get_catalog` lists them; `get_study_page` returns the Studio page the \
 user reads for a type, in Italian: how it works, every control and port, things to try. \
 Studio also has a guide for the user (signals, families, playing, documents, working with \
 you, a glossary): `get_study_page` with `index` lists its pages, to point the user to them.

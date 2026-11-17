@@ -56,7 +56,7 @@ class ModuleSpec(_Spec):
     label: str
     kind: str
     jargon: str
-    family: Literal["sound", "timbre", "dynamics", "time", "chance", "io"]
+    family: Literal["sound", "timbre", "dynamics", "time", "chance", "modulation", "io"]
     behavior: Literal["active", "passive", "live"]
     columns: int
     inputs: list[PortSpec]

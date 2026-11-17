@@ -1,5 +1,5 @@
 # Ingranaggio
-divisore di clock
+divisore
 
 Due ruote dentate di misura diversa: mentre quella grande fa un giro, quella piccola ne fa quattro. L'Ingranaggio fa lo stesso con i battiti: ne riceve tanti e ne lascia passare uno ogni tanto, così un tempo veloce ne genera uno più lento, sempre allineato.
 

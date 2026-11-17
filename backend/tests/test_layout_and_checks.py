@@ -14,6 +14,7 @@ import pytest
 
 from app.engine.catalog import Catalog
 from app.library.demos import demo_patch, get_demos
+from app.patch import footprint as footprint_module
 from app.patch.arrange import arrange, arrange_operations, flow_rank
 from app.patch.check import check_patch
 from app.patch.footprint import footprint
@@ -53,6 +54,28 @@ def test_footprints_match_the_page(catalog: Catalog, module_type: str) -> None:
     assert (shape.width, shape.height) == (width, height)
     jack = shape.inputs.get(port) or shape.outputs[port]
     assert (jack.x, jack.y) == (x, y)
+
+
+def test_no_first_instance_sits_on_the_edge_of_a_wrap(
+    catalog: Catalog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Wraps are estimated from the font's advance, and Chromium on Linux and on macOS lays the
+    # same text out a few percent apart: at the edge one wraps and the other does not. Text 8%
+    # narrower or wider must keep every first instance's footprint, so kinds and jack labels
+    # stay clear of the edge.
+    def shapes(advance: float) -> list[tuple[float, float]]:
+        monkeypatch.setattr(footprint_module, "MONO_ADVANCE", advance)
+        return [(f.width, f.height) for f in (footprint(spec) for spec in catalog.modules)]
+
+    nominal = footprint_module.MONO_ADVANCE
+    expected = shapes(nominal)
+    for advance in (nominal * 0.92, nominal * 1.08):
+        edge = [
+            spec.type
+            for spec, got, want in zip(catalog.modules, shapes(advance), expected, strict=True)
+            if got != want
+        ]
+        assert not edge, f"at the edge of a wrap: {edge}"
 
 
 def test_a_long_id_moves_the_id_to_a_second_line(catalog: Catalog) -> None:

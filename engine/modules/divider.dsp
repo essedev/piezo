@@ -2,7 +2,7 @@
 // turns N times. A gate on reset makes the next pulse the first of a new round.
 declare name "divider";
 declare piezo_label "Ingranaggio";
-declare piezo_kind "divisore di clock";
+declare piezo_kind "divisore";
 declare piezo_jargon "clock divider";
 declare piezo_family "time";
 declare piezo_behavior "passive";

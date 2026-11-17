@@ -13,9 +13,11 @@ Claude parla con piezo attraverso MCP, un protocollo con cui un assistente usa s
 - Aggiungere e togliere moduli, collegare e scollegare cavi, girare le manopole, disporre i moduli.
 - Elencare le tue patch e le demo, aprirne una, salvare quando glielo chiedi.
 - Controllare la patch senza ascoltarla, per trovare quello che la terrebbe in silenzio.
+- Renderizzare la patch con lo stesso motore del browser e misurarla: volume, brillantezza, ruvidità, attacco, altezza, tonalità, tempo.
+- Leggere i tuoi momenti salvati e i giudizi che gli hai dato, per capire cosa senti tu in un suono.
 - Sapere se l'audio è acceso e quali note tieni premute, e suonare una nota di prova sulla Tastiera.
 
-Claude non sente niente: l'audio suona solo nel tuo browser. Dopo una modifica ti chiede cosa senti, e il tuo orecchio decide.
+Claude non ascolta come te: l'audio suona solo nel tuo browser, e lui conosce il suono soltanto attraverso le misure del render. Dopo una modifica ti chiede cosa senti, e il tuo orecchio decide. Salvare un momento e giudicarlo resta un gesto tuo: Claude li legge, non li crea.
 
 ## La nota sulle modifiche
 

@@ -59,8 +59,8 @@ async def check_patch_tool() -> str:
     output, levels at zero on the way, an amplifier closed by an empty control input, a
     sequencer with every step off, cables between different signal kinds (allowed, worth a
     look), a keyboard nobody can play. Each finding has a severity (error: nothing will be
-    heard; warning; info), the modules, what is wrong and a suggested fix. Run it after your
-    changes and before asking the user to listen."""
+    heard; warning; info), the modules, what is wrong and a suggested fix. Instant: run it
+    after your changes, then render_patch to measure what the patch actually sounds like."""
     call = current_call(scopes.READ)
     async with call.sessions() as session:
         live = await find_live_patch(session, call.access.user_id)

@@ -53,10 +53,20 @@ Undo and redo share one stack with the user: `undo` removes the newest change, w
 it. `get_history` shows who changed what; pass `expected_version` to `undo` to undo only your \
 own last change.
 
-The audio plays only in the user's browser, never on the server: you cannot hear the result. \
-`check_patch` finds what would keep the patch silent or odd (no path to the output, a level at \
-zero, a closed amplifier...): run it after your changes, before asking the user to listen. \
-`get_session` says whether a page is open with its audio on and which notes the user holds; \
-`play_test_note` asks the open page to play a short note on the keyboard modules; then ask the \
-user what they hear. Start with `get_patch` and `get_catalog`.
+The live audio plays only in the user's browser. You hear in numbers: `render_patch` renders \
+the live patch offline with the very engine the browser runs, bit for bit, playing notes you \
+choose on its keyboard modules (one test note if you pass none), and measures the result: \
+level, silence and clipping, brightness, roughness, attack, pitch, key and mode, tempo. It \
+saves nothing and the user hears nothing. `check_patch` finds at once what would keep the \
+patch silent or odd (no path to the output, a level at zero, a closed amplifier...): run it \
+after your changes, then `render_patch` to check the sound is what you meant, before asking \
+the user to listen. `get_session` says whether a page is open with its audio on and which \
+notes the user holds; `play_test_note` asks the open page to play a short note on the \
+keyboard modules; then ask the user what they hear.
+
+The user saves moments: a patch played with a sequence of notes, rendered, and judged by \
+them with valence (-1 unpleasant or sad, 1 pleasant), arousal (-1 calm, 1 agitated) and \
+words. `list_moments` and `get_moment` read them with their measures: they are what this \
+user hears in a sound, the best examples when they ask for a feeling. Only the user saves \
+moments and judges them, from the page. Start with `get_patch` and `get_catalog`.
 """

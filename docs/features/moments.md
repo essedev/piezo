@@ -1,6 +1,6 @@
 # Momenti, render e feature
 
-Stato: backend realizzato in M5 (vedi [ROADMAP](../ROADMAP.md)); la pagina (registrare, ascoltare, giudicare) è la fase successiva. Codice in `backend/app/moments/` (momenti e giudizi) e `backend/app/render/` (render, audio e feature); tabelle in [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #moment. Il perché delle scelte di fondo è in [ARCHITECTURE](../ARCHITECTURE.md) #Decisioni chiave.
+Stato: backend e MCP realizzati in M5 (vedi [ROADMAP](../ROADMAP.md)); la pagina (registrare, ascoltare, giudicare) è la fase successiva. Codice in `backend/app/moments/` (momenti e giudizi), `backend/app/render/` (render, audio e feature) e `backend/app/mcp/moment_tools.py`; tabelle in [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #moment. Il perché delle scelte di fondo è in [ARCHITECTURE](../ARCHITECTURE.md) #Decisioni chiave.
 
 ## Il momento
 
@@ -65,9 +65,14 @@ Sotto `/api/moments`, con il cookie di sessione e il controllo dell'Origin: le r
 - `POST /api/moments/{id}/annotations`: un giudizio, `{valence, arousal, words, note, render_id}`, almeno uno dei primi quattro; senza `render_id` vale l'ultimo render. Le parole si puliscono (minuscolo, spazi, ripetizioni).
 - `DELETE /api/moments/{id}/annotations/{annotation_id}`: cancellazione soft. I giudizi non si modificano: se ne dà uno nuovo.
 
+## MCP
+
+Tre tool di lettura (`patch:read`), descritti in [mcp](mcp.md) #Tool: `render_patch` renderizza la patch dal vivo con le note scelte dal modello e ne restituisce le misure, senza salvare niente; `list_moments` e `get_moment` leggono i momenti dell'utente con le misure e i giudizi. Un client MCP non salva momenti né giudizi: sono il gesto dell'utente.
+
 ## Test
 
 - `engine/tests/identity`: lo stesso momento dà lo stesso hash in Node e in wasmtime, compresa una raffica che riempie la coda del motore.
 - `backend/tests/test_render_features.py`: le feature su segnali dalla risposta nota (altezza di una sinusoide, modo di arpeggi maggiori e minori, ruvidità di battimenti e denti di sega, attacco di una rampa, tempo dall'audio, dalle note e dichiarato, silenzio, clipping).
 - `backend/tests/test_render_engine.py`: render deterministico, l'hash del backend uguale a quello del binding JavaScript, il FLAC che torna ai campioni, il rifiuto per troppi eventi nello stesso istante.
 - `backend/tests/test_moments.py`: l'API su Postgres vero, dal salvataggio all'audio scaricato, i render per versione del motore, i giudizi, la lista a pagine, la proprietà e la validazione.
+- `backend/tests/test_mcp_moments.py`: i tool MCP con un token di sola lettura, e `render_patch` che misura come il render di un momento salvato.

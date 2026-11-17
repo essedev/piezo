@@ -285,8 +285,8 @@ async def play_test_note_tool(
 ) -> str:
     """Asks the user's open piezo pages to play a short note on the patch's keyboard modules
     (Tastiera), as if the user pressed a key: the way to make a patch without a clock sound.
-    The audio plays in the user's browser, never here: you cannot hear it, so ask the user.
-    Nothing is written to the patch or its history."""
+    The audio plays in the user's browser: ask the user what they hear. To measure the sound
+    yourself, use render_patch. Nothing is written to the patch or its history."""
     call = current_call(scopes.WRITE)
     pages = call.hub.connections(call.access.user_id)
     if not pages:

@@ -12,7 +12,11 @@ import {
   nextFlushAt,
   receive,
   request,
+  requestArrange,
+  shownDocument,
+  type ClientMessage,
   type LiveContext,
+  type LiveDocument,
   type ServerMessage,
   type Step,
   type TestNoteMessage,
@@ -26,6 +30,12 @@ import { clearStoredPatch, storedPatch } from "../lib/storage";
 // plays its own copy with the pending edits on top (lib/live-session.ts).
 export interface PatchSession {
   patch: Patch;
+  // The confirmed version: grows with every change, whoever made it.
+  version: number;
+  // The document the live patch edits, from the server.
+  document: LiveDocument;
+  // Grows when the server says the document changed outside the patch (saved, renamed...).
+  documentEvents: number;
   // Why the last edit was refused, until the next one goes through.
   error: string | null;
   // Problems the user should know about, such as a lost connection.
@@ -40,6 +50,10 @@ export interface PatchSession {
   redo: () => void;
   // Test notes asked by MCP clients; returns the way to stop listening.
   onTestNote: (listener: TestNoteListener) => () => void;
+  // "Disponi": resolves null once the modules moved, or the server's reason when they did not.
+  arrange: () => Promise<string | null>;
+  // Tells the server whether the audio runs and which notes are held (for MCP clients).
+  presence: (audio: boolean, notes: number[]) => void;
 }
 
 /** Plays a test note an MCP client asked for. */
@@ -77,6 +91,10 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
   // A connection attempt failed before any snapshot: the loading screen says so.
   const [failed, setFailed] = useState(false);
   const noteListeners = useRef(new Set<TestNoteListener>());
+  // Arrangements asked and not answered yet, by id.
+  const arranging = useRef(new Map<string, (error: string | null) => void>());
+  // The last presence, sent again on every new connection.
+  const presenceRef = useRef<Extract<ClientMessage, { type: "presence" }> | null>(null);
   const context = useMemo<LiveContext>(
     () => ({
       catalog,
@@ -123,7 +141,18 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
           for (const listener of noteListeners.current) listener(message);
           return;
         }
-        if (message.type === "snapshot") attempt = 0;
+        if (message.type === "snapshot") {
+          attempt = 0;
+          if (presenceRef.current) socket.send(JSON.stringify(presenceRef.current));
+        }
+        const answer =
+          "id" in message && message.id ? arranging.current.get(message.id) : undefined;
+        if (answer && (message.type === "change" || message.type === "reject")) {
+          arranging.current.delete(message.id!);
+          answer(message.type === "reject" ? (message.error ?? null) : null);
+          // A refused arrangement is not an edit error: the caller says why.
+          if (message.type === "reject") return;
+        }
         run(receive(stateRef.current, message, context, Date.now()));
       };
       socket.onclose = (event) => {
@@ -131,6 +160,9 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
         if (stopped) return;
         setFailed(true);
         run({ state: disconnected(stateRef.current), send: [] });
+        // An arrangement in flight may or may not have landed: the snapshot will tell.
+        for (const answer of arranging.current.values()) answer(OFFLINE);
+        arranging.current.clear();
         if (event.code === SESSION_ENDED) {
           endedRef.current();
           return;
@@ -166,6 +198,21 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
     noteListeners.current.add(listener);
     return () => void noteListeners.current.delete(listener);
   }, []);
+  const arrange = useCallback(() => {
+    if (!stateRef.current.online) return Promise.resolve(OFFLINE);
+    const id = crypto.randomUUID();
+    const answered = new Promise<string | null>((resolve) => arranging.current.set(id, resolve));
+    run(requestArrange(stateRef.current, id, Date.now()));
+    return answered;
+  }, [run]);
+  const presence = useCallback((audio: boolean, notes: number[]) => {
+    const message = { type: "presence" as const, audio, notes };
+    presenceRef.current = message;
+    const socket = socketRef.current;
+    if (socket?.readyState === WebSocket.OPEN && stateRef.current.online) {
+      socket.send(JSON.stringify(message));
+    }
+  }, []);
 
   if (!state.view) {
     return { status: "loading", notice: failed ? UNREACHABLE : null };
@@ -174,6 +221,9 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
     status: "ready",
     session: {
       patch: state.view,
+      version: state.version,
+      document: shownDocument(state),
+      documentEvents: state.documentEvents,
       error: state.error,
       notice: state.online ? null : OFFLINE,
       canUndo: canUndo(state),
@@ -189,6 +239,8 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
       undo,
       redo,
       onTestNote,
+      arrange,
+      presence,
     },
   };
 }

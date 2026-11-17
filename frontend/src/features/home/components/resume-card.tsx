@@ -1,6 +1,6 @@
 import type { Catalog } from "@engine/piezo_engine";
 import { moduleSpec, type Patch } from "@engine/patch";
-import type { LiveDocument } from "../../documents/lib/api";
+import type { LiveDocument } from "../../patch/lib/live-session";
 
 interface Props {
   name: string;
@@ -17,7 +17,7 @@ export function ResumeCard({ name, document, patch, catalog, onResume }: Props) 
   const labels = patch.modules.map((m) => moduleSpec(catalog, m.type)?.label ?? m.type);
   const state = document.dirty
     ? "Modifiche non salvate"
-    : document.patchId
+    : document.id
       ? "Salvata in Le mie patch"
       : "Non salvata";
   return (

@@ -5,13 +5,7 @@ import { applyOperations } from "./operations";
 import { defaultPatch } from "./default-patch";
 import { ApiError } from "../../../lib/api-client";
 import { createSavedPatch } from "../../documents/lib/api";
-import {
-  copyName,
-  soundSignature,
-  uploadLegacyCopies,
-  type LegacyCopy,
-  type LegacyStore,
-} from "./saved-patches";
+import { copyName, uploadLegacyCopies, type LegacyCopy, type LegacyStore } from "./saved-patches";
 
 const start = defaultPatch(catalog);
 const tuned = (value: number) =>
@@ -40,19 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("saved patches", () => {
-  it("ignore order and layout when comparing sounds", () => {
-    const moved = applyOperations(
-      start,
-      [{ op: "move_module", id: "cristallo-1", position: { x: 999, y: 999 } }],
-      catalog,
-    ).patch;
-    const reordered = { ...start, modules: [...start.modules].reverse() };
-    expect(soundSignature(moved)).toBe(soundSignature(start));
-    expect(soundSignature(reordered)).toBe(soundSignature(start));
-    expect(soundSignature(tuned(3))).not.toBe(soundSignature(start));
-  });
-
+describe("library calls", () => {
   it("surface the server's message, or say it did not answer", async () => {
     const detail = 'patch non valida: module "x" has unknown type "y"';
     vi.stubGlobal("fetch", async () => Response.json({ detail }, { status: 422 }));
@@ -98,9 +80,7 @@ describe("legacy copies", () => {
 
     create.mockReset().mockResolvedValue(undefined);
     expect(await uploadLegacyCopies(store, catalog, create)).toEqual({ uploaded: 2, invalid: 0 });
-    expect(create.mock.calls.map(([, graph]) => soundSignature(graph))).toEqual(
-      [2, 3].map((n) => soundSignature(tuned(n))),
-    );
+    expect(create.mock.calls.map(([, graph]) => graph)).toEqual([2, 3].map((n) => tuned(n)));
     expect(data.cleared).toBe(true);
   });
 

@@ -1,10 +1,10 @@
-// The typed client of the document model: "Le mie patch" (/api/patches), the demos, and the
-// document the live patch is linked to. What the backend serves today is called directly; the
-// rest is marked PLACEHOLDER and done on the page with today's API until its endpoint lands.
-import type { Catalog } from "@engine/piezo_engine";
-import { parsePatch, type Patch } from "@engine/patch";
+// The typed client of the document model (docs/features/live-session.md #API HTTP del
+// documento): "Le mie patch" under /api/patches, the demos, and the live document under
+// /api/live, which opens, starts, saves and saves as on the server. The page learns the
+// resulting patch and document from the live session, like every other page of the user.
+import type { Patch } from "@engine/patch";
 import { apiCall } from "../../../lib/api-client";
-import { TEMPLATES } from "../../patch/lib/templates";
+import type { LiveDocument } from "../../patch/lib/live-session";
 
 /** A saved patch as the list returns it: no graph, only the types of its modules. */
 export interface SavedPatchSummary {
@@ -23,93 +23,78 @@ export interface SavedPatchDetail extends Omit<SavedPatchSummary, "module_types"
   graph: unknown;
 }
 
-/** A demo patch: a title, what it teaches, and the patch itself, unchecked. */
+/** A demo: its title, what it teaches and the types of its modules. */
 export interface Demo {
   id: string;
-  name: string;
+  title: string;
   description: string;
-  patch: unknown;
+  module_types: string[];
 }
 
-/** The document the live patch is linked to; patchId null: never saved. */
-export interface LiveDocument {
-  patchId: string | null;
-  // The saved patch's name, or the demo it started from; null when it has none.
-  name: string | null;
-  dirty: boolean;
+/** The live document as the HTTP API returns it, with the version of the live patch. */
+export interface LiveDocumentState extends LiveDocument {
+  version: number;
 }
+
+/** What to open on the live patch: a saved patch or a demo. */
+export type OpenTarget = { patch_id: string } | { demo_id: string };
 
 const path = (id: string) => `/api/patches/${encodeURIComponent(id)}`;
-const json = (body: unknown) => ({ body: JSON.stringify(body) });
+const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
 
-/** The user's saved patches, newest first. */
+/** The user's saved patches, last saved first. */
 export function fetchLibrary(): Promise<SavedPatchSummary[]> {
   return apiCall("/api/patches");
 }
 
-/** One saved patch with its graph. */
-export function fetchSavedPatch(id: string): Promise<SavedPatchDetail> {
-  return apiCall(path(id));
+/** Saves a patch as a new entry of the library (the move of an older piezo's copies). */
+export function createSavedPatch(name: string, graph: Patch): Promise<SavedPatchDetail> {
+  return apiCall("/api/patches", post({ name, graph }));
 }
 
-/** A saved patch's graph, checked against the catalog; throws with a message if invalid. */
-export async function fetchSavedGraph(id: string, catalog: Catalog): Promise<Patch> {
-  const parsed = parsePatch((await fetchSavedPatch(id)).graph, catalog);
-  if (!parsed.ok) throw new Error(parsed.errors[0]);
-  return parsed.patch;
-}
-
-/** Saves a patch as a new entry of the library, derived from parentId when given. */
-export function createSavedPatch(
-  name: string,
-  graph: Patch,
-  parentId: string | null = null,
-): Promise<SavedPatchDetail> {
-  return apiCall("/api/patches", { method: "POST", ...json({ name, graph, parent_id: parentId }) });
-}
-
-/** Renames a saved patch. */
+/** Renames a saved patch; the pages hear it when it is the open document. */
 export function renameSavedPatch(id: string, name: string): Promise<SavedPatchDetail> {
-  return apiCall(path(id), { method: "PATCH", ...json({ name }) });
+  return apiCall(path(id), { method: "PATCH", body: JSON.stringify({ name }) });
 }
 
-/** Deletes a saved patch (soft delete on the server). */
+/** Deletes a saved patch (soft delete); the open document becomes untitled and unsaved. */
 export function deleteSavedPatch(id: string): Promise<void> {
   return apiCall(path(id), { method: "DELETE" });
 }
 
-/** A copy of a saved patch under a new name, with the original as its parent. */
-export async function duplicateSavedPatch(id: string, name: string): Promise<SavedPatchDetail> {
-  const original = await fetchSavedPatch(id);
-  return apiCall("/api/patches", {
-    method: "POST",
-    ...json({ name, graph: original.graph, parent_id: id }),
-  });
+/** A copy of a saved patch, child of the original; "<name> (copia)" without a name. */
+export function duplicateSavedPatch(id: string, name?: string): Promise<SavedPatchDetail> {
+  return apiCall(`${path(id)}/duplicate`, post(name === undefined ? {} : { name }));
+}
+
+/** The demos, in the order of the manifest. */
+export function fetchDemos(): Promise<Demo[]> {
+  return apiCall("/api/demos");
 }
 
 /**
- * Writes the graph over a saved patch ("Salva"). PLACEHOLDER: the library has no overwrite yet,
- * so the page saves a new entry with the old one as parent and deletes the old one; the caller
- * relinks to the returned id. The backend's save of the live document replaces this.
+ * Opens a saved patch or a demo on the live patch, as one undoable change. Unsaved changes
+ * refuse it with a 409 unless discardUnsaved says to drop them.
  */
-export async function overwriteSavedPatch(
-  id: string,
-  name: string,
-  graph: Patch,
-): Promise<SavedPatchDetail> {
-  const saved = await createSavedPatch(name, graph, id);
-  await deleteSavedPatch(id);
-  return saved;
+export function openOnLive(target: OpenTarget, discardUnsaved = false): Promise<LiveDocumentState> {
+  return apiCall("/api/live/open", post({ ...target, discard_unsaved: discardUnsaved }));
 }
 
-/** The demos, in their order. PLACEHOLDER: the bundled templates until /api/demos lands. */
-export async function fetchDemos(): Promise<Demo[]> {
-  return TEMPLATES.map(({ id, name, description, patch }) => ({ id, name, description, patch }));
+/** Starts an untitled patch, empty or from a demo; 409 over unsaved changes, as openOnLive. */
+export function newOnLive(
+  demoId: string | null,
+  discardUnsaved = false,
+): Promise<LiveDocumentState> {
+  const demo = demoId === null ? {} : { demo_id: demoId };
+  return apiCall("/api/live/new", post({ ...demo, discard_unsaved: discardUnsaved }));
 }
 
-/** A demo as a valid patch for this catalog; throws with a message if it is not one. */
-export function demoPatch(demo: Demo, catalog: Catalog): Patch {
-  const parsed = parsePatch(demo.patch, catalog);
-  if (!parsed.ok) throw new Error(`demo "${demo.id}" non valida: ${parsed.errors[0]}`);
-  return parsed.patch;
+/** Writes the live patch over the open document; 409 when it is untitled. */
+export function saveLive(): Promise<LiveDocumentState> {
+  return apiCall("/api/live/save", post({}));
+}
+
+/** Saves the live patch as a new document, child of the open one, and opens it. */
+export function saveLiveAs(name: string): Promise<LiveDocumentState> {
+  return apiCall("/api/live/save-as", post({ name }));
 }

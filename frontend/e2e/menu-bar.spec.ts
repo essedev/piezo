@@ -36,6 +36,18 @@ test("the menu bar works from the keyboard and runs its commands", async ({ page
   await view.getByRole("menuitemcheckbox", { name: "Minimappa e legenda" }).click();
   await expect(page.getByLabel("Colori dei cavi")).toBeVisible();
 
+  // Disponi lays the modules out on the server; a second time there is nothing to do.
+  await bar.getByRole("menuitem", { name: "Visualizza" }).click();
+  await view.getByRole("menuitem", { name: "Disponi i moduli" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: /Moduli disposti|già in ordine/ }),
+  ).toBeVisible();
+  await bar.getByRole("menuitem", { name: "Visualizza" }).click();
+  await view.getByRole("menuitem", { name: "Disponi i moduli" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "I moduli sono già in ordine." }),
+  ).toBeVisible();
+
   // A change makes undo available; the menu entry and Cmd+Z do the same.
   await page.getByRole("navigation").getByRole("button", { name: "Cristallo" }).click();
   const added = page.locator('.react-flow__node[data-id="cristallo-2"]');

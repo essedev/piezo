@@ -1,27 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { Catalog } from "@engine/piezo_engine";
-import { PATCH_SCHEMA_VERSION, type Patch } from "@engine/patch";
 import type { AudioEngine } from "../../../audio/audio-engine";
-import { errorMessage } from "../../../lib/api-client";
+import { ApiError, errorMessage } from "../../../lib/api-client";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { readPatchFile } from "../../patch/lib/storage";
 import {
-  createSavedPatch,
-  fetchSavedGraph,
-  overwriteSavedPatch,
+  newOnLive,
+  openOnLive,
   renameSavedPatch,
+  saveLive,
+  saveLiveAs,
   type SavedPatchSummary,
 } from "../lib/api";
 import type { ReadyDemo } from "./use-demos";
 import { LIBRARY_KEY } from "./use-library";
-import type { LiveDocumentState } from "./use-live-document";
 import { useReplacePatch } from "./use-replace-patch";
 
 /** A dialog the document actions are waiting on. */
 export type DocumentDialog =
   | { kind: "save-as"; initial: string; then?: () => void }
-  | { kind: "rename"; id: string | null; initial: string }
+  | { kind: "rename"; id: string; initial: string }
   | { kind: "unsaved"; name: string; target: string; proceed: () => void }
   | { kind: "delete"; id: string; name: string };
 
@@ -31,36 +30,32 @@ export interface ActionNotice {
   error: boolean;
 }
 
-/** The name of the live patch for the user: its document's, or a placeholder. */
+/** The name of the live patch for the user: its document's, or this one. */
 export const UNTITLED = "Patch senza nome";
 
 const NOTICE_MS = 5000;
-const EMPTY: Patch = {
-  schema_version: PATCH_SCHEMA_VERSION,
-  modules: [],
-  cables: [],
-  layout: { modules: {} },
-};
 
 interface Deps {
   session: PatchSession;
   catalog: Catalog;
   running: AudioEngine | null;
-  live: LiveDocumentState;
   // Called once a patch is open on the live session: the workspace takes over.
   onOpened: () => void;
 }
 
+const conflict = (error: unknown) => error instanceof ApiError && error.status === 409;
+
 /**
  * What the user does with documents: open, new, import, save, save as, duplicate, rename,
- * delete. Replacing the live patch asks first when it has unsaved changes, and stays undoable.
+ * delete, all on the server. Replacing the live patch over unsaved changes is refused there:
+ * the user is asked, and the replacement runs again discarding them (still undoable).
  */
-export function useDocumentActions({ session, catalog, running, live, onOpened }: Deps) {
+export function useDocumentActions({ session, catalog, running, onOpened }: Deps) {
   const client = useQueryClient();
   const replacer = useReplacePatch(session, running);
   const [dialog, setDialog] = useState<DocumentDialog | null>(null);
   const [notice, setNotice] = useState<ActionNotice | null>(null);
-  const { document } = live;
+  const { document } = session;
   const name = document.name ?? UNTITLED;
 
   useEffect(() => {
@@ -73,29 +68,35 @@ export function useDocumentActions({ session, catalog, running, live, onOpened }
   const fail = (what: string, error: unknown) =>
     setNotice({ text: `${what}: ${errorMessage(error)}.`, error: true });
 
-  // Unsaved changes are asked about before they leave the live patch; undo would still bring
-  // them back, but a document model says it out loud.
-  const guard = (target: string, proceed: () => void) => {
-    if (document.dirty) setDialog({ kind: "unsaved", name, target, proceed });
-    else proceed();
-  };
-
-  const open = async (
-    graph: Patch,
-    patchId: string | null,
-    docName: string | null,
+  // `run` replaces the live patch and resolves to the version that did it.
+  const replaceAsking = (
+    target: string,
     message: string,
+    run: (discardUnsaved: boolean) => Promise<number>,
   ) => {
-    await replacer.replace(graph, message);
-    live.link(patchId, docName, graph);
-    onOpened();
+    const attempt = async (discard: boolean) => {
+      try {
+        await replacer.replace(message, () => run(discard));
+        onOpened();
+      } catch (error) {
+        if (!discard && conflict(error)) {
+          setDialog({ kind: "unsaved", name, target, proceed: () => void attempt(true) });
+        } else {
+          fail("Patch non aperta", error);
+        }
+      }
+    };
+    // The page knows the document from the server: it asks first, and the 409 covers a change
+    // made meanwhile by another page or client.
+    if (document.dirty)
+      setDialog({ kind: "unsaved", name, target, proceed: () => void attempt(true) });
+    else void attempt(false);
   };
 
   const saveAs = async (newName: string) => {
     try {
-      const saved = await createSavedPatch(newName, session.patch, document.patchId);
-      live.link(saved.id, saved.name, session.patch);
-      setNotice({ text: `Salvata come ${saved.name}.`, error: false });
+      await saveLiveAs(newName);
+      setNotice({ text: `Salvata come ${newName}.`, error: false });
       refresh();
       return true;
     } catch (error) {
@@ -104,31 +105,20 @@ export function useDocumentActions({ session, catalog, running, live, onOpened }
     }
   };
 
+  const askSaveAs = (then?: () => void) =>
+    setDialog({ kind: "save-as", initial: document.name ?? "", then });
+
+  // An untitled patch has nowhere to be saved: Save becomes Save as.
   const save = async (then?: () => void) => {
-    if (document.patchId === null) {
-      setDialog({ kind: "save-as", initial: document.name ?? "", then });
-      return;
-    }
+    if (document.id === null) return askSaveAs(then);
     try {
-      const saved = await overwriteSavedPatch(document.patchId, name, session.patch);
-      live.link(saved.id, saved.name, session.patch);
-      setNotice({ text: `Salvata ${saved.name}.`, error: false });
+      const saved = await saveLive();
+      setNotice({ text: `Salvata ${saved.name ?? name}.`, error: false });
       refresh();
       then?.();
     } catch (error) {
-      fail("Patch non salvata", error);
-    }
-  };
-
-  const rename = async (id: string | null, newName: string) => {
-    try {
-      if (id !== null) await renameSavedPatch(id, newName);
-      if (id === document.patchId) live.rename(newName);
-      refresh();
-      return true;
-    } catch (error) {
-      fail("Patch non rinominata", error);
-      return false;
+      if (conflict(error)) askSaveAs(then);
+      else fail("Patch non salvata", error);
     }
   };
 
@@ -142,39 +132,48 @@ export function useDocumentActions({ session, catalog, running, live, onOpened }
     report: (text: string, error = false) => setNotice({ text, error }),
     replaced: replacer,
     openSaved: (saved: SavedPatchSummary) =>
-      guard(saved.name, () => {
-        fetchSavedGraph(saved.id, catalog).then(
-          (graph) => open(graph, saved.id, saved.name, `Aperta ${saved.name}.`),
-          (error: unknown) => fail("Patch non aperta", error),
-        );
-      }),
+      replaceAsking(saved.name, `Aperta ${saved.name}.`, (discard) =>
+        openOnLive({ patch_id: saved.id }, discard).then((r) => r.version),
+      ),
     openDemo: (demo: ReadyDemo) =>
-      guard(
-        demo.name,
-        () => void open(demo.graph, null, demo.name, `Aperta la demo ${demo.name}.`),
+      replaceAsking(demo.title, `Aperta la demo ${demo.title}.`, (discard) =>
+        openOnLive({ demo_id: demo.id }, discard).then((r) => r.version),
       ),
     newEmpty: () =>
-      guard("una patch vuota", () => void open(EMPTY, null, null, "Nuova patch vuota.")),
+      replaceAsking("una patch vuota", "Nuova patch vuota.", (discard) =>
+        newOnLive(null, discard).then((r) => r.version),
+      ),
+    // A file has no document: an untitled patch, then the file's content on it.
     importFile: async (file: File | undefined) => {
       if (!file) return;
       const result = await readPatchFile(file, catalog);
       if (!result.ok) return fail("Patch non importata", result.error);
       const fileName = file.name.replace(/\.json$/i, "");
-      guard(fileName, () => void open(result.patch, null, fileName, `Importata ${fileName}.`));
+      replaceAsking(fileName, `Importata ${fileName}.`, async (discard) => {
+        const started = await newOnLive(null, discard);
+        session.apply([{ op: "replace_patch", patch: result.patch }]);
+        return started.version + 1;
+      });
     },
     save,
     saveAs,
-    askSaveAs: () => setDialog({ kind: "save-as", initial: document.name ?? "" }),
+    askSaveAs: () => askSaveAs(),
     duplicate: () => void saveAs(`${name} (copia)`),
-    rename,
+    rename: async (id: string, newName: string) => {
+      try {
+        await renameSavedPatch(id, newName);
+        refresh();
+        return true;
+      } catch (error) {
+        fail("Patch non rinominata", error);
+        return false;
+      }
+    },
+    // The untitled patch gets its first name by being saved.
     askRename: (id: string | null, current: string) =>
-      setDialog({ kind: "rename", id, initial: current }),
+      id === null ? askSaveAs() : setDialog({ kind: "rename", id, initial: current }),
     askDelete: (saved: SavedPatchSummary) =>
       setDialog({ kind: "delete", id: saved.id, name: saved.name }),
-    // The live patch outlives a deleted document: it is simply no longer saved anywhere.
-    deleted: (id: string) => {
-      if (id === document.patchId) live.unlink();
-    },
   };
 }
 

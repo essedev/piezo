@@ -51,8 +51,8 @@ export function LibrarySection({ query, catalog, actions, onDuplicate }: Props) 
                 { modules: saved.module_types.map((type) => ({ type })) },
                 catalog,
               )}
-              open={saved.id === document.patchId}
-              dirty={saved.id === document.patchId && document.dirty}
+              open={saved.id === document.id}
+              dirty={saved.id === document.id && document.dirty}
               onOpen={() => actions.openSaved(saved)}
               onRename={() => actions.askRename(saved.id, saved.name)}
               onDuplicate={() => onDuplicate(saved)}

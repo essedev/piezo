@@ -13,8 +13,11 @@ import {
   nextFlushAt,
   receive,
   request,
+  requestArrange,
   sameJson,
+  shownDocument,
   type LiveContext,
+  type LiveDocument,
   type LiveState,
   type ServerMessage,
   type Step,
@@ -28,13 +31,15 @@ const context = (stored: Patch | null = null): LiveContext => ({
   defaultPatch: () => start,
 });
 
-const snapshot = (patch: Patch | null, version = 0): ServerMessage => ({
+const UNTITLED: LiveDocument = { id: null, name: null, dirty: false };
+const snapshot = (patch: Patch | null, version = 0, document = UNTITLED): ServerMessage => ({
   type: "snapshot",
   version,
   patch,
   can_undo: false,
   can_redo: false,
   client: "page:me",
+  document,
 });
 
 const cutoff = (value: number): Operation[] => [
@@ -60,9 +65,10 @@ function change(
     client: from.client ?? (from.mcp ? "oauth:client" : "page:other"),
     client_name: from.mcp ?? null,
     id: from.id ?? null,
-    ...(from.note !== undefined && { note: from.note }),
+    note: from.note ?? null,
     can_undo: true,
     can_redo: false,
+    document: { ...UNTITLED, dirty: true },
   };
 }
 
@@ -280,6 +286,38 @@ describe("changes of MCP clients", () => {
     const added = receive(online(), change(1, cutoff(900), { mcp: "Inspector" }), context(), 0);
     const mine = receive(added.state, change(2, cutoff(800)), context(), 0).state;
     expect(mine.remote).toEqual(added.state.remote);
+  });
+});
+
+describe("the document", () => {
+  it("follows snapshots, changes and document messages", () => {
+    const saved = { id: "d1", name: "Giro", dirty: false };
+    const opened = receive(initialLiveState(), snapshot(start, 0, saved), context(), 0);
+    expect(opened.state.document).toEqual(saved);
+    const edited = receive(opened.state, change(1, cutoff(900)), context(), 0).state;
+    expect(edited.document.dirty).toBe(true);
+    const message: ServerMessage = { type: "document", version: 1, document: saved };
+    const again = receive(edited, message, context(), 0).state;
+    expect(again.document).toEqual(saved);
+    expect(again.documentEvents).toBe(1);
+    expect(again.version).toBe(1);
+  });
+
+  it("counts an edit still on its way as an unsaved change", () => {
+    const saved = { id: "d1", name: "Giro", dirty: false };
+    const opened = receive(initialLiveState(), snapshot(start, 0, saved), context(), 0);
+    expect(shownDocument(opened.state).dirty).toBe(false);
+    const pending = edit(opened.state, "a", cutoff(700), 0).state;
+    expect(shownDocument(pending)).toEqual({ ...saved, dirty: true });
+  });
+});
+
+describe("arrange", () => {
+  it("goes after the held edits, and not while offline", () => {
+    const held = edit(edit(online(), "a", cutoff(700), 0, "k").state, "b", cutoff(710), 10, "k");
+    const asked = requestArrange(held.state, "r1", 20);
+    expect(asked.send.map((m) => m.type)).toEqual(["apply", "arrange"]);
+    expect(requestArrange(disconnected(online()), "r2", 0).send).toEqual([]);
   });
 });
 

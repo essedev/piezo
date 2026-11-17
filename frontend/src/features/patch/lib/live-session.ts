@@ -10,12 +10,21 @@ import { changeText, type RemoteNotice } from "./remote-notice";
 /** At most one message per coalesce key in this window while a knob turns or a module moves. */
 export const THROTTLE_MS = 50;
 
+/** The document the live patch edits: a saved patch (id and name) or none, and unsaved changes. */
+export interface LiveDocument {
+  id: string | null;
+  name: string | null;
+  dirty: boolean;
+}
+
 /** What the page sends on /ws/live. */
 export type ClientMessage =
   | { type: "apply"; id: string; base_version: number; ops: Operation[]; coalesce_key?: string }
   | { type: "undo" }
   | { type: "redo" }
-  | { type: "init"; patch: Patch };
+  | { type: "init"; patch: Patch }
+  | { type: "arrange"; id: string }
+  | { type: "presence"; audio: boolean; notes: number[] };
 
 /** What the server sends on /ws/live. */
 export type ServerMessage =
@@ -26,6 +35,7 @@ export type ServerMessage =
       can_undo: boolean;
       can_redo: boolean;
       client: string;
+      document: LiveDocument;
     }
   | {
       type: "change";
@@ -36,12 +46,15 @@ export type ServerMessage =
       client: string | null;
       // The name of the MCP client that made it; null for the page.
       client_name: string | null;
-      // Why an MCP client made it, in its own words; absent from servers that do not send it.
-      note?: string | null;
+      // Why an MCP client made it, in its own words.
+      note: string | null;
       id: string | null;
       can_undo: boolean;
       can_redo: boolean;
+      document: LiveDocument;
     }
+  // The document changed without a change of the patch: saved, saved as, renamed, deleted.
+  | { type: "document"; version: number; document: LiveDocument }
   | { type: "reject"; id: string | null; error: string | null; version: number | null };
 
 /** A note an MCP client asks the page to play on its keyboard modules; not a patch change. */
@@ -84,6 +97,10 @@ export interface LiveState {
   lastSent: Record<string, number>;
   // The newest change an MCP client made, for the notice that names it.
   remote: RemoteNotice | null;
+  // The document as of the confirmed patch.
+  document: LiveDocument;
+  // Grows with every "document" message: the library changed on the server.
+  documentEvents: number;
 }
 
 /** The next state and what to send; resync asks for a new socket, clearStored for the I/O. */
@@ -120,7 +137,16 @@ export function initialLiveState(): LiveState {
     initFrom: null,
     lastSent: {},
     remote: null,
+    document: { id: null, name: null, dirty: false },
+    documentEvents: 0,
   };
+}
+
+/** The document as the page shows it: edits not confirmed yet are unsaved changes already. */
+export function shownDocument(state: LiveState): LiveDocument {
+  return state.pending.length > 0 && !state.document.dirty
+    ? { ...state.document, dirty: true }
+    : state.document;
 }
 
 /** Whether the shared stack has something to undo now: the server's, or a pending edit. */
@@ -195,6 +221,13 @@ export function request(state: LiveState, type: "undo" | "redo", now: number): S
   return { state: flushed.state, send: [...flushed.send, { type }] };
 }
 
+/** "Disponi": asked of the server after every edit already made; nothing while offline. */
+export function requestArrange(state: LiveState, id: string, now: number): Step {
+  if (!state.online) return { state, send: [] };
+  const flushed = sendHeld(state, now);
+  return { state: flushed.state, send: [...flushed.send, { type: "arrange", id }] };
+}
+
 /** A message from the server. */
 export function receive(
   state: LiveState,
@@ -209,6 +242,15 @@ export function receive(
       return receiveChange(state, message, context.catalog);
     case "reject":
       return receiveReject(state, message, context);
+    case "document":
+      return {
+        state: {
+          ...state,
+          document: message.document,
+          documentEvents: state.documentEvents + 1,
+        },
+        send: [],
+      };
   }
 }
 
@@ -226,6 +268,7 @@ function receiveSnapshot(
     version: message.version,
     serverCanUndo: message.can_undo,
     serverCanRedo: message.can_redo,
+    document: message.document,
   };
   if (message.patch === null) {
     // No live patch yet: the one from local storage if an older piezo left it, else the
@@ -281,6 +324,7 @@ function receiveChange(
         pending,
         serverCanUndo: message.can_undo,
         serverCanRedo: message.can_redo,
+        document: message.document,
         remote:
           message.actor === "llm"
             ? remoteNotice(state.remote, state.confirmed, message, catalog)

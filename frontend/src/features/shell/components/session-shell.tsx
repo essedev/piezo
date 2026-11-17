@@ -5,7 +5,6 @@ import { DocumentDialogs } from "../../documents/components/document-dialogs";
 import { useDemos } from "../../documents/hooks/use-demos";
 import { useDocumentActions } from "../../documents/hooks/use-document-actions";
 import { useLegacyMigration, useLibrary } from "../../documents/hooks/use-library";
-import { useLiveDocument } from "../../documents/hooks/use-live-document";
 import { HomeScreen } from "../../home/components/home-screen";
 import { usePatchSession, type PatchSession } from "../../patch/hooks/use-patch-session";
 import { AudioControls } from "../../workspace/components/audio-controls";
@@ -14,6 +13,8 @@ import { Workspace, type Account } from "../../workspace/components/workspace";
 import { usePlayback } from "../../workspace/hooks/use-playback";
 import { useRemoteNotices } from "../../workspace/hooks/use-remote-notices";
 import { useDocumentTitle } from "../hooks/use-document-title";
+import { useLibrarySync } from "../hooks/use-library-sync";
+import { usePresence } from "../hooks/use-presence";
 import { useView } from "../hooks/use-view";
 
 interface Props {
@@ -49,17 +50,17 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
   const playback = usePlayback(engine, session.patch);
   const remote = useRemoteNotices(session, playback.player, playback.running !== null);
   const demos = useDemos(catalog);
-  const live = useLiveDocument(account.user.id, session.patch, demos.sounds);
   const library = useLibrary();
   const migration = useLegacyMigration(catalog);
   const actions = useDocumentActions({
     session,
     catalog,
     running: playback.running,
-    live,
     onOpened: () => go("patch"),
   });
   useDocumentTitle(view === "patch" ? actions.name : null, actions.document.dirty);
+  useLibrarySync(session.documentEvents);
+  usePresence(session.presence, playback.running !== null, playback.active);
 
   const { replaced } = actions;
   const toast: Toast | null = replaced.toast
@@ -97,14 +98,11 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           toast={toast}
           onResume={() => go("patch")}
           onDuplicate={(saved) =>
-            library.duplicate.mutate(
-              { id: saved.id, name: `${saved.name} (copia)` },
-              {
-                onSuccess: (copy) => actions.report(`Creata ${copy.name}.`),
-                onError: (error) =>
-                  actions.report(`Patch non duplicata: ${errorMessage(error)}.`, true),
-              },
-            )
+            library.duplicate.mutate(saved.id, {
+              onSuccess: (copy) => actions.report(`Creata ${copy.name}.`),
+              onError: (error) =>
+                actions.report(`Patch non duplicata: ${errorMessage(error)}.`, true),
+            })
           }
           onLogout={account.onLogout}
         />
@@ -124,13 +122,11 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
       <DocumentDialogs
         actions={actions}
         onDelete={(id) =>
-          library.remove.mutateAsync(id).then(
-            () => true,
-            (error: unknown) => {
-              actions.report(`Patch non eliminata: ${errorMessage(error)}.`, true);
-              return false;
-            },
-          )
+          library.remove
+            .mutateAsync(id)
+            .catch((error: unknown) =>
+              actions.report(`Patch non eliminata: ${errorMessage(error)}.`, true),
+            )
         }
       />
     </>

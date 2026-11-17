@@ -19,7 +19,7 @@ export function useLibrary() {
     onSettled: settled,
   });
   const duplicate = useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) => duplicateSavedPatch(id, name),
+    mutationFn: (id: string) => duplicateSavedPatch(id),
     onSettled: settled,
   });
   const remove = useMutation({

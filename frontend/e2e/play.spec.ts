@@ -121,6 +121,7 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await voce.click();
   const unsaved = page.getByRole("dialog", { name: "Modifiche non salvate" });
   await unsaved.getByRole("button", { name: "Non salvare" }).click();
+  await expect(page).toHaveURL(/\/patch$/);
   await expect(sequencer).toHaveCount(0);
   const notice = page.getByRole("status").filter({ hasText: "Aperta la demo Voce semplice" });
   await notice.getByRole("button", { name: "Annulla" }).click();
@@ -133,6 +134,8 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await unsaved.getByRole("button", { name: "Non salvare" }).click();
 
   // "Voce semplice" waits for the keyboard.
+  await expect(page).toHaveURL(/\/patch$/);
+  await expect(page.getByRole("heading", { name: "Respiro" })).toBeVisible();
   await expect(sequencer).toHaveCount(0);
   await page.getByRole("button", { name: "Avvia l'audio" }).click();
   await expect(page.getByText("Latenza")).toBeVisible();

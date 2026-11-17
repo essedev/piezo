@@ -54,13 +54,18 @@ test("save as, then rename, duplicate, delete and open again from the main menu"
   // A saved patch has nothing to lose: a demo opens at once, and the saved one comes back.
   await page.getByRole("button", { name: /Voce semplice/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(title).toHaveText("Patch senza nome");
+  await expect(page.getByRole("heading", { name: "Respiro" })).toBeVisible();
   await expect(added).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+o");
   await library.getByRole("button", { name: "Apri Giro lungo" }).click();
   await expect(added).toBeVisible();
   await expect(title).toHaveText("Giro lungo");
 
-  // A change, then Save: the name stays and the marker goes.
+  // A change, then Save: the same saved patch is overwritten, and the marker goes.
+  const ids = async () =>
+    ((await (await page.request.get("/api/patches")).json()) as { id: string }[]).map((p) => p.id);
+  const before = await ids();
   await page
     .locator('.react-flow__node[data-id="cristallo-2"]')
     .getByRole("slider")
@@ -68,9 +73,11 @@ test("save as, then rename, duplicate, delete and open again from the main menu"
     .focus();
   await page.keyboard.press("ArrowUp");
   await expect(title).toContainText("non salvata");
+  await expect(page).toHaveTitle("• Giro lungo · piezo");
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByRole("status").filter({ hasText: "Salvata Giro lungo" })).toBeVisible();
   await expect(title).toHaveText("Giro lungo");
+  expect(await ids()).toEqual(before);
   await page.reload();
   await expect(title).toHaveText("Giro lungo");
   expect(errors).toEqual([]);

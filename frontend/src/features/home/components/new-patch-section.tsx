@@ -25,7 +25,7 @@ export function NewPatchSection({ query, demos, onEmpty, onDemo }: Props) {
         {demos?.map((demo) => (
           <Choice
             key={demo.id}
-            name={demo.name}
+            name={demo.title}
             description={demo.description}
             tag={<MovesTag moves={demo.moves} />}
             onClick={() => onDemo(demo)}

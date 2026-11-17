@@ -5,8 +5,8 @@ import { Dialog, DialogButton, DialogButtons } from "./dialog";
 
 interface Props {
   actions: DocumentActions;
-  // Deletes a saved patch from the library; resolves false when it failed.
-  onDelete: (id: string) => Promise<boolean>;
+  // Deletes a saved patch from the library; a failure is reported by the caller.
+  onDelete: (id: string) => Promise<void>;
 }
 
 /** The dialog the document actions are waiting on, if any. */
@@ -84,7 +84,7 @@ export function DocumentDialogs({ actions, onDelete }: Props) {
               tone="danger"
               onClick={async () => {
                 closeDialog();
-                if (await onDelete(dialog.id)) actions.deleted(dialog.id);
+                await onDelete(dialog.id);
               }}
             >
               Elimina

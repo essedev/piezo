@@ -26,6 +26,8 @@ interface Deps {
 
 const FIT = { duration: 300, padding: 0.12 };
 
+const capitalized = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+
 /** The workspace's menus and keyboard shortcuts, wired to what each one does. */
 export function useWorkspaceCommands(deps: Deps): TopMenu[] {
   const { session, actions } = deps;
@@ -66,7 +68,7 @@ export function useWorkspaceCommands(deps: Deps): TopMenu[] {
     save: () => void actions.save(),
     saveAs: actions.askSaveAs,
     duplicate: actions.duplicate,
-    rename: () => actions.askRename(actions.document.patchId, actions.name),
+    rename: () => actions.askRename(actions.document.id, actions.name),
     importFile: deps.onImport,
     exportFile: () => downloadPatch(session.patch, actions.name),
     logout: deps.onLogout,
@@ -79,8 +81,12 @@ export function useWorkspaceCommands(deps: Deps): TopMenu[] {
     immersive: deps.immersive,
     toggleImmersive: () => deps.setImmersive(!deps.immersive),
     fitView: () => void flow.fitView(FIT),
-    // PLACEHOLDER: the backend arranges the modules (WebSocket "arrange"); off until it lands.
-    arrange: null,
+    arrange: () =>
+      void session.arrange().then((refused) => {
+        if (refused) return actions.report(capitalized(refused));
+        actions.report("Moduli disposti.");
+        requestAnimationFrame(() => void flow.fitView(FIT));
+      }),
     overview: deps.overview,
     toggleOverview: () => deps.setOverview(!deps.overview),
     study: deps.studying !== null,

@@ -23,8 +23,7 @@ export interface WorkspaceCommands {
   immersive: boolean;
   toggleImmersive: () => void;
   fitView: () => void;
-  // Null while the arrangement is not available.
-  arrange: (() => void) | null;
+  arrange: () => void;
   overview: boolean;
   toggleOverview: () => void;
   study: boolean;
@@ -92,7 +91,7 @@ export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
         },
         { kind: "separator" },
         { kind: "item", label: "Adatta alla finestra", run: c.fitView },
-        { kind: "item", label: "Disponi i moduli", run: c.arrange ?? noop, disabled: !c.arrange },
+        { kind: "item", label: "Disponi i moduli", run: c.arrange },
         { kind: "separator" },
         {
           kind: "check",
@@ -121,5 +120,3 @@ export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
     },
   ];
 }
-
-function noop() {}

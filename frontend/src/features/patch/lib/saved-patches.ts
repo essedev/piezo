@@ -1,18 +1,9 @@
-// The sound of a patch as a comparable string, and the move of "Le mie patch" an older piezo
-// kept in the browser to the server, once after login (uploadLegacyCopies).
+// The move of "Le mie patch" an older piezo kept in the browser to the server, once after
+// login (uploadLegacyCopies).
 import type { Catalog } from "@engine/piezo_engine";
-import { cableKey, parsePatch, type Patch } from "@engine/patch";
+import { parsePatch, type Patch } from "@engine/patch";
 import { ApiError } from "../../../lib/api-client";
 import { createSavedPatch } from "../../documents/lib/api";
-
-/** The sound of a patch as a canonical string: order of modules, cables and params ignored. */
-export function soundSignature(patch: Patch): string {
-  const modules = [...patch.modules]
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((m) => [m.id, m.type, Object.entries(m.params).sort(([a], [b]) => a.localeCompare(b))]);
-  const cables = patch.cables.map(cableKey).sort();
-  return JSON.stringify([modules, cables]);
-}
 
 const copyDateFormat = new Intl.DateTimeFormat("it-IT", {
   day: "numeric",

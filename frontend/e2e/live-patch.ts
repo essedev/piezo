@@ -1,5 +1,5 @@
-// The E2E user's live patch lives on the server and outlives every test: each test starts by
-// putting the first template back, through the same socket and protocol as the page.
+// The E2E user's live patch lives on the server and outlives every test: each test starts from
+// the first demo as an untitled patch without unsaved changes, as a new user would.
 import { readFileSync } from "node:fs";
 import { ENGINE_IMPORTS, PiezoEngine } from "../../engine/bindings/js/piezo_engine.ts";
 import { parsePatch, type Patch } from "../../engine/bindings/js/patch.ts";
@@ -32,8 +32,22 @@ export function sessionCookie(): string {
   return `${cookie.name}=${cookie.value}`;
 }
 
-/** Makes the E2E user's live patch the first template again (or creates it). */
+const BACKEND = "http://127.0.0.1:4691";
+
+/** Makes the E2E user's live patch the first demo again, untitled and saved (or creates it). */
 export async function resetLivePatch(): Promise<void> {
+  await putFirstTemplate();
+  // A new patch from the demo drops the document the previous test left open.
+  const started = await fetch(`${BACKEND}/api/live/new`, {
+    method: "POST",
+    headers: { Origin: BASE_URL, Cookie: sessionCookie(), "Content-Type": "application/json" },
+    body: JSON.stringify({ demo_id: "primo-giro", discard_unsaved: true }),
+  });
+  if (!started.ok) throw new Error(`live patch not reset: ${started.status}`);
+}
+
+// The live patch through the socket: created with init on a fresh database, else replaced.
+async function putFirstTemplate(): Promise<void> {
   const patch = firstTemplate();
   const id = crypto.randomUUID();
   // Node's WebSocket takes headers: the backend checks the Origin and reads the cookie.

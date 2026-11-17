@@ -209,6 +209,7 @@ async def test_tool_schemas_refuse_unknown_arguments(
             "render_patch",
             "list_moments",
             "get_moment",
+            "search_moments",
         }
         for tool in listed:
             schema = tool["inputSchema"]

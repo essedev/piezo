@@ -11,10 +11,13 @@ dependencies = [
     "httpx>=0.28.1",
     "mcp>=2.3.0",
     "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
+    "pgvector>=0.4",
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.3",
     "soundfile>=0.14.0",
     "sqlalchemy[asyncio]>=2.1.8",
+    "tokenizers>=0.23.3",
     "uvicorn[standard]>=0.54.0",
     "wasmtime==50.0.1",
 ]
@@ -54,8 +57,9 @@ module = ["piezo_engine"]
 ignore_errors = true
 
 [[tool.mypy.overrides]]
-# No type information shipped; only soundfile.write is used (app/render/engine.py).
-module = ["soundfile"]
+# No type information shipped: soundfile.write and read (app/render), onnxruntime's
+# InferenceSession and SessionOptions (app/clap/encoder.py).
+module = ["soundfile", "onnxruntime"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

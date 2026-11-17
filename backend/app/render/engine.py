@@ -9,6 +9,7 @@ loop, so a render runs in a worker thread, one at a time (render_in_worker).
 import asyncio
 import hashlib
 import io
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -101,7 +102,13 @@ async def render_in_worker(
     One at a time bounds the CPU and the memory renders take (a minute of audio is about
     25 MB of samples plus the analysis); the duration limit of a moment bounds each one.
     """
+    return await one_at_a_time(
+        lambda: render(patch, notes, duration_s, keyboard_hears=keyboard_hears, tempo_bpm=tempo_bpm)
+    )
+
+
+async def one_at_a_time[T](work: Callable[[], T]) -> T:
+    """CPU-bound work of the renders (the render itself, its CLAP embedding) in a worker
+    thread, one piece at a time, the event loop free meanwhile."""
     async with _one_at_a_time:
-        return await asyncio.to_thread(
-            render, patch, notes, duration_s, keyboard_hears=keyboard_hears, tempo_bpm=tempo_bpm
-        )
+        return await asyncio.to_thread(work)

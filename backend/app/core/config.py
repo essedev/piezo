@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # The demo patches, shared with the page: a manifest (order, title, description) and one
     # patch file per demo.
     demos_dir: Path = REPO_ROOT / "patches" / "demos"
+    # The CLAP export (scripts/export_clap.py, `make clap`): without it renders get no
+    # embedding and search by description answers 503.
+    clap_dir: Path = REPO_ROOT / "backend" / "models" / "clap"
     # Origins whose pages may call the API with the session cookie (CSRF check on unsafe
     # methods and on the WebSocket handshake). In development the page is Vite's.
     allowed_origins: list[str] = ["http://localhost:4690", "http://127.0.0.1:4690"]

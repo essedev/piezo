@@ -1,6 +1,6 @@
 # Momenti, render e feature
 
-Stato: realizzato in M5 (vedi [ROADMAP](../ROADMAP.md)), senza gli embedding CLAP. Codice in `backend/app/moments/` (momenti e giudizi), `backend/app/render/` (render, audio e feature), `backend/app/mcp/moment_tools.py` e, nella pagina, `frontend/src/features/moments/`; tabelle in [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #moment. Il perché delle scelte di fondo è in [ARCHITECTURE](../ARCHITECTURE.md) #Decisioni chiave.
+Stato: realizzato in M5 (vedi [ROADMAP](../ROADMAP.md)). Codice in `backend/app/moments/` (momenti, giudizi e ricerca), `backend/app/render/` (render, audio, feature ed embedding), `backend/app/clap/` (il modello CLAP), `backend/app/mcp/moment_tools.py` e, nella pagina, `frontend/src/features/moments/`; tabelle in [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #moment. Il perché delle scelte di fondo è in [ARCHITECTURE](../ARCHITECTURE.md) #Decisioni chiave.
 
 ## Il momento
 
@@ -53,7 +53,21 @@ Scartata `librosa`: su Python 3.14 si installa, ma porta numba, llvmlite, scipy 
 
 ## Embedding
 
-La colonna dell'embedding CLAP non c'è ancora: la crea la migrazione del modello, che ne fissa la dimensione (un indice pgvector la vuole) e abilita l'estensione `vector`. Il posto è il render, perché l'embedding si calcola sull'audio: dove `ensure_render` (`backend/app/render/service.py`) scrive le feature, o in un passo successivo sull'audio salvato in `render_audio`.
+Ogni render porta l'embedding CLAP del suo audio: 512 numeri di lunghezza 1, nello stesso spazio degli embedding delle descrizioni, così il coseno dice quanto una descrizione si adatta a un suono, o quanto due suoni si somigliano. Il modello è `laion/clap-htsat-unfused` in ONNX, eseguito con onnxruntime; perché questo e non altri, con le misure, in [ARCHITECTURE](../ARCHITECTURE.md) #Decisioni chiave. Codice in `backend/app/clap/` (log-mel ed encoder), `backend/app/render/embedding.py` (calcolo sul render e ricalcolo), `backend/app/moments/search.py` (ricerca).
+
+- **Cosa entra nel modello.** L'audio salvato, cioè il FLAC a 16 bit decodificato, con i due canali sommati: l'embedding calcolato quando nasce il render e quello ricalcolato dopo dall'audio sono lo stesso vettore. Il render è già a 48 kHz, la frequenza di CLAP. Fino a 10 s il suono si ripete intero finché ci sta, poi silenzio, come nell'addestramento; oltre, si taglia nel numero minimo di finestre piene da 10 s che lo coprono, distribuite uniformemente (si sovrappongono un po'), e la media dei loro embedding torna a lunghezza 1. Niente ritaglio casuale come in transformers: lo stesso audio dà sempre lo stesso vettore.
+- **Quando.** In `ensure_render`, subito dopo il render, nello stesso thread di lavoro uno alla volta: circa 0,2 s per un minuto di audio. Il modello si carica al primo uso (un paio di secondi) e resta in memoria, circa 700 MB.
+- **Senza modello.** Se i file mancano o non si caricano, il render si salva lo stesso con l'embedding nullo, e il log dice perché e cosa fare (`make clap`). Il backend tenta il caricamento una volta sola: dopo aver messo i file serve un riavvio. `python -m app.render.cli embed-missing` (in produzione `make terra-embed-missing`) calcola l'embedding dei render che non l'hanno o che l'hanno di un altro modello.
+- **Quale modello.** Accanto al vettore c'è `embedding_model` (`app.clap.EMBEDDING_MODEL`: checkpoint, revisione e versione dell'esportazione). La ricerca confronta solo vettori del modello di oggi; quando il modello o la finestratura cambiano, la versione sale ed `embed-missing` rifà i vecchi.
+- **Il suono di un momento.** Il render più recente che ha un embedding del modello di oggi.
+- **Lingua.** CLAP è addestrato su didascalie inglesi: sui dieci suoni della prova trova il suono giusto per 9 descrizioni inglesi su 10 e per 2 italiane su 10. Le descrizioni vanno scritte in inglese: i tool MCP lo chiedono al modello, che traduce le parole dell'utente.
+- **Scala.** Il risultato riporta la similarità (1 meno la distanza coseno). Fra una descrizione e un suono, misurato sui suoni della prova: le coppie giuste stanno fra 0,2 e 0,7 (media 0,48), quelle sbagliate intorno a 0,12 (90% sotto 0,3). Conta il confronto fra valori, più del valore da solo.
+
+**Il modello in sviluppo e in produzione.** I pesi non stanno in git. `make clap` lancia `backend/scripts/export_clap.py`, uno script con le sue dipendenze (torch per CPU, transformers, onnx) che gira in un ambiente suo: scarica il checkpoint alla revisione fissata, controlla lo sha256 di ogni file, esporta i due rami in ONNX fp32 e confronta la pipeline del backend con transformers su torch prima di mettere i file in `backend/models/clap/` (coseno almeno 1 - 1e-5, misurato 1 - 1e-7). Se l'esportazione c'è già e torna con il codice, `make clap` non fa niente; `make dev-be` e `make test-backend` lo chiamano. In produzione lo stesso script gira in uno stage del Dockerfile e l'immagine porta solo i file ONNX, in un layer a parte. Gli embedding di riferimento di torch per i test stanno in `backend/tests/data/clap_reference.json`: li riscrive `export_clap.py --reference`.
+
+## Ricerca
+
+La ricerca legge solo i momenti dell'utente, non cancellati, con una scansione esatta: a questi volumi costa pochi millisecondi e non perde risultati ([DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #render). Per descrizione serve il modello (il testo diventa un embedding); per somiglianza a un momento bastano i vettori nel database. Le route stanno in `backend/app/moments/search_router.py`, incluso prima delle altre route dei momenti, così `search` non viene letto come un id. La pagina non le usa ancora.
 
 ## API della pagina
 
@@ -68,6 +82,8 @@ Sotto `/api/moments`, con il cookie di sessione e il controllo dell'Origin: le r
 - `GET /api/moments/{id}/renders/{render_id}/audio`: il FLAC, con `ETag` (l'hash dei campioni) e cache immutabile.
 - `POST /api/moments/{id}/annotations`: un giudizio, `{valence, arousal, words, note, render_id}`, almeno uno dei primi quattro; senza `render_id` vale l'ultimo render. Le parole si puliscono (minuscolo, spazi, ripetizioni).
 - `DELETE /api/moments/{id}/annotations/{annotation_id}`: cancellazione soft. I giudizi non si modificano: se ne dà uno nuovo.
+- `GET /api/moments/search?text=&limit=`: i momenti il cui suono si adatta meglio alla descrizione (al più 500 caratteri, in inglese), i più vicini prima. Ogni risultato ha il momento come nella lista, il render confrontato, `distance` (coseno, da 0 a 2) e `similarity`; con i risultati arrivano il modello e la scala. 503 senza il modello CLAP.
+- `GET /api/moments/{id}/similar?limit=`: gli altri momenti che suonano più come questo, nella stessa forma. 409 se nessun render del momento ha ancora un embedding.
 
 ## Pagina
 
@@ -80,7 +96,7 @@ Sotto `/api/moments`, con il cookie di sessione e il controllo dell'Origin: le r
 
 ## MCP
 
-Tre tool di lettura (`patch:read`), descritti in [mcp](mcp.md) #Tool: `render_patch` renderizza la patch dal vivo con le note scelte dal modello e ne restituisce le misure, senza salvare niente; `list_moments` e `get_moment` leggono i momenti dell'utente con le misure e i giudizi. Un client MCP non salva momenti né giudizi: sono il gesto dell'utente.
+Quattro tool di lettura (`patch:read`), descritti in [mcp](mcp.md) #Tool: `render_patch` renderizza la patch dal vivo con le note scelte dal modello e ne restituisce le misure, senza salvare niente, e con `intent` la similarità CLAP fra il render e una descrizione; `list_moments` e `get_moment` leggono i momenti dell'utente con le misure e i giudizi; `search_moments` li cerca per descrizione. Un client MCP non salva momenti né giudizi: sono il gesto dell'utente.
 
 ## Test
 
@@ -89,5 +105,7 @@ Tre tool di lettura (`patch:read`), descritti in [mcp](mcp.md) #Tool: `render_pa
 - `backend/tests/test_render_engine.py`: render deterministico, l'hash del backend uguale a quello del binding JavaScript, il FLAC che torna ai campioni, il rifiuto per troppi eventi nello stesso istante.
 - `backend/tests/test_moments.py`: l'API su Postgres vero, dal salvataggio all'audio scaricato, i render per versione del motore, i giudizi, la lista a pagine, la proprietà e la validazione.
 - `backend/tests/test_mcp_moments.py`: i tool MCP con un token di sola lettura, e `render_patch` che misura come il render di un momento salvato.
+- `backend/tests/test_clap.py`: il modello installato contro gli embedding di torch (segnali più corti di una finestra e uno da tre finestre, descrizioni da sole e in gruppo), la lunghezza 1, le finestre, "white noise" più vicino al rumore che alla sinusoide e "a pure clean sine tone" il contrario.
+- `backend/tests/test_moment_search.py`: l'embedding salvato con il render e uguale a quello ricalcolato dal FLAC, la ricerca per descrizione e per somiglianza solo sui momenti dell'utente e non cancellati (un bordone e un arpeggio costruiti col motore), il backend senza modello (momento salvato, 503, log), `embed-missing` sui render senza embedding o di un altro modello, `search_moments` e `intent` in MCP. Col modello vero e senza marker: tutto il file gira in pochi secondi.
 - Vitest in `frontend/src/features/moments/lib/`: registrazione delle note (tempi, note tenute e ripremute, limiti), misure in parole, piano del giudizio e chip, forma d'onda.
 - `frontend/e2e/moments.spec.ts`: registra tre note, salva, ritrova il momento nella libreria, lo ascolta, lo giudica, cancella un giudizio e riapre la patch; e la cattura di una patch senza Tastiera. Con `PIEZO_SCREENSHOTS=<cartella>` salva un'immagine di ogni passo.

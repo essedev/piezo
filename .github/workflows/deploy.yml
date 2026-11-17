@@ -121,6 +121,14 @@ jobs:
       - name: chromium for the E2E tests
         run: cd frontend && pnpm exec playwright install --with-deps chromium
 
+      # The CLAP export the backend tests embed with (`make clap` inside `make check`): exported
+      # once per version of the script and of app/clap, then restored; the image exports its own.
+      - name: clap cache
+        uses: actions/cache@v6
+        with:
+          path: backend/models/clap
+          key: clap-${{ hashFiles('backend/scripts/export_clap.py', 'backend/app/clap/**') }}
+
       # The local round, unchanged: format, lint, typecheck, build (engine included) and every
       # test (engine identity in Node and wasmtime, Vitest, backend on Postgres, E2E in Chromium).
       - name: make check

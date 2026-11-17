@@ -7,10 +7,12 @@ Postgres, which the nightly backup already covers (deploy/backup.env).
 import uuid
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, Integer, LargeBinary, Text, text
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, LargeBinary, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clap import DIMENSIONS
 from app.core.db import Entity, Record
 
 
@@ -27,6 +29,11 @@ class Render(Entity):
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
         ),
+        # An embedding always says which model made it: vectors of two models do not compare.
+        CheckConstraint(
+            "(audio_embedding IS NULL) = (embedding_model IS NULL)",
+            name="embedding_with_its_model",
+        ),
     )
 
     moment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("moment.id"))
@@ -39,6 +46,11 @@ class Render(Entity):
     features: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # FEATURES_VERSION of app/render/features.py when they were measured.
     features_version: Mapped[int] = mapped_column(Integer)
+    # CLAP embedding of the audio, unit length (app/render/embedding.py); null while CLAP is
+    # unavailable, until `python -m app.render.cli embed-missing` computes it.
+    audio_embedding: Mapped[Any | None] = mapped_column(Vector(DIMENSIONS), nullable=True)
+    # app.clap.EMBEDDING_MODEL of the model that computed it.
+    embedding_model: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class RenderAudio(Record):

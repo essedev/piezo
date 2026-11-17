@@ -42,6 +42,7 @@ _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("render_patch", "Render the live patch and measure it", moment_tools.render_patch_tool),
     ("list_moments", "The user's saved moments", moment_tools.list_moments_tool),
     ("get_moment", "One saved moment in full", moment_tools.get_moment_tool),
+    ("search_moments", "Search saved moments by sound", moment_tools.search_moments_tool),
 ]
 _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("apply_operations", "Apply operations", write_tools.apply_operations_tool),

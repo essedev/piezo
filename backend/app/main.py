@@ -25,6 +25,7 @@ from app.live.router import router as live_router
 from app.mcp.endpoint import McpEndpoint, McpSlashRedirect
 from app.mcp.server import build_server, running
 from app.moments.router import router as moments_router
+from app.moments.search_router import router as moments_search_router
 from app.oauth.api import router as oauth_api_router
 from app.oauth.cors import PublicCors
 from app.oauth.router import router as oauth_router
@@ -74,6 +75,8 @@ def create_app() -> FastAPI:
     app.include_router(library_router)
     app.include_router(live_api_router)
     app.include_router(live_router)
+    # Before the moments' own routes: /api/moments/search is not a moment id.
+    app.include_router(moments_search_router)
     app.include_router(moments_router)
     app.include_router(oauth_router)
     app.include_router(oauth_api_router)

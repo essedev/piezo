@@ -14,9 +14,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.clap import EMBEDDING_MODEL
 from app.engine import host
 from app.moments.models import Moment
 from app.moments.sequence import notes_sound
+from app.render.embedding import audio_embedding
 from app.render.engine import AUDIO_MEDIA_TYPE, render_in_worker
 from app.render.features import FEATURES_VERSION
 from app.render.models import Render, RenderAudio
@@ -41,6 +43,9 @@ async def current_render(session: AsyncSession, moment_id: uuid.UUID) -> Render 
 async def ensure_render(session: AsyncSession, moment: Moment) -> tuple[Render, bool]:
     """The moment's render by the current engine, made and flushed if missing; True if new.
 
+    A new render carries the CLAP embedding of its audio, or none (logged) when CLAP is
+    unavailable: the render is saved either way (app/render/embedding.py).
+
     RenderFailed (app/render/engine.py) when the engine refuses the moment. Two requests that
     render the same moment at once both succeed: the second finds the first's row.
     """
@@ -55,6 +60,7 @@ async def ensure_render(session: AsyncSession, moment: Moment) -> tuple[Render, 
         tempo_bpm=moment.tempo_bpm,
     )
     audio = rendered.flac()
+    embedding = await audio_embedding(audio)
     # The application's clock, not now(): renders made in one transaction keep their order.
     now = datetime.now(UTC)
     render = Render(
@@ -65,6 +71,8 @@ async def ensure_render(session: AsyncSession, moment: Moment) -> tuple[Render, 
         samples_sha256=rendered.samples_sha256,
         features=rendered.features,
         features_version=FEATURES_VERSION,
+        audio_embedding=embedding,
+        embedding_model=None if embedding is None else EMBEDDING_MODEL,
         created_at=now,
         updated_at=now,
     )

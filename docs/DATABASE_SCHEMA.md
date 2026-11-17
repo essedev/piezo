@@ -239,8 +239,10 @@ Un momento renderizzato da un `engine.wasm`, con le feature misurate sull'audio.
 | samples_sha256 | TEXT | SHA-256 dei campioni float32, canale sinistro poi destro, come lo calcolano i test d'identità |
 | features | JSONB | le feature audio con la loro versione (`version`), descritte in [features/moments.md](features/moments.md) #Feature |
 | features_version | INT | `FEATURES_VERSION` di `backend/app/render/features.py` al momento della misura: le feature di una versione vecchia si ricalcolano dall'audio salvato |
+| audio_embedding | VECTOR(512) | nullable: l'embedding CLAP dell'audio salvato (il FLAC), di lunghezza 1 ([features/moments.md](features/moments.md) #Embedding). Nullo se il render è stato fatto senza il modello, finché `python -m app.render.cli embed-missing` non lo calcola |
+| embedding_model | TEXT | nullable: il modello e l'esportazione che l'hanno calcolato (`app.clap.EMBEDDING_MODEL`, per esempio `laion/clap-htsat-unfused@8fa0f1c6d043/1`). Si confrontano solo vettori dello stesso modello. Un vincolo `CHECK` li vuole nulli o pieni insieme |
 
-Niente colonna `embedding` per ora: arriva con la migrazione del modello CLAP, che ne fissa la dimensione (un indice pgvector la vuole) e crea l'estensione `vector`.
+L'estensione `vector` la crea la migrazione dell'embedding. Nessun indice approssimato (HNSW o IVFFlat): la ricerca legge i render di un solo utente, al più qualche migliaio con i suoi 2000 momenti, e una scansione esatta col coseno su 4000 vettori da 512 costa 12 ms (35 ms su 20000), senza perdere risultati. Un indice HNSW, con il filtro per utente applicato dopo, chiederebbe la scansione iterativa per non restituire meno risultati del dovuto: conviene quando le righe diventano centinaia di migliaia.
 
 ### render_audio
 

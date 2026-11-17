@@ -26,3 +26,6 @@ test-results/
 
 # OS
 .DS_Store
+
+# CLAP export (backend/scripts/export_clap.py, make clap): downloaded and built, never committed
+backend/models/

@@ -1,5 +1,5 @@
 # piezo: engine (C++/Faust -> engine.wasm), frontend (Vite), backend (FastAPI), tests.
-.PHONY: install engine dev dev-fe dev-be db-up db-migrate db-revision user-create test \
+.PHONY: install engine clap dev dev-fe dev-be db-up db-migrate db-revision user-create test \
 	test-engine test-frontend test-backend test-e2e lint format format-check typecheck build \
 	check clean
 
@@ -29,6 +29,16 @@ engine:
 	cmake --build $(ENGINE_BUILD) -j 8
 	cp $(ENGINE_WASM) frontend/public/engine.wasm
 
+# The CLAP export the backend embeds renders with (backend/scripts/export_clap.py): checkpoint
+# downloaded and verified, exported to ONNX, checked against torch, once; then only the cheap
+# manifest check runs. Without it the backend works, but renders get no embedding.
+CLAP_DIR := backend/models/clap
+CLAP_READY := from pathlib import Path; from app.clap.encoder import check_manifest; \
+	check_manifest(Path('models/clap'))
+clap:
+	@$(BACKEND) python -c "$(CLAP_READY)" 2>/dev/null \
+		|| uv run --script backend/scripts/export_clap.py --out $(CLAP_DIR)
+
 # The page needs the backend (login, API behind Vite's proxy): both run, Ctrl+C stops both.
 dev:
 	$(MAKE) -j 2 dev-be dev-fe
@@ -37,7 +47,7 @@ dev-fe: engine
 	cd frontend && pnpm dev
 
 # The backend reads the module catalog from engine.wasm and needs a migrated database.
-dev-be: engine db-migrate
+dev-be: engine clap db-migrate
 	$(BACKEND) uvicorn app.main:app --reload --port 4691
 
 db-up:
@@ -66,8 +76,9 @@ test-engine: engine
 test-frontend: engine
 	cd frontend && pnpm test
 
-# Backend tests against the compose Postgres (their own _test database), catalog from engine.wasm.
-test-backend: engine db-up
+# Backend tests against the compose Postgres (their own _test database), catalog from engine.wasm,
+# embeddings from the real CLAP export.
+test-backend: engine clap db-up
 	$(BACKEND) pytest
 
 # Playwright starts (or reuses) Vite and the backend; the setup project creates the E2E user.
@@ -111,7 +122,7 @@ PROD := docker compose -p piezo-prod -f docker-compose.prod.yml -f deploy/docker
 	--env-file deploy/smoke.env
 TERRA_APP := cd ~/apps/piezo && docker compose
 .PHONY: prod-build prod-up prod-down prod-logs prod-user-create prod-smoke terra-logs \
-	terra-user-create
+	terra-user-create terra-embed-missing
 
 prod-build:
 	$(PROD) build
@@ -143,3 +154,9 @@ terra-logs:
 terra-user-create:
 	@test -n "$(email)" -a -n "$(name)" || { echo 'uso: make terra-user-create email=... name="..."'; exit 1; }
 	ssh -t terra "$(TERRA_APP) exec backend python -m app.users.cli create --email $$(printf %q '$(email)') --name $$(printf %q '$(name)')"
+
+# CLAP embeddings of the renders that have none (made while the model was missing, or by an older
+# model). A one-off container of the backend image, with its own memory limit: the model loads
+# again there, and the running backend keeps its own.
+terra-embed-missing:
+	ssh terra '$(TERRA_APP) run --rm --no-deps backend python -m app.render.cli embed-missing'

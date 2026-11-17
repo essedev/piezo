@@ -8,7 +8,7 @@ Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e c
 
 - `engine/`: C++20 + blocchi Faust; un solo build WASM (Emscripten), usato dal browser e dal backend (wasmtime)
 - `frontend/`: React + TS strict + Vite, AudioWorklet, Web MIDI
-- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `live`, `library`, `moments`, `render`, `users`, `auth`, `oauth`, `mcp`); server MCP su `/mcp` (specifica 2026-07-28, SDK Python 2.x) con il server di autorizzazione OAuth 2.1 nello stesso backend (`docs/features/mcp.md`). In arrivo: LLM via OpenRouter
+- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `live`, `library`, `moments`, `render`, `clap`, `users`, `auth`, `oauth`, `mcp`); server MCP su `/mcp` (specifica 2026-07-28, SDK Python 2.x) con il server di autorizzazione OAuth 2.1 nello stesso backend (`docs/features/mcp.md`). In arrivo: LLM via OpenRouter
 - DB: PostgreSQL 18 + pgvector in Docker Compose (`docker-compose.yml`, credenziali in `.env.example`)
 - `contracts/`: casi di test condivisi fra TypeScript e Python (operazioni e migrazioni della patch)
 
@@ -20,6 +20,7 @@ Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 - `make dev`: compila `engine.wasm` (copiato in `frontend/public/`), avvia Postgres, applica le migrazioni e avvia insieme FastAPI con reload su 4691 e Vite su 4690; `make dev-be` e `make dev-fe` uno solo dei due
 - `make user-create email=... name="..."`: crea un account (la registrazione è chiusa), chiede la password senza eco; cambio password e disattivazione con `cd backend && uv run python -m app.users.cli set-password|deactivate --email ...`
 - `make engine`: solo il build del motore
+- `make clap`: il modello CLAP in `backend/models/clap/` (scarica, verifica ed esporta in ONNX con `backend/scripts/export_clap.py`, torch solo lì); se c'è già non fa niente. `cd backend && uv run python -m app.render.cli embed-missing` calcola gli embedding che mancano, in produzione `make terra-embed-missing`
 - `make db-up`, `make db-migrate`, `make db-revision msg="..."`: Postgres in Docker, `alembic upgrade head`, nuova migrazione autogenerata
 - `make test`: identità del motore (Node e wasmtime), test Vitest del frontend, test pytest del backend, E2E Playwright in Chromium (avvia o riusa backend e Vite; il progetto `setup` crea l'utente `e2e@piezo.test` nel database di sviluppo e fa login); `make test-backend` solo il backend
 - `make check`: format, lint, typecheck, build e test; prima di ogni push
@@ -50,6 +51,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Gli id dei moduli sono ASCII minuscolo: il motore ordina calcoli e somme per id ordinati (rank), e l'ordine deve essere lo stesso in JS e in Python.
 - `/mcp` controlla l'header `Host` contro `PUBLIC_URL` (DNS rebinding): in sviluppo si chiama `http://localhost:4690/mcp`, non il backend su 4691, e il proxy di Vite per `/mcp` deve lasciare l'`Host` com'è (`changeOrigin: false`).
 - Nell'AudioWorklet mancano API comuni come `TextDecoder`: il binding JS (`engine/bindings/js`) usa solo ciò che c'è anche lì.
+- Senza `backend/models/clap/` il backend parte, ma i render si salvano senza embedding e la ricerca per descrizione risponde 503; i test di CLAP falliscono. `make dev-be` e `make test-backend` chiamano `make clap`; il backend tenta il caricamento una volta sola, quindi dopo `make clap` va riavviato. Le descrizioni per CLAP vanno in inglese: in italiano trova il suono giusto 2 volte su 10.
 - Il backend legge il catalogo dei moduli da `engine/build/engine.wasm` con il binding Python di `engine/bindings/python`: senza `make engine` non parte, e i suoi test nemmeno.
 - La pagina parla col backend solo attraverso il proxy di Vite (`/api`, `/ws`): stessa origine, così il cookie di sessione funziona. Senza backend su 4691 la pagina mostra l'errore e non arriva al login.
 - Le richieste non sicure sotto `/api` vogliono `Origin` fra `ALLOWED_ORIGINS` e un corpo JSON, altrimenti 403 (difesa CSRF in `backend/app/auth/origin.py`); anche il logout manda `{}`. Una feature che usa l'utente corrente importa `current_user` (HTTP) o `websocket_user` (handshake WebSocket) da `backend/app/auth/deps.py`.

@@ -35,6 +35,7 @@ from app.library.names import clean_name
 from app.library.service import MAX_PATCHES_PER_USER, LibraryFull, PatchNotFound
 from app.live.hub import hub_of
 from app.live.protocol import change_message, document_message
+from app.moments.service import MomentNotFound
 from app.patch.document import document_state
 from app.patch.footprint import footprint
 from app.patch.schema import Patch
@@ -48,6 +49,7 @@ CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 UNSAVED = "la patch ha modifiche non salvate"
 NOT_FOUND = "patch non trovata"
 DEMO_NOT_FOUND = "demo non trovata"
+MOMENT_NOT_FOUND = "momento non trovato"
 NO_DOCUMENT = "la patch non ha ancora un nome: usa Salva come"
 LIBRARY_FULL = f"hai già {MAX_PATCHES_PER_USER} patch salvate: eliminane qualcuna"
 
@@ -76,17 +78,19 @@ class DocumentView(BaseModel):
 
 
 class OpenBody(_Body):
-    """Open a saved patch or a demo, exactly one of the two."""
+    """Open a saved patch, a demo or the patch of a moment, exactly one of the three."""
 
     patch_id: uuid.UUID | None = None
     demo_id: str | None = Field(default=None, min_length=1, max_length=64)
+    moment_id: uuid.UUID | None = None
     # The page asked the user: their unsaved changes may go (they stay in the history).
     discard_unsaved: bool = False
 
     @model_validator(mode="after")
     def _one_source(self) -> OpenBody:
-        if (self.patch_id is None) == (self.demo_id is None):
-            raise ValueError("serve patch_id oppure demo_id")
+        sources = [self.patch_id, self.demo_id, self.moment_id]
+        if sum(source is not None for source in sources) != 1:
+            raise ValueError("serve uno fra patch_id, demo_id e moment_id")
         return self
 
 
@@ -155,6 +159,9 @@ async def _replace(
         except DemoNotFound:
             await session.rollback()
             raise HTTPException(status.HTTP_404_NOT_FOUND, DEMO_NOT_FOUND) from None
+        except MomentNotFound:
+            await session.rollback()
+            raise HTTPException(status.HTTP_404_NOT_FOUND, MOMENT_NOT_FOUND) from None
         await session.commit()
         hub.broadcast(user.id, change_message(committed))
     state = committed.document
@@ -167,11 +174,12 @@ async def _replace(
 async def open_patch(
     body: OpenBody, request: Request, user: CurrentUser, session: SessionDep, catalog: CatalogDep
 ) -> Any:
-    """Opens a saved patch (it becomes the document) or a demo (untitled) in the live patch.
+    """Opens a saved patch (it becomes the document), a demo or the patch of a moment (both
+    untitled, with their title) in the live patch.
 
     409 with the current document if there are unsaved changes and discard_unsaved is false.
     """
-    source = Source(patch_id=body.patch_id, demo_id=body.demo_id)
+    source = Source(patch_id=body.patch_id, demo_id=body.demo_id, moment_id=body.moment_id)
     return await _replace(request, user, session, catalog, source, body.discard_unsaved)
 
 

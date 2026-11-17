@@ -47,6 +47,10 @@ Misurate sulla somma dei due canali, in `backend/app/render/` (`features.py` le 
 
 Scartata `librosa`: su Python 3.14 si installa, ma porta numba, llvmlite, scipy e scikit-learn (centinaia di MB nell'immagine) e compila al primo uso. Le feature che servono stanno in poche centinaia di righe di numpy, con unità e soglie scritte qui.
 
+## Riaprire la patch di un momento
+
+`POST /api/live/open` con `moment_id` (e `open_patch` con `moment_id` per un client MCP) mette la patch del momento nella patch dal vivo con una modifica `replace_patch`, annullabile come le altre aperture: senza nome, con il titolo del momento, o "Momento del <giorno>" se non ne ha. "Salva come" la fa diventare una patch della libreria.
+
 ## Embedding
 
 La colonna dell'embedding CLAP non c'è ancora: la crea la migrazione del modello, che ne fissa la dimensione (un indice pgvector la vuole) e abilita l'estensione `vector`. Il posto è il render, perché l'embedding si calcola sull'audio: dove `ensure_render` (`backend/app/render/service.py`) scrive le feature, o in un passo successivo sull'audio salvato in `render_audio`.

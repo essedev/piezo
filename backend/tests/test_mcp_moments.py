@@ -162,3 +162,31 @@ async def test_list_and_get_moments(sessions: async_sessionmaker[AsyncSession]) 
         assert failed and "No moment" in error
         failed, theirs = await call_tool(client, stranger, "list_moments")
         assert theirs["moments"] == []
+
+
+async def test_open_patch_opens_the_patch_of_a_moment(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, user = await access_token(app, sessions)
+        async with sessions() as session:
+            moment = await service.create_moment(
+                session,
+                user.id,
+                patch=Patch.model_validate(played_patch(get_catalog())),
+                patch_id=None,
+                notes=[],
+                duration_s=1.0,
+                tempo_bpm=None,
+                title="Notte",
+            )
+            await session.commit()
+        failed, opened = await call_tool(
+            client, token, "open_patch", {"moment_id": str(moment.id), "note": "Riapro Notte"}
+        )
+        assert not failed, opened
+        assert opened["document"] == {"id": None, "name": "Notte", "dirty": False}
+        failed, error = await call_tool(
+            client, token, "open_patch", {"moment_id": str(moment.id), "demo_id": "basso"}
+        )
+        assert failed and "exactly one" in error

@@ -36,6 +36,12 @@ class MomentLimit(Exception):
     """The user already has MAX_MOMENTS_PER_USER moments."""
 
 
+def moment_title(moment: Moment) -> str:
+    """The title of a moment, or one made from the day it was saved: what a patch opened from
+    it is called until it is saved."""
+    return moment.title or f"Momento del {moment.created_at:%d/%m/%Y}"
+
+
 def _active(user_id: uuid.UUID) -> list[Any]:
     return [Moment.user_id == user_id, Moment.deleted_at.is_(None)]
 

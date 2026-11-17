@@ -2,6 +2,7 @@
 the messages the pages receive, on real Postgres with a real socket (rows committed for real).
 """
 
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -11,9 +12,13 @@ from httpx_ws import AsyncWebSocketSession
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.engine.catalog import get_catalog
 from app.library.demos import get_demos
+from app.moments.service import create_moment
 from app.patch.models import LivePatch, PatchChange
+from app.patch.schema import Patch
 from app.users.models import User
+from tests.moment_support import played_patch
 from tests.test_live_socket import (
     base_patch,
     browser,
@@ -227,6 +232,52 @@ async def test_an_untitled_patch_from_a_demo_keeps_its_title(
                 "name": demo.title,
                 "dirty": False,
             }
+
+
+async def test_opening_the_patch_of_a_moment(
+    make_app: Callable[..., FastAPI], user: User, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    catalog = get_catalog()
+    async with sessions() as session:
+        moments = []
+        for title in ("Alba lenta", None):
+            moments.append(
+                await create_moment(
+                    session,
+                    user.id,
+                    patch=Patch.model_validate(played_patch(catalog)),
+                    patch_id=None,
+                    notes=[],
+                    duration_s=1.0,
+                    tempo_bpm=None,
+                    title=title,
+                )
+            )
+        await session.commit()
+    titled, untitled = moments
+    app = make_app()
+    async with browser(app) as client:
+        await log_in(client, user)
+        async with socket(client) as ws:
+            await initialized(ws)
+            opened = await client.post("/api/live/open", json={"moment_id": str(titled.id)})
+            assert opened.status_code == 200, opened.text
+            assert (opened.json()["id"], opened.json()["name"]) == (None, "Alba lenta")
+            change = await receive(ws)
+            assert change["ops"][0]["patch"] == titled.patch
+            assert change["document"] == {"id": None, "name": "Alba lenta", "dirty": False}
+
+            again = await client.post("/api/live/open", json={"moment_id": str(untitled.id)})
+            day = untitled.created_at.strftime("%d/%m/%Y")
+            assert again.json()["name"] == f"Momento del {day}"
+            await receive(ws)
+            await ws.send_json({"type": "undo"})
+            assert (await receive(ws))["document"]["name"] == "Alba lenta"
+
+            missing = await client.post("/api/live/open", json={"moment_id": str(uuid.uuid4())})
+            assert missing.status_code == 404 and missing.json()["detail"] == "momento non trovato"
+            both = {"moment_id": str(titled.id), "demo_id": "x"}
+            assert (await client.post("/api/live/open", json=both)).status_code == 422
 
 
 async def test_renaming_and_deleting_the_open_document(

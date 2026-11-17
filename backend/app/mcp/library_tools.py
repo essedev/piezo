@@ -32,6 +32,7 @@ from app.mcp.live import commit, earlier_change
 from app.mcp.live import request_id as request_id_of
 from app.mcp.read_tools import as_text
 from app.mcp.write_tools import IdempotencyKey, Note, already, result
+from app.moments.service import MomentNotFound
 from app.oauth import scopes
 from app.patch.document import document_state
 from app.patch.service import AlreadyApplied, Committed, find_live_patch
@@ -74,6 +75,9 @@ async def open_patch_tool(
     demo_id: Annotated[
         str | None, Field(max_length=64, description="The id of a demo, from list_patches.")
     ] = None,
+    moment_id: Annotated[
+        uuid.UUID | None, Field(description="The id of a saved moment, from list_moments.")
+    ] = None,
     discard_unsaved: Annotated[
         bool,
         Field(
@@ -84,15 +88,23 @@ async def open_patch_tool(
     idempotency_key: IdempotencyKey = None,
     note: Note = None,
 ) -> str:
-    """Opens a saved patch or a demo in the live patch, replacing what the user has open: one
-    change, undoable. A saved patch becomes the document that save_patch overwrites; a demo
-    opens untitled. If the live patch has unsaved changes, nothing happens and the result says
-    so: ask the user, then call again with discard_unsaved, or save first."""
+    """Opens a saved patch, a demo or the patch of a moment in the live patch, replacing what
+    the user has open: one change, undoable. A saved patch becomes the document that save_patch
+    overwrites; a demo or a moment opens untitled, named after its title. If the live patch has
+    unsaved changes, nothing happens and the result says so: ask the user, then call again with
+    discard_unsaved, or save first."""
     call = current_call(scopes.WRITE)
-    if (patch_id is None) == (demo_id is None):
-        raise ToolError("Pass exactly one of patch_id and demo_id: see list_patches.")
+    if sum(source is not None for source in (patch_id, demo_id, moment_id)) != 1:
+        raise ToolError(
+            "Pass exactly one of patch_id, demo_id (see list_patches) and moment_id "
+            "(see list_moments)."
+        )
     try:
-        source = Source(patch_id=None if patch_id is None else uuid.UUID(patch_id), demo_id=demo_id)
+        source = Source(
+            patch_id=None if patch_id is None else uuid.UUID(patch_id),
+            demo_id=demo_id,
+            moment_id=moment_id,
+        )
     except ValueError:
         raise ToolError(f'"{patch_id}" is not a patch id: see list_patches.') from None
     if idempotency_key is not None and (earlier := await earlier_change(call, idempotency_key)):
@@ -126,6 +138,8 @@ async def open_patch_tool(
         raise ToolError(f"No saved patch {patch_id}: see list_patches.") from None
     except DemoNotFound:
         raise ToolError(f'No demo "{demo_id}": see list_patches.') from None
+    except MomentNotFound:
+        raise ToolError(f"No moment {moment_id}: see list_moments.") from None
     except AlreadyApplied:
         earlier = await earlier_change(call, idempotency_key or "")
         assert earlier is not None

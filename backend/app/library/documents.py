@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.engine.catalog import Catalog
 from app.library.demos import demo_patch, find_demo
 from app.library.service import Origin, PatchNotFound, create_patch, get_patch
+from app.moments.service import get_moment, moment_title
 from app.patch.document import (
     DocumentState,
     detach_document,
@@ -58,10 +59,12 @@ class NoDocument(Exception):
 
 @dataclass(frozen=True)
 class Source:
-    """What to put in the live patch: a saved patch, a demo, or nothing (an empty patch)."""
+    """What to put in the live patch: a saved patch, a demo, the patch of a moment, or nothing
+    (an empty patch)."""
 
     patch_id: uuid.UUID | None = None
     demo_id: str | None = None
+    moment_id: uuid.UUID | None = None
 
 
 async def live_for_update(session: AsyncSession, user_id: uuid.UUID, catalog: Catalog) -> LivePatch:
@@ -82,10 +85,12 @@ async def replace_live(
     request_id: str | None = None,
     note: str | None = None,
 ) -> Committed:
-    """Opens a saved patch (its document) or a demo, or starts an empty patch (untitled).
+    """Opens a saved patch (its document), a demo or the patch of a moment (both untitled, with
+    their title), or starts an empty patch (untitled).
 
-    UnsavedChanges when the live patch is dirty and discard_unsaved is false; PatchNotFound and
-    DemoNotFound for a source that does not exist. Nothing is written when it raises.
+    UnsavedChanges when the live patch is dirty and discard_unsaved is false; PatchNotFound,
+    DemoNotFound and MomentNotFound for a source that does not exist. Nothing is written when
+    it raises.
     """
     live = await live_for_update(session, user_id, catalog)
     patch, document_id, title = await _source_patch(session, user_id, source, catalog)
@@ -113,6 +118,9 @@ async def _source_patch(
     if source.demo_id is not None:
         demo = find_demo(source.demo_id)
         return demo_patch(demo, catalog), None, demo.title
+    if source.moment_id is not None:
+        moment = await get_moment(session, user_id, source.moment_id)
+        return Patch.model_validate(moment.patch), None, moment_title(moment)
     return empty_patch(), None, None
 
 

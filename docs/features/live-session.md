@@ -77,7 +77,7 @@ Chiusura con 1008: la sessione di login non vale (all'apertura) o non vale più.
 Sotto `/api`, con il cookie della pagina e il controllo dell'`Origin` come il resto (le richieste non sicure vogliono un corpo JSON, anche `{}`). Errori con `detail` leggibile in italiano. Ogni scrittura prende il lock dell'utente fino alla trasmissione, così pagine e client MCP vedono modifiche e documenti in ordine (`backend/app/library/live_api.py`).
 
 - `GET /api/live/document`: `{id, name, dirty, version}`; senza patch dal vivo `{null, null, false, 0}`.
-- `POST /api/live/open`: `{patch_id}` oppure `{demo_id}` (uno dei due), `discard_unsaved` facoltativo (`false`). Risponde come `GET /api/live/document`. 409 con `detail` e `document` se ci sono modifiche non salvate e `discard_unsaved` è falso; 404 per una patch o una demo che non c'è; 422 per un corpo con tutti e due o nessuno.
+- `POST /api/live/open`: `{patch_id}`, `{demo_id}` oppure `{moment_id}` (uno solo), `discard_unsaved` facoltativo (`false`). La patch di un momento si apre come una demo: senza nome, con il titolo del momento ("Momento del <giorno>" se non ne ha uno). Risponde come `GET /api/live/document`. 409 con `detail` e `document` se ci sono modifiche non salvate e `discard_unsaved` è falso; 404 per una patch, una demo o un momento che non c'è; 422 per un corpo con più fonti o nessuna.
 - `POST /api/live/new`: `{demo_id?, discard_unsaved?}`. Una patch senza nome, vuota o dalla demo; 409 e 404 come sopra.
 - `POST /api/live/save`: `{}`. Sovrascrive il documento aperto; 409 se la patch è senza nome ("usa Salva come").
 - `POST /api/live/save-as`: `{name}`. Crea la patch salvata figlia del documento aperto e la apre; 422 per un nome vuoto o oltre i 120 caratteri, 409 con la libreria piena.

@@ -5,7 +5,7 @@ Stato: realizzata in M3 (vedi [ROADMAP](../ROADMAP.md)): server in `backend/app/
 ## Modello
 
 - Ogni utente ha una patch dal vivo (`live_patch`) con un numero di versione che cresce di uno a ogni modifica. Il backend è l'unico che la cambia: applica le operazioni, scrive patch, versione e riga di cronologia (`patch_change`) nella stessa transazione, poi avvisa tutti i client collegati.
-- I client sono pari: una o più schede del browser e, da M4, i client MCP. Nessuno ha una corsia preferenziale.
+- I client sono pari: una o più schede del browser e i client MCP ([mcp](mcp.md)). Nessuno ha una corsia preferenziale.
 - La pagina suona la sua copia locale: chi gira una manopola sente il cambio subito, senza aspettare il server.
 
 ## Pagina: stato confermato e modifiche in attesa
@@ -18,7 +18,7 @@ La patch che si vede e si sente è quella confermata con sopra le modifiche in a
 
 ## Concorrenza: si applica sulla versione corrente
 
-Il server applica ogni gruppo sulla patch com'è in quel momento, non sulla versione che il client aveva visto. Le operazioni hanno senso anche su una base più nuova: due manopole diverse, un modulo spostato mentre un altro client collega un cavo. Un gruppo viene rifiutato solo se non è valido sulla patch corrente, per esempio un cavo verso un modulo appena tolto. Il client manda comunque la versione che aveva visto: serve ai log e al confronto stretto che un client MCP potrà chiedere in M4.
+Il server applica ogni gruppo sulla patch com'è in quel momento, non sulla versione che il client aveva visto. Le operazioni hanno senso anche su una base più nuova: due manopole diverse, un modulo spostato mentre un altro client collega un cavo. Un gruppo viene rifiutato solo se non è valido sulla patch corrente, per esempio un cavo verso un modulo appena tolto. Il client manda comunque la versione che aveva visto: serve ai log e al confronto stretto che un client MCP chiede con `expected_version`.
 
 Scartato il rifiuto per versione diversa: con l'LLM e chi suona al lavoro insieme, ogni modifica arrivata nel mezzo farebbe tornare indietro una manopola sotto le dita.
 

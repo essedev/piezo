@@ -6,8 +6,8 @@ Synth modulare software che si suona nel browser e si co-crea con un LLM: blocch
 
 - Motore audio: C++ con blocchi DSP scritti in Faust, compilato in un unico WebAssembly che gira nel browser e nel backend (wasmtime)
 - Frontend: React + TypeScript + Vite, AudioWorklet, Web MIDI (solo Chrome)
-- Backend: Python, FastAPI, account con login, patch dal vivo condivisa via WebSocket fra le schede; in arrivo server MCP, LLM via OpenRouter
-- DB: PostgreSQL con pgvector, in Docker
+- Backend: Python, FastAPI, account con login, patch dal vivo condivisa via WebSocket fra le schede, server MCP su `/mcp` protetto da OAuth 2.1; in arrivo LLM via OpenRouter
+- DB: PostgreSQL 18 con pgvector, in Docker
 
 ## Setup rapido
 
@@ -21,6 +21,8 @@ make check    # format, lint, typecheck, build e test
 ```
 
 Dal menu Modelli si parte da una patch già pronta, da un giro che suona da solo a un pad da suonare con i tasti. Si suona con la tastiera del computer (tasti bianchi su A S D F G H J K L, neri su W E T Y U O P, Z e X per l'ottava) o con una tastiera MIDI.
+
+Un client MCP come Claude Code lavora sulla stessa patch che hai aperto: `claude mcp add --transport http piezo http://localhost:4690/mcp` (in produzione `https://synth.esse.dev/mcp`), poi `/mcp` dentro Claude Code per il login e il consenso. Dettagli in [MCP con OAuth](docs/features/mcp.md).
 
 ## Produzione
 
@@ -49,3 +51,4 @@ I segreti stanno cifrati con sops in `.env.prod.enc` (oggi la sola password di P
 - [Direzioni per la skin della UI](docs/features/ui-skin.md)
 - [Sessione dal vivo](docs/features/live-session.md)
 - [MCP con OAuth](docs/features/mcp.md)
+- Concept visivi di logo, cavi e colori, con le varianti scartate: le pagine HTML in `docs/concepts/`

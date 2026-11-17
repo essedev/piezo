@@ -2,6 +2,27 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 5: online su terra, MCP con OAuth (M4) e sistema di colori
+
+**Obiettivo**: mettere piezo online e aprire la patch dal vivo ai client MCP, protetti da OAuth 2.1; poi dare al canvas un'identità visiva in cui ogni colore abbia un solo significato.
+
+**Fatto**:
+
+- Online su `terra` all'indirizzo https://synth.esse.dev: il proxy di piezo dietro il Caddy condiviso del server, sulla rete Docker `web`, con il client preso da `CF-Connecting-IP`. GitHub Actions a ogni push su `main`: `make check`, immagini su GHCR, deploy `recreate` con `deploy.sh`. Segreti cifrati con sops in `.env.prod.enc`, backup notturno del database dichiarato in `deploy/backup.env`. Postgres 18 con pgvector, anche in sviluppo, come in produzione. Make passa ogni ricetta da bash, per il `PATH` di emsdk sul runner.
+- Server di autorizzazione OAuth 2.1 nel backend (`backend/app/oauth/`): metadati RFC 8414 e RFC 9728, PKCE, Client ID Metadata Document con scaricamento blindato (IP pubblici, connessione all'IP già controllato, limiti di dimensione e tempo, cache), registrazione dinamica disattivabile, refresh token che ruotano con rilevamento del riuso, revoca, token legati alla risorsa e `iss` in ogni risposta. Schermata di consenso e pannello dei client collegati nella pagina; tabelle `oauth_*` nella quarta migrazione.
+- Server MCP su `/mcp` (`backend/app/mcp/`), senza stato, sulla specifica 2026-07-28: argomenti stretti, catalogo, patch, schede Studio, cronologia, operazioni con chiave di idempotenza, `add_module`, annulla e ripeti, nota di prova suonata dalla pagina. Le scritture passano dalla sessione dal vivo: la pagina le mostra e le suona subito, con un avviso che nomina il client e Annulla. Provato in pytest con il client dell'SDK nei due protocolli e in Playwright con un client scritto apposta, dal consenso a un modulo aggiunto.
+- Logo: il wordmark con la gamba della p come cavo che finisce nello spinotto (variante F1 di `docs/concepts/concept-a-logo.html`), e la favicon con la sola p.
+- Cavi a nastro a due fili in un solo colore pieno, con uno spinotto mini dello stesso colore e impulsi più chiari mentre l'audio suona (variante C1b di `docs/concepts/concept-a-cavi.html`).
+- Colore per tipo di segnale (variante D di `docs/concepts/concept-b-colori.html`): ogni presa dichiara nel catalogo del motore il segnale che porta (audio, controllo, gate), esposto a pagina, backend e MCP; il cavo prende il colore della sua uscita. Patch schema v2: spariscono `layout.cables`, il colore di `connect` e `set_cable_color`, con le migrazioni v1→v2 in TypeScript e in Python sui casi condivisi di `contracts/migrations/` e una migrazione Alembic che riscrive patch dal vivo, patch salvate e cronologia. Pannelli grafite con la famiglia nel colore del nome, legenda dei segnali come striscia sulla minimappa, il tipo del modulo come link alla sua scheda Studio al posto del bottone tondo.
+
+**Decisioni**:
+
+- In produzione dietro il Caddy condiviso di terra, con header e route nel proxy di piezo; scartate le route di piezo nel Caddyfile di terra ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- Server di autorizzazione scritto su FastAPI, scartato il kit dell'SDK MCP che non copre metadata document, `iss` negli errori e `scope` nel 401; argomenti dei tool stretti e `add_module` come sola scorciatoia sopra le operazioni ([features/mcp.md](features/mcp.md)).
+- Il colore sul canvas dice il segnale e si ricava dal catalogo, non è più una scelta dell'utente né un dato della patch; scartati i colori a indice, il colore della famiglia della sorgente, la tinta fredda unica e i pannelli chiari ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+
+**Prossimo passo**: la prova a mano di M4 con Claude Code vero su https://synth.esse.dev/mcp, poi M5 (libreria e render). La tastiera MIDI vera resta da provare a mano.
+
 ## Ciclo 4: backend online e sessione dal vivo (M3)
 
 **Obiettivo**: portare piezo online con account per utente e fare del backend il padrone della patch dal vivo, pronto per i client MCP di M4.

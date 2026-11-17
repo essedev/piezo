@@ -8,9 +8,9 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 - Il cristallo come display del suono: pulsa alla frequenza, si illumina col volume, le sfaccettature seguono gli armonici
 - Il cristallo come display dell'emozione: colore dalla valenza, ritmo della pulsazione dall'attivazione
 - Minerali diversi per forme d'onda diverse (quarzo sinusoide, ametista dente di sega, ossidiana rumore)
-- Cavi che trasportano luce del colore del segnale
 - Cristallo come shader WebGL alimentato dai dati audio reali
 - La libreria di suoni come collezione di cristalli
+- Icona PNG del logo per installare piezo come app, solo se un giorno serve un manifest: oggi ci sono il wordmark e la favicon SVG ([concept del logo](concepts/concept-a-logo.html))
 
 ## Creazione con l'LLM
 

@@ -36,8 +36,8 @@ export interface LiveDocumentState extends LiveDocument {
   version: number;
 }
 
-/** What to open on the live patch: a saved patch or a demo. */
-export type OpenTarget = { patch_id: string } | { demo_id: string };
+/** What to open on the live patch: a saved patch, a demo or the patch of a saved moment. */
+export type OpenTarget = { patch_id: string } | { demo_id: string } | { moment_id: string };
 
 const path = (id: string) => `/api/patches/${encodeURIComponent(id)}`;
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
@@ -73,7 +73,7 @@ export function fetchDemos(): Promise<Demo[]> {
 }
 
 /**
- * Opens a saved patch or a demo on the live patch, as one undoable change. Unsaved changes
+ * Opens a saved patch, a demo or a moment's patch on the live patch, as one undoable change. Unsaved changes
  * refuse it with a 409 unless discardUnsaved says to drop them.
  */
 export function openOnLive(target: OpenTarget, discardUnsaved = false): Promise<LiveDocumentState> {

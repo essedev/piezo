@@ -54,7 +54,8 @@ test("save as, then rename, duplicate, delete and open again from the main menu"
   // A saved patch has nothing to lose: a demo opens at once, and the saved one comes back.
   await page.getByRole("button", { name: /Voce semplice/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(title).toHaveText("Patch senza nome");
+  // Untitled, it shows the demo's title until it is saved.
+  await expect(title).toHaveText("Voce semplice");
   await expect(page.getByRole("heading", { name: "Respiro" })).toBeVisible();
   await expect(added).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+o");

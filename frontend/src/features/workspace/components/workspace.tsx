@@ -4,6 +4,7 @@ import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
 import { PatchCanvas } from "../../canvas/components/patch-canvas";
 import type { DocumentActions } from "../../documents/hooks/use-document-actions";
+import { RecordButton } from "../../moments/components/record-button";
 import { ConnectedClientsMenu } from "../../oauth/components/connected-clients-menu";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { StudyPanel } from "../../study/components/study-panel";
@@ -40,6 +41,9 @@ interface Props {
   message: string | null;
   toast: Toast | null;
   onHome: () => void;
+  // Starts recording a moment (the audio too, if it is off) or stops it.
+  onRecord: () => void;
+  onMoments: () => void;
 }
 
 // Two layouts over the same canvas: the classic one with the menu bar and the palette, and the
@@ -61,10 +65,15 @@ export function Workspace(props: Props) {
   const { canvasRef, addModule } = useAddModule(session, catalog);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const { recorder } = playback;
   const menus = useWorkspaceCommands({
     session,
     actions,
     onHome: props.onHome,
+    onRecord: props.onRecord,
+    recording: recorder.recording,
+    onCapture: recorder.capture,
+    onMoments: props.onMoments,
     onLogout: account.onLogout,
     onImport: () => fileRef.current?.click(),
     onClients: () => {
@@ -132,6 +141,13 @@ export function Workspace(props: Props) {
       active={playback.active}
       onHome={props.onHome}
       onMenuOpenChange={setMenuOpen}
+      record={
+        <RecordButton
+          recorder={recorder}
+          onRecord={props.onRecord}
+          playable={patch.modules.some((m) => m.type === "keyboard")}
+        />
+      }
       extra={immersive && <ExitImmersive onClick={() => setImmersive(false)} />}
     />
   );

@@ -6,6 +6,7 @@ import type { useLibrary } from "../../documents/hooks/use-library";
 import type { SavedPatchSummary } from "../../documents/lib/api";
 import { Logo, Message, ToolButton } from "../../workspace/components/chrome";
 import { UndoToast, type Toast } from "../../workspace/components/undo-toast";
+import { MomentsSection } from "../../moments/components/moments-section";
 import { LibrarySection } from "./library-section";
 import type { Listen } from "./listen-button";
 import { NewPatchSection } from "./new-patch-section";
@@ -24,13 +25,14 @@ interface Props {
   message: string | null;
   toast: Toast | null;
   onResume: () => void;
+  onOpenMoment: (id: string) => void;
   onDuplicate: (saved: SavedPatchSummary) => void;
   onLogout: () => void;
 }
 
 /**
- * The main menu after login: the patch open right now, "Le mie patch" and the ways to start a
- * new one. Opening anything replaces the live patch (undoable) and goes to the workspace.
+ * The main menu after login: the patch open right now, "Le mie patch", the ways to start a new
+ * one and "I miei momenti". Opening anything replaces the live patch (undoable) and goes to the workspace.
  */
 export function HomeScreen(props: Props) {
   const { actions } = props;
@@ -62,12 +64,15 @@ export function HomeScreen(props: Props) {
           onResume={props.onResume}
         />
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <LibrarySection
-            query={props.library.query}
-            catalog={props.catalog}
-            actions={actions}
-            onDuplicate={props.onDuplicate}
-          />
+          <div className="flex min-w-0 flex-col gap-6">
+            <LibrarySection
+              query={props.library.query}
+              catalog={props.catalog}
+              actions={actions}
+              onDuplicate={props.onDuplicate}
+            />
+            <MomentsSection onOpen={props.onOpenMoment} />
+          </div>
           <NewPatchSection
             query={props.demos.query}
             demos={props.demos.demos}

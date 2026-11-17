@@ -20,7 +20,8 @@ export function useAudioEngine(engine: EngineModule, patch: Patch) {
     audioRef.current?.sync(patch);
   }, [patch]);
 
-  const start = useCallback(async () => {
+  // Resolves to the running engine, or null when it could not start.
+  const start = useCallback(async (): Promise<AudioEngine | null> => {
     setState({ status: "loading" });
     await audioRef.current?.close();
     audioRef.current = null;
@@ -30,11 +31,13 @@ export function useAudioEngine(engine: EngineModule, patch: Patch) {
       audio.onError((message) => setState({ status: "error", message }));
       audioRef.current = audio;
       setState({ status: "running", audio });
+      return audio;
     } catch (error) {
       setState({
         status: "error",
         message: error instanceof Error ? error.message : String(error),
       });
+      return null;
     }
   }, [engine]);
 

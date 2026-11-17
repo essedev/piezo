@@ -6,6 +6,10 @@ import { useDemos } from "../../documents/hooks/use-demos";
 import { useDocumentActions } from "../../documents/hooks/use-document-actions";
 import { useLegacyMigration, useLibrary } from "../../documents/hooks/use-library";
 import { HomeScreen } from "../../home/components/home-screen";
+import { MomentScreen } from "../../moments/components/moment-screen";
+import { ListeningProvider } from "../../moments/components/listening-provider";
+import { momentName } from "../../moments/lib/names";
+import { SaveMomentDialog } from "../../moments/components/save-moment-dialog";
 import { usePatchSession, type PatchSession } from "../../patch/hooks/use-patch-session";
 import { AudioControls } from "../../workspace/components/audio-controls";
 import type { Toast } from "../../workspace/components/undo-toast";
@@ -46,8 +50,9 @@ export function SessionShell({ engine, account }: Props) {
 
 function Session({ engine, account, session }: Props & { session: PatchSession }) {
   const { catalog } = engine;
-  const { view, go } = useView();
-  const playback = usePlayback(engine, session.patch);
+  const { view, moment, go, openMoment } = useView();
+  const playback = usePlayback(engine, session.patch, session.version);
+  const { recorder } = playback;
   const remote = useRemoteNotices(session, playback.player, playback.running !== null);
   const demos = useDemos(catalog);
   const library = useLibrary();
@@ -80,10 +85,33 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
     start: playback.start,
     stop: playback.stop,
   };
+  // A render plays on the engine's context: the click on play starts it if it is off.
+  const ensureEngine = () =>
+    playback.running ? Promise.resolve(playback.running) : playback.start();
+  // The click on Registra is a gesture too: the audio starts with the recording, so the user
+  // hears what they play.
+  const record = () => {
+    if (recorder.recording) return recorder.stop();
+    if (!playback.running && playback.audio.status !== "loading") void playback.start();
+    recorder.start();
+  };
+  const showMoments = () => {
+    go("home");
+    requestAnimationFrame(() => document.getElementById("momenti")?.scrollIntoView());
+  };
 
   return (
-    <>
-      {view === "home" ? (
+    <ListeningProvider ensureEngine={ensureEngine}>
+      {view === "moment" && moment ? (
+        <MomentScreen
+          key={moment}
+          id={moment}
+          audio={<AudioControls {...audioProps} toggle={false} />}
+          message={message}
+          onHome={showMoments}
+          onOpenPatch={(m) => actions.openMoment({ id: m.id, name: momentName(m) })}
+        />
+      ) : view === "home" ? (
         <HomeScreen
           catalog={catalog}
           patch={session.patch}
@@ -96,6 +124,7 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           message={message}
           toast={toast}
           onResume={() => go("patch")}
+          onOpenMoment={openMoment}
           onDuplicate={(saved) =>
             library.duplicate.mutate(saved.id, {
               onSuccess: (copy) => actions.report(`Creata ${copy.name}.`),
@@ -116,6 +145,19 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           message={message}
           toast={toast}
           onHome={() => go("home")}
+          onRecord={record}
+          onMoments={showMoments}
+        />
+      )}
+      {recorder.pending && (
+        <SaveMomentDialog
+          key={recorder.pending.version}
+          pending={recorder.pending}
+          onClose={recorder.discard}
+          onSaved={(title) => {
+            recorder.discard();
+            actions.report(`Salvato ${title}: lo trovi in I miei momenti.`);
+          }}
         />
       )}
       <DocumentDialogs
@@ -128,6 +170,6 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
             )
         }
       />
-    </>
+    </ListeningProvider>
   );
 }

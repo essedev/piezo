@@ -12,9 +12,10 @@ test("the main menu leads to the live patch, a new one and back", async ({ page 
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
 
-  // What is open now, and an empty library that says how to fill it.
+  // What is open now (untitled, named after its demo), and an empty library that says how to
+  // fill it.
   const open = page.getByRole("region", { name: "Patch aperta" });
-  await expect(open).toContainText("Patch senza nome");
+  await expect(open).toContainText("Primo giro");
   await expect(open).toContainText("8 moduli");
   await expect(page.getByRole("region", { name: "Le mie patch" })).toContainText(
     "Non hai ancora patch salvate",

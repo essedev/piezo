@@ -6,6 +6,10 @@ import { SHORTCUTS } from "./shortcuts";
 /** What the menus can run, and the states their entries show. */
 export interface WorkspaceCommands {
   home: () => void;
+  record: () => void;
+  recording: boolean;
+  capture: () => void;
+  moments: () => void;
   newEmpty: () => void;
   save: () => void;
   saveAs: () => void;
@@ -41,6 +45,14 @@ export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
       entries: [
         { kind: "item", label: "Nuova patch", run: c.newEmpty },
         { kind: "item", label: "Menu principale", run: c.home, shortcut: SHORTCUTS.home },
+        { kind: "separator" },
+        {
+          kind: "item",
+          label: c.recording ? "Ferma la registrazione" : "Registra un momento",
+          run: c.record,
+        },
+        { kind: "item", label: "Cattura alcuni secondi…", run: c.capture, disabled: c.recording },
+        { kind: "item", label: "I miei momenti", run: c.moments },
         { kind: "separator" },
         { kind: "item", label: "Salva", run: c.save, shortcut: SHORTCUTS.save },
         { kind: "item", label: "Salva come…", run: c.saveAs, shortcut: SHORTCUTS.saveAs },

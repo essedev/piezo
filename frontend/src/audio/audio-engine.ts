@@ -26,6 +26,12 @@ function sameStructure(a: Patch, b: Patch): boolean {
   return modulesMatch && a.cables.every((c, i) => cableKey(c) === cableKey(b.cables[i]));
 }
 
+/** A recording playing on the page's context: where it is, in seconds, and the way to stop it. */
+export interface BufferPlayback {
+  position(): number;
+  stop(): void;
+}
+
 export class AudioEngine {
   private readonly context: AudioContext;
   private readonly node: AudioWorkletNode;
@@ -123,6 +129,29 @@ export class AudioEngine {
     gain.setValueAtTime(gain.value, now);
     gain.linearRampToValueAtTime(level, now + ms / 1000);
     return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // Plays decoded audio (a moment's render) on this context, straight to the output, with the
+  // live engine faded out meanwhile so only the recording is heard; onEnded runs once, when it
+  // ends or is stopped, after the engine is back.
+  playBuffer(buffer: AudioBuffer, onEnded: () => void): BufferPlayback {
+    const source = new AudioBufferSourceNode(this.context, { buffer });
+    source.connect(this.context.destination);
+    void this.fadeTo(0, 60);
+    const startAt = this.context.currentTime + 0.07;
+    let ended = false;
+    source.onended = () => {
+      if (ended) return;
+      ended = true;
+      source.disconnect();
+      void this.fadeTo(1, 120);
+      onEnded();
+    };
+    source.start(startAt);
+    return {
+      position: () => Math.min(buffer.duration, Math.max(0, this.context.currentTime - startAt)),
+      stop: () => source.stop(),
+    };
   }
 
   noteOn(note: number, velocity: number): void {

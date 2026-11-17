@@ -11,6 +11,11 @@ interface Deps {
   session: PatchSession;
   actions: DocumentActions;
   onHome: () => void;
+  // Starts or stops recording a moment; a capture asks how long, without notes.
+  onRecord: () => void;
+  recording: boolean;
+  onCapture: () => void;
+  onMoments: () => void;
   onLogout: () => void;
   onImport: () => void;
   onClients: () => void;
@@ -64,6 +69,10 @@ export function useWorkspaceCommands(deps: Deps): TopMenu[] {
 
   return workspaceMenus({
     home: deps.onHome,
+    record: deps.onRecord,
+    recording: deps.recording,
+    capture: deps.onCapture,
+    moments: deps.onMoments,
     newEmpty: actions.newEmpty,
     save: () => void actions.save(),
     saveAs: actions.askSaveAs,

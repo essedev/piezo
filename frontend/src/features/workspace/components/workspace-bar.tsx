@@ -12,13 +12,15 @@ interface Props {
   active: ReadonlySet<number>;
   onHome: () => void;
   onMenuOpenChange: (open: boolean) => void;
+  // Recording a moment: the button, its LED and timer.
+  record: React.ReactNode;
   // Extra controls at the right end, before the audio (the way out of the immersive view).
   extra?: React.ReactNode;
 }
 
 /**
  * The bar of the workspace, on one row: logo (to the main menu), menus, the patch's name, the
- * notes held and the audio. When room runs out the name gives way first.
+ * recording of a moment, the notes held and the audio. When room runs out the name gives way first.
  */
 export function WorkspaceBar({
   menus,
@@ -28,6 +30,7 @@ export function WorkspaceBar({
   active,
   onHome,
   onMenuOpenChange,
+  record,
   extra,
 }: Props) {
   return (
@@ -58,6 +61,7 @@ export function WorkspaceBar({
         )}
       </p>
       <div className="ml-auto flex shrink-0 items-center gap-3">
+        {record}
         <HeldNotes active={active} />
         {extra}
         {audio}

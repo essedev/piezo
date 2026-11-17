@@ -139,6 +139,11 @@ export function useDocumentActions({ session, catalog, running, onOpened }: Deps
       replaceAsking(demo.title, `Aperta la demo ${demo.title}.`, (discard) =>
         openOnLive({ demo_id: demo.id }, discard).then((r) => r.version),
       ),
+    // A moment's patch opens untitled, named after the moment until it is saved.
+    openMoment: (moment: { id: string; name: string }) =>
+      replaceAsking(moment.name, `Aperta la patch di ${moment.name}.`, (discard) =>
+        openOnLive({ moment_id: moment.id }, discard).then((r) => r.version),
+      ),
     newEmpty: () =>
       replaceAsking("una patch vuota", "Nuova patch vuota.", (discard) =>
         newOnLive(null, discard).then((r) => r.version),

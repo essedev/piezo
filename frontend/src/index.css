@@ -22,6 +22,8 @@
   /* Health of the audio, only on the status dot of the bar: running, or running with a problem. */
   --color-ok: #4ade80;
   --color-warn: #f5a524;
+  /* A recording in progress: only its LED and timer, the red of a tape machine. */
+  --color-rec: #ff3b3b;
 
   /* Devices: one graphite faceplate for every module, print, jack strip and the inverted plate
      that marks outputs. */
@@ -74,6 +76,59 @@ body {
   .panel-in {
     animation: none;
   }
+}
+
+/* The LED of a recording in progress: lit and breathing, so it reads at a glance. */
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.rec-led {
+  border-radius: 50%;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-jack);
+}
+.rec-led-on {
+  border-color: var(--color-rec);
+  background: var(--color-rec);
+  box-shadow: 0 0 6px var(--color-rec);
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec-led-on {
+    animation: none;
+  }
+}
+
+/* The judgment plane: valence across, arousal up, with the two axes printed through the middle
+   like the scale of an instrument. */
+.judgment-plane {
+  background:
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) center / 1px 100% no-repeat,
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) center / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--color-grid) 0 10%),
+    repeating-linear-gradient(0deg, transparent 0 calc(10% - 1px), var(--color-grid) 0 10%),
+    var(--color-surface);
+}
+.judgment-plane:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.judgment-point {
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px rgb(255 106 31 / 0.25);
+}
+.judgment-past {
+  background: var(--color-ink-faint);
+}
+
+/* A render's outline: what has played is ink, what is still to come is faint. */
+.wave-played {
+  fill: var(--color-ink);
+}
+.wave-ahead {
+  fill: var(--color-ink-faint);
 }
 
 /* Devices: graphite for everyone; the family is the ink of the name. */

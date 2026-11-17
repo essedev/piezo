@@ -1,6 +1,6 @@
 # Momenti, render e feature
 
-Stato: backend e MCP realizzati in M5 (vedi [ROADMAP](../ROADMAP.md)); la pagina (registrare, ascoltare, giudicare) è la fase successiva. Codice in `backend/app/moments/` (momenti e giudizi), `backend/app/render/` (render, audio e feature) e `backend/app/mcp/moment_tools.py`; tabelle in [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #moment. Il perché delle scelte di fondo è in [ARCHITECTURE](../ARCHITECTURE.md) #Decisioni chiave.
+Stato: realizzato in M5 (vedi [ROADMAP](../ROADMAP.md)), senza gli embedding CLAP. Codice in `backend/app/moments/` (momenti e giudizi), `backend/app/render/` (render, audio e feature), `backend/app/mcp/moment_tools.py` e, nella pagina, `frontend/src/features/moments/`; tabelle in [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #moment. Il perché delle scelte di fondo è in [ARCHITECTURE](../ARCHITECTURE.md) #Decisioni chiave.
 
 ## Il momento
 
@@ -69,6 +69,15 @@ Sotto `/api/moments`, con il cookie di sessione e il controllo dell'Origin: le r
 - `POST /api/moments/{id}/annotations`: un giudizio, `{valence, arousal, words, note, render_id}`, almeno uno dei primi quattro; senza `render_id` vale l'ultimo render. Le parole si puliscono (minuscolo, spazi, ripetizioni).
 - `DELETE /api/moments/{id}/annotations/{annotation_id}`: cancellazione soft. I giudizi non si modificano: se ne dà uno nuovo.
 
+## Pagina
+
+- **Registrare.** "Registra" nella barra dello spazio di lavoro (e "Registra un momento" nel menu File) accende l'audio se è spento e registra le note suonate con la tastiera del computer o MIDI: un LED rosso e il tempo trascorso, poi "Ferma". Le note contano dalla prima, il silenzio prima non fa parte del momento; una nota ancora tenuta finisce allo stop, un tasto ripremuto mentre è tenuto chiude la nota e ne apre un'altra, come fa la Tastiera; oltre 60 s o 1000 note la registrazione si ferma o le lascia fuori, e lo dice (`frontend/src/features/moments/lib/recorder.ts`). Le note di prova chieste da un client MCP non si registrano.
+- **Salvare.** Allo stop un pannello chiede titolo e durata (proposta: fine dell'ultima nota più 2 s, almeno fino all'inizio dell'ultima) e "Salva momento" manda la versione della patch dal vivo alla fine della registrazione (`live_version`): se nel frattempo la patch è cambiata il server risponde 409 e il pannello chiede se salvare comunque la patch di adesso. Una patch senza Tastiera mostra "Cattura" al posto di "Registra" (sempre anche nel menu File, "Cattura alcuni secondi…"): un momento senza note, di quanti secondi si sceglie.
+- **Libreria.** "I miei momenti" sta nel menu principale sotto "Le mie patch", a pagine di 20 ("Altri momenti"), ognuno con il tasto per ascoltarlo, data, durata, due o tre parole sulle misure e l'ultimo giudizio, o "da giudicare". Il menu File porta lì.
+- **Momento** (`/momenti/<id>`): titolo modificabile, il render con la forma d'onda che si riempie mentre suona e l'avviso su cosa si ascolta (la patch da capo, non il punto del dal vivo), le misure in parole con il numero accanto (la tonalità con la sua chiarezza, "incerta" sotto 0,2), "Rifai il render" quando il render è di un motore precedente, il giudizio e lo storico dei giudizi, "Apri la patch di questo momento" e "Elimina".
+- **Ascolto.** Il FLAC si decodifica con un `OfflineAudioContext` (non serve un gesto) e suona nell'AudioContext della pagina, lo stesso del motore, che parte se è spento: il clic su play è il gesto che il browser chiede. Mentre il render suona il motore dal vivo si abbassa a zero, poi torna: si sente solo il momento. Un render alla volta.
+- **Giudizio.** Un piano con la valenza in orizzontale (spiacevole, piacevole) e l'attivazione in verticale (calmo, agitato): un clic o un trascinamento mette il punto, le frecce lo spostano (Shift per i centesimi), i giudizi precedenti restano come punti tenui. Le parole diventano chip con la virgola o Invio; una nota libera. Il giudizio porta il `render_id` del render ascoltato; lo storico, il più recente prima, si cancella voce per voce.
+
 ## MCP
 
 Tre tool di lettura (`patch:read`), descritti in [mcp](mcp.md) #Tool: `render_patch` renderizza la patch dal vivo con le note scelte dal modello e ne restituisce le misure, senza salvare niente; `list_moments` e `get_moment` leggono i momenti dell'utente con le misure e i giudizi. Un client MCP non salva momenti né giudizi: sono il gesto dell'utente.
@@ -80,3 +89,5 @@ Tre tool di lettura (`patch:read`), descritti in [mcp](mcp.md) #Tool: `render_pa
 - `backend/tests/test_render_engine.py`: render deterministico, l'hash del backend uguale a quello del binding JavaScript, il FLAC che torna ai campioni, il rifiuto per troppi eventi nello stesso istante.
 - `backend/tests/test_moments.py`: l'API su Postgres vero, dal salvataggio all'audio scaricato, i render per versione del motore, i giudizi, la lista a pagine, la proprietà e la validazione.
 - `backend/tests/test_mcp_moments.py`: i tool MCP con un token di sola lettura, e `render_patch` che misura come il render di un momento salvato.
+- Vitest in `frontend/src/features/moments/lib/`: registrazione delle note (tempi, note tenute e ripremute, limiti), misure in parole, piano del giudizio e chip, forma d'onda.
+- `frontend/e2e/moments.spec.ts`: registra tre note, salva, ritrova il momento nella libreria, lo ascolta, lo giudica, cancella un giudizio e riapre la patch; e la cattura di una patch senza Tastiera. Con `PIEZO_SCREENSHOTS=<cartella>` salva un'immagine di ogni passo.

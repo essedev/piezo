@@ -1,5 +1,6 @@
 import type { TopMenu } from "../lib/menu-model";
 import { Wordmark } from "./chrome";
+import { HeldNotes } from "./held-notes";
 import { MenuBar } from "./menu-bar";
 
 interface Props {
@@ -7,18 +8,24 @@ interface Props {
   name: string;
   dirty: boolean;
   audio: React.ReactNode;
+  // The notes held right now, shown next to the audio.
+  active: ReadonlySet<number>;
   onHome: () => void;
   onMenuOpenChange: (open: boolean) => void;
   // Extra controls at the right end, before the audio (the way out of the immersive view).
   extra?: React.ReactNode;
 }
 
-/** The bar of the workspace: logo (to the main menu), menus, the patch's name, the audio. */
+/**
+ * The bar of the workspace, on one row: logo (to the main menu), menus, the patch's name, the
+ * notes held and the audio. When room runs out the name gives way first.
+ */
 export function WorkspaceBar({
   menus,
   name,
   dirty,
   audio,
+  active,
   onHome,
   onMenuOpenChange,
   extra,
@@ -34,20 +41,24 @@ export function WorkspaceBar({
       >
         <Wordmark className="h-6 w-auto" />
       </button>
-      <MenuBar menus={menus} onOpenChange={onMenuOpenChange} />
+      <div className="shrink-0">
+        <MenuBar menus={menus} onOpenChange={onMenuOpenChange} />
+      </div>
       <p
         aria-label="Patch aperta"
+        title={dirty ? `${name}, non salvata` : name}
         className="flex min-w-0 items-center gap-2 border-l border-line pl-4 text-[12.5px]"
       >
         <span className="truncate text-ink">{name}</span>
         {dirty && (
           <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-ink-faint">
             <span aria-hidden className="size-1.5 rounded-full bg-accent" />
-            non salvata
+            <span className="max-lg:sr-only">non salvata</span>
           </span>
         )}
       </p>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <HeldNotes active={active} />
         {extra}
         {audio}
       </div>

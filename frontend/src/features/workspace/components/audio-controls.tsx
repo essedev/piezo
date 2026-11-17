@@ -1,7 +1,8 @@
-import { StatusBar } from "../../engine/components/status-bar";
+import { useEngineHealth } from "../../engine/hooks/use-engine-health";
 import type { AudioState } from "../../engine/hooks/use-audio-engine";
+import { audioStatus } from "../../engine/lib/audio-status";
 import type { MidiState } from "../../input/hooks/use-midi-input";
-import { PrimaryButton } from "./chrome";
+import { AudioStatus } from "./audio-status";
 
 interface Props {
   audio: AudioState;
@@ -10,32 +11,64 @@ interface Props {
   stop: () => void;
 }
 
+/** The audio in the bar: its status (with the details panel) and the start and stop toggle. */
 export function AudioControls({ audio, midi, start, stop }: Props) {
+  const engine = audio.status === "running" ? audio.audio : null;
+  const health = useEngineHealth(engine);
+  const status = audioStatus(
+    audio.status === "running" ? { lost: health?.lost ?? 0 } : audio.status,
+    midi,
+  );
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <AudioStatus
+        status={status}
+        engine={engine}
+        health={health}
+        midi={midi}
+        error={audio.status === "error" ? audio.message : null}
+      />
+      <Toggle audio={audio} start={start} stop={stop} />
+    </div>
+  );
+}
+
+const BUTTON =
+  "flex h-7 min-w-[5.5rem] cursor-pointer items-center justify-center gap-2 rounded-block border px-2.5 font-mono text-[11px] tracking-[0.06em] uppercase disabled:cursor-default";
+
+function Toggle({ audio, start, stop }: Omit<Props, "midi">) {
   switch (audio.status) {
-    case "idle":
-      return <PrimaryButton onClick={start}>Avvia l'audio</PrimaryButton>;
-    case "loading":
-      return <span className="font-mono text-[11px] text-ink-muted">Avvio l'audio…</span>;
-    case "error":
-      return (
-        <div className="flex items-center gap-3">
-          <span className="max-w-md font-mono text-[11px] text-danger">{audio.message}</span>
-          <PrimaryButton onClick={start}>Riprova</PrimaryButton>
-        </div>
-      );
     case "running":
       return (
-        <div className="flex items-center gap-4">
-          <StatusBar engine={audio.audio} midi={midi} />
-          <button
-            type="button"
-            onClick={stop}
-            className="flex cursor-pointer items-center gap-2 rounded-block border border-line-strong px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-ink uppercase hover:border-ink-muted"
-          >
-            <span className="size-2 bg-ink" aria-hidden />
-            Ferma l'audio
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-label="Ferma l'audio"
+          onClick={stop}
+          className={`${BUTTON} border-line-strong text-ink hover:border-ink-muted`}
+        >
+          <span aria-hidden className="size-2 bg-ink" />
+          Ferma
+        </button>
+      );
+    case "loading":
+      return (
+        <button type="button" disabled className={`${BUTTON} border-line text-ink-muted`}>
+          Avvio…
+        </button>
+      );
+    default:
+      return (
+        <button
+          type="button"
+          aria-label={audio.status === "error" ? "Riprova ad avviare l'audio" : "Avvia l'audio"}
+          onClick={start}
+          className={`${BUTTON} border-accent text-accent hover:bg-accent hover:text-surface`}
+        >
+          <svg aria-hidden viewBox="0 0 8 8" className="size-2 fill-current">
+            <path d="M1 0l7 4-7 4z" />
+          </svg>
+          {audio.status === "error" ? "Riprova" : "Avvia"}
+        </button>
       );
   }
 }

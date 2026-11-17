@@ -1,8 +1,11 @@
 import { useEffect } from "react";
+import { noteName } from "../../../lib/notes";
 import { shortcutLabel, SHORTCUTS, type Shortcut } from "../lib/shortcuts";
 
 interface Props {
   immersive: boolean;
+  // The octave of the computer keyboard right now: A plays its Do.
+  octave: number;
   onClose: () => void;
 }
 
@@ -22,11 +25,11 @@ const COMMANDS: Row[] = [
   ["?", "Questo pannello"],
 ];
 
-const PLAYING: Row[] = [
-  ["A W S E D F T G Y H U J K", "Suona le note"],
+const playing = (octave: number): Row[] => [
+  ["A W S E D F T G Y H U J K", `Suona le note, da ${noteName((octave + 1) * 12)}`],
   ["Z X", "Ottava giù e su"],
-  ["Tasto destro", "Menu del modulo o del cavo"],
-  ["Doppio clic", "Aggiungi un modulo"],
+  ["Tasto destro", "Menu del modulo, del cavo o del canvas"],
+  ["Doppio clic sul canvas", "Aggiungi un modulo"],
 ];
 
 const IMMERSIVE: Row[] = [
@@ -36,7 +39,7 @@ const IMMERSIVE: Row[] = [
 ];
 
 /** The shortcuts and commands, over the canvas; "?" or Esc closes it. */
-export function HelpOverlay({ immersive, onClose }: Props) {
+export function HelpOverlay({ immersive, octave, onClose }: Props) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     window.addEventListener("keydown", onKeyDown);
@@ -62,7 +65,7 @@ export function HelpOverlay({ immersive, onClose }: Props) {
         </header>
         <Rows title="Comandi" rows={COMMANDS} />
         <div className="flex flex-col gap-5">
-          <Rows title="Suonare e modificare" rows={PLAYING} />
+          <Rows title="Suonare e modificare" rows={playing(octave)} />
           {immersive && <Rows title="Vista immersiva" rows={IMMERSIVE} />}
         </div>
       </section>

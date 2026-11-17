@@ -10,9 +10,8 @@ test.beforeEach(async () => {
 // Peak of the left channel as the level meter draws it.
 async function leftLevel(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const bar = document.querySelector<HTMLElement>(
-      '[aria-label="Livello di uscita"] [data-level="S"]',
-    );
+    // The slim meter of the bar is always there while the audio runs; the panel's draws the same.
+    const bar = document.querySelector<HTMLElement>('[data-level="S"]');
     const match = bar?.style.transform.match(/scaleX\(([^)]+)\)/);
     return match ? Number(match[1]) : 0;
   });
@@ -28,7 +27,19 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Prisma" })).toBeVisible();
 
   await page.getByRole("button", { name: "Avvia l'audio" }).click();
-  await expect(page.getByText("Latenza")).toBeVisible();
+  // The bar shows only a status dot: the details are in its panel, which Esc closes.
+  const status = page.getByRole("button", { name: /^Stato dell'audio: in funzione/ });
+  await status.click();
+  const panel = page.getByRole("dialog", { name: "Audio" });
+  await expect(panel).toContainText("Latenza");
+  await expect(panel).toContainText("MIDI");
+  await expect(panel.getByRole("group", { name: "Livello di uscita" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(status).toBeFocused();
+  await status.click();
+  await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
+  await expect(panel).toHaveCount(0);
   // The Pendulum drives the Carillon: the instrument plays on its own.
   await expect.poll(() => leftLevel(page), { timeout: 3000 }).toBeGreaterThan(0.05);
 
@@ -138,13 +149,13 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Respiro" })).toBeVisible();
   await expect(sequencer).toHaveCount(0);
   await page.getByRole("button", { name: "Avvia l'audio" }).click();
-  await expect(page.getByText("Latenza")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ferma l'audio" })).toBeVisible();
   await page.waitForTimeout(400);
   expect(await leftLevel(page)).toBeLessThan(0.001);
   await page.keyboard.down("a");
   await expect.poll(() => leftLevel(page), { timeout: 2000 }).toBeGreaterThan(0.05);
   await page.keyboard.up("a");
 
-  await expect(page.getByText("Eventi persi")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /eventi persi/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

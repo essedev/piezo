@@ -6,9 +6,8 @@ test.beforeEach(resetLivePatch);
 // Peak of the left channel as the level meter draws it.
 async function leftLevel(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const bar = document.querySelector<HTMLElement>(
-      '[aria-label="Livello di uscita"] [data-level="S"]',
-    );
+    // The slim meter of the bar is always there while the audio runs; the panel's draws the same.
+    const bar = document.querySelector<HTMLElement>('[data-level="S"]');
     const match = bar?.style.transform.match(/scaleX\(([^)]+)\)/);
     return match ? Number(match[1]) : 0;
   });

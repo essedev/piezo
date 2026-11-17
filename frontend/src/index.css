@@ -19,6 +19,9 @@
   --color-ink-faint: #555a63;
   --color-accent: #ff6a1f;
   --color-danger: #ff4d4d;
+  /* Health of the audio, only on the status dot of the bar: running, or running with a problem. */
+  --color-ok: #4ade80;
+  --color-warn: #f5a524;
 
   /* Devices: one graphite faceplate for every module, print, jack strip and the inverted plate
      that marks outputs. */

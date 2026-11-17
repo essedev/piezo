@@ -35,7 +35,7 @@ export function ImmersiveLayout(props: ImmersiveProps) {
         }}
         className={`reveal reveal-top absolute inset-x-0 top-0 z-30 p-2 ${showBar ? "" : "reveal-hidden"}`}
       >
-        <header className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1 rounded-block border border-line bg-panel/90 px-3 py-1 shadow-xl shadow-black/50 backdrop-blur">
+        <header className="flex h-10 items-center gap-4 rounded-block border border-line bg-panel/90 px-3 shadow-xl shadow-black/50 backdrop-blur">
           {bar}
         </header>
       </div>
@@ -55,7 +55,7 @@ export function ImmersiveLayout(props: ImmersiveProps) {
   );
 }
 
-/** Bar above, hints below, the palette on the left and the study panel on the right. */
+/** One bar above, the palette on the left and the study panel on the right. */
 export function ClassicLayout({
   canvas,
   bar,
@@ -63,11 +63,10 @@ export function ClassicLayout({
   message,
   overlays,
   palette,
-  hints,
-}: Slots & { palette: ReactNode; hints: ReactNode }) {
+}: Slots & { palette: ReactNode }) {
   return (
     <>
-      <header className="relative z-30 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1">
+      <header className="relative z-30 flex h-11 shrink-0 items-center gap-4 border-b border-line bg-panel px-4">
         {bar}
       </header>
       {message && (
@@ -80,7 +79,6 @@ export function ClassicLayout({
         {canvas}
         {study}
       </div>
-      <footer className="border-t border-line bg-panel px-4 py-1.5">{hints}</footer>
       {overlays}
     </>
   );

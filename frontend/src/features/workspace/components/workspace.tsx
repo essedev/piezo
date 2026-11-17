@@ -18,7 +18,7 @@ import { useStoredFlag } from "../hooks/use-stored-flag";
 import { useWorkspaceCommands } from "../hooks/use-workspace-commands";
 import { CanvasMenu } from "./canvas-menu";
 import { HelpOverlay } from "./help-overlay";
-import { Hints } from "./hints";
+import { PlayHint } from "./play-hint";
 import { UndoToast, type Toast } from "./undo-toast";
 import { WorkspaceBar } from "./workspace-bar";
 import { ClassicLayout, ImmersiveLayout } from "./workspace-layouts";
@@ -128,6 +128,12 @@ export function Workspace(props: Props) {
         onModuleClick={(id) => overlays.studying !== null && overlays.setStudying(id)}
         overview={overview || (immersive && (revealed.overview || help))}
       />
+      {!immersive && (
+        <PlayHint
+          relevant={playback.running !== null && patch.modules.some((m) => m.type === "keyboard")}
+          octave={playback.octave}
+        />
+      )}
     </div>
   );
   const bar = (
@@ -136,6 +142,7 @@ export function Workspace(props: Props) {
       name={actions.name}
       dirty={actions.document.dirty}
       audio={props.audio}
+      active={playback.active}
       onHome={props.onHome}
       onMenuOpenChange={setMenuOpen}
       extra={
@@ -153,7 +160,7 @@ export function Workspace(props: Props) {
   );
   const floating = (
     <>
-      {help && <HelpOverlay immersive={immersive} onClose={closeHelp} />}
+      {help && <HelpOverlay immersive={immersive} octave={playback.octave} onClose={closeHelp} />}
       {toast && <UndoToast toast={toast} minimal={immersive} />}
     </>
   );
@@ -174,11 +181,7 @@ export function Workspace(props: Props) {
       {immersive ? (
         <ImmersiveLayout {...slots} showBar={revealed.bar || help} onBarFocus={setBarFocus} />
       ) : (
-        <ClassicLayout
-          {...slots}
-          palette={<ModulePalette catalog={catalog} onAdd={addModule} />}
-          hints={<Hints octave={playback.octave} active={playback.active} />}
-        />
+        <ClassicLayout {...slots} palette={<ModulePalette catalog={catalog} onAdd={addModule} />} />
       )}
       {overlays.clientsAt && (
         <ConnectedClientsMenu at={overlays.clientsAt} onClose={overlays.closeClients} />

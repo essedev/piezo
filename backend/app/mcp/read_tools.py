@@ -11,7 +11,6 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 from sqlalchemy import select
 
-from app.core.config import get_settings
 from app.engine.catalog import get_catalog
 from app.mcp.context import UNNAMED_CLIENT, current_call
 from app.mcp.describe import (
@@ -22,6 +21,7 @@ from app.mcp.describe import (
     patch_summary,
 )
 from app.mcp.live import kind_of
+from app.mcp.study import guide_ids, study_page
 from app.oauth import scopes
 from app.oauth.clients import metadata_of
 from app.oauth.models import OAuthClient
@@ -114,20 +114,27 @@ async def get_patch_tool() -> str:
 
 
 async def get_study_page_tool(
-    module_type: Annotated[
-        str, Field(description="A module type id from get_catalog, such as osc or ladder.")
+    page: Annotated[
+        str,
+        Field(
+            description="A module type id from get_catalog (osc, ladder...), a guide page id "
+            "(introduzione, segnali...), or index for the list of every page."
+        ),
     ],
 ) -> str:
-    """The Studio page of a module type, in Italian Markdown, the same the user reads in the
-    page: what the module is, how it works, every control and port, things to try. Read it
-    before using a module you do not know, and quote it when you explain to the user."""
+    """A page of Studio, in Italian Markdown, the same the user reads in the page. A module
+    type's page says what the module is, how it works, every control and port, things to try;
+    the guide pages explain piezo in general (signals, families, playing, documents, working
+    with you, a glossary). `index` lists every page with its id. Read a module's page before
+    using a module you do not know, and quote or link the pages when you explain to the user.
+    Links inside a page, like [I segnali](segnali), point to other page ids."""
     current_call(scopes.READ)
     catalog = get_catalog()
-    if catalog.module(module_type) is None:
-        known = ", ".join(spec.type for spec in catalog.modules)
-        raise ToolError(f'Unknown module type "{module_type}". The types are: {known}.')
-    page = get_settings().module_docs / f"{module_type}.md"
-    return page.read_text(encoding="utf-8")
+    source = study_page(page, catalog)
+    if source is None:
+        known = ", ".join([*guide_ids(), *(spec.type for spec in catalog.modules)])
+        raise ToolError(f'Unknown page "{page}". The pages are: index, {known}.')
+    return source
 
 
 async def get_history_tool(

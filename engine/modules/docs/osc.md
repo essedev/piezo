@@ -5,7 +5,7 @@ Tutto parte da qui. Come il quarzo di un orologio, che vibra quando riceve corre
 
 ## Come funziona
 
-Produce un'onda che si ripete. Più veloce si ripete, più la nota è acuta: il La sopra il Do centrale vibra 440 volte al secondo. La forma dell'onda decide il colore del suono: il dente di sega è pieno e brillante, ricco di armonici; l'onda quadra è più cava, come un clarinetto. La nota arriva dall'ingresso come tensione: un'unità in più vuol dire un'ottava sopra.
+Produce un'onda che si ripete. Più veloce si ripete, più la nota è acuta: il La sopra il Do centrale vibra 440 volte al secondo. La forma dell'onda decide il colore del suono: il dente di sega è pieno e brillante, ricco di armonici; l'onda quadra è più cava, come un clarinetto. La nota arriva dall'ingresso come tensione: un'unità in più vuol dire un'ottava sopra, come spiega [I segnali](segnali).
 
 ## Controlli
 

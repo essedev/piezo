@@ -21,7 +21,9 @@ input and output ports with their signal (audio; control, such as pitch and enve
 such as gates and clock ticks), a family (sound, timbre, dynamics, time, chance, io) and a \
 behavior (active: produces something by itself; passive: acts on what it receives; live: \
 played by the user). `get_catalog` lists them; `get_study_page` returns the Studio page the \
-user reads for a type, in Italian: how it works, every control and port, things to try.
+user reads for a type, in Italian: how it works, every control and port, things to try. \
+Studio also has a guide for the user (signals, families, playing, documents, working with \
+you, a glossary): `get_study_page` with `index` lists its pages, to point the user to them.
 
 Signals travel on cables: pitch is 1 unit per octave with 0 at middle C, a gate is open while \
 a note is held. Inputs declare the signal they expect, but any output may feed any input, as \

@@ -34,7 +34,7 @@ EDIT = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_
 _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("get_catalog", "Module catalog", read_tools.get_catalog_tool),
     ("get_patch", "Live patch", read_tools.get_patch_tool),
-    ("get_study_page", "Studio page of a module type", read_tools.get_study_page_tool),
+    ("get_study_page", "Studio page: guide or module", read_tools.get_study_page_tool),
     ("get_history", "History of the live patch", read_tools.get_history_tool),
     ("get_session", "Pages, audio and held notes", session_tools.get_session_tool),
     ("check_patch", "Check the patch without hearing it", session_tools.check_patch_tool),

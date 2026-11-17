@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 import { useReactFlow } from "@xyflow/react";
-import { moduleSpec } from "@engine/patch";
 import type { EngineModule } from "../../../audio/engine-module";
 import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
@@ -80,17 +79,21 @@ export function Workspace(props: Props) {
     setOverview,
     studying: overlays.studying,
     setStudying: overlays.setStudying,
+    openStudyPage: overlays.openStudyPage,
     help,
     setHelp,
   });
 
   const studied = patch.modules.find((m) => m.id === overlays.studying);
-  const studiedSpec = studied && moduleSpec(catalog, studied.type);
   const study =
-    studied && studiedSpec ? (
+    overlays.studying !== null ? (
       <StudyPanel
-        moduleId={studied.id}
-        spec={studiedSpec}
+        catalog={catalog}
+        request={{
+          page: overlays.studyPage ?? studied?.type ?? null,
+          module: studied?.id ?? null,
+          seq: overlays.studySeq,
+        }}
         onClose={() => overlays.setStudying(null)}
       />
     ) : null;

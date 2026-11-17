@@ -20,6 +20,7 @@ interface Deps {
   setOverview: (on: boolean) => void;
   studying: string | null;
   setStudying: (id: string | null) => void;
+  openStudyPage: (page: string) => void;
   help: boolean;
   setHelp: (open: boolean) => void;
 }
@@ -36,11 +37,10 @@ export function useWorkspaceCommands(deps: Deps): TopMenu[] {
     (s) => s.nodes.some((n) => n.selected) || s.edges.some((e) => e.selected),
   );
 
-  // The selected module, else the first one: Studio always has something to show.
+  // The selected module's page, else the page last read: "" opens Studio without a module.
   const toggleStudy = () => {
     if (deps.studying !== null) return deps.setStudying(null);
-    const selected = flow.getNodes().find((n) => n.selected)?.id;
-    deps.setStudying(selected ?? session.patch.modules[0]?.id ?? null);
+    deps.setStudying(flow.getNodes().find((n) => n.selected)?.id ?? "");
   };
   // Deleting through the canvas runs its onDelete, which turns the selection into operations.
   const removeSelection = () =>
@@ -91,6 +91,7 @@ export function useWorkspaceCommands(deps: Deps): TopMenu[] {
     toggleOverview: () => deps.setOverview(!deps.overview),
     study: deps.studying !== null,
     toggleStudy,
+    guide: () => deps.openStudyPage("introduzione"),
     clients: deps.onClients,
     shortcuts: () => deps.setHelp(true),
   });

@@ -15,4 +15,4 @@ Quando premi un tasto manda la nota sull'uscita Altezza e apre il Gate finché l
 
 ## Da provare
 
-- Sulla tastiera del computer A è il Do, la fila sotto i tasti bianchi, quella sopra i neri; Z e X cambiano ottava.
+- Sulla tastiera del computer A è il Do, la fila sotto i tasti bianchi, quella sopra i neri; Z e X cambiano ottava. Il resto è in [Suonare](suonare).

@@ -93,11 +93,20 @@ async def test_catalog_and_study_pages(sessions: async_sessionmaker[AsyncSession
         tune = next(p for p in osc["params"] if p["id"] == "tune")
         assert {"min", "max", "default", "unit", "label"} <= tune.keys()
 
-        failed, study = await call_tool(client, token, "get_study_page", {"module_type": "osc"})
+        failed, study = await call_tool(client, token, "get_study_page", {"page": "osc"})
         assert not failed
         assert study.startswith("# Cristallo\noscillatore")
-        failed, unknown = await call_tool(client, token, "get_study_page", {"module_type": "vco"})
-        assert failed and 'Unknown module type "vco"' in unknown and "osc" in unknown
+        failed, guide = await call_tool(client, token, "get_study_page", {"page": "segnali"})
+        assert not failed and guide.startswith("# I segnali\n")
+        failed, index = await call_tool(client, token, "get_study_page", {"page": "index"})
+        assert not failed
+        assert "- `introduzione`: Introduzione, " in index
+        assert "- `osc`: Cristallo, oscillatore" in index
+        assert index.index("`introduzione`") < index.index("`glossario`") < index.index("`osc`")
+        for page in ("vco", "../osc", "guide/segnali", "order"):
+            failed, unknown = await call_tool(client, token, "get_study_page", {"page": page})
+            assert failed and f'Unknown page "{page}"' in unknown, page
+            assert "segnali" in unknown and "osc" in unknown
 
 
 async def test_a_write_creates_the_live_patch_and_records_the_client(

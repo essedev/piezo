@@ -1,9 +1,23 @@
-// A small Markdown renderer for the study pages, which we write ourselves: headings, paragraphs,
-// lists, bold and inline code. Anything else stays plain text.
+// A small Markdown renderer for the Studio pages, which we write ourselves: headings, paragraphs,
+// lists, bold, inline code and links to other pages ([I segnali](segnali)). Anything else stays
+// plain text.
 import type { ReactNode } from "react";
 
-function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) => {
+const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/;
+const TOKENS = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
+
+/** The page ids a source links to, in order of appearance. */
+export function pageLinks(source: string): string[] {
+  return [...source.matchAll(new RegExp(LINK.source, "g"))].map((match) => match[2]!);
+}
+
+/** The DOM id of the n-th heading of the open page, for the in-page outline. */
+export const headingId = (index: number) => `study-heading-${index}`;
+
+type OnLink = (page: string) => void;
+
+function inline(text: string, onLink: OnLink): ReactNode[] {
+  return text.split(TOKENS).map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
         <strong key={i} className="font-medium text-ink">
@@ -18,16 +32,39 @@ function inline(text: string): ReactNode[] {
         </code>
       );
     }
+    const link = part.match(LINK);
+    if (link && link.index === 0 && link[0] === part) {
+      const [, label, target] = link;
+      return (
+        <button
+          key={i}
+          type="button"
+          onClick={() => onLink(target!)}
+          className="cursor-pointer text-ink underline decoration-line-strong decoration-1 underline-offset-[3px] hover:decoration-accent focus-visible:outline-1 focus-visible:outline-accent"
+        >
+          {label}
+        </button>
+      );
+    }
     return part;
   });
 }
 
-/** The page as React nodes; the first heading and the line after it are the title block. */
-export function renderMarkdown(source: string): { title: string; kind: string; body: ReactNode[] } {
+/** A rendered page: the title block (first heading and the line after it), body and headings. */
+export interface RenderedPage {
+  title: string;
+  summary: string;
+  body: ReactNode[];
+  headings: string[];
+}
+
+/** The page as React nodes; links call onLink with the page id they point to. */
+export function renderMarkdown(source: string, onLink: OnLink = () => {}): RenderedPage {
   const lines = source.split("\n");
   const title = lines[0]?.replace(/^#\s+/, "") ?? "";
-  const kind = lines[1]?.trim() ?? "";
+  const summary = lines[1]?.trim() ?? "";
   const body: ReactNode[] = [];
+  const headings: string[] = [];
   let paragraph: string[] = [];
   let list: string[] = [];
 
@@ -35,7 +72,7 @@ export function renderMarkdown(source: string): { title: string; kind: string; b
     if (paragraph.length > 0) {
       body.push(
         <p key={body.length} className="leading-relaxed">
-          {inline(paragraph.join(" "))}
+          {inline(paragraph.join(" "), onLink)}
         </p>,
       );
       paragraph = [];
@@ -48,7 +85,7 @@ export function renderMarkdown(source: string): { title: string; kind: string; b
               <span className="text-ink-faint" aria-hidden>
                 ·
               </span>
-              <span>{inline(item)}</span>
+              <span>{inline(item, onLink)}</span>
             </li>
           ))}
         </ul>,
@@ -65,11 +102,13 @@ export function renderMarkdown(source: string): { title: string; kind: string; b
       body.push(
         <h3
           key={body.length}
-          className="pt-2 font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase"
+          id={headingId(headings.length)}
+          className="scroll-mt-3 pt-2 font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase"
         >
           {text.slice(3)}
         </h3>,
       );
+      headings.push(text.slice(3));
     } else if (text.startsWith("- ")) {
       if (paragraph.length > 0) flush();
       list.push(text.slice(2));
@@ -79,5 +118,5 @@ export function renderMarkdown(source: string): { title: string; kind: string; b
     }
   }
   flush();
-  return { title, kind, body };
+  return { title, summary, body, headings };
 }

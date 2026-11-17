@@ -28,6 +28,7 @@ export interface WorkspaceCommands {
   toggleOverview: () => void;
   study: boolean;
   toggleStudy: () => void;
+  guide: () => void;
   clients: () => void;
   shortcuts: () => void;
 }
@@ -109,7 +110,7 @@ export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
     {
       label: "Aiuto",
       entries: [
-        { kind: "item", label: "Studio del modulo", run: c.toggleStudy },
+        { kind: "item", label: "Guida", run: c.guide },
         {
           kind: "item",
           label: "Scorciatoie e comandi",

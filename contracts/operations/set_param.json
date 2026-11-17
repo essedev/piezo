@@ -382,7 +382,40 @@
         }
       ],
       "expect": {
-        "error": "\"respiro-1.attack\" vale 0, fuori dall'intervallo 0.00100000005..5"
+        "error": "\"respiro-1.attack\" vale 0, fuori dall'intervallo 0.001..5"
+      }
+    },
+    {
+      "name": "accepts a range's bound as the catalog prints it",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "add_module",
+          "id": "respiro-1",
+          "type": "env",
+          "position": {
+            "x": 0,
+            "y": 300
+          },
+          "params": {
+            "attack": 0.001
+          }
+        },
+        {
+          "op": "set_param",
+          "module": "respiro-1",
+          "param": "attack",
+          "value": 0.001
+        },
+        {
+          "op": "set_param",
+          "module": "respiro-1",
+          "param": "decay",
+          "value": 0
+        }
+      ],
+      "expect": {
+        "error": "\"respiro-1.decay\" vale 0, fuori dall'intervallo 0.001..5"
       }
     },
     {
@@ -406,7 +439,7 @@
         }
       ],
       "expect": {
-        "error": "\"respiro-1.attack\" vale 1e-7, fuori dall'intervallo 0.00100000005..5"
+        "error": "\"respiro-1.attack\" vale 1e-7, fuori dall'intervallo 0.001..5"
       }
     },
     {

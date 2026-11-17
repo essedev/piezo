@@ -64,8 +64,8 @@
               "id": "cristallo-2",
               "type": "osc",
               "params": {
-                "drift": 0.150000006,
-                "level": 0.800000012,
+                "drift": 0.15,
+                "level": 0.8,
                 "shape": 0,
                 "tune": 0
               }

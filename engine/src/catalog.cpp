@@ -1,7 +1,9 @@
 #include "catalog.h"
 
+#include <charconv>
 #include <cstdio>
 #include <optional>
+#include <system_error>
 
 #include "native_modules.h"
 
@@ -48,10 +50,13 @@ void append_string(std::string& out, const std::string& value) {
   out += '"';
 }
 
+// The shortest decimal that reads back as the same float: 0.001, not 0.00100000005. A client
+// compares values in double precision, so the longer form would put a range's own bound
+// outside the range.
 void append_number(std::string& out, float value) {
   char buf[32];
-  std::snprintf(buf, sizeof buf, "%.9g", static_cast<double>(value));
-  out += buf;
+  auto [end, ec] = std::to_chars(buf, buf + sizeof buf, value);
+  out.append(buf, ec == std::errc{} ? end : buf);
 }
 
 const char* signal_name(Signal signal) {

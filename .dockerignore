@@ -14,6 +14,8 @@ frontend/public/engine.wasm
 frontend/dist
 **/node_modules
 **/.venv
+# The CLAP export of development: the image exports its own (stage `clap`)
+backend/models
 
 # Caches and test output
 **/__pycache__

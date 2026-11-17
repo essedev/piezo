@@ -71,6 +71,22 @@ EXPOSE 4695
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
   CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4695/"]
 
+# CLAP for the backend's embeddings (docs/ARCHITECTURE.md#Decisioni chiave): the checkpoint at a
+# pinned revision, every file checked by SHA-256, exported to ONNX and checked against torch by
+# the same script as `make clap`. Only the ONNX files move on: torch stays in this stage. The
+# registry cache keeps it, so it runs again only when the script, app/clap or the probes change.
+FROM ${PYTHON_IMAGE} AS clap
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+WORKDIR /src/backend
+COPY backend/scripts/export_clap.py scripts/
+COPY backend/app/__init__.py app/
+COPY backend/app/clap app/clap
+COPY backend/tests/__init__.py backend/tests/clap_reference.py tests/
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=cache,target=/root/.cache/huggingface \
+    uv run --script scripts/export_clap.py --out /models/clap
+
 # Backend dependencies in a venv, built apart so the runtime image carries no uv.
 FROM ${PYTHON_IMAGE} AS backend-deps
 COPY --from=uv /uv /usr/local/bin/uv
@@ -84,6 +100,8 @@ FROM ${PYTHON_IMAGE} AS backend
 RUN groupadd --system --gid 10001 piezo \
  && useradd --system --uid 10001 --gid piezo --no-create-home --home-dir /app piezo
 WORKDIR /app
+# First and alone: 620 MB that change only with the model, a layer the server keeps across deploys.
+COPY --from=clap /models/clap /app/models/clap
 COPY --from=backend-deps /app/.venv /app/.venv
 COPY backend/alembic.ini ./
 COPY backend/alembic alembic
@@ -101,6 +119,7 @@ ENV PATH=/app/.venv/bin:${PATH} \
     ENGINE_BINDINGS=/app/engine/bindings/python \
     MODULE_DOCS=/app/engine/modules/docs \
     DEMOS_DIR=/app/patches/demos \
+    CLAP_DIR=/app/models/clap \
     FORWARDED_ALLOW_IPS=127.0.0.1
 USER piezo
 EXPOSE 8000

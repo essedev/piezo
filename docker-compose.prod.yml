@@ -96,10 +96,12 @@ services:
     # Long enough for uvicorn's 10 s graceful shutdown of open WebSockets.
     stop_grace_period: 15s
     # Healthcheck on /health (liveness plus a round trip to Postgres) from the image.
+    # About 300 MB by itself, plus CLAP once loaded (about 700 MB, measured on linux/amd64) and a
+    # render with its embedding at the peak (up to 200 MB for a minute of audio).
     deploy:
       resources:
         limits:
-          memory: 1G
+          memory: 2G
 
   proxy:
     image: ghcr.io/essedev/piezo:${IMAGE_TAG:-latest}-proxy

@@ -15,7 +15,10 @@ export interface AudioStatus {
 /** The engine's state as the status needs it: running carries how many events were lost. */
 export type EngineState = "idle" | "loading" | "error" | { lost: number };
 
-/** The status of the audio; no MIDI keyboard is normal (the computer keyboard plays). */
+/**
+ * The status of the audio. Green only when it runs with at least one MIDI input connected:
+ * without one the computer keyboard still plays, but the dot turns amber to say so.
+ */
 export function audioStatus(engine: EngineState, midi: MidiState): AudioStatus {
   if (engine === "idle") return { tone: "idle", label: "spento" };
   if (engine === "loading") return { tone: "idle", label: "in avvio" };
@@ -24,6 +27,12 @@ export function audioStatus(engine: EngineState, midi: MidiState): AudioStatus {
     return { tone: "warn", label: "in funzione, MIDI non disponibile" };
   }
   if (engine.lost > 0) return { tone: "warn", label: "in funzione, eventi persi" };
+  if (midi.status === "pending") {
+    return { tone: "warn", label: "in funzione, MIDI in attesa del permesso" };
+  }
+  if (midi.devices.length === 0) {
+    return { tone: "warn", label: "in funzione, nessuna tastiera MIDI collegata" };
+  }
   return { tone: "ok", label: "in funzione" };
 }
 
@@ -37,6 +46,8 @@ export function midiText(midi: MidiState): string {
     case "denied":
       return "permesso negato";
     case "ready":
-      return midi.devices.length === 0 ? "nessuna tastiera collegata" : midi.devices.join(", ");
+      return midi.devices.length === 0
+        ? "nessuna tastiera MIDI collegata"
+        : midi.devices.join(", ");
   }
 }

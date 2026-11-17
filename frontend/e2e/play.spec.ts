@@ -159,3 +159,56 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect(page.getByRole("button", { name: /eventi persi/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// A fake Web MIDI with one input that the test plugs and unplugs, as Chrome reports hot-plug.
+function fakeMidi() {
+  const inputs = new Map<string, { name: string; state: string; onmidimessage: unknown }>();
+  const access = { inputs, outputs: new Map(), sysexEnabled: false, onstatechange: null };
+  const changed = () => (access.onstatechange as (() => void) | null)?.();
+  Object.defineProperty(navigator, "requestMIDIAccess", {
+    configurable: true,
+    value: () => Promise.resolve(access),
+  });
+  Object.assign(window, {
+    plugMidi: (name: string) => {
+      inputs.set(name, { name, state: "connected", onmidimessage: null });
+      changed();
+    },
+    unplugMidi: (name: string) => {
+      inputs.delete(name);
+      changed();
+    },
+  });
+}
+
+test("the status dot is green only with a MIDI keyboard connected", async ({ page }) => {
+  await page.addInitScript(fakeMidi);
+  await page.goto("/patch");
+  await page.getByRole("button", { name: "Avvia l'audio" }).click();
+
+  // Running with no MIDI input: amber, and the panel says why.
+  const status = page.getByRole("button", { name: /^Stato dell'audio: / });
+  const dot = status.locator("span.rounded-full");
+  await expect(status).toHaveAccessibleName(
+    "Stato dell'audio: in funzione, nessuna tastiera MIDI collegata",
+  );
+  await expect(dot).toHaveClass(/bg-warn/);
+  await status.click();
+  const panel = page.getByRole("dialog", { name: "Audio" });
+  await expect(panel).toContainText("nessuna tastiera MIDI collegata");
+
+  // A keyboard plugged in while it runs turns it green; unplugged, amber again.
+  await page.evaluate(() =>
+    (window as unknown as { plugMidi: (n: string) => void }).plugMidi("KeyStep"),
+  );
+  await expect(status).toHaveAccessibleName("Stato dell'audio: in funzione");
+  await expect(dot).toHaveClass(/bg-ok/);
+  await expect(panel).toContainText("KeyStep");
+  await page.evaluate(() =>
+    (window as unknown as { unplugMidi: (n: string) => void }).unplugMidi("KeyStep"),
+  );
+  await expect(status).toHaveAccessibleName(
+    "Stato dell'audio: in funzione, nessuna tastiera MIDI collegata",
+  );
+  await expect(dot).toHaveClass(/bg-warn/);
+});

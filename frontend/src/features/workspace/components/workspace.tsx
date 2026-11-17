@@ -1,5 +1,4 @@
 import { useCallback, useRef, useState } from "react";
-import { useReactFlow } from "@xyflow/react";
 import type { EngineModule } from "../../../audio/engine-module";
 import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
@@ -7,8 +6,8 @@ import { PatchCanvas } from "../../canvas/components/patch-canvas";
 import type { DocumentActions } from "../../documents/hooks/use-document-actions";
 import { ConnectedClientsMenu } from "../../oauth/components/connected-clients-menu";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
-import { freeModuleId } from "../../patch/lib/operations";
 import { StudyPanel } from "../../study/components/study-panel";
+import { useAddModule } from "../hooks/use-add-module";
 import { useImmersive } from "../hooks/use-immersive";
 import { useOverlays } from "../hooks/use-overlays";
 import type { usePlayback } from "../hooks/use-playback";
@@ -19,7 +18,7 @@ import { CanvasMenu } from "./canvas-menu";
 import { HelpOverlay } from "./help-overlay";
 import { PlayHint } from "./play-hint";
 import { UndoToast, type Toast } from "./undo-toast";
-import { WorkspaceBar } from "./workspace-bar";
+import { ExitImmersive, WorkspaceBar } from "./workspace-bar";
 import { ClassicLayout, ImmersiveLayout } from "./workspace-layouts";
 
 /** The logged-in user, a failed logout to report, the way out and what to do when it ends. */
@@ -59,8 +58,7 @@ export function Workspace(props: Props) {
   );
   const [overview, setOverview] = useStoredFlag("piezo.overview", true);
   const revealed = useReveal(immersive, menuOpen || barFocus);
-  const flow = useReactFlow();
-  const canvasRef = useRef<HTMLDivElement>(null);
+  const { canvasRef, addModule } = useAddModule(session, catalog);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const menus = useWorkspaceCommands({
@@ -98,20 +96,6 @@ export function Workspace(props: Props) {
       />
     ) : null;
 
-  // The canvas point in the middle of the view, where a module added without a pointer lands.
-  const viewCenter = () => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    return flow.screenToFlowPosition({
-      x: rect ? rect.left + rect.width / 2 : 0,
-      y: rect ? rect.top + rect.height / 2 : 0,
-    });
-  };
-  const addModule = (type: string) => {
-    const point = viewCenter();
-    const position = { x: Math.round(point.x - 90), y: Math.round(point.y - 60) };
-    apply([{ op: "add_module", id: freeModuleId(patch, catalog, type), type, position }]);
-  };
-
   const showOverview = !immersive || revealed.overview || help;
   // data-audio lets the canvas styles follow whether the engine is playing.
   const canvas = (
@@ -148,17 +132,7 @@ export function Workspace(props: Props) {
       active={playback.active}
       onHome={props.onHome}
       onMenuOpenChange={setMenuOpen}
-      extra={
-        immersive && (
-          <button
-            type="button"
-            onClick={() => setImmersive(false)}
-            className="cursor-pointer rounded-block px-2 py-1 font-mono text-[11px] tracking-[0.06em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink"
-          >
-            Esci dalla vista immersiva <kbd className="ml-1 text-ink-faint">Esc</kbd>
-          </button>
-        )
-      }
+      extra={immersive && <ExitImmersive onClick={() => setImmersive(false)} />}
     />
   );
   const floating = (

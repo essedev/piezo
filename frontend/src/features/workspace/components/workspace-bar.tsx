@@ -65,3 +65,16 @@ export function WorkspaceBar({
     </>
   );
 }
+
+/** The way out of the immersive view, in the bar while it is on. */
+export function ExitImmersive({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="cursor-pointer rounded-block px-2 py-1 font-mono text-[11px] tracking-[0.06em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink"
+    >
+      Esci dalla vista immersiva <kbd className="ml-1 text-ink-faint">Esc</kbd>
+    </button>
+  );
+}

@@ -9,10 +9,12 @@ interface Props {
   midi: MidiState;
   start: () => void;
   stop: () => void;
+  // False in the main menu, where the open patch's card starts and stops the audio.
+  toggle?: boolean;
 }
 
 /** The audio in the bar: its status (with the details panel) and the start and stop toggle. */
-export function AudioControls({ audio, midi, start, stop }: Props) {
+export function AudioControls({ audio, midi, start, stop, toggle = true }: Props) {
   const engine = audio.status === "running" ? audio.audio : null;
   const health = useEngineHealth(engine);
   const status = audioStatus(
@@ -28,7 +30,7 @@ export function AudioControls({ audio, midi, start, stop }: Props) {
         midi={midi}
         error={audio.status === "error" ? audio.message : null}
       />
-      <Toggle audio={audio} start={start} stop={stop} />
+      {toggle && <Toggle audio={audio} start={start} stop={stop} />}
     </div>
   );
 }
@@ -36,7 +38,7 @@ export function AudioControls({ audio, midi, start, stop }: Props) {
 const BUTTON =
   "flex h-7 min-w-[5.5rem] cursor-pointer items-center justify-center gap-2 rounded-block border px-2.5 font-mono text-[11px] tracking-[0.06em] uppercase disabled:cursor-default";
 
-function Toggle({ audio, start, stop }: Omit<Props, "midi">) {
+function Toggle({ audio, start, stop }: Omit<Props, "midi" | "toggle">) {
   switch (audio.status) {
     case "running":
       return (

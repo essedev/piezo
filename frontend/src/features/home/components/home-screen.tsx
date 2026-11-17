@@ -7,6 +7,7 @@ import type { SavedPatchSummary } from "../../documents/lib/api";
 import { Logo, Message, ToolButton } from "../../workspace/components/chrome";
 import { UndoToast, type Toast } from "../../workspace/components/undo-toast";
 import { LibrarySection } from "./library-section";
+import type { Listen } from "./listen-button";
 import { NewPatchSection } from "./new-patch-section";
 import { ResumeCard } from "./resume-card";
 
@@ -17,8 +18,9 @@ interface Props {
   actions: DocumentActions;
   library: ReturnType<typeof useLibrary>;
   demos: ReturnType<typeof useDemos>;
-  // The audio start and stop, the latency and the meter, as in the workspace.
+  // The audio status and its panel, as in the workspace; starting it is in the open patch's card.
   audio: React.ReactNode;
+  listen: Listen;
   message: string | null;
   toast: Toast | null;
   onResume: () => void;
@@ -56,6 +58,7 @@ export function HomeScreen(props: Props) {
           document={actions.document}
           patch={props.patch}
           catalog={props.catalog}
+          listen={props.listen}
           onResume={props.onResume}
         />
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

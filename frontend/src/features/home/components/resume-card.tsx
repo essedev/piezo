@@ -1,19 +1,21 @@
 import type { Catalog } from "@engine/piezo_engine";
 import { moduleSpec, type Patch } from "@engine/patch";
 import type { LiveDocument } from "../../patch/lib/live-session";
+import { ListenButton, type Listen } from "./listen-button";
 
 interface Props {
   name: string;
   document: LiveDocument;
   patch: Patch;
   catalog: Catalog;
+  listen: Listen;
   onResume: () => void;
 }
 
 const SHOWN_MODULES = 8;
 
-/** The patch open right now, with its state and the way back to it. */
-export function ResumeCard({ name, document, patch, catalog, onResume }: Props) {
+/** The patch open right now, with its state, the way to hear it and the way back to it. */
+export function ResumeCard({ name, document, patch, catalog, listen, onResume }: Props) {
   const labels = patch.modules.map((m) => moduleSpec(catalog, m.type)?.label ?? m.type);
   const state = document.dirty
     ? "Modifiche non salvate"
@@ -50,14 +52,17 @@ export function ResumeCard({ name, document, patch, catalog, onResume }: Props) 
           </p>
         )}
       </div>
-      <button
-        type="button"
-        onClick={onResume}
-        autoFocus
-        className="cursor-pointer rounded-block border border-accent bg-accent px-5 py-2 font-mono text-[12px] tracking-[0.08em] text-surface uppercase hover:bg-transparent hover:text-accent focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        Riprendi
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <ListenButton {...listen} />
+        <button
+          type="button"
+          onClick={onResume}
+          autoFocus
+          className="cursor-pointer rounded-block border border-accent bg-accent px-5 py-2 font-mono text-[12px] tracking-[0.08em] text-surface uppercase hover:bg-transparent hover:text-accent focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          Riprendi
+        </button>
+      </div>
     </section>
   );
 }

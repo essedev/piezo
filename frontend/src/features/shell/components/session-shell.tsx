@@ -74,14 +74,12 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           onClose: remote.close,
         };
   const message = account.error ?? session.error ?? session.notice ?? migration;
-  const audio = (
-    <AudioControls
-      audio={playback.audio}
-      midi={playback.midi}
-      start={playback.start}
-      stop={playback.stop}
-    />
-  );
+  const audioProps = {
+    audio: playback.audio,
+    midi: playback.midi,
+    start: playback.start,
+    stop: playback.stop,
+  };
 
   return (
     <>
@@ -93,7 +91,8 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           actions={actions}
           library={library}
           demos={demos}
-          audio={audio}
+          audio={<AudioControls {...audioProps} toggle={false} />}
+          listen={audioProps}
           message={message}
           toast={toast}
           onResume={() => go("patch")}
@@ -113,7 +112,7 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           session={session}
           playback={playback}
           actions={actions}
-          audio={audio}
+          audio={<AudioControls {...audioProps} />}
           message={message}
           toast={toast}
           onHome={() => go("home")}

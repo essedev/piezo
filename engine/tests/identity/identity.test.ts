@@ -3,7 +3,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PatchSound } from "../../bindings/js/patch.ts";
-import { ENGINE_DIR, renderScenario, scenario } from "./scenario.ts";
+import { framesOf } from "../../bindings/js/piezo_engine.ts";
+import { ENGINE_DIR, momentCase, renderMomentCase, renderScenario, scenario } from "./scenario.ts";
 
 const reference = renderScenario(128);
 
@@ -53,6 +54,20 @@ test("mono patch is mirrored on both channels", () => {
   assert.deepEqual(reference.left, reference.right);
 });
 
-// The Python test compares the wasmtime render with this hash.
+const moment = renderMomentCase();
+
+test("a moment renders its whole duration, and its notes sound", () => {
+  assert.equal(moment.left.length, framesOf(momentCase.duration_s, momentCase.sample_rate));
+  let energy = 0;
+  for (const s of moment.left) energy += s * s;
+  assert.ok(Math.sqrt(energy / moment.left.length) > 0.01, "the moment is silent");
+});
+
+test("a moment renders the same every time", () => {
+  assert.equal(renderMomentCase().sha256, moment.sha256);
+});
+
+// The Python test compares the wasmtime renders with these hashes.
 mkdirSync(`${ENGINE_DIR}build/identity`, { recursive: true });
 writeFileSync(`${ENGINE_DIR}build/identity/js.sha256`, `${reference.sha256}\n`);
+writeFileSync(`${ENGINE_DIR}build/identity/moment-js.sha256`, `${moment.sha256}\n`);

@@ -10,10 +10,12 @@ import pytest
 ENGINE_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ENGINE_DIR / "bindings" / "python"))
 
-from piezo_engine import PiezoEngine  # noqa: E402
+from piezo_engine import PiezoEngine, moment_events  # noqa: E402
 
 SCENARIO = json.loads((ENGINE_DIR / "tests" / "identity" / "scenario.json").read_text())
 JS_HASH = ENGINE_DIR / "build" / "identity" / "js.sha256"
+MOMENT = json.loads((ENGINE_DIR / "tests" / "identity" / "moment.json").read_text())
+MOMENT_JS_HASH = ENGINE_DIR / "build" / "identity" / "moment-js.sha256"
 
 
 def render(chunk: int) -> str:
@@ -40,3 +42,32 @@ def test_wasmtime_matches_javascript(chunk: int) -> None:
     if not JS_HASH.exists():
         pytest.fail("run the JavaScript identity test first: it writes the reference hash")
     assert render(chunk) == JS_HASH.read_text().strip()
+
+
+def moment_notes() -> list[dict[str, float]]:
+    """The notes of the moment case, its burst spelled out as scenario.ts does."""
+    burst = MOMENT["burst"]
+    notes = list(MOMENT["notes"])
+    for i in range(burst["count"]):
+        notes.append(
+            {
+                "time_s": burst["start_s"] + i * burst["step_s"],
+                "note": burst["first_note"] + i % burst["span"],
+                "velocity": burst["velocity"],
+                "duration_s": burst["duration_s"],
+            }
+        )
+    return notes
+
+
+def test_a_moment_renders_in_wasmtime_as_in_javascript() -> None:
+    if not MOMENT_JS_HASH.exists():
+        pytest.fail("run the JavaScript identity test first: it writes the reference hash")
+    engine = PiezoEngine(ENGINE_DIR / "build" / "engine.wasm", MOMENT["sample_rate"])
+    notes = moment_notes()
+    # The burst holds more events than the engine queue: the render must drain it, not drop.
+    assert len(moment_events(notes, MOMENT["sample_rate"])) > 1024
+    left, right = engine.render_moment(MOMENT["patch"], notes, MOMENT["duration_s"])
+    digest = hashlib.sha256(left.tobytes() + right.tobytes()).hexdigest()
+    assert digest == MOMENT_JS_HASH.read_text().strip()
+    assert engine._call("piezo_dropped_events") > 0  # the queue did fill up on the way

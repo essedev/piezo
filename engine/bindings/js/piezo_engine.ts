@@ -99,6 +99,46 @@ interface PlacedCable {
   input: number;
 }
 
+// A note of a moment: when it starts and how long it is held, in seconds; velocity 0 to 1.
+export interface MomentNote {
+  time_s: number;
+  note: number;
+  velocity: number;
+  duration_s: number;
+}
+
+// A note event of a moment at its absolute sample, ready for the engine.
+export interface MomentEvent {
+  sample: number;
+  on: boolean;
+  note: number;
+  velocity: number;
+}
+
+// The engine's internal block: a sequence is pushed block-aligned, so no event is late.
+const BLOCK = 32;
+const QUEUE_FULL = -3;
+
+// Seconds as a sample index, rounded half up: math.floor(x + 0.5) in bindings/python.
+export function framesOf(seconds: number, sampleRate: number): number {
+  return Math.floor(seconds * sampleRate + 0.5);
+}
+
+// The note on and off events of a moment's notes, in the order the engine receives them:
+// by sample, offs before ons at the same sample (a repeated note retriggers), then by position
+// in the list. moment_events in bindings/python gives the same list.
+export function momentEvents(notes: MomentNote[], sampleRate: number): MomentEvent[] {
+  const keyed: [number, number, number, MomentEvent][] = [];
+  notes.forEach((n, index) => {
+    const start = framesOf(n.time_s, sampleRate);
+    const end = framesOf(n.time_s + n.duration_s, sampleRate);
+    keyed.push([start, 1, index, { sample: start, on: true, note: n.note, velocity: n.velocity }]);
+    keyed.push([end, 0, index, { sample: end, on: false, note: n.note, velocity: 0 }]);
+  });
+  keyed.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  return keyed.map((k) => k[3]);
+}
+
 // The only import engine.wasm needs; memory growth needs no action from the host.
 export const ENGINE_IMPORTS = { env: { emscripten_notify_memory_growth: () => {} } };
 
@@ -255,6 +295,49 @@ export class PiezoEngine {
       this.outputBuffer = buffer;
     }
     return this.outputs;
+  }
+
+  // A moment from a fresh engine: the patch, its notes from time 0, durationS long. Events are
+  // queued block by block, never after the block that holds them was rendered, so the samples
+  // do not depend on the chunking; a full queue is drained by rendering up to the block of the
+  // event that did not fit. Mirrors render_moment in bindings/python. Allocates: not for the
+  // audio thread.
+  renderMoment(
+    patch: PatchSound,
+    notes: MomentNote[],
+    durationS: number,
+  ): [Float32Array, Float32Array] {
+    this.loadPatch(patch);
+    const frames = framesOf(durationS, this.sampleRate);
+    const events = momentEvents(notes, this.sampleRate).filter((e) => e.sample < frames);
+    const left = new Float32Array(frames);
+    const right = new Float32Array(frames);
+    const step = Math.floor(this.maxRenderFrames / BLOCK) * BLOCK;
+    let start = 0;
+    let pending = 0;
+    while (start < frames) {
+      let end = Math.min(start + step, frames);
+      while (pending < events.length && events[pending].sample < end) {
+        const e = events[pending];
+        const code = e.on
+          ? this.wasm.piezo_note_on(e.sample, e.note, e.velocity)
+          : this.wasm.piezo_note_off(e.sample, e.note);
+        if (code === QUEUE_FULL) {
+          // Render up to the block of the event that did not fit, then retry it.
+          end = Math.floor(e.sample / BLOCK) * BLOCK;
+          if (end <= start) throw new EngineError("piezo_note_on", QUEUE_FULL);
+          break;
+        }
+        check(e.on ? "piezo_note_on" : "piezo_note_off", code);
+        pending++;
+      }
+      const out = this.render(end - start);
+      if (typeof out === "number") throw new EngineError("piezo_render", out);
+      left.set(out[0].subarray(0, end - start), start);
+      right.set(out[1].subarray(0, end - start), start);
+      start = end;
+    }
+    return [left, right];
   }
 
   private module(id: string): PlacedModule {

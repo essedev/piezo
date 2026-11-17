@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { PiezoEngine } from "../../bindings/js/piezo_engine.ts";
+import { PiezoEngine, type MomentNote } from "../../bindings/js/piezo_engine.ts";
 import type { Patch, PatchSound } from "../../bindings/js/patch.ts";
 
 export const ENGINE_DIR = fileURLToPath(new URL("../../", import.meta.url));
@@ -66,4 +66,46 @@ export function hashChannels(left: Float32Array, right: Float32Array): string {
   hash.update(new Uint8Array(left.buffer, left.byteOffset, left.byteLength));
   hash.update(new Uint8Array(right.buffer, right.byteOffset, right.byteLength));
   return hash.digest("hex");
+}
+
+interface MomentCase {
+  sample_rate: number;
+  duration_s: number;
+  patch: Patch;
+  notes: MomentNote[];
+  burst: {
+    start_s: number;
+    step_s: number;
+    count: number;
+    first_note: number;
+    span: number;
+    velocity: number;
+    duration_s: number;
+  };
+}
+
+export const momentCase = JSON.parse(
+  readFileSync(new URL("moment.json", import.meta.url), "utf8"),
+) as MomentCase;
+
+// The notes of the moment case, its burst spelled out as test_identity.py does.
+export function momentNotes(): MomentNote[] {
+  const { burst } = momentCase;
+  const notes = [...momentCase.notes];
+  for (let i = 0; i < burst.count; i++) {
+    notes.push({
+      time_s: burst.start_s + i * burst.step_s,
+      note: burst.first_note + (i % burst.span),
+      velocity: burst.velocity,
+      duration_s: burst.duration_s,
+    });
+  }
+  return notes;
+}
+
+// The moment case rendered through renderMoment, the way the backend renders a moment.
+export function renderMomentCase(): Rendered {
+  const engine = PiezoEngine.fromModule(wasm, momentCase.sample_rate);
+  const [left, right] = engine.renderMoment(momentCase.patch, momentNotes(), momentCase.duration_s);
+  return { left, right, sha256: hashChannels(left, right) };
 }

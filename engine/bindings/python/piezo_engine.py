@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+import math
 from array import array
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from wasmtime import Engine, FuncType, Linker, Module, Store, ValType
 
@@ -20,6 +21,41 @@ STATUS = {
 
 # What a port carries: audio, a control signal (pitch, envelopes, random values) or a gate.
 SIGNAL_KINDS = ("audio", "control", "gate")
+
+# The internal block of the engine: a sequence is pushed block-aligned, so no event is late.
+BLOCK = 32
+QUEUE_FULL = -3
+
+
+class MomentEvent(NamedTuple):
+    """A note event of a moment at its absolute sample, ready for the engine."""
+
+    sample: int
+    on: bool
+    note: int
+    velocity: float
+
+
+def frames_of(seconds: float, sample_rate: float) -> int:
+    """Seconds as a sample index, rounded half up: Math.floor(x + 0.5) in bindings/js."""
+    return math.floor(seconds * sample_rate + 0.5)
+
+
+def moment_events(notes: list[dict[str, Any]], sample_rate: float) -> list[MomentEvent]:
+    """The note on and off events of a moment's notes, in the order the engine receives them.
+
+    Each note is {time_s, note, velocity, duration_s}. Sorted by sample, offs before ons at the
+    same sample (a repeated note retriggers), then by position in the list: momentEvents in
+    bindings/js gives the same list, so both hosts queue the same events in the same order.
+    """
+    keyed: list[tuple[int, int, int, MomentEvent]] = []
+    for index, n in enumerate(notes):
+        start = frames_of(n["time_s"], sample_rate)
+        end = frames_of(n["time_s"] + n["duration_s"], sample_rate)
+        keyed.append((start, 1, index, MomentEvent(start, True, n["note"], n["velocity"])))
+        keyed.append((end, 0, index, MomentEvent(end, False, n["note"], 0.0)))
+    keyed.sort(key=lambda k: k[:3])
+    return [k[3] for k in keyed]
 
 
 class EngineError(RuntimeError):
@@ -116,6 +152,47 @@ class PiezoEngine:
         """Renders frames and returns copies of the left and right channels."""
         _check("piezo_render", self._call("piezo_render", frames))
         return self._read_floats(0, frames), self._read_floats(1, frames)
+
+    def render_moment(
+        self, patch: dict[str, Any], notes: list[dict[str, Any]], duration_s: float
+    ) -> tuple[array, array]:
+        """A moment from a fresh engine: the patch, its notes from time 0, duration_s long.
+
+        Events are queued block by block, never after the block that holds them was rendered,
+        so the samples do not depend on the chunking; a full queue is drained by rendering up
+        to the block of the event that did not fit. Mirrors renderMoment in bindings/js.
+        """
+        self.load_patch(patch)
+        frames = frames_of(duration_s, self.sample_rate)
+        events = [e for e in moment_events(notes, self.sample_rate) if e.sample < frames]
+        left, right = array("f"), array("f")
+        start = 0
+        pending = 0
+        while start < frames:
+            end = min(start + self.max_render_frames // BLOCK * BLOCK, frames)
+            while pending < len(events) and events[pending].sample < end:
+                if not self._push(events[pending]):
+                    # Render up to the block of the event that did not fit, then retry it.
+                    end = events[pending].sample // BLOCK * BLOCK
+                    if end <= start:
+                        raise EngineError("piezo_note_on", QUEUE_FULL)
+                    break
+                pending += 1
+            chunk_left, chunk_right = self.render(end - start)
+            left.extend(chunk_left)
+            right.extend(chunk_right)
+            start = end
+        return left, right
+
+    def _push(self, event: MomentEvent) -> bool:
+        if event.on:
+            code = self._call("piezo_note_on", float(event.sample), event.note, event.velocity)
+        else:
+            code = self._call("piezo_note_off", float(event.sample), event.note)
+        if code == QUEUE_FULL:
+            return False
+        _check("piezo_note_on" if event.on else "piezo_note_off", code)
+        return True
 
     def _module(self, module_id: str) -> tuple[int, dict[str, Any]]:
         if module_id not in self._modules:

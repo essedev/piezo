@@ -1,0 +1,201 @@
+{
+  "description": "A moment for the identity of renders: notes off the block grid, overlapping and repeated notes (an off and an on on the same sample), a note held past the end, and a burst of short notes in less than 4096 frames, more events than the engine queue holds, which the hosts drain block by block. The burst is spelled out by both tests from `burst`: note i starts at start_s + i * step_s, with note first_note + i % span.",
+  "sample_rate": 48000,
+  "duration_s": 3.0,
+  "patch": {
+    "schema_version": 2,
+    "modules": [
+      {
+        "id": "kbd",
+        "type": "keyboard",
+        "params": {}
+      },
+      {
+        "id": "osc",
+        "type": "osc",
+        "params": {
+          "shape": 0.6
+        }
+      },
+      {
+        "id": "sub",
+        "type": "osc",
+        "params": {
+          "tune": -12,
+          "level": 0.4
+        }
+      },
+      {
+        "id": "filter",
+        "type": "ladder",
+        "params": {
+          "cutoff": 700,
+          "resonance": 0.6,
+          "cv_amount": 2
+        }
+      },
+      {
+        "id": "env",
+        "type": "env",
+        "params": {
+          "attack": 0.004,
+          "release": 0.25
+        }
+      },
+      {
+        "id": "vca",
+        "type": "vca",
+        "params": {}
+      },
+      {
+        "id": "out",
+        "type": "output",
+        "params": {
+          "volume": 0.7
+        }
+      }
+    ],
+    "cables": [
+      {
+        "from": {
+          "module": "kbd",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "osc",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "kbd",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "sub",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "kbd",
+          "port": "gate"
+        },
+        "to": {
+          "module": "env",
+          "port": "gate"
+        }
+      },
+      {
+        "from": {
+          "module": "osc",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "sub",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "cutoff_cv"
+        }
+      },
+      {
+        "from": {
+          "module": "filter",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "env",
+          "port": "out"
+        },
+        "to": {
+          "module": "vca",
+          "port": "cv"
+        }
+      },
+      {
+        "from": {
+          "module": "vca",
+          "port": "out"
+        },
+        "to": {
+          "module": "out",
+          "port": "left"
+        }
+      }
+    ],
+    "layout": {
+      "modules": {}
+    }
+  },
+  "notes": [
+    {
+      "time_s": 0.0104,
+      "note": 57,
+      "velocity": 0.9,
+      "duration_s": 0.4
+    },
+    {
+      "time_s": 0.25,
+      "note": 64,
+      "velocity": 0.6,
+      "duration_s": 0.3
+    },
+    {
+      "time_s": 0.55,
+      "note": 64,
+      "velocity": 0.8,
+      "duration_s": 0.2
+    },
+    {
+      "time_s": 1.0000104166666668,
+      "note": 60,
+      "velocity": 0.7,
+      "duration_s": 0.5
+    },
+    {
+      "time_s": 1.5000104166666668,
+      "note": 60,
+      "velocity": 0.5,
+      "duration_s": 0.3
+    },
+    {
+      "time_s": 2.5,
+      "note": 69,
+      "velocity": 1.0,
+      "duration_s": 2.0
+    }
+  ],
+  "burst": {
+    "start_s": 2.0,
+    "step_s": 0.0000625,
+    "count": 520,
+    "first_note": 48,
+    "span": 24,
+    "velocity": 0.5,
+    "duration_s": 0.00005
+  }
+}

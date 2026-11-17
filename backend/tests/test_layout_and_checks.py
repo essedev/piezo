@@ -26,7 +26,7 @@ BASE = Path(__file__).resolve().parents[2] / "contracts" / "patches" / "base.jso
 MEASURED = {
     "keyboard": (196, 105.25, ("velocity", 159, 83.25)),
     "osc": (256, 191.5, ("out", 217, 169.5)),
-    "ladder": (196, 191.5, ("cutoff_cv", 99, 169.5)),
+    "ladder": (256, 200.5, ("resonance_cv", 159, 178.5)),
     "vca": (196, 191.5, ("out", 159, 169.5)),
     "clock": (196, 191.5, ("tick", 157, 169.5)),
     "sequencer": (496, 356, ("gate", 457, 334)),
@@ -56,9 +56,9 @@ def test_footprints_match_the_page(catalog: Catalog, module_type: str) -> None:
 
 
 def test_a_long_id_moves_the_id_to_a_second_line(catalog: Catalog) -> None:
-    spec = catalog.module("ladder")
+    spec = catalog.module("vca")
     assert spec is not None
-    short, long = footprint(spec, "prisma-1"), footprint(spec, "prisma-1234567890")
+    short, long = footprint(spec, "valvola-1"), footprint(spec, "valvola-1234567890")
     assert long.height - short.height == pytest.approx(13.5)
     assert long.outputs["out"].y - short.outputs["out"].y == pytest.approx(13.5)
 

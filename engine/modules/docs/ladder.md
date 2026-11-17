@@ -17,9 +17,11 @@ Un suono brillante è fatto di tante frequenze, dalla fondamentale agli armonici
 
 - **Ingresso**: il suono da filtrare, di solito dal Cristallo.
 - **CV taglio** (ingresso): un segnale che muove il taglio, per esempio il Respiro, così ogni nota si apre e si richiude.
+- **CV risonanza** (ingresso): un segnale che si somma alla Risonanza, da 0 a 1 come la manopola, e oltre si ferma agli estremi.
 - **Uscita**: il suono filtrato.
 
 ## Da provare
 
 - Abbassa il Taglio a 200 Hz e alza la Risonanza: senti il "wow" tipico dei synth.
 - Collega il Dado a CV taglio: ogni battito il filtro cambia apertura a caso.
+- Risonanza bassa e una Marea lenta, attraverso una Leva con Quantità 0,4, nel CV risonanza: il filtro diventa acido e poi torna morbido.

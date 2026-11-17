@@ -17,9 +17,11 @@ Produce un'onda che si ripete. Più veloce si ripete, più la nota è acuta: il 
 ## Prese
 
 - **Altezza** (ingresso): la nota da suonare, dalla Tastiera o dal Carillon.
+- **CV forma** (ingresso): un segnale che si somma alla Forma, per esempio una [Marea](lfo), così il timbro cambia da solo. Oltre gli estremi si ferma al dente di sega o alla quadra.
 - **Uscita**: l'onda del Cristallo, da mandare al Prisma.
 
 ## Da provare
 
 - Gira la Forma mentre suoni: senti il timbro passare da brillante a cavo.
+- Forma a metà e una Marea lenta nel CV forma: il timbro respira fra le due onde senza che tu tocchi niente.
 - Metti due Cristalli sulla stessa nota, uno con Intonazione a 0.1: il piccolo battimento rende il suono largo.

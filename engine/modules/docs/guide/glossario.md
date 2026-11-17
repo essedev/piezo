@@ -8,10 +8,12 @@ le parole del synth, in breve
 - **bpm**: battiti al minuto, la misura del tempo. Vedi il [Pendolo](clock).
 - **Clock**: un segnale di impulsi regolari che fa avanzare gli altri moduli. Vedi [I segnali](segnali).
 - **CV**: tensione di controllo, il nome classico dei segnali di controllo. Vedi [I segnali](segnali).
+- **Divisore di clock**: un modulo che da un tempo veloce ne ricava uno più lento. L'[Ingranaggio](divider).
 - **Filtro**: un modulo che lascia passare alcune frequenze e ne attenua altre. Il [Prisma](ladder) è un passa-basso.
 - **Gate**: un segnale acceso o spento, che dice quando una nota inizia e finisce. Vedi [I segnali](segnali).
 - **Inviluppo**: la forma che un suono prende nel tempo, dalla nascita allo spegnimento. Vedi il [Respiro](env).
 - **Jack**: il nome inglese delle prese. Vedi [Moduli, prese e cavi](moduli-prese-cavi).
+- **LFO**: oscillatore a bassa frequenza, un'onda troppo lenta per sentirla che muove gli altri moduli. La [Marea](lfo).
 - **MCP**: il protocollo con cui Claude usa piezo. Vedi [Lavorare con Claude](claude).
 - **MIDI**: il linguaggio con cui gli strumenti elettronici si scambiano le note. Vedi [Suonare](suonare).
 - **Modulare**: un synth fatto di moduli separati, collegati con i cavi. Vedi [Introduzione](introduzione).

@@ -7,9 +7,9 @@ Ogni modulo dichiara due cose di sé: a quale famiglia appartiene, cioè cosa fa
 
 Il nome del modulo ha il colore della sua famiglia, sempre tenue, perché i pannelli restano tutti grafite.
 
-- **Tempo**, ocra: scandisce il tempo e fa avanzare la musica. Il [Pendolo](clock) e il [Carillon](sequencer).
+- **Tempo**, ocra: scandisce il tempo e fa avanzare la musica. Il [Pendolo](clock), il [Carillon](sequencer) e l'[Ingranaggio](divider).
 - **Caso**, lilla: porta valori imprevisti, ma ripetibili. Il [Dado](random).
-- **Modulazione**, verde salvia: dosa, inverte e sposta i segnali di controllo. La [Leva](attenuverter).
+- **Modulazione**, verde salvia: muove, dosa e sposta i segnali di controllo. La [Marea](lfo) e la [Leva](attenuverter).
 - **Suono**, corallo: genera la vibrazione da cui nasce il suono. Il [Cristallo](osc).
 - **Timbro**, blu tenue: cambia il colore del suono. Il [Prisma](ladder).
 - **Dinamica**, verde acqua: decide quanto e quando il suono si sente. Il [Respiro](env) e la [Valvola](vca).

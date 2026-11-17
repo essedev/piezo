@@ -31,12 +31,14 @@ describe("characteristics", () => {
     );
     expect(signals).toEqual({
       keyboard: ["out pitch:control", "out gate:gate", "out velocity:control"],
-      osc: ["in pitch:control", "out out:audio"],
-      ladder: ["in in:audio", "in cutoff_cv:control", "out out:audio"],
+      osc: ["in pitch:control", "in shape_cv:control", "out out:audio"],
+      ladder: ["in in:audio", "in cutoff_cv:control", "in resonance_cv:control", "out out:audio"],
       env: ["in gate:gate", "out out:control"],
       vca: ["in in:audio", "in cv:control", "out out:audio"],
       clock: ["out tick:gate"],
       attenuverter: ["in in:control", "out out:control"],
+      lfo: ["in reset:gate", "out out:control"],
+      divider: ["in clock:gate", "in reset:gate", "out out:gate"],
       sequencer: ["in clock:gate", "in reset:gate", "out pitch:control", "out gate:gate"],
       random: ["in clock:gate", "out out:control"],
       output: ["in left:audio", "in right:audio"],

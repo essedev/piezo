@@ -86,7 +86,10 @@ async def test_catalog_and_study_pages(sessions: async_sessionmaker[AsyncSession
         )
         assert osc["jargon"]
         assert osc["outputs"] == [{"id": "out", "label": "Uscita", "signal": "audio"}]
-        assert osc["inputs"] == [{"id": "pitch", "label": "Altezza", "signal": "control"}]
+        assert osc["inputs"] == [
+            {"id": "pitch", "label": "Altezza", "signal": "control"},
+            {"id": "shape_cv", "label": "CV forma", "signal": "control"},
+        ]
         clock = next(m for m in catalog["modules"] if m["type"] == "clock")
         assert [p["signal"] for p in clock["outputs"]] == ["gate"]
         assert set(catalog["signals"]) == {"audio", "control", "gate", "connecting"}

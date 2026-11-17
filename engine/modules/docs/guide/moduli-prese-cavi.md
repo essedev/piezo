@@ -11,7 +11,7 @@ Ogni modulo ha in basso una fila di prese. A sinistra stanno gli ingressi, dove 
 
 Un cavo va sempre da un'uscita a un ingresso: trascina da una presa all'altra e il collegamento è fatto. Un'uscita può andare a quanti ingressi vuoi, e un ingresso può ricevere più cavi: i segnali che arrivano si sommano.
 
-Per togliere un cavo cliccalo e premi Canc, oppure usa il tasto destro e **Scollega**. Il colore del cavo non lo scegli tu: dice che segnale porta, come spiega [I segnali](segnali).
+Per togliere un cavo prendi il suo spinotto sull'ingresso e trascinalo via, come lo sfileresti da un modulo vero, poi lascialo sullo spazio vuoto; se lo lasci su un altro ingresso, il cavo si sposta lì. Puoi anche cliccarlo e premere Canc, oppure usare il tasto destro e **Scollega**. Su un ingresso che ha già un cavo, premere prende lo spinotto: per aggiungerne un altro trascina partendo dall'uscita. Il colore del cavo non lo scegli tu: dice che segnale porta, come spiega [I segnali](segnali).
 
 ## Qualunque cosa ovunque
 

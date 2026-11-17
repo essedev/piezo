@@ -64,6 +64,8 @@ export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Opt
           sourceHandle: c.from.port,
           target: c.to.module,
           targetHandle: c.to.port,
+          // Only the input end comes out by its plug: a cable always hangs from its output.
+          reconnectable: "target" as const,
           selected: selectedEdges.has(id),
         };
       }),

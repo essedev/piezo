@@ -327,10 +327,13 @@ body {
   --cable-line: color-mix(in srgb, var(--cable) 55%, black);
   --cable-pulse: color-mix(in oklab, var(--cable) 62%, white);
 }
+/* The stroke that takes clicks for the cable starts past its output's jack: a press there
+   starts another cable from the output, as on a jack with nothing in it. */
 .cable-hit {
   fill: none;
   stroke: transparent;
   stroke-width: 14;
+  stroke-dasharray: 0 12 100000;
 }
 .cable-shadow,
 .cable-halo,
@@ -408,6 +411,19 @@ body {
 }
 .plug-hole {
   fill: var(--cable-line);
+}
+/* The grip of an input plug: React Flow's reconnection anchor, a circle as wide as the jack
+   (reconnectRadius) that it centers one radius below the handle's bottom edge. Moved up two
+   radii it sits on the jack, so the whole jack of a patched input takes the plug. While a plug
+   is held the hand stays closed wherever it goes, over jacks and modules too. Scoped under the
+   edge to win over React Flow's own cursor, whose stylesheet loads after the theme. */
+.react-flow__edge .react-flow__edgeupdater-target {
+  transform: translateY(-18px);
+  cursor: grab;
+}
+.cable-held,
+.cable-held * {
+  cursor: grabbing !important;
 }
 
 /* In the immersive view zoom controls, minimap and legend rest hidden and fade in on demand

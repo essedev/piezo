@@ -14,7 +14,8 @@ import type { Patch, Position } from "@engine/patch";
 import type { Operation } from "../../patch/lib/operations";
 import { useCanvasEdits } from "../hooks/use-canvas-edits";
 import { useFlowElements } from "../hooks/use-flow-elements";
-import { CableEdge } from "./cable-edge";
+import { CableRopesContext, useReplug } from "../hooks/use-replug";
+import { CableEdge, JACK_RADIUS } from "./cable-edge";
 import { ConnectionLine } from "./connection-line";
 import { ModuleNode } from "./module-node";
 import { SignalLegend } from "./signal-legend";
@@ -65,50 +66,57 @@ export function PatchCanvas({
   const flow = useReactFlow();
   const elements = useFlowElements({ patch, catalog, apply, onStudy, playing });
   const edits = useCanvasEdits(patch, apply);
+  const replug = useReplug(apply);
 
   return (
-    <ReactFlow
-      {...elements}
-      {...edits}
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
-      style={MINIMAP_VARS}
-      proOptions={{ hideAttribution: true }}
-      onPaneClick={(event) => {
-        if (event.detail !== 2 || !onPaneDoubleClick) return;
-        const screen = { x: event.clientX, y: event.clientY };
-        onPaneDoubleClick(screen, flow.screenToFlowPosition(screen));
-      }}
-      zoomOnDoubleClick={false}
-      onPaneContextMenu={(event) => {
-        event.preventDefault();
-        const screen = { x: event.clientX, y: event.clientY };
-        onContextMenu?.({ kind: "pane", flow: flow.screenToFlowPosition(screen) }, screen);
-      }}
-      onNodeContextMenu={(event, node) => {
-        event.preventDefault();
-        onContextMenu?.({ kind: "module", id: node.id }, { x: event.clientX, y: event.clientY });
-      }}
-      onEdgeContextMenu={(event, edge) => {
-        event.preventDefault();
-        onContextMenu?.({ kind: "cable", key: edge.id }, { x: event.clientX, y: event.clientY });
-      }}
-      onSelectionContextMenu={(event) => event.preventDefault()}
-      onNodeClick={(_event, node) => onModuleClick?.(node.id)}
-      connectionLineComponent={ConnectionLine}
-      connectionMode={ConnectionMode.Strict}
-      deleteKeyCode={["Backspace", "Delete"]}
-      colorMode="dark"
-      snapToGrid
-      snapGrid={[GRID, GRID]}
-      minZoom={0.2}
-      maxZoom={2}
-      fitView
-    >
-      <Background variant={BackgroundVariant.Lines} gap={GRID} lineWidth={1} />
-      <Controls showInteractive={false} />
-      {overview && <MiniMap pannable zoomable nodeBorderRadius={2} style={MINIMAP} />}
-      {overview && <SignalLegend />}
-    </ReactFlow>
+    <CableRopesContext value={replug.ropes}>
+      <ReactFlow
+        {...elements}
+        {...edits}
+        {...replug.handlers}
+        // The grip on an input plug covers the jack (see the theme for where it is drawn).
+        reconnectRadius={JACK_RADIUS}
+        className={replug.holding ? "cable-held" : undefined}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        style={MINIMAP_VARS}
+        proOptions={{ hideAttribution: true }}
+        onPaneClick={(event) => {
+          if (event.detail !== 2 || !onPaneDoubleClick) return;
+          const screen = { x: event.clientX, y: event.clientY };
+          onPaneDoubleClick(screen, flow.screenToFlowPosition(screen));
+        }}
+        zoomOnDoubleClick={false}
+        onPaneContextMenu={(event) => {
+          event.preventDefault();
+          const screen = { x: event.clientX, y: event.clientY };
+          onContextMenu?.({ kind: "pane", flow: flow.screenToFlowPosition(screen) }, screen);
+        }}
+        onNodeContextMenu={(event, node) => {
+          event.preventDefault();
+          onContextMenu?.({ kind: "module", id: node.id }, { x: event.clientX, y: event.clientY });
+        }}
+        onEdgeContextMenu={(event, edge) => {
+          event.preventDefault();
+          onContextMenu?.({ kind: "cable", key: edge.id }, { x: event.clientX, y: event.clientY });
+        }}
+        onSelectionContextMenu={(event) => event.preventDefault()}
+        onNodeClick={(_event, node) => onModuleClick?.(node.id)}
+        connectionLineComponent={ConnectionLine}
+        connectionMode={ConnectionMode.Strict}
+        deleteKeyCode={["Backspace", "Delete"]}
+        colorMode="dark"
+        snapToGrid
+        snapGrid={[GRID, GRID]}
+        minZoom={0.2}
+        maxZoom={2}
+        fitView
+      >
+        <Background variant={BackgroundVariant.Lines} gap={GRID} lineWidth={1} />
+        <Controls showInteractive={false} />
+        {overview && <MiniMap pannable zoomable nodeBorderRadius={2} style={MINIMAP} />}
+        {overview && <SignalLegend />}
+      </ReactFlow>
+    </CableRopesContext>
   );
 }

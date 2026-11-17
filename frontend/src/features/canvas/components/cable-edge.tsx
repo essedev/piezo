@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Edge, EdgeProps } from "@xyflow/react";
 import type { SignalKind } from "@engine/piezo_engine";
-import { Rope, type Point } from "../lib/rope";
+import { useCableRopes } from "../hooks/use-replug";
+import type { Rope, Point } from "../lib/rope";
 
 // Handles report their bottom edge; plugs sit on the jack's center.
 export const JACK_RADIUS = 9;
@@ -13,8 +14,10 @@ const reducedMotion =
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // A patch cable: a simulated rope between two plugs, drawn over the modules. It swings when
-// a module moves and comes to rest; the simulation runs only while the rope is moving.
+// a module moves and comes to rest. Its rope is the canvas's, kept by cable key: pulled out of
+// its input, the same rope goes on hanging from the pointer (see the connection line).
 export function CableEdge({
+  id,
   sourceX,
   sourceY,
   targetX,
@@ -22,22 +25,42 @@ export function CableEdge({
   selected,
   data,
 }: EdgeProps<CableEdgeType>) {
+  const ropes = useCableRopes();
   const a: Point = { x: sourceX, y: sourceY - JACK_RADIUS };
   const b: Point = { x: targetX, y: targetY - JACK_RADIUS };
-  const [rope] = useState(() => {
-    const r = new Rope(a, b);
-    r.settle();
-    return r;
-  });
+  const [rope] = useState(() => ropes.ropeFor(id, a, b));
+  useEffect(() => {
+    ropes.attach(id, rope);
+    return () => ropes.detach(id, rope);
+  }, [ropes, id, rope]);
+
+  const signal = data?.signal ? `signal-${data.signal}` : "";
+  return (
+    <g className={`cable ${signal} ${selected ? "cable-selected" : ""}`}>
+      <HangingCable rope={rope} a={a} b={b} hit />
+    </g>
+  );
+}
+
+// A rope hanging between two plugs, redrawn every frame while it moves; the simulation runs
+// only until it comes to rest. With `hit`, a wide invisible stroke takes clicks for the edge.
+export function HangingCable({
+  rope,
+  a,
+  b,
+  hit = false,
+}: {
+  rope: Rope;
+  a: Point;
+  b: Point;
+  hit?: boolean;
+}) {
   const paths = useRef<(SVGPathElement | null)[]>([]);
   const plugs = useRef<(SVGGElement | null)[]>([]);
   const frame = useRef(0);
 
   useEffect(() => {
-    rope.setEnds(
-      { x: sourceX, y: sourceY - JACK_RADIUS },
-      { x: targetX, y: targetY - JACK_RADIUS },
-    );
+    rope.setEnds({ x: a.x, y: a.y }, { x: b.x, y: b.y });
     const draw = () => {
       const d = rope.path();
       for (const p of paths.current) p?.setAttribute("d", d);
@@ -57,21 +80,22 @@ export function CableEdge({
     };
     frame.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame.current);
-  }, [sourceX, sourceY, targetX, targetY, rope]);
+  }, [a.x, a.y, b.x, b.y, rope]);
 
-  const signal = data?.signal ? `signal-${data.signal}` : "";
   const d = rope.path();
   return (
-    <g className={`cable ${signal} ${selected ? "cable-selected" : ""}`}>
-      <path
-        ref={(el) => void (paths.current[STRANDS.length] = el)}
-        d={d}
-        className="react-flow__edge-interaction cable-hit"
-      />
+    <>
+      {hit && (
+        <path
+          ref={(el) => void (paths.current[STRANDS.length] = el)}
+          d={d}
+          className="react-flow__edge-interaction cable-hit"
+        />
+      )}
       <CableStrands d={d} paths={paths} />
       <Plug at={a} angle={rope.endAngle("start")} turn={(el) => void (plugs.current[0] = el)} />
       <Plug at={b} angle={rope.endAngle("end")} input turn={(el) => void (plugs.current[1] = el)} />
-    </g>
+    </>
   );
 }
 

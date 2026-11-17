@@ -1,6 +1,6 @@
 # Database Schema
 
-`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4), la quinta riscrive i dati per la patch v2 (vedi Versione della patch) e la sesta aggiunge il documento della patch dal vivo e la nota delle modifiche; le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
+`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4), la quinta riscrive i dati per la patch v2 (vedi Versione della patch), la sesta aggiunge il documento della patch dal vivo e la nota delle modifiche, la settima `moment`, `render`, `render_audio` e `annotation` (M5); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
 
 ## Convenzioni
 
@@ -208,41 +208,69 @@ Il codice di prima non legge i dati v2: migrazione e codice nuovo vanno insieme,
 
 ### moment
 
-L'unità che si ascolta, si renderizza e si etichetta: una patch suonata con una sequenza.
+L'unità che si ascolta, si renderizza e si etichetta: una patch suonata con una sequenza di note (`backend/app/moments/`, funzionamento in [features/moments.md](features/moments.md)). Immutabile, tranne il titolo. Nasce solo da un gesto dell'utente nella pagina (`POST /api/moments`); un client MCP la legge, non la crea.
 
 | Campo | Tipo | Note |
 |-------|------|------|
-| id | UUID | PK |
-| patch_id | UUID | FK patch |
-| sequence | JSONB | note, accordi, pattern |
-| tempo_bpm | REAL | nullable |
-| duration_s | REAL | |
+| id | UUID | PK; unica con `user_id`, bersaglio della FK composta di `annotation` |
+| user_id | UUID | FK user. Indice con `created_at` fra i momenti non cancellati |
+| title | TEXT | nullable, al più 120 caratteri (vincolo `CHECK`) |
+| patch | JSONB | la patch intera com'era quando è stata suonata, suono e layout: un'istantanea, non un riferimento, perché la patch dal vivo va avanti e può non essere mai salvata, e una patch salvata si sovrascrive |
+| schema_version | INT | versione del formato di `patch`, oggi 2 |
+| patch_id | UUID | FK patch, nullable: il documento che la patch dal vivo stava modificando, da dove viene il momento |
+| notes | JSONB | `[{time_s, note, velocity, duration_s}]` in ordine di tempo: inizio in secondi dall'inizio del momento, nota MIDI (60 è il do centrale), velocity da 0 a 1, durata in secondi. Al più 1000 note |
+| duration_s | DOUBLE PRECISION | da 0 escluso a 60 (vincolo `CHECK`): quanto dura il render. Una nota tenuta oltre la fine si taglia |
+| tempo_bpm | DOUBLE PRECISION | nullable, da 20 a 400 (vincolo `CHECK`): il tempo dichiarato, se c'è |
+
+`created_at` e `updated_at` li scrive il backend con l'orologio, come per `patch`: la lista è in ordine di creazione, a pagine (`created_at`, `id`). Al più 2000 momenti per utente. Cancellare un momento (soft) rende irraggiungibili anche render e giudizi.
 
 ### render
 
-L'audio prodotto dal motore per un momento, con le sue misure.
+Un momento renderizzato da un `engine.wasm`, con le feature misurate sull'audio. Una riga per momento e versione del motore (indice unico parziale su `moment_id`, `engine_version`): lo stesso motore dà gli stessi campioni, quindi non si renderizza due volte; quella di un motore più vecchio resta, perché è l'audio che l'utente ha sentito quando ha dato il suo giudizio.
 
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
 | moment_id | UUID | FK moment |
-| engine_version | TEXT | il render vale per una versione del motore |
-| audio_path | TEXT | file su disco o object storage |
-| features | JSONB | brillantezza, ruvidità, attacco, registro, modo, tempo |
-| embedding | VECTOR | CLAP; la dimensione dipende dal modello scelto |
+| engine_version | TEXT | SHA-256 di `engine.wasm` |
+| sample_rate | INT | 48000, come l'AudioContext della pagina |
+| frames | INT | campioni per canale |
+| samples_sha256 | TEXT | SHA-256 dei campioni float32, canale sinistro poi destro, come lo calcolano i test d'identità |
+| features | JSONB | le feature audio con la loro versione (`version`), descritte in [features/moments.md](features/moments.md) #Feature |
+| features_version | INT | `FEATURES_VERSION` di `backend/app/render/features.py` al momento della misura: le feature di una versione vecchia si ricalcolano dall'audio salvato |
+
+Niente colonna `embedding` per ora: arriva con la migrazione del modello CLAP, che ne fissa la dimensione (un indice pgvector la vuole) e crea l'estensione `vector`.
+
+### render_audio
+
+L'audio di un render, compresso: FLAC stereo a 16 bit. Sta in una tabella a parte così leggere render e feature non legge mai l'audio; sta in Postgres, così il backup notturno del database lo copre senza volumi nuovi (`deploy/backup.env`). Parte del render come una colonna: niente `deleted_at`, segue il suo render.
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| render_id | UUID | FK render, unica |
+| media_type | TEXT | `audio/flac` |
+| content | BYTEA | i byte del file |
+| byte_size | INT | la dimensione, per le liste senza leggere `content` |
+
+Un minuto di audio sono al più qualche MB; un momento di pochi secondi, qualche centinaio di KB.
 
 ### annotation
 
-Il giudizio dell'utente su un momento.
+Il giudizio dell'utente su un momento, dopo averne ascoltato un render: il gesto su cui lavora M6. Nasce solo dalla pagina (`POST /api/moments/{id}/annotations`).
 
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
-| moment_id | UUID | FK moment |
-| valence | REAL | da -1 (spiacevole, triste) a 1 (piacevole) |
-| arousal | REAL | da -1 (calmo) a 1 (agitato) |
-| words | TEXT[] | parole libere |
-| note | TEXT | nullable |
+| moment_id | UUID | FK composta (`moment_id`, `user_id`) verso `moment`: il giudizio è del proprietario del momento. Indice fra i giudizi non cancellati |
+| user_id | UUID | il proprietario del momento |
+| render_id | UUID | FK render, nullable: il render ascoltato; senza, la pagina intende l'ultimo |
+| valence | DOUBLE PRECISION | nullable, da -1 (spiacevole, triste) a 1 (piacevole) (vincolo `CHECK`) |
+| arousal | DOUBLE PRECISION | nullable, da -1 (calmo) a 1 (agitato) (vincolo `CHECK`) |
+| words | TEXT[] | parole libere, in minuscolo e senza ripetizioni; al più 12, di 40 caratteri |
+| note | TEXT | nullable, al più 500 caratteri (vincolo `CHECK`) |
+
+Un vincolo `CHECK` vieta il giudizio vuoto: almeno uno fra valenza, attivazione, parole e nota.
 
 ### session
 
@@ -276,9 +304,9 @@ Quello che succede in una sessione con l'LLM fuori dalla patch dal vivo, che ha 
 - `oauth_client` 1-N `oauth_request`, `oauth_client` 1-N `patch_change`
 - `user` 1-N `patch`, `user` 1-N `session`
 - `patch` 1-N `patch` (via `parent_id`): albero delle mutazioni
-- `patch` 1-N `moment`
-- `moment` 1-N `render` (uno per versione del motore)
-- `moment` 1-N `annotation`
+- `user` 1-N `moment`, `patch` 1-N `moment` (via `patch_id`, facoltativo: il documento d'origine)
+- `moment` 1-N `render` (uno per versione del motore), `render` 1-1 `render_audio`
+- `moment` 1-N `annotation`, `render` 1-N `annotation` (il render ascoltato)
 - `session` 1-N `event`
 
 ## Migrazioni

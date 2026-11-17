@@ -4,7 +4,6 @@ The browser reads it from the same binary through the JavaScript binding, so the
 never disagree on what a module is. Mirrors the interfaces in engine/bindings/js/piezo_engine.ts.
 """
 
-import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -12,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.core.config import get_settings
+from app.engine.host import new_engine
 
 # The catalog does not depend on the sample rate; the engine just needs one to start.
 _CATALOG_SAMPLE_RATE = 48000
@@ -80,14 +80,7 @@ class Catalog(_Spec):
 
 def load_catalog(wasm: Path, bindings: Path) -> Catalog:
     """The catalog of an engine.wasm, read through the Python binding in engine/bindings."""
-    if not wasm.is_file():
-        raise FileNotFoundError(f"{wasm} is missing: build it with `make engine`")
-    # The binding is a single module next to the engine, not a package: it ships with the wasm.
-    if str(bindings) not in sys.path:
-        sys.path.insert(0, str(bindings))
-    from piezo_engine import PiezoEngine
-
-    return Catalog.model_validate(PiezoEngine(wasm, _CATALOG_SAMPLE_RATE).catalog)
+    return Catalog.model_validate(new_engine(wasm, bindings, _CATALOG_SAMPLE_RATE).catalog)
 
 
 @lru_cache

@@ -8,7 +8,7 @@ Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e c
 
 - `engine/`: C++20 + blocchi Faust; un solo build WASM (Emscripten), usato dal browser e dal backend (wasmtime)
 - `frontend/`: React + TS strict + Vite, AudioWorklet, Web MIDI
-- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `live`, `library`, `users`, `auth`, `oauth`, `mcp`); server MCP su `/mcp` (specifica 2026-07-28, SDK Python 2.x) con il server di autorizzazione OAuth 2.1 nello stesso backend (`docs/features/mcp.md`). In arrivo: LLM via OpenRouter
+- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `live`, `library`, `moments`, `render`, `users`, `auth`, `oauth`, `mcp`); server MCP su `/mcp` (specifica 2026-07-28, SDK Python 2.x) con il server di autorizzazione OAuth 2.1 nello stesso backend (`docs/features/mcp.md`). In arrivo: LLM via OpenRouter
 - DB: PostgreSQL 18 + pgvector in Docker Compose (`docker-compose.yml`, credenziali in `.env.example`)
 - `contracts/`: casi di test condivisi fra TypeScript e Python (operazioni e migrazioni della patch)
 
@@ -42,6 +42,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Solo Chrome: Web MIDI non c'è su Safari.
 - SharedArrayBuffer richiede gli header COOP/COEP, anche sul dev server di Vite.
 - Il render del backend deve restare identico bit per bit a quello del browser: stesso `engine.wasm` (via wasmtime), mai un build nativo per i render. Se divergono, le misure sulle emozioni non valgono.
+- Un momento diventa campioni con `renderMoment` (binding JS) e `render_moment` (binding Python): conversione da secondi a campioni e ordine degli eventi si cambiano insieme, con il caso `engine/tests/identity/moment.json`. Cambiare il calcolo di una feature audio alza `FEATURES_VERSION` (`backend/app/render/features.py`).
 - Vite serve la copia `frontend/public/engine.wasm`: dopo una modifica in `engine/` serve `make engine`, non c'è rebuild automatico.
 - Un modulo Faust nuovo va aggiunto anche a `PIEZO_FAUST_MODULES` in `engine/CMakeLists.txt`, con `declare piezo_inputs` e `piezo_outputs` coerenti con il DSP, ogni presa con il suo segnale (`id=Etichetta:audio|control|gate`): altrimenti `piezo_init` fallisce. Ogni modulo nuovo porta la sua scheda in `engine/modules/docs/`.
 - Faust si compila con `-ftz 1`: `-ftz 2` in Faust 2.88 genera C++ non valido sui segnali ricorsivi negati.

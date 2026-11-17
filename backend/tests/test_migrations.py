@@ -20,6 +20,10 @@ TABLES = {
     "oauth_grant",
     "oauth_token",
     "oauth_attempt",
+    "moment",
+    "render",
+    "render_audio",
+    "annotation",
 }
 
 

@@ -1,0 +1,107 @@
+"""Offline renders of a moment with the engine.wasm the browser runs, and their FLAC audio.
+
+The render goes through render_moment of the Python binding, which the identity tests compare
+with renderMoment of the JavaScript binding (engine/tests/identity): the samples here are the
+samples the page would play. It is CPU-bound and the backend is one process with one event
+loop, so a render runs in a worker thread, one at a time (render_in_worker).
+"""
+
+import asyncio
+import hashlib
+import io
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+import soundfile
+from numpy.typing import NDArray
+
+from app.engine import host
+from app.render.features import measure
+
+# The page's AudioContext runs at 48 kHz (docs/ARCHITECTURE.md#Audio nel browser).
+RENDER_SAMPLE_RATE = 48000
+AUDIO_MEDIA_TYPE = "audio/flac"
+
+_one_at_a_time = asyncio.Lock()
+
+
+class RenderFailed(Exception):
+    """The engine refused the moment (too many notes at one instant); the message is Italian."""
+
+
+@dataclass(frozen=True)
+class Rendered:
+    """A moment's samples, their hash, the engine that made them and their features."""
+
+    left: NDArray[np.float32]
+    right: NDArray[np.float32]
+    sample_rate: int
+    engine_version: str
+    samples_sha256: str
+    features: dict[str, Any]
+
+    @property
+    def frames(self) -> int:
+        """How many samples per channel."""
+        return len(self.left)
+
+    def flac(self) -> bytes:
+        """The audio as 16-bit stereo FLAC, the format it is stored and served in."""
+        buffer = io.BytesIO()
+        stereo = np.clip(np.stack([self.left, self.right], axis=1), -1.0, 1.0)
+        soundfile.write(buffer, stereo, self.sample_rate, format="FLAC", subtype="PCM_16")
+        return buffer.getvalue()
+
+
+def render(
+    patch: dict[str, Any],
+    notes: list[dict[str, Any]],
+    duration_s: float,
+    *,
+    keyboard_hears: bool,
+    tempo_bpm: float | None = None,
+) -> Rendered:
+    """Renders a moment and measures it, in the calling thread.
+
+    `keyboard_hears` says whether the notes reach a connected keyboard module
+    (app/moments/sequence.py notes_sound): only then do they count as the moment's pulse.
+    """
+    version = host.engine_version()
+    engine = host.configured_engine(RENDER_SAMPLE_RATE)
+    try:
+        left_array, right_array = engine.render_moment(patch, notes, duration_s)
+    except RuntimeError as error:  # EngineError: the queue cannot hold one instant's events
+        raise RenderFailed("troppe note nello stesso istante: il motore non le contiene") from error
+    left = np.frombuffer(left_array, dtype=np.float32)
+    right = np.frombuffer(right_array, dtype=np.float32)
+    digest = hashlib.sha256(left.tobytes() + right.tobytes()).hexdigest()
+    starts = [n["time_s"] for n in notes] if keyboard_hears else None
+    features = measure(left, right, RENDER_SAMPLE_RATE, note_starts=starts, tempo_bpm=tempo_bpm)
+    return Rendered(
+        left=left,
+        right=right,
+        sample_rate=RENDER_SAMPLE_RATE,
+        engine_version=version,
+        samples_sha256=digest,
+        features=features,
+    )
+
+
+async def render_in_worker(
+    patch: dict[str, Any],
+    notes: list[dict[str, Any]],
+    duration_s: float,
+    *,
+    keyboard_hears: bool,
+    tempo_bpm: float | None = None,
+) -> Rendered:
+    """render() in a worker thread, one render at a time, the event loop free meanwhile.
+
+    One at a time bounds the CPU and the memory renders take (a minute of audio is about
+    25 MB of samples plus the analysis); the duration limit of a moment bounds each one.
+    """
+    async with _one_at_a_time:
+        return await asyncio.to_thread(
+            render, patch, notes, duration_s, keyboard_hears=keyboard_hears, tempo_bpm=tempo_bpm
+        )

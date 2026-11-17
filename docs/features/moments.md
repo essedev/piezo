@@ -109,3 +109,16 @@ Quattro tool di lettura (`patch:read`), descritti in [mcp](mcp.md) #Tool: `rende
 - `backend/tests/test_moment_search.py`: l'embedding salvato con il render e uguale a quello ricalcolato dal FLAC, la ricerca per descrizione e per somiglianza solo sui momenti dell'utente e non cancellati (un bordone e un arpeggio costruiti col motore), il backend senza modello (momento salvato, 503, log), `embed-missing` sui render senza embedding o di un altro modello, `search_moments` e `intent` in MCP. Col modello vero e senza marker: tutto il file gira in pochi secondi.
 - Vitest in `frontend/src/features/moments/lib/`: registrazione delle note (tempi, note tenute e ripremute, limiti), misure in parole, piano del giudizio e chip, forma d'onda.
 - `frontend/e2e/moments.spec.ts`: registra tre note, salva, ritrova il momento nella libreria, lo ascolta, lo giudica, cancella un giudizio e riapre la patch; e la cattura di una patch senza Tastiera. Con `PIEZO_SCREENSHOTS=<cartella>` salva un'immagine di ogni passo.
+
+## Prova a mano
+
+Quello che i test non coprono: una tastiera MIDI vera, l'orecchio sul render, il modello CLAP e la memoria nell'immagine di produzione. Si fa su https://synth.esse.dev dopo il deploy, con Chrome.
+
+1. **Deploy.** `make terra-logs`: le migrazioni arrivano all'embedding CLAP e il backend parte senza avvisi sul modello. Dopo i primi render, `ssh terra docker stats --no-stream` mostra il backend sotto i 2 GB.
+2. **Registrare.** Con una tastiera MIDI collegata il punto dell'audio è verde. "Registra", qualche frase con note tenute e ripremute, "Ferma", un titolo, "Salva momento": il momento compare in "I miei momenti".
+3. **Ascoltare.** Nella pagina del momento il render suona come quello che si è suonato, a parte la partenza da capo: timbro, tempi delle note, niente scatti o tagli, e il motore dal vivo torna dopo. Le misure in parole sono plausibili (registro, tonalità, attacco).
+4. **Giudicare.** Un punto sul piano, due parole, una nota; ricaricata la pagina il giudizio c'è, e se ne cancella uno.
+5. **Catturare e riaprire.** "Cattura" su una demo che si muove da sola; "Apri la patch di questo momento" apre una patch senza nome col titolo del momento, e Cmd+Z torna indietro.
+6. **Cercare.** Nella stessa scheda, `https://synth.esse.dev/api/moments/search?text=<descrizione in inglese>` mette in cima il momento giusto, e `/api/moments/<id>/similar` restituisce gli altri.
+7. **Con Claude Code** (vedi [mcp](mcp.md) #Collegare un client): chiedere un suono descritto a parole. Claude usa `render_patch` con `intent`, legge misure e similarità e corregge; `search_moments` e `list_moments` trovano i momenti registrati, con i giudizi.
+8. **Embedding mancanti.** `make terra-embed-missing` non trova render da completare.

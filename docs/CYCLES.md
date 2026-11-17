@@ -2,6 +2,28 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 6: momenti, render e CLAP (M5), documenti e ritocchi alla pagina
+
+**Obiettivo**: dare a piezo una libreria di momenti ascoltati e giudicati, renderizzati fuori dal browser con lo stesso motore e misurati, cercabili per descrizione; prima, fare della patch dal vivo un documento da aprire e salvare e sistemare menu, barra e Studio.
+
+**Fatto**:
+
+- Documenti: la patch dal vivo apre un documento di "Le mie patch" con il segno delle modifiche non salvate, "Salva" lo sovrascrive e "Salva come" ne crea un figlio; aprire un documento o una demo è una modifica che si annulla. Le demo passano in `patches/demos/`, lette da pagina e backend; una patch senza nome aperta da una demo o da un momento ne porta il titolo. Le modifiche hanno una nota, la pagina dice al server audio e note premute, il backend calcola l'ingombro dei moduli come la pagina. Nuovi tool MCP: `get_session`, `check_patch`, `list_patches`, `open_patch`, `save_patch`, `arrange`.
+- Pagina: menu principale con la patch aperta (si ascolta dalla sua scheda), "Le mie patch" (rinomina, duplica, elimina) e le demo; barra dei menu classica (File, Modifica, Visualizza, Connessioni, Aiuto) con le scorciatoie; vista immersiva con soli dispositivi e cavi. Barra in alto su una riga con il pannello Audio (latenza, frequenza, MIDI, livelli, con i misuratori che ora si muovono), niente piè di pagina; il punto dell'audio è ambra finché non c'è una tastiera MIDI collegata. Dati REST con TanStack Query; sessione dal vivo divisa in socket e richieste laterali.
+- Studio: una guida navigabile con otto pagine generali in `engine/modules/docs/guide/`, indice con i moduli per famiglia, ricerca, link interni con avanti e indietro, pannello ridimensionabile; `get_study_page` serve anche guida e indice.
+- Cavi: un cavo si stacca prendendone lo spinotto sull'ingresso, segue il puntatore con la stessa fune e si sposta su un altro ingresso in un solo passo di annulla; un'uscita con dei cavi torna a far partire cavi nuovi.
+- Momenti: `renderMoment` e `render_moment` trasformano patch e note in campioni allo stesso modo, verificati da un caso d'identità con una raffica che riempie la coda del motore. Il backend salva il momento solo dalla pagina e lo renderizza nella stessa transazione con `engine.wasm` via wasmtime, in un thread uno alla volta: un render per versione del motore, FLAC a 16 bit in `render_audio`, feature misurate in numpy (livello, brillantezza, ruvidità, attacco, registro, tonalità e modo, tempo), giudizi con valenza, attivazione, parole e nota sul render ascoltato. Nella pagina "Registra" (o "Cattura" senza Tastiera), "I miei momenti", la pagina del momento con ascolto del render a motore abbassato, misure in parole, "Rifai il render", piano del giudizio e "Apri la patch di questo momento".
+- MCP: `render_patch` (render della patch dal vivo con le note scelte dal modello, senza salvare), `list_moments`, `get_moment`, `search_moments`, e `intent` su `render_patch` per la similarità con una descrizione.
+- CLAP: `laion/clap-htsat-unfused` in ONNX su onnxruntime, esportato da uno script che verifica il checkpoint e confronta con torch (coseno 1 - 1e-7). Ogni render porta il suo embedding (pgvector, 512 dimensioni, col modello che l'ha fatto), `embed-missing` completa quelli mancanti; ricerca dei momenti per descrizione e per somiglianza nell'API della pagina, che non la usa ancora. In produzione uno stage del Dockerfile esporta il modello e il backend passa a 2 GB (circa 830 MB a riposo, 930 di picco).
+
+**Decisioni**:
+
+- La patch dal vivo modifica un documento, scartate le istantanee immutabili a ogni salvataggio ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- Il momento è un'istantanea della patch con il render conservato in Postgres, uno per versione del motore; scartati il riferimento al documento, i file su volume, l'object storage, il render rifatto al bisogno e `librosa` per le feature ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- CLAP `clap-htsat-unfused` in ONNX, scelto misurando su dieci suoni; scartati `larger_clap_general` e `larger_clap_music`, torch in produzione, la quantizzazione e il modello su volume ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+
+**Prossimo passo**: la prova a mano di M5 in produzione ([features/moments.md](features/moments.md) #Prova a mano), insieme a quella di M4 con Claude Code; poi M6 (ciclo creativo con l'LLM).
+
 ## Ciclo 5: online su terra, MCP con OAuth (M4) e sistema di colori
 
 **Obiettivo**: mettere piezo online e aprire la patch dal vivo ai client MCP, protetti da OAuth 2.1; poi dare al canvas un'identità visiva in cui ogni colore abbia un solo significato.

@@ -26,6 +26,7 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 - Baseline con i modelli di mood di Essentia (addestrati su brani interi: su suoni isolati sbagliano spesso)
 - Modello personale piccolo addestrato sulle etichette, quando ce ne sono qualche centinaio
 - LLM con audio in input per un ascolto diretto dei render (verificare i modelli disponibili su OpenRouter)
+- Modelli migliori di CLAP su macussy, con un lavoratore che chiede i render al backend (solo HTTPS in uscita, niente porte aperte verso il Mac); CLAP resta il modello base calcolato su terra, e le impronte degli altri modelli vanno in una tabella per render e modello invece che nelle colonne di `render` ([features/moments.md](features/moments.md) #Embedding)
 
 ## Motore
 

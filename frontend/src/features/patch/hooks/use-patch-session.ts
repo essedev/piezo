@@ -12,18 +12,16 @@ import {
   nextFlushAt,
   receive,
   request,
-  requestArrange,
   shownDocument,
-  type ClientMessage,
   type LiveContext,
   type LiveDocument,
-  type ServerMessage,
   type Step,
-  type TestNoteMessage,
 } from "../lib/live-session";
 import type { Operation } from "../lib/operations";
 import type { RemoteNotice } from "../lib/remote-notice";
 import { clearStoredPatch, storedPatch } from "../lib/storage";
+import { OFFLINE, useLiveRequests, type TestNoteListener } from "./use-live-requests";
+import { RESYNC, useLiveSocket, type LiveSocketHandlers } from "./use-live-socket";
 
 // Where the live patch lives and how edits reach it. The canvas and the menus only read
 // `patch` and send operations through this shape; the server owns the patch, and the page
@@ -56,45 +54,23 @@ export interface PatchSession {
   presence: (audio: boolean, notes: number[]) => void;
 }
 
-/** Plays a test note an MCP client asked for. */
-export type TestNoteListener = (note: TestNoteMessage) => void;
-
 /** The session once the first snapshot arrived; before that, what the page is waiting for. */
 export type PatchSessionState =
   { status: "ready"; session: PatchSession } | { status: "loading"; notice: string | null };
 
-const OFFLINE = "Scollegato dal server, riconnessione in corso. Le modifiche aspettano qui.";
 const UNREACHABLE = "Il server non risponde, riprovo…";
-// The server closes with this code when the session is no longer valid.
-const SESSION_ENDED = 1008;
-const RESYNC = 4000;
-
-// Reconnection delay: doubles from half a second up to ten, with some jitter so that several
-// tabs do not knock together.
-function backoff(attempt: number): number {
-  return Math.min(10_000, 500 * 2 ** attempt) * (0.75 + Math.random() * 0.5);
-}
-
-function liveUrl(): string {
-  const scheme = location.protocol === "https:" ? "wss" : "ws";
-  return `${scheme}://${location.host}/ws/live`;
-}
 
 /** The live patch on /ws/live; onSessionEnded runs when the server says the login is over. */
 export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): PatchSessionState {
   // The ref is what event handlers and timers read and update; the state, what renders.
   const [state, setState] = useState(initialLiveState);
   const stateRef = useRef(state);
+  // The open connection, kept by useLiveSocket.
   const socketRef = useRef<WebSocket | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const endedRef = useRef(onSessionEnded);
   // A connection attempt failed before any snapshot: the loading screen says so.
   const [failed, setFailed] = useState(false);
-  const noteListeners = useRef(new Set<TestNoteListener>());
-  // Arrangements asked and not answered yet, by id.
-  const arranging = useRef(new Map<string, (error: string | null) => void>());
-  // The last presence, sent again on every new connection.
-  const presenceRef = useRef<Extract<ClientMessage, { type: "presence" }> | null>(null);
   const context = useMemo<LiveContext>(
     () => ({
       catalog,
@@ -128,57 +104,27 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
     }
   }, []);
 
-  useEffect(() => {
-    let stopped = false;
-    let attempt = 0;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const connect = () => {
-      const socket = new WebSocket(liveUrl());
-      socketRef.current = socket;
-      socket.onmessage = (event: MessageEvent<string>) => {
-        const message = JSON.parse(event.data) as ServerMessage | TestNoteMessage;
-        if (message.type === "test_note") {
-          for (const listener of noteListeners.current) listener(message);
-          return;
-        }
-        if (message.type === "snapshot") {
-          attempt = 0;
-          if (presenceRef.current) socket.send(JSON.stringify(presenceRef.current));
-        }
-        const answer =
-          "id" in message && message.id ? arranging.current.get(message.id) : undefined;
-        if (answer && (message.type === "change" || message.type === "reject")) {
-          arranging.current.delete(message.id!);
-          answer(message.type === "reject" ? (message.error ?? null) : null);
-          // A refused arrangement is not an edit error: the caller says why.
-          if (message.type === "reject") return;
-        }
+  const requests = useLiveRequests({ socketRef, stateRef, run });
+  const { route, abandon } = requests;
+  const handlers = useMemo<LiveSocketHandlers>(
+    () => ({
+      onMessage: (message, socket) => {
+        // route() takes every test note; the second check only narrows the type.
+        if (route(message, socket) || message.type === "test_note") return;
         run(receive(stateRef.current, message, context, Date.now()));
-      };
-      socket.onclose = (event) => {
-        if (socketRef.current === socket) socketRef.current = null;
-        if (stopped) return;
+      },
+      onClose: () => {
         setFailed(true);
         run({ state: disconnected(stateRef.current), send: [] });
-        // An arrangement in flight may or may not have landed: the snapshot will tell.
-        for (const answer of arranging.current.values()) answer(OFFLINE);
-        arranging.current.clear();
-        if (event.code === SESSION_ENDED) {
-          endedRef.current();
-          return;
-        }
-        retry = setTimeout(connect, backoff(attempt++));
-      };
-    };
-    connect();
-    return () => {
-      stopped = true;
-      clearTimeout(retry);
-      clearTimeout(timerRef.current);
-      socketRef.current?.close(1000);
-      socketRef.current = null;
-    };
-  }, [context, run]);
+        abandon();
+      },
+      onSessionEnded: () => endedRef.current(),
+    }),
+    [context, run, route, abandon],
+  );
+  useLiveSocket(socketRef, handlers);
+  // A new connection drops the throttle of the old one, as unmounting does.
+  useEffect(() => () => clearTimeout(timerRef.current), [handlers]);
 
   const apply = useCallback(
     (ops: Operation[], coalesceKey?: string) =>
@@ -194,25 +140,6 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
   );
   const undo = useCallback(() => run(request(stateRef.current, "undo", Date.now())), [run]);
   const redo = useCallback(() => run(request(stateRef.current, "redo", Date.now())), [run]);
-  const onTestNote = useCallback((listener: TestNoteListener) => {
-    noteListeners.current.add(listener);
-    return () => void noteListeners.current.delete(listener);
-  }, []);
-  const arrange = useCallback(() => {
-    if (!stateRef.current.online) return Promise.resolve(OFFLINE);
-    const id = crypto.randomUUID();
-    const answered = new Promise<string | null>((resolve) => arranging.current.set(id, resolve));
-    run(requestArrange(stateRef.current, id, Date.now()));
-    return answered;
-  }, [run]);
-  const presence = useCallback((audio: boolean, notes: number[]) => {
-    const message = { type: "presence" as const, audio, notes };
-    presenceRef.current = message;
-    const socket = socketRef.current;
-    if (socket?.readyState === WebSocket.OPEN && stateRef.current.online) {
-      socket.send(JSON.stringify(message));
-    }
-  }, []);
 
   if (!state.view) {
     return { status: "loading", notice: failed ? UNREACHABLE : null };
@@ -238,9 +165,9 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
       apply,
       undo,
       redo,
-      onTestNote,
-      arrange,
-      presence,
+      onTestNote: requests.onTestNote,
+      arrange: requests.arrange,
+      presence: requests.presence,
     },
   };
 }

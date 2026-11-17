@@ -22,6 +22,8 @@ ACTOR_CHECK = "actor IN ('user', 'llm')"
 STACK_CHECK = "stack IN ('undo', 'redo')"
 # The reason an MCP client gives for a change: one short sentence, shown in the page's notice.
 MAX_NOTE = 160
+# The title of an untitled live patch: a demo's or a moment's, as long as a saved patch's name.
+MAX_TITLE = 120
 
 
 class LivePatch(Entity):
@@ -37,6 +39,7 @@ class LivePatch(Entity):
         ),
         # Target of patch_change's composite key: a change always belongs to the patch's owner.
         UniqueConstraint("id", "user_id"),
+        CheckConstraint(f"char_length(title) <= {MAX_TITLE}", name="title_length"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
@@ -48,6 +51,9 @@ class LivePatch(Entity):
     # The version last saved or opened: the patch has unsaved changes when version differs.
     # None when its content is saved nowhere, as after its document was deleted.
     saved_version: Mapped[int | None] = mapped_column(Integer)
+    # The name an untitled patch shows: the title of the demo or moment it was opened from.
+    # None while it has a document (whose name it shows) or comes from nowhere in particular.
+    title: Mapped[str | None] = mapped_column(Text)
 
 
 class PatchChange(Entity):

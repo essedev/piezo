@@ -1,6 +1,6 @@
 # Database Schema
 
-`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4), la quinta riscrive i dati per la patch v2 (vedi Versione della patch), la sesta aggiunge il documento della patch dal vivo e la nota delle modifiche, la settima `moment`, `render`, `render_audio` e `annotation` (M5); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
+`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4), la quinta riscrive i dati per la patch v2 (vedi Versione della patch), la sesta aggiunge il documento della patch dal vivo e la nota delle modifiche, la settima `moment`, `render`, `render_audio` e `annotation` (M5), l'ottava il titolo di una patch senza nome (`live_patch.title`); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
 
 ## Convenzioni
 
@@ -67,6 +67,7 @@ La patch dal vivo di un utente, quella che pagina e client MCP modificano insiem
 | version | INT | parte da 0 e cresce di uno a ogni modifica; serve a riallineare i client |
 | document_id | UUID | FK patch, nullable: la patch salvata che si sta modificando, il documento; vuota per una patch senza nome |
 | saved_version | INT | nullable: la versione quando la patch è stata salvata o aperta l'ultima volta. Ci sono modifiche non salvate se è diversa da `version`, o vuota (il contenuto non è salvato da nessuna parte, per esempio dopo aver eliminato il documento) |
+| title | TEXT | nullable, al più 120 caratteri (vincolo `CHECK`): il nome di una patch senza nome, il titolo della demo da cui è stata aperta; vuoto quando c'è un documento, che ha il suo nome |
 
 Una patch dal vivo nuova (`init` della pagina, prima scrittura MCP) nasce senza nome con `saved_version` 0. La migrazione del documento lascia senza nome le patch dal vivo esistenti: pulite se ancora alla versione 0, con modifiche non salvate altrimenti. Il modello del documento è in [features/live-session.md](features/live-session.md) #Documento.
 
@@ -93,7 +94,7 @@ La cronologia della patch dal vivo: ogni gruppo di operazioni con il suo inverso
 | coalesce_key | TEXT | nullable: la chiave di raggruppamento delle modifiche continue |
 | stack | TEXT | nullable, `undo` o `redo` (vincolo `CHECK`): la pila su cui sta la modifica, se ci sta. L'unico campo che cambia dopo l'inserimento |
 | note | TEXT | nullable, al più 160 caratteri (vincolo `CHECK`): il perché che il client MCP ha dato per la modifica, mostrato dalla pagina e restituito da `get_history` |
-| document_switch | JSONB | nullable: solo sulle modifiche che aprono un documento o iniziano una patch nuova, e sui loro annulla e ripeti. `{"before": {"id", "clean"}, "after": {"id"}}`: il documento prima (con le sue modifiche non salvate o no) e dopo, così annulla e ripeti rimettono anche il documento (`backend/app/patch/document.py`) |
+| document_switch | JSONB | nullable: solo sulle modifiche che aprono un documento o iniziano una patch nuova, e sui loro annulla e ripeti. `{"before": {"id", "clean", "title"}, "after": {"id", "title"}}`: il documento prima (con le sue modifiche non salvate o no) e dopo, con il titolo della patch senza nome, così annulla e ripeti rimettono anche il documento (`backend/app/patch/document.py`) |
 | created_at | TIMESTAMPTZ | scritto dal backend all'applicazione: misura gli 800 ms del raggruppamento |
 
 Le pile di annulla e ripeti vivono qui, non in memoria: un riavvio del backend non le perde, e non serve rigiocare la cronologia per ricostruirle (`backend/app/patch/history.py`). La cima di una pila è la sua riga con la versione più alta, letta con l'indice parziale `ix_patch_change_stack` (`live_patch_id`, `stack`, `version`).

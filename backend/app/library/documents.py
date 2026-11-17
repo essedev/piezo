@@ -88,7 +88,7 @@ async def replace_live(
     DemoNotFound for a source that does not exist. Nothing is written when it raises.
     """
     live = await live_for_update(session, user_id, catalog)
-    patch, document_id = await _source_patch(session, user_id, source, catalog)
+    patch, document_id, title = await _source_patch(session, user_id, source, catalog)
     if is_dirty(live) and not discard_unsaved:
         raise UnsavedChanges(await document_state(session, live))
     return await apply_change(
@@ -99,19 +99,21 @@ async def replace_live(
         catalog,
         request_id=request_id,
         note=note,
-        opens=Opens(document_id),
+        opens=Opens(document_id, title),
     )
 
 
 async def _source_patch(
     session: AsyncSession, user_id: uuid.UUID, source: Source, catalog: Catalog
-) -> tuple[Patch, uuid.UUID | None]:
+) -> tuple[Patch, uuid.UUID | None, str | None]:
+    """The patch to open, its document and, for an untitled one, the title it shows."""
     if source.patch_id is not None:
         row = await get_patch(session, user_id, source.patch_id)
-        return Patch.model_validate(row.graph), row.id
+        return Patch.model_validate(row.graph), row.id, None
     if source.demo_id is not None:
-        return demo_patch(find_demo(source.demo_id), catalog), None
-    return empty_patch(), None
+        demo = find_demo(source.demo_id)
+        return demo_patch(demo, catalog), None, demo.title
+    return empty_patch(), None, None
 
 
 async def save_document(session: AsyncSession, user_id: uuid.UUID, catalog: Catalog) -> SavedPatch:

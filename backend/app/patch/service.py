@@ -75,9 +75,11 @@ class VersionConflict(Exception):
 
 @dataclass(frozen=True)
 class Opens:
-    """A change that opens a document, or starts a new untitled patch when document_id is None."""
+    """A change that opens a document, or starts a new untitled patch when document_id is None,
+    with the title it shows (a demo's or a moment's) if it has one."""
 
     document_id: uuid.UUID | None
+    title: str | None = None
 
 
 @dataclass(frozen=True)
@@ -151,7 +153,7 @@ async def apply_change(
     if not ops:
         raise OperationError("nessuna operazione da applicare")
     applied = apply_operations(Patch.model_validate(live.patch), ops, catalog)
-    switch = None if opens is None else switch_from(live, opens.document_id)
+    switch = None if opens is None else switch_from(live, opens.document_id, opens.title)
     merge = coalesce_key is not None and await merges_with_last(
         session,
         live,
@@ -166,7 +168,7 @@ async def apply_change(
     change.note = note
     if opens is not None:
         change.document_switch = switch
-        open_document(live, opens.document_id)
+        open_document(live, opens.document_id, opens.title)
     if not merge:
         await clear_redo(session, live)
         change.stack = "undo"

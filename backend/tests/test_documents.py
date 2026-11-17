@@ -128,13 +128,13 @@ async def test_open_new_and_unsaved_changes(make_app: Callable[..., FastAPI], us
             await receive(ws)
             demo = get_demos()[1]
 
-            # Clean: opening a demo replaces the patch, untitled.
+            # Clean: opening a demo replaces the patch, untitled with the demo's title.
             opened = await client.post("/api/live/open", json={"demo_id": demo.id})
             assert opened.status_code == 200, opened.text
-            assert opened.json() == {"id": None, "name": None, "dirty": False, "version": 1}
+            assert opened.json() == {"id": None, "name": demo.title, "dirty": False, "version": 1}
             change = await receive(ws)
             assert change["ops"][0]["op"] == "replace_patch"
-            assert change["document"] == {"id": None, "name": None, "dirty": False}
+            assert change["document"] == {"id": None, "name": demo.title, "dirty": False}
             types = [m["type"] for m in change["ops"][0]["patch"]["modules"]]
             assert types == demo.module_types()
 
@@ -142,7 +142,7 @@ async def test_open_new_and_unsaved_changes(make_app: Callable[..., FastAPI], us
             await edit(ws, 500)
             refused = await client.post("/api/live/open", json={"patch_id": saved["id"]})
             assert refused.status_code == 409
-            assert refused.json()["document"] == {"id": None, "name": None, "dirty": True}
+            assert refused.json()["document"] == {"id": None, "name": demo.title, "dirty": True}
             forced = await client.post(
                 "/api/live/open", json={"patch_id": saved["id"], "discard_unsaved": True}
             )
@@ -154,9 +154,14 @@ async def test_open_new_and_unsaved_changes(make_app: Callable[..., FastAPI], us
             }
             assert (await receive(ws))["document"]["id"] == saved["id"]
 
-            # Undo of the open brings back the untitled, unsaved patch; redo the document.
+            # Undo of the open brings back the untitled, unsaved patch with its title; redo the
+            # document.
             await ws.send_json({"type": "undo"})
-            assert (await receive(ws))["document"] == {"id": None, "name": None, "dirty": True}
+            assert (await receive(ws))["document"] == {
+                "id": None,
+                "name": demo.title,
+                "dirty": True,
+            }
             await ws.send_json({"type": "redo"})
             assert (await receive(ws))["document"] == {
                 "id": saved["id"],
@@ -164,9 +169,10 @@ async def test_open_new_and_unsaved_changes(make_app: Callable[..., FastAPI], us
                 "dirty": False,
             }
 
-            # New: an empty untitled patch.
+            # New: an empty untitled patch, without a title.
             new = await client.post("/api/live/new", json={})
             assert new.json()["id"] is None and new.json()["dirty"] is False
+            assert new.json()["name"] is None
             empty = await receive(ws)
             assert empty["ops"][0]["patch"]["modules"] == []
 
@@ -180,6 +186,47 @@ async def test_open_new_and_unsaved_changes(make_app: Callable[..., FastAPI], us
             ]:
                 response = await client.post("/api/live/open", json=body)
                 assert response.status_code == code, (body, response.text)
+
+
+async def test_an_untitled_patch_from_a_demo_keeps_its_title(
+    make_app: Callable[..., FastAPI], user: User, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    app = make_app()
+    async with browser(app) as client:
+        await log_in(client, user)
+        async with socket(client) as ws:
+            await initialized(ws)
+            demo = get_demos()[0]
+            started = await client.post("/api/live/new", json={"demo_id": demo.id})
+            assert started.json()["name"] == demo.title
+            await receive(ws)
+            await edit(ws, 700)
+            assert await document(client) == {
+                "id": None,
+                "name": demo.title,
+                "dirty": True,
+                "version": 2,
+            }
+            # Saving gives the patch a document: its name replaces the title.
+            saved = await save_as(client, "Mia versione")
+            assert (saved["name"], saved["dirty"]) == ("Mia versione", False)
+            assert (await receive(ws))["document"]["name"] == "Mia versione"
+            async with sessions() as session:
+                live = await session.scalar(select(LivePatch).where(LivePatch.user_id == user.id))
+                assert live is not None and live.title is None
+
+            # Undo across the open goes back to the patch before it, untitled and nameless;
+            # redo to the demo with its title, unsaved because its content is saved nowhere.
+            await ws.send_json({"type": "undo"})
+            await receive(ws)
+            await ws.send_json({"type": "undo"})
+            assert (await receive(ws))["document"]["name"] is None
+            await ws.send_json({"type": "redo"})
+            assert (await receive(ws))["document"] == {
+                "id": None,
+                "name": demo.title,
+                "dirty": False,
+            }
 
 
 async def test_renaming_and_deleting_the_open_document(

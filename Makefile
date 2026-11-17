@@ -36,7 +36,7 @@ CLAP_DIR := backend/models/clap
 CLAP_READY := from pathlib import Path; from app.clap.encoder import check_manifest; \
 	check_manifest(Path('models/clap'))
 clap:
-	@$(BACKEND) python -c "$(CLAP_READY)" 2>/dev/null \
+	@($(BACKEND) python -c "$(CLAP_READY)") 2>/dev/null \
 		|| uv run --script backend/scripts/export_clap.py --out $(CLAP_DIR)
 
 # The page needs the backend (login, API behind Vite's proxy): both run, Ctrl+C stops both.

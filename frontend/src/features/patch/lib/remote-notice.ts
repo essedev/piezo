@@ -10,6 +10,8 @@ export interface RemoteNotice {
   // Grows with every notice, so the same text twice still counts as a new one.
   id: number;
   text: string;
+  // The reason the client gave for the change, if any.
+  note: string | null;
   // The version the change produced, null for a note: undo is offered while it is the newest.
   version: number | null;
   undoable: boolean;

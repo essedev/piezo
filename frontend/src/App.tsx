@@ -3,10 +3,10 @@ import { useAuth } from "./features/auth/hooks/use-auth";
 import { useEngineModule } from "./features/engine/hooks/use-engine-module";
 import { CONSENT_PATH, ConsentApp } from "./features/oauth/components/consent-app";
 import { PrimaryButton } from "./features/workspace/components/chrome";
-import { Workspace } from "./features/workspace/components/workspace";
+import { SessionShell } from "./features/shell/components/session-shell";
 
 // Two pages on one bundle: the consent screen of an MCP client (/consent, where /authorize
-// sends the browser) and the workspace.
+// sends the browser) and piezo itself (main menu and workspace).
 export default function App() {
   return window.location.pathname === CONSENT_PATH ? <ConsentApp /> : <WorkspaceApp />;
 }
@@ -35,7 +35,7 @@ function WorkspaceApp() {
   }
   if (state.status === "authenticated" && engine.status === "ready") {
     return (
-      <Workspace
+      <SessionShell
         engine={engine.engine}
         account={{
           user: state.user,

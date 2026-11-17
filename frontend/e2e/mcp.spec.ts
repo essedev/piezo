@@ -20,7 +20,7 @@ test("an MCP client adds a module that the open page shows, with a notice", asyn
   const workspace = await context.newPage();
   const errors: string[] = [];
   workspace.on("pageerror", (error) => errors.push(error.message));
-  await workspace.goto("/");
+  await workspace.goto("/patch");
   await expect(workspace.getByRole("heading", { name: "Prisma" })).toBeVisible();
 
   const added = await callTool(api, token, "add_module", {

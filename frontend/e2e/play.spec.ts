@@ -22,7 +22,7 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/");
+  await page.goto("/patch");
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(true);
   // The canvas is there before any audio: the catalog comes from the engine on the page.
   await expect(page.getByRole("heading", { name: "Prisma" })).toBeVisible();
@@ -96,14 +96,15 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
 
-  // Immersive mode stays inside the window.
+  // Immersive mode stays inside the window, with only the devices and cables at rest.
   await page.keyboard.press("i");
-  await expect(page.getByRole("button", { name: "Vista classica" })).toBeVisible();
+  await expect(page.locator("[data-revealed]")).toHaveAttribute("data-revealed", "false");
   expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Vista immersiva" })).toBeVisible();
+  await expect(page.locator("[data-revealed]")).toHaveCount(0);
+  await expect(page.getByRole("menubar")).toBeVisible();
 
-  // A template replaces the patch; the user's own patch is kept and the notice offers undo.
+  // A demo replaces the patch: unsaved changes are asked about first, and the change undoes.
   const sequencer = page.locator('.react-flow__node[data-id="carillon-1"]');
   const tune = page.getByRole("slider", { name: "Intonazione" }).first();
   await tune.focus();
@@ -113,21 +114,25 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await expect.poll(() => leftLevel(page), { timeout: 3000 }).toBeGreaterThan(0.05);
   await page.getByRole("button", { name: "Ferma l'audio" }).click();
   await expect(page.getByRole("button", { name: "Avvia l'audio" })).toBeVisible();
-  await page.getByRole("button", { name: "Modelli" }).click();
-  const voce = page.getByRole("menuitem", { name: /Voce semplice/ });
+  await page.keyboard.press("ControlOrMeta+o");
+  const voce = page.getByRole("button", { name: /Voce semplice/ });
   await expect(voce).toContainText("da suonare");
-  await expect(page.getByRole("menuitem", { name: /Primo giro/ })).toContainText("suona da sola");
+  await expect(page.getByRole("button", { name: /Primo giro/ })).toContainText("suona da sola");
   await voce.click();
+  const unsaved = page.getByRole("dialog", { name: "Modifiche non salvate" });
+  await unsaved.getByRole("button", { name: "Non salvare" }).click();
   await expect(sequencer).toHaveCount(0);
-  const notice = page.getByRole("status").filter({ hasText: "Caricato" });
-  await expect(notice).toContainText("Le mie patch");
+  const notice = page.getByRole("status").filter({ hasText: "Aperta la demo Voce semplice" });
   await notice.getByRole("button", { name: "Annulla" }).click();
   await expect(sequencer).toHaveCount(1);
-  await page.getByRole("button", { name: "Modelli" }).click();
-  await expect(page.getByRole("menuitem", { name: /Patch del/ })).toHaveCount(1);
+
+  // "Voce semplice" again, from the File menu this time.
+  await page.getByRole("menuitem", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: "Menu principale" }).click();
+  await page.getByRole("button", { name: /Voce semplice/ }).click();
+  await unsaved.getByRole("button", { name: "Non salvare" }).click();
 
   // "Voce semplice" waits for the keyboard.
-  await page.getByRole("menuitem", { name: /Voce semplice/ }).click();
   await expect(sequencer).toHaveCount(0);
   await page.getByRole("button", { name: "Avvia l'audio" }).click();
   await expect(page.getByText("Latenza")).toBeVisible();

@@ -78,13 +78,24 @@ export const browserLegacyCopies: LegacyStore = {
   },
 };
 
-/** Saves the patch as a JSON file the browser downloads. */
-export function downloadPatch(patch: Patch): void {
+/** The file name for a patch: its name in lowercase ASCII words, or "piezo-patch". */
+export function patchFileName(name: string): string {
+  const slug = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${slug || "piezo-patch"}.json`;
+}
+
+/** Saves the patch as a JSON file the browser downloads, named after the patch. */
+export function downloadPatch(patch: Patch, name = ""): void {
   const blob = new Blob([`${JSON.stringify(patch, null, 2)}\n`], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "piezo-patch.json";
+  link.download = patchFileName(name);
   link.click();
   URL.revokeObjectURL(url);
 }

@@ -1,0 +1,79 @@
+import type { Catalog } from "@engine/piezo_engine";
+import type { Patch } from "@engine/patch";
+import type { DocumentActions } from "../../documents/hooks/use-document-actions";
+import type { useDemos } from "../../documents/hooks/use-demos";
+import type { useLibrary } from "../../documents/hooks/use-library";
+import type { SavedPatchSummary } from "../../documents/lib/api";
+import { Logo, Message, ToolButton } from "../../workspace/components/chrome";
+import { UndoToast, type Toast } from "../../workspace/components/undo-toast";
+import { LibrarySection } from "./library-section";
+import { NewPatchSection } from "./new-patch-section";
+import { ResumeCard } from "./resume-card";
+
+interface Props {
+  catalog: Catalog;
+  patch: Patch;
+  email: string;
+  actions: DocumentActions;
+  library: ReturnType<typeof useLibrary>;
+  demos: ReturnType<typeof useDemos>;
+  // The audio start and stop, the latency and the meter, as in the workspace.
+  audio: React.ReactNode;
+  message: string | null;
+  toast: Toast | null;
+  onResume: () => void;
+  onDuplicate: (saved: SavedPatchSummary) => void;
+  onLogout: () => void;
+}
+
+/**
+ * The main menu after login: the patch open right now, "Le mie patch" and the ways to start a
+ * new one. Opening anything replaces the live patch (undoable) and goes to the workspace.
+ */
+export function HomeScreen(props: Props) {
+  const { actions } = props;
+  return (
+    <div className="relative flex h-screen flex-col overflow-hidden">
+      <header className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-1.5">
+        <Logo />
+        <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink-faint uppercase">
+          Menu principale
+        </span>
+        <div className="ml-auto flex items-center gap-4">
+          {props.audio}
+          <span className="hidden text-[12px] text-ink-faint sm:inline">{props.email}</span>
+          <ToolButton onClick={props.onLogout}>Esci dall'account</ToolButton>
+        </div>
+      </header>
+      {props.message && (
+        <div className="border-b border-line bg-surface px-4 py-1.5">
+          <Message text={props.message} />
+        </div>
+      )}
+      <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-5 sm:px-6">
+        <ResumeCard
+          name={actions.name}
+          document={actions.document}
+          patch={props.patch}
+          catalog={props.catalog}
+          onResume={props.onResume}
+        />
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <LibrarySection
+            query={props.library.query}
+            catalog={props.catalog}
+            actions={actions}
+            onDuplicate={props.onDuplicate}
+          />
+          <NewPatchSection
+            query={props.demos.query}
+            demos={props.demos.demos}
+            onEmpty={actions.newEmpty}
+            onDemo={actions.openDemo}
+          />
+        </div>
+      </main>
+      {props.toast && <UndoToast toast={props.toast} />}
+    </div>
+  );
+}

@@ -41,6 +41,8 @@ interface Props {
   playing?: boolean; // notes held right now
   // A module clicked: the study panel follows the selection while open.
   onModuleClick?: (moduleId: string) => void;
+  // The minimap and the signal legend; off when the user hides them.
+  overview?: boolean;
 }
 
 export type CanvasTarget =
@@ -58,6 +60,7 @@ export function PatchCanvas({
   onStudy,
   onModuleClick,
   playing = false,
+  overview = true,
 }: Props) {
   const flow = useReactFlow();
   const elements = useFlowElements({ patch, catalog, apply, onStudy, playing });
@@ -104,8 +107,8 @@ export function PatchCanvas({
     >
       <Background variant={BackgroundVariant.Lines} gap={GRID} lineWidth={1} />
       <Controls showInteractive={false} />
-      <MiniMap pannable zoomable nodeBorderRadius={2} style={MINIMAP} />
-      <SignalLegend />
+      {overview && <MiniMap pannable zoomable nodeBorderRadius={2} style={MINIMAP} />}
+      {overview && <SignalLegend />}
     </ReactFlow>
   );
 }

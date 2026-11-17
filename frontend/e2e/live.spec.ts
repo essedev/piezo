@@ -19,7 +19,7 @@ test("two tabs edit the same live patch, and undo from either", async ({ context
   const [editor, listener] = [await context.newPage(), await context.newPage()];
   for (const page of [editor, listener]) {
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto("/");
+    await page.goto("/patch");
     await expect(page.getByRole("heading", { name: "Prisma" })).toBeVisible();
   }
 
@@ -55,7 +55,8 @@ test("two tabs edit the same live patch, and undo from either", async ({ context
   await expect.poll(() => leftLevel(listener), { timeout: 3000 }).toBeGreaterThan(0.05);
 
   // Redo from the editor cuts it again everywhere.
-  await editor.getByRole("button", { name: "Ripeti" }).click();
+  await editor.getByRole("menuitem", { name: "Modifica" }).click();
+  await editor.getByRole("menuitem", { name: "Ripeti" }).click();
   await expect(listener.locator(cable)).toHaveCount(0);
 
   // A reload starts from the server's patch, not from this browser.

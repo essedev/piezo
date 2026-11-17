@@ -17,14 +17,18 @@ test("the page asks to log in and lets the user out", async ({ page }) => {
 
   await page.getByLabel("Password").fill(E2E_USER.password);
   await enter.click();
+  // After login, the main menu; "Riprendi" goes back to the live patch.
+  await page.getByRole("button", { name: "Riprendi" }).click();
+  await expect(page).toHaveURL(/\/patch$/);
   await expect(page.getByRole("heading", { name: "Prisma" })).toBeVisible();
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(true);
-  // The session survives a reload.
+  // The session survives a reload, on the same screen.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Prisma" })).toBeVisible();
 
   // Logging out revokes the session: a reload stays on the login screen.
-  await page.getByRole("button", { name: "Esci" }).click();
+  await page.getByRole("menuitem", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: "Esci dall'account" }).click();
   await expect(enter).toBeVisible();
   await page.reload();
   await expect(enter).toBeVisible();

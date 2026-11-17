@@ -49,7 +49,7 @@ const param = (patch: Patch | null, name: string) =>
 function change(
   version: number,
   ops: Operation[],
-  from: { client?: string; id?: string; mcp?: string } = {},
+  from: { client?: string; id?: string; mcp?: string; note?: string } = {},
 ): ServerMessage {
   return {
     type: "change",
@@ -60,6 +60,7 @@ function change(
     client: from.client ?? (from.mcp ? "oauth:client" : "page:other"),
     client_name: from.mcp ?? null,
     id: from.id ?? null,
+    ...(from.note !== undefined && { note: from.note }),
     can_undo: true,
     can_redo: false,
   };
@@ -248,12 +249,31 @@ describe("changes of MCP clients", () => {
     expect(added.remote).toMatchObject({
       id: 1,
       text: "Claude Code ha aggiunto Cristallo",
+      note: null,
       version: 1,
       undoable: true,
     });
     const tuned = receive(added, change(2, cutoff(900), { mcp: "Claude Code" }), context(), 0);
     expect(tuned.state.remote?.text).toBe("Claude Code ha regolato Taglio di Prisma");
     expect(tuned.state.remote?.id).toBe(2);
+  });
+
+  it("carry the reason the client gave, when there is one", () => {
+    const reason = "Più apertura per far respirare il basso";
+    const opened = receive(
+      online(),
+      change(1, cutoff(900), { mcp: "Claude", note: ` ${reason} ` }),
+      context(),
+      0,
+    );
+    expect(opened.state.remote?.note).toBe(reason);
+    const blank = receive(
+      opened.state,
+      change(2, cutoff(800), { mcp: "Claude", note: "  " }),
+      context(),
+      0,
+    );
+    expect(blank.state.remote?.note).toBeNull();
   });
 
   it("leave the notice alone for the user's own changes", () => {

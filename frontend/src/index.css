@@ -352,17 +352,43 @@ body {
   fill: var(--cable-line);
 }
 
-/* In immersive mode, zoom controls, minimap and the signal legend fade with the floating
-   panels. */
+/* In the immersive view zoom controls, minimap and legend rest hidden and fade in on demand
+   (the pointer in the bottom right corner, or "?"). */
 .react-flow__controls,
 .react-flow__minimap,
 .signal-legend {
-  transition: opacity 500ms;
+  transition: opacity 300ms;
 }
-.chrome-idle .react-flow__controls,
-.chrome-idle .react-flow__minimap,
-.chrome-idle .signal-legend {
+.overview-hidden .react-flow__controls,
+.overview-hidden .react-flow__minimap,
+.overview-hidden .signal-legend {
   opacity: 0;
+  pointer-events: none;
+}
+
+/* Chrome that fades in and out in the immersive view: hidden chrome never takes the pointer. */
+.reveal {
+  transition:
+    opacity 250ms ease-out,
+    transform 250ms ease-out;
+}
+.reveal-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.reveal-hidden.reveal-top {
+  transform: translateY(-8px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    transition: none;
+  }
+}
+
+/* Dialogs: the room dims behind them. */
+dialog::backdrop {
+  background: rgb(5 5 7 / 0.7);
+  backdrop-filter: blur(2px);
 }
 
 /* The legend of the signal colors: a short length of each ribbon, in a strip as wide as the

@@ -10,6 +10,8 @@ const UNNAMED_CLIENT = "Un client MCP";
 /** What the workspace shows about an MCP client: a sentence, and whether undo applies to it. */
 export interface ShownNotice {
   text: string;
+  // Why the client made the change, when it said.
+  note: string | null;
   undoable: boolean;
 }
 
@@ -59,8 +61,8 @@ export function useRemoteNotices(session: PatchSession, player: NotePlayer, audi
 
   const change = remote && remote.id > closedChange ? remote : null;
   const shown: ShownNotice | null = note
-    ? { text: note, undoable: false }
-    : change && { text: change.text, undoable: change.undoable };
+    ? { text: note, note: null, undoable: false }
+    : change && { text: change.text, note: change.note, undoable: change.undoable };
   return {
     notice: shown,
     close: () => {

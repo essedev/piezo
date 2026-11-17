@@ -3,12 +3,10 @@ import type { Patch } from "@engine/patch";
 import { catalog } from "../../../test/catalog";
 import { applyOperations } from "./operations";
 import { defaultPatch } from "./default-patch";
+import { ApiError } from "../../../lib/api-client";
+import { createSavedPatch } from "../../documents/lib/api";
 import {
-  ApiError,
   copyName,
-  createSavedPatch,
-  keepCopy,
-  savedPatchesState,
   soundSignature,
   uploadLegacyCopies,
   type LegacyCopy,
@@ -38,26 +36,6 @@ function memoryStore(copies: LegacyCopy[]) {
   return { store, data };
 }
 
-// The server, at the fetch boundary: a list, and the POSTs it receives.
-function fakeServer() {
-  const posted: { name: string; graph: Patch }[] = [];
-  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (init?.method === "POST") {
-      const body = JSON.parse(String(init.body)) as { name: string; graph: Patch };
-      posted.push(body);
-      const id = `id-${posted.length}`;
-      return Response.json(
-        { id, origin: "user", parent_id: null, created_at: "", updated_at: "", ...body },
-        { status: 201 },
-      );
-    }
-    if (url === "/api/patches") return Response.json([]);
-    return Response.json({ detail: "patch non trovata" }, { status: 404 });
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return { posted, fetchMock };
-}
-
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -73,24 +51,6 @@ describe("saved patches", () => {
     expect(soundSignature(moved)).toBe(soundSignature(start));
     expect(soundSignature(reordered)).toBe(soundSignature(start));
     expect(soundSignature(tuned(3))).not.toBe(soundSignature(start));
-  });
-
-  it("keep a copy unless the newest one already sounds the same", async () => {
-    const { posted } = fakeServer();
-    expect(await keepCopy(tuned(3), catalog, 0)).toBe(true);
-    expect(posted).toHaveLength(1);
-    expect(posted[0].name).toBe(copyName(0));
-    // Same sound, another layout: nothing new to keep.
-    const moved = applyOperations(
-      tuned(3),
-      [{ op: "move_module", id: "cristallo-1", position: { x: 5, y: 5 } }],
-      catalog,
-    ).patch;
-    expect(await keepCopy(moved, catalog)).toBe(false);
-    expect(await keepCopy(tuned(4), catalog)).toBe(true);
-    expect(posted).toHaveLength(2);
-    expect(savedPatchesState().list?.map((p) => p.id)).toEqual(["id-2", "id-1"]);
-    expect(savedPatchesState().list?.[0].module_types).toEqual(start.modules.map((m) => m.type));
   });
 
   it("surface the server's message, or say it did not answer", async () => {

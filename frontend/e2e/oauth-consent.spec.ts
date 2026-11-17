@@ -84,8 +84,9 @@ test("an MCP client is authorized on the consent page and revoked from the works
   expect(tokens.scope).toBe("patch:read");
 
   // The workspace lists the client; revoking it ends its access at once.
-  await page.goto("/");
-  await page.getByRole("button", { name: "Client", exact: true }).click();
+  await page.goto("/patch");
+  await page.getByRole("menuitem", { name: "Connessioni" }).click();
+  await page.getByRole("menuitem", { name: "Client collegati…" }).click();
   const panel = page.getByRole("menu", { name: "Client collegati" });
   const row = panel.getByText(clientName, { exact: true }).locator("xpath=../..");
   await expect(row).toContainText("Legge la patch");

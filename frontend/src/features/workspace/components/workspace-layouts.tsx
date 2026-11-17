@@ -1,96 +1,74 @@
 import type { ReactNode } from "react";
-import type { Position } from "@engine/patch";
-import { Floating, Logo, Message, ToolButton } from "./chrome";
+import { Message } from "./chrome";
+import { ImmersiveHint } from "./immersive-hint";
 
 interface Slots {
   canvas: ReactNode;
-  tools: ReactNode;
-  audio: ReactNode;
+  // The content of the workspace bar: logo, menus, name, audio.
+  bar: ReactNode;
   study: ReactNode;
-  hints: ReactNode;
   message: string | null;
+  // Notices, the help panel: whatever floats over the canvas.
+  overlays: ReactNode;
 }
 
 interface ImmersiveProps extends Slots {
-  idle: boolean;
-  playing: boolean; // notes held right now keep the hints visible
-  // The catalog menu, opened under the "+ Modulo" button.
-  onModuleMenu: (at: Position) => void;
+  // The bar is called up (pointer at the top edge, a menu open, focus in it, the help panel).
+  showBar: boolean;
+  onBarFocus: (inside: boolean) => void;
 }
 
-// The canvas fills the screen and the controls float over it, fading when you play.
-export function ImmersiveLayout({
-  canvas,
-  tools,
-  audio,
-  study,
-  hints,
-  message,
-  idle,
-  playing,
-  onModuleMenu,
-}: ImmersiveProps) {
+/**
+ * Only devices and cables at rest: the bar slides in from the top edge on demand, the study
+ * panel opens on request, and problems show as one quiet line.
+ */
+export function ImmersiveLayout(props: ImmersiveProps) {
+  const { canvas, bar, study, message, overlays, showBar, onBarFocus } = props;
   return (
     <>
       {canvas}
       <div
-        className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 transition-opacity duration-500 ${
-          idle ? "opacity-0" : "opacity-100"
-        }`}
+        data-revealed={showBar}
+        onFocus={() => onBarFocus(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) onBarFocus(false);
+        }}
+        className={`reveal reveal-top absolute inset-x-0 top-0 z-30 p-2 ${showBar ? "" : "reveal-hidden"}`}
       >
-        <Floating>
-          <Logo />
-          <div className="flex gap-0.5">{tools}</div>
-          <ToolButton
-            onClick={(event) => {
-              const r = event.currentTarget.getBoundingClientRect();
-              onModuleMenu({ x: r.left, y: r.bottom + 6 });
-            }}
-          >
-            + Modulo
-          </ToolButton>
-        </Floating>
-        <Floating>{audio}</Floating>
+        <header className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1 rounded-block border border-line bg-panel/90 px-3 py-1 shadow-xl shadow-black/50 backdrop-blur">
+          {bar}
+        </header>
       </div>
+      {message && !showBar && (
+        <div className="pointer-events-none absolute inset-x-0 top-3 z-20 mx-auto w-fit rounded-block bg-surface/70 px-3 py-1 backdrop-blur-sm">
+          <Message text={message} />
+        </div>
+      )}
       {study && (
-        <div className="absolute top-16 right-3 bottom-16 flex overflow-hidden rounded-block border border-line shadow-2xl shadow-black/60">
+        <div className="absolute top-16 right-3 bottom-16 z-20 flex overflow-hidden rounded-block border border-line shadow-2xl shadow-black/60">
           {study}
         </div>
       )}
-      {message && (
-        <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center">
-          <Floating>
-            <Message text={message} />
-          </Floating>
-        </div>
-      )}
-      <div
-        className={`pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3 transition-opacity duration-500 ${
-          idle && !playing ? "opacity-0" : "opacity-100"
-        }`}
-      >
-        <Floating>{hints}</Floating>
-      </div>
+      <ImmersiveHint />
+      {overlays}
     </>
   );
 }
 
-// Bars above and below, the palette on the left and the study panel on the right.
+/** Bar above, hints below, the palette on the left and the study panel on the right. */
 export function ClassicLayout({
   canvas,
-  tools,
-  audio,
+  bar,
   study,
-  hints,
   message,
+  overlays,
   palette,
-}: Slots & { palette: ReactNode }) {
+  hints,
+}: Slots & { palette: ReactNode; hints: ReactNode }) {
   return (
     <>
-      <header className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-1.5">
-        <Logo />
-        <div className="flex gap-1">{tools}</div>
-        <div className="ml-auto">{audio}</div>
+      <header className="relative z-30 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1">
+        {bar}
       </header>
       {message && (
         <div className="border-b border-line bg-surface px-4 py-1.5">
@@ -103,6 +81,7 @@ export function ClassicLayout({
         {study}
       </div>
       <footer className="border-t border-line bg-panel px-4 py-1.5">{hints}</footer>
+      {overlays}
     </>
   );
 }

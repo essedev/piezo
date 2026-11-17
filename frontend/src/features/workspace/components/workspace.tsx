@@ -1,28 +1,26 @@
-import { useRef } from "react";
-import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import { useCallback, useRef, useState } from "react";
+import { useReactFlow } from "@xyflow/react";
 import { moduleSpec } from "@engine/patch";
 import type { EngineModule } from "../../../audio/engine-module";
 import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
 import { PatchCanvas } from "../../canvas/components/patch-canvas";
-import { usePatchSession, type PatchSession } from "../../patch/hooks/use-patch-session";
-import { useSavedPatches } from "../../patch/hooks/use-saved-patches";
+import type { DocumentActions } from "../../documents/hooks/use-document-actions";
 import { ConnectedClientsMenu } from "../../oauth/components/connected-clients-menu";
+import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { freeModuleId } from "../../patch/lib/operations";
 import { StudyPanel } from "../../study/components/study-panel";
-import { useIdle } from "../hooks/use-idle";
 import { useImmersive } from "../hooks/use-immersive";
 import { useOverlays } from "../hooks/use-overlays";
-import { usePlayback } from "../hooks/use-playback";
-import { useRemoteNotices } from "../hooks/use-remote-notices";
-import { useReplacePatch } from "../hooks/use-replace-patch";
-import { useUndoShortcuts } from "../hooks/use-undo-shortcuts";
-import { AudioControls } from "./audio-controls";
+import type { usePlayback } from "../hooks/use-playback";
+import { useReveal } from "../hooks/use-reveal";
+import { useStoredFlag } from "../hooks/use-stored-flag";
+import { useWorkspaceCommands } from "../hooks/use-workspace-commands";
 import { CanvasMenu } from "./canvas-menu";
+import { HelpOverlay } from "./help-overlay";
 import { Hints } from "./hints";
-import { TemplatesMenu } from "./templates-menu";
-import { Toolbar } from "./toolbar";
-import { UndoToast } from "./undo-toast";
+import { UndoToast, type Toast } from "./undo-toast";
+import { WorkspaceBar } from "./workspace-bar";
 import { ClassicLayout, ImmersiveLayout } from "./workspace-layouts";
 
 /** The logged-in user, a failed logout to report, the way out and what to do when it ends. */
@@ -37,46 +35,54 @@ export interface Account {
 interface Props {
   engine: EngineModule;
   account: Account;
+  session: PatchSession;
+  playback: ReturnType<typeof usePlayback>;
+  actions: DocumentActions;
+  audio: React.ReactNode;
+  message: string | null;
+  toast: Toast | null;
+  onHome: () => void;
 }
 
-export function Workspace({ engine, account }: Props) {
-  return (
-    <ReactFlowProvider>
-      <WorkspaceContent engine={engine} account={account} />
-    </ReactFlowProvider>
-  );
-}
-
-// The live patch comes from the server: until its first snapshot there is nothing to draw.
-function WorkspaceContent({ engine, account }: Props) {
-  const live = usePatchSession(engine.catalog, account.onSessionEnded);
-  if (live.status === "loading") {
-    return (
-      <main className="flex h-screen flex-col items-center justify-center gap-4 p-6">
-        <p className="font-mono text-xs text-ink-muted">Carico la patch…</p>
-        {live.notice && <p className="font-mono text-xs text-danger">{live.notice}</p>}
-      </main>
-    );
-  }
-  return <WorkspaceView engine={engine} account={account} session={live.session} />;
-}
-
-// Two layouts over the same canvas: the classic one with bars and palette, and the immersive
-// one where the canvas fills the screen and the controls float, fading when you play.
-function WorkspaceView({ engine, account, session }: Props & { session: PatchSession }) {
+// Two layouts over the same canvas: the classic one with the menu bar and the palette, and the
+// immersive one where only the devices and cables show until something is called up.
+export function Workspace(props: Props) {
+  const { engine, account, session, playback, actions, toast } = props;
   const { catalog } = engine;
   const { patch, apply } = session;
-  const { audio, start, stop, running, active, player, octave, midi } = usePlayback(engine, patch);
-  const remote = useRemoteNotices(session, player, running !== null);
   const overlays = useOverlays();
-  const loader = useReplacePatch(session, catalog, running);
-  const library = useSavedPatches(catalog);
-  const { immersive, setImmersive } = useImmersive(!overlays.anyOpen);
-  const idle = useIdle(immersive);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [barFocus, setBarFocus] = useState(false);
+  const [help, setHelp] = useState(false);
+  const closeHelp = useCallback(() => setHelp(false), []);
+  const { immersive, setImmersive } = useImmersive(
+    !overlays.anyOpen && !menuOpen && !help && actions.dialog === null,
+  );
+  const [overview, setOverview] = useStoredFlag("piezo.overview", true);
+  const revealed = useReveal(immersive, menuOpen || barFocus);
   const flow = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  useUndoShortcuts(session.undo, session.redo);
+
+  const menus = useWorkspaceCommands({
+    session,
+    actions,
+    onHome: props.onHome,
+    onLogout: account.onLogout,
+    onImport: () => fileRef.current?.click(),
+    onClients: () => {
+      const bar = document.querySelector('[role="menubar"]')?.getBoundingClientRect();
+      overlays.openClients({ x: bar?.left ?? 16, y: (bar?.bottom ?? 40) + 8 });
+    },
+    immersive,
+    setImmersive,
+    overview,
+    setOverview,
+    studying: overlays.studying,
+    setStudying: overlays.setStudying,
+    help,
+    setHelp,
+  });
 
   const studied = patch.modules.find((m) => m.id === overlays.studying);
   const studiedSpec = studied && moduleSpec(catalog, studied.type);
@@ -97,19 +103,19 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
       y: rect ? rect.top + rect.height / 2 : 0,
     });
   };
-
   const addModule = (type: string) => {
     const point = viewCenter();
     const position = { x: Math.round(point.x - 90), y: Math.round(point.y - 60) };
     apply([{ op: "add_module", id: freeModuleId(patch, catalog, type), type, position }]);
   };
 
+  const showOverview = !immersive || revealed.overview || help;
   // data-audio lets the canvas styles follow whether the engine is playing.
   const canvas = (
     <div
       ref={canvasRef}
-      data-audio={running ? "on" : "off"}
-      className={`relative min-h-0 min-w-0 flex-1 ${immersive && idle ? "chrome-idle" : ""}`}
+      data-audio={playback.running ? "on" : "off"}
+      className={`relative min-h-0 min-w-0 flex-1 ${showOverview ? "" : "overview-hidden"}`}
     >
       <PatchCanvas
         patch={patch}
@@ -118,29 +124,40 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
         onPaneDoubleClick={overlays.openCatalog}
         onContextMenu={overlays.openMenu}
         onStudy={overlays.setStudying}
-        playing={active.size > 0}
+        playing={playback.active.size > 0}
         onModuleClick={(id) => overlays.studying !== null && overlays.setStudying(id)}
+        overview={overview || (immersive && (revealed.overview || help))}
       />
     </div>
   );
-  const slots = {
-    canvas,
-    tools: (
-      <Toolbar
-        session={session}
-        immersive={immersive}
-        onToggleImmersive={() => setImmersive(!immersive)}
-        onImport={() => fileRef.current?.click()}
-        onTemplates={overlays.openTemplates}
-        onClients={overlays.openClients}
-        account={account}
-      />
-    ),
-    audio: <AudioControls audio={audio} midi={midi} start={start} stop={stop} />,
-    study,
-    hints: <Hints octave={octave} active={active} />,
-    message: account.error ?? session.error ?? loader.loadError ?? session.notice ?? library.error,
-  };
+  const bar = (
+    <WorkspaceBar
+      menus={menus}
+      name={actions.name}
+      dirty={actions.document.dirty}
+      audio={props.audio}
+      onHome={props.onHome}
+      onMenuOpenChange={setMenuOpen}
+      extra={
+        immersive && (
+          <button
+            type="button"
+            onClick={() => setImmersive(false)}
+            className="cursor-pointer rounded-block px-2 py-1 font-mono text-[11px] tracking-[0.06em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink"
+          >
+            Esci dalla vista immersiva <kbd className="ml-1 text-ink-faint">Esc</kbd>
+          </button>
+        )
+      }
+    />
+  );
+  const floating = (
+    <>
+      {help && <HelpOverlay immersive={immersive} onClose={closeHelp} />}
+      {toast && <UndoToast toast={toast} minimal={immersive} />}
+    </>
+  );
+  const slots = { canvas, bar, study, message: props.message, overlays: floating };
 
   return (
     <div className="relative flex h-screen flex-col overflow-hidden">
@@ -150,51 +167,21 @@ function WorkspaceView({ engine, account, session }: Props & { session: PatchSes
         accept="application/json,.json"
         className="hidden"
         onChange={(event) => {
-          void loader.importPatch(event.target.files?.[0]);
+          void actions.importFile(event.target.files?.[0]);
           event.target.value = "";
         }}
       />
-
       {immersive ? (
-        <ImmersiveLayout
-          {...slots}
-          idle={idle}
-          playing={active.size > 0}
-          onModuleMenu={(at) => overlays.openMenu({ kind: "pane", flow: viewCenter() }, at)}
-        />
+        <ImmersiveLayout {...slots} showBar={revealed.bar || help} onBarFocus={setBarFocus} />
       ) : (
-        <ClassicLayout {...slots} palette={<ModulePalette catalog={catalog} onAdd={addModule} />} />
-      )}
-
-      {overlays.templatesAt && (
-        <TemplatesMenu
-          at={overlays.templatesAt}
-          catalog={catalog}
-          library={library}
-          onClose={overlays.closeTemplates}
-          onPickTemplate={(template) => {
-            overlays.closeTemplates();
-            loader.loadTemplate(template);
-          }}
-          onPickSaved={(saved) => {
-            overlays.closeTemplates();
-            void loader.loadSaved(saved);
-          }}
+        <ClassicLayout
+          {...slots}
+          palette={<ModulePalette catalog={catalog} onAdd={addModule} />}
+          hints={<Hints octave={playback.octave} active={playback.active} />}
         />
       )}
       {overlays.clientsAt && (
         <ConnectedClientsMenu at={overlays.clientsAt} onClose={overlays.closeClients} />
-      )}
-      {loader.toast ? (
-        <UndoToast message={loader.toast} onUndo={loader.undoReplace} onClose={loader.closeToast} />
-      ) : (
-        remote.notice && (
-          <UndoToast
-            message={remote.notice.text}
-            onUndo={remote.notice.undoable ? remote.undo : undefined}
-            onClose={remote.close}
-          />
-        )
       )}
       {overlays.menu && (
         <CanvasMenu

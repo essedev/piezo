@@ -36,6 +36,8 @@ export type ServerMessage =
       client: string | null;
       // The name of the MCP client that made it; null for the page.
       client_name: string | null;
+      // Why an MCP client made it, in its own words; absent from servers that do not send it.
+      note?: string | null;
       id: string | null;
       can_undo: boolean;
       can_redo: boolean;
@@ -303,6 +305,7 @@ function remoteNotice(
   return {
     id: (previous?.id ?? 0) + 1,
     text: changeText(name, message.kind, message.ops, before, catalog),
+    note: message.note?.trim() || null,
     version: message.version,
     undoable: message.kind !== "undo",
   };

@@ -13,6 +13,7 @@ cell's width.
 """
 
 import math
+import re
 from dataclasses import dataclass
 
 from app.engine.catalog import ModuleSpec
@@ -93,15 +94,19 @@ def _text_width(text: str, size: float, tracking: float = 0.0) -> float:
 
 
 def _wrapped_lines(text: str, width: float, size: float, tracking: float = 0.0) -> int:
-    """Lines of text wrapped at spaces in a box this wide; a word too long overflows its line."""
+    """Lines of text wrapped as the browser does in a box this wide: at spaces and after a
+    hyphen ("PASSA-" then "BASSO"); a piece too long overflows its line."""
     lines, current = 1, ""
     for word in text.split():
-        candidate = f"{current} {word}" if current else word
-        if current and _text_width(candidate, size, tracking) > width:
-            lines += 1
-            current = word
-        else:
-            current = candidate
+        pieces = re.findall(r"[^-]+-?|-", word)
+        for index, piece in enumerate(pieces):
+            joint = "" if index > 0 or not current else " "
+            candidate = f"{current}{joint}{piece}"
+            if current and _text_width(candidate, size, tracking) > width:
+                lines += 1
+                current = piece
+            else:
+                current = candidate
     return lines
 
 

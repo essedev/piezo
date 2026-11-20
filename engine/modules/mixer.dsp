@@ -6,7 +6,7 @@ declare piezo_kind "mixer";
 declare piezo_jargon "mixer";
 declare piezo_family "dynamics";
 declare piezo_behavior "passive";
-declare piezo_inputs "in1=Ingresso 1:audio,in2=Ingresso 2:audio,in3=Ingresso 3:audio,in4=Ingresso 4:audio";
+declare piezo_inputs "in1=Canale 1:audio,in2=Canale 2:audio,in3=Canale 3:audio,in4=Canale 4:audio";
 declare piezo_outputs "left=Sinistra:audio,right=Destra:audio";
 // Levels on the first row, pans on the second: each column is a channel strip.
 declare piezo_columns "4";

@@ -385,6 +385,8 @@ ModuleType Turing::type() {
   t.label = "Memoria";
   t.kind = "registro a scorrimento";
   t.jargon = "Turing machine (shift register)";
+  // All five knobs in one row: the panel is wide enough for the kind and the id on one line.
+  t.columns = 5;
   t.inputs = {{"clock", "Clock", Signal::kGate}};
   t.outputs = {{"out", "Uscita", Signal::kControl}, {"gate", "Gate", Signal::kGate}};
   t.params = {

@@ -7,15 +7,15 @@ declare piezo_jargon "function generator (Maths-style)";
 declare piezo_family "modulation";
 declare piezo_behavior "passive";
 declare piezo_inputs "trigger=Trigger:gate,in=Ingresso:control";
-declare piezo_outputs "out=Uscita:control,end=Fine ciclo:gate";
+declare piezo_outputs "out=Uscita:control,end=Fine:gate";
 
 import("stdfaust.lib");
 
 // Smoothed from zero when the module starts: the floor keeps the first samples finite.
-rise = hslider("rise[label:Salita][unit:s][scale:log]", 0.05, 0.001, 10, 0.001) : si.smoo : max(0.001);
-fall = hslider("fall[label:Discesa][unit:s][scale:log]", 0.5, 0.001, 10, 0.001) : si.smoo : max(0.001);
-curve = hslider("curve[label:Curva]", 0, -1, 1, 0.001) : si.smoo;
-loop = hslider("loop[label:Ciclo]", 0, 0, 1, 1);
+rise = hslider("[0]rise[label:Salita][unit:s][scale:log]", 0.05, 0.001, 10, 0.001) : si.smoo : max(0.001);
+fall = hslider("[1]fall[label:Discesa][unit:s][scale:log]", 0.5, 0.001, 10, 0.001) : si.smoo : max(0.001);
+curve = hslider("[2]curve[label:Curva]", 0, -1, 1, 0.001) : si.smoo;
+loop = hslider("[3]loop[label:Ciclo]", 0, 0, 1, 1);
 
 process(trigger, x) = core ~ (_, _, _, _) : _, !, !, >(0)
 with {

@@ -15,7 +15,7 @@ Ogni ingresso ha la sua colonna: in alto il Livello, sotto il Pan, come i canali
 
 ## Prese
 
-- **Ingresso 1, 2, 3, 4**: le voci da mescolare, una per canale.
+- **Canale 1, 2, 3, 4**: le voci da mescolare, una per canale.
 - **Sinistra**: il lato sinistro del mix, all'ingresso Sinistra dell'[Altoparlante](output) o di un effetto stereo come la [Grotta](reverb) o lo [Stormo](chorus).
 - **Destra**: il lato destro.
 

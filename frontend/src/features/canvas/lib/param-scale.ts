@@ -3,7 +3,8 @@ import { noteName } from "../../../lib/notes";
 
 /** Whether a parameter is an on/off switch rather than a continuous control. */
 export function isSwitch(spec: ParamSpec): boolean {
-  return spec.min === 0 && spec.max === 1 && spec.step === 1;
+  // A choice of two named values is a knob that shows the names, not a yes or no.
+  return spec.min === 0 && spec.max === 1 && spec.step === 1 && spec.options.length === 0;
 }
 
 /** The value snapped to the parameter's step when the step is whole (semitones, steps). */

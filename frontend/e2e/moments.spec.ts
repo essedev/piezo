@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { resetLivePatch } from "./live-patch.ts";
 import { clearMoments, openDemo } from "./moments.ts";
 
+const SAVE_TIMEOUT_MS = 20_000;
+
 test.beforeEach(async () => {
   await resetLivePatch();
   await clearMoments();
@@ -46,9 +48,11 @@ test("record a moment, find it in the library, listen, judge it and open its pat
   await save.getByLabel("Titolo").fill("Tre note");
   await picture(page, "2-salva-momento");
   await save.getByRole("button", { name: "Salva momento" }).click();
+  // Saving renders the moment, measures it and computes its CLAP embedding on the server: under
+  // a second here, several on a busy CI runner, past the default five.
   await expect(
     page.getByRole("status").filter({ hasText: "Salvato Tre note: lo trovi in I miei momenti." }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: SAVE_TIMEOUT_MS });
 
   // The library in the main menu, with the moment's measures in a few words.
   await page.getByRole("button", { name: "Menu principale" }).click();

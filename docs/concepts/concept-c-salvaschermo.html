@@ -46,6 +46,19 @@
 			uniforme), ora studio scuro con due softbox e luci nette; B usciva dall'inquadratura e le stelle
 			si sovrapponevano, ora la patch sta tutta in scena con stelle più fini; grana dimezzata.
 
+			Giro 2: A, B e C non convincono; Simone immaginava campo, linee, geometria, particelle.
+			Aggiunte quattro scene astratte (A, B e C restano finché non vengono tolte):
+			D  Crinali: lo spettro come righe impilate in prospettiva che scorrono verso il fondo, ognuna
+			   copre quella dietro (la copertina di Unknown Pleasures: se ne prende il gesto, non il disegno).
+			E  Lissajous: sinistro contro destro, come un oscilloscopio XY, con la persistenza del fosforo
+			   e il raggio più luminoso dove rallenta (la "oscilloscope music").
+			F  Flusso: 60 mila particelle che seguono un campo di direzioni e lasciano scie lunghe (i flow
+			   field della generative art); le bande accelerano, gli attacchi rimescolano.
+			G  Plexus: 230 punti nello spazio, uniti da una linea quando sono vicini; la rete si allarga
+			   col volume, un attacco la fa esplodere, le linee brillano con la banda dei loro punti.
+			Mappatura: D ed E vogliono dal motore lo spettro fine (96 punti) e i campioni dei due lati
+			(per E, gli ultimi 2048 dell'uscita), F e G le stesse misure delle altre.
+
 			Dati: la demo è "Vetri sommersi", la patch salvata, resa con engine.wasm per 60 secondi
 			con due accordi sulla Tastiera (assets/salvaschermo-vetri.m4a), e per ogni 1024 campioni
 			il picco di ogni modulo (assets/salvaschermo-vetri.json): in B, con la demo, le stelle
@@ -118,6 +131,10 @@
 				a: "Cristallo: l'identità di piezo, un quarzo che rifrange la musica",
 				b: 'Costellazione: la patch stessa, i moduli stelle e i cavi filamenti in cui scorre il segnale',
 				c: 'Campo: centotrentamila particelle in un flusso, spinte dalle bande e dagli attacchi',
+				d: 'Crinali: lo spettro come linee impilate che scorrono via, ognuna copre quella dietro',
+				e: 'Lissajous: la geometria del segnale stereo, sinistro contro destro, col fosforo che persiste',
+				f: 'Flusso: sessantamila particelle in un campo di direzioni, con le scie lunghe',
+				g: 'Plexus: punti nello spazio uniti da linee quando sono vicini; la rete respira col suono',
 			};
 			const body = document.body;
 			document.querySelector('[data-buttons]').innerHTML = Object.keys(DESC)
@@ -150,7 +167,9 @@
 			const F = {
 				level: 0, peak: 0, onset: 0, centroid: 0.4, hue: 0.08, hueAmt: 0,
 				bands: new Float32Array(BANDS), time: 0,
+				fine: new Float32Array(96), left: new Float32Array(2048), right: new Float32Array(2048),
 			};
+			let splitter = null, anL = null, anR = null;
 			let ctx = null, analyser = null, source = null, media = null, stream = null;
 			let freq, wave, prevBands = new Float32Array(BANDS), fluxAvg = 0, lastOnset = 0;
 			let hueX = 1, hueY = 0, mode = 'demo';
@@ -167,6 +186,12 @@
 				analyser.smoothingTimeConstant = 0;
 				freq = new Float32Array(analyser.frequencyBinCount);
 				wave = new Float32Array(analyser.fftSize);
+				// The two sides apart, for the Lissajous figure.
+				splitter = ctx.createChannelSplitter(2);
+				anL = ctx.createAnalyser(); anR = ctx.createAnalyser();
+				anL.fftSize = anR.fftSize = 2048;
+				analyser.connect(splitter);
+				splitter.connect(anL, 0); splitter.connect(anR, 1);
 			};
 			const disconnect = () => {
 				source?.disconnect();
@@ -258,6 +283,16 @@
 					F.bands[b] += (raw[b] - F.bands[b]) * (up ? 0.55 : Math.min(1, dt * 3));
 				}
 				prevBands = raw;
+				// 96 points from 40 Hz to 12 kHz, evenly in octaves: the ridges' profile.
+				for (let i = 0; i < 96; i++) {
+					const f0 = 40 * Math.pow(300, i / 96), f1 = 40 * Math.pow(300, (i + 1) / 96);
+					let m = -140;
+					for (let k = Math.floor(f0 / hz); k <= Math.ceil(f1 / hz) && k < freq.length; k++) m = Math.max(m, freq[k]);
+					const v = Math.min(1, Math.max(0, (m + 90) / 64));
+					F.fine[i] += (v - F.fine[i]) * (v > F.fine[i] ? 0.7 : Math.min(1, dt * 6));
+				}
+				anL.getFloatTimeDomainData(F.left);
+				anR.getFloatTimeDomainData(F.right);
 				fluxAvg += (flux - fluxAvg) * Math.min(1, dt * 2.5);
 				if (flux > fluxAvg * 1.7 + 0.15 && F.time - lastOnset > 0.11) { F.onset = 1; lastOnset = F.time; }
 				F.onset *= Math.exp(-dt * 6);
@@ -476,6 +511,13 @@ in vec4 vCol; in vec3 vShape; out vec4 o;
 uniform float uTime;
 void main() {
   float i;
+  if (vShape.z > 199.0) { o = vec4(vCol.rgb, 1.0); return; }
+  if (vShape.z > 99.0) {
+    // A plain line: a thin core and a soft glow, no pulses.
+    i = exp(-vShape.x * vShape.x * 7.0) + 0.22 * exp(-abs(vShape.x) * 2.5);
+    o = vec4(vCol.rgb * vCol.a * i, 0.0);
+    return;
+  }
   if (vShape.z < 0.5) {
     // A star: a hot core and a wide halo; shape.xy runs from -1 to 1 across the quad.
     float r = length(vShape.xy);
@@ -487,7 +529,7 @@ void main() {
     float pulse = pow(0.5 + 0.5 * sin((vShape.y * 7.0 - uTime * vShape.z * 0.9) * 6.2832), 14.0);
     i = across * (0.18 + 1.5 * pulse);
   }
-  o = vec4(vCol.rgb * vCol.a * i, 1.0);
+  o = vec4(vCol.rgb * vCol.a * i, 0.0);
 }`;
 
 			// C: particles advanced by transform feedback, drawn as additive points over their trails.
@@ -551,6 +593,51 @@ void main() {
 precision highp float; in vec3 vCol; out vec4 o;
 void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; o = vec4(vCol * (1.0 - r), 1.0); }`;
 
+
+			// F: a 2D field of directions; particles follow it and leave long trails.
+			const FLOW_UPDATE = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos;
+out vec3 oPos;
+uniform float uTime, uDt, uLevel, uOnset, uCentroid, uAspect;
+uniform vec4 uBands[8];
+float band(int i) { return uBands[i >> 2][i & 3]; }
+float h(float n) { return fract(sin(n) * 43758.5453); }
+float field(vec2 p, float t) {
+  return sin(p.x * 1.3 + t * 0.07) * cos(p.y * 1.1 - t * 0.05)
+       + 0.6 * sin((p.x + p.y) * 2.1 + t * 0.11)
+       + 0.35 * cos(p.x * 3.7 - p.y * 2.9 + t * 0.17);
+}
+void main() {
+  float id = float(gl_VertexID);
+  float e = band(gl_VertexID % 32);
+  vec2 p = aPos.xy;
+  float age = aPos.z;
+  float a = field(p * (1.0 + 0.8 * uCentroid), uTime) * 3.14159 * (1.0 + 0.5 * uLevel);
+  p += vec2(cos(a), sin(a)) * (0.04 + 0.22 * uLevel + 0.3 * e) * uDt;
+  age += uDt;
+  bool out_ = abs(p.x) > uAspect + 0.05 || abs(p.y) > 1.05;
+  if (out_ || h(id * 0.37 + floor(uTime * 4.0)) < 0.004 + 0.03 * uOnset) {
+    p = vec2((h(id * 1.13 + uTime) * 2.0 - 1.0) * uAspect, h(id * 2.71 + uTime) * 2.0 - 1.0);
+    age = 0.0;
+  }
+  oPos = vec3(p, age);
+}`;
+			const FLOW_DRAW_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+uniform float uHue, uHueAmt, uAspect, uDpr, uLevel;
+uniform vec4 uBands[8];
+out vec3 vCol;
+float band(int i) { return uBands[i >> 2][i & 3]; }
+vec3 hsv(float h, float s, float v) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
+void main() {
+  gl_Position = vec4(aPos.x / uAspect, aPos.y, 0.0, 1.0);
+  gl_PointSize = uDpr * 1.3;
+  float e = band(gl_VertexID % 32);
+  float born = min(aPos.z * 3.0, 1.0);
+  vCol = hsv(fract(uHue + float(gl_VertexID % 9) * 0.018 + aPos.y * 0.04), 0.3 + 0.45 * uHueAmt, (0.02 + 0.1 * e + 0.03 * uLevel) * born);
+}`;
+
 			const FADE_FS = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform float uKeep;
 void main() { o = vec4(texture(uTex, uv).rgb * uKeep, 1.0); }`;
@@ -588,6 +675,8 @@ void main() {
 				bright: program(FULL, BRIGHT_FS),
 				blur: program(FULL, BLUR_FS),
 				final: program(FULL, FINAL_FS),
+				flowUpdate: program(FLOW_UPDATE, PART_FAKE_FS, ['oPos']),
+				flowDraw: program(FLOW_DRAW_VS, PART_DRAW_FS),
 			};
 			const emptyVao = gl.createVertexArray();
 
@@ -759,7 +848,7 @@ void main() {
 				gl.useProgram(P.glow.p);
 				gl.uniform1f(P.glow.u.uTime, F.time);
 				gl.enable(gl.BLEND);
-				gl.blendFunc(gl.ONE, gl.ONE);
+				gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 				gl.bindVertexArray(glowVao);
 				gl.bindBuffer(gl.ARRAY_BUFFER, glowBuf);
 				gl.bufferData(gl.ARRAY_BUFFER, glowData.subarray(0, n * 9), gl.STREAM_DRAW);
@@ -848,6 +937,218 @@ void main() {
 				return next;
 			};
 
+
+			// ---- Shared for D to G: glowing lines and opaque fills in one draw ----
+			const hsvJs = (h, s, v) => {
+				const k = (n) => { const x = (n + h * 6) % 6; return Math.min(Math.max(Math.abs(x - 3) - 1, 0), 1); };
+				return [v * (1 - s + s * k(0)), v * (1 - s + s * k(4)), v * (1 - s + s * k(2))];
+			};
+			let gn = 0;
+			const gVert = (x, y, c, a, sx, sy, kind) => {
+				if ((gn + 1) * 9 > glowData.length) { const d = new Float32Array(glowData.length * 2); d.set(glowData); glowData = d; }
+				glowData.set([x, y, c[0], c[1], c[2], a, sx, sy, kind], gn * 9);
+				gn++;
+			};
+			const gQuad = (q, c, a, shapes, kind) => { for (const k of [0, 1, 2, 0, 2, 3]) gVert(q[k][0], q[k][1], c, a, shapes[k][0], shapes[k][1], kind); };
+			// A polyline in clip space, wpx pixels wide; alphas per segment, or one for all.
+			const gStrip = (pts, wpx, c, alpha) => {
+				for (let i = 0; i < pts.length - 1; i++) {
+					const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+					const dx = ((x1 - x0) * W) / 2, dy = ((y1 - y0) * H) / 2, l = Math.hypot(dx, dy) || 1;
+					const nx = ((-dy / l) * wpx * 2) / W, ny = ((dx / l) * wpx * 2) / H;
+					const a = typeof alpha === 'number' ? alpha : alpha[i];
+					if (a <= 0.002) continue;
+					gQuad([[x0 - nx, y0 - ny], [x1 - nx, y1 - ny], [x1 + nx, y1 + ny], [x0 + nx, y0 + ny]], c, a, [[-1, 0], [-1, 1], [1, 1], [1, 0]], 150);
+				}
+			};
+			// The ground under a polyline down to a base: it hides what lies behind.
+			const gFill = (pts, base, c) => {
+				for (let i = 0; i < pts.length - 1; i++) {
+					const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+					gQuad([[x0, y0], [x1, y1], [x1, base], [x0, base]], c, 1, [[0, 0], [0, 0], [0, 0], [0, 0]], 250);
+				}
+			};
+			const gFlush = () => {
+				if (!gn) return;
+				gl.useProgram(P.glow.p);
+				gl.uniform1f(P.glow.u.uTime, F.time);
+				gl.enable(gl.BLEND);
+				gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+				gl.bindVertexArray(glowVao);
+				gl.bindBuffer(gl.ARRAY_BUFFER, glowBuf);
+				gl.bufferData(gl.ARRAY_BUFFER, glowData.subarray(0, gn * 9), gl.STREAM_DRAW);
+				gl.drawArrays(gl.TRIANGLES, 0, gn);
+				gl.disable(gl.BLEND);
+				gn = 0;
+			};
+			const clearScene = (c) => {
+				gl.bindFramebuffer(gl.FRAMEBUFFER, T.scene.fb);
+				gl.viewport(0, 0, W, H);
+				gl.clearColor(c[0], c[1], c[2], 1);
+				gl.clear(gl.COLOR_BUFFER_BIT);
+			};
+			// The last frame fades into the next one, and draw() lands on top: phosphor, trails.
+			const withTrails = (keep, draw) => {
+				const prev = trail ? T.trailB : T.trailA, next = trail ? T.trailA : T.trailB;
+				fullscreen(P.fade, next, (u) => { bindTex(0, prev.tex, u.uTex); gl.uniform1f(u.uKeep, keep); });
+				draw();
+				trail = 1 - trail;
+				return next;
+			};
+
+			// ---- D: ridges ----
+			const RIDGE_ROWS = 46;
+			const ridges = [];
+			let ridgeClock = 0;
+			const RIDGE_BG = [0.004, 0.004, 0.006];
+			const drawRidges = (dt) => {
+				ridgeClock += dt;
+				if (ridgeClock > 0.06) {
+					ridgeClock = 0;
+					// Each row keeps its own small irregularity, so the hills look drawn, not computed.
+					const seed = Math.random() * 100;
+					ridges.unshift({ row: Float32Array.from(F.fine), seed, flash: F.onset });
+					if (ridges.length > RIDGE_ROWS) ridges.pop();
+				}
+				clearScene(RIDGE_BG);
+				const ink = hsvJs(F.hue, 0.18 + 0.3 * F.hueAmt, 1);
+				for (let r = ridges.length - 1; r >= 0; r--) {
+					const { row, seed, flash } = ridges[r];
+					const z = 1 + r * 0.055;
+					const base = -0.66 + (1 - 1 / z) * 1.55;
+					const half = 0.46 / z, height = 0.42 / z;
+					const pts = [];
+					for (let i = 0; i < 96; i++) {
+						const x = -1 + (2 * i) / 95;
+						const env = 0.1 + 0.9 * Math.exp(-x * x * 3.4);
+						const wobble = 0.05 * Math.sin(i * 0.9 + seed) * Math.sin(i * 0.31 + seed * 1.7);
+						pts.push([x * half * (H / W) * 1.9, base + (row[i] * env + Math.max(0, wobble) * env) * height]);
+					}
+					gFill(pts, base - 0.02, RIDGE_BG);
+					const a = Math.pow(1 - r / RIDGE_ROWS, 0.7) * (0.55 + 1.6 * flash);
+					gStrip(pts, 1.1 * dpr, ink, a);
+				}
+				gFlush();
+			};
+
+			// ---- E: Lissajous ----
+			const drawLissajous = () =>
+				withTrails(0.8, () => {
+					const L = F.left, R = F.right, aspect = W / H;
+					const gain = 0.95 / Math.max(0.06, F.peak * 1.2);
+					const pts = [], alphas = [];
+					const turn = F.time * 0.03, ct = Math.cos(turn), st = Math.sin(turn);
+					for (let i = 0; i < L.length; i += 2) {
+						const mid = (L[i] + R[i]) * 0.7071 * gain * 0.62, side = (L[i] - R[i]) * 0.7071 * gain * 0.62;
+						pts.push([(ct * side - st * mid) / aspect, st * side + ct * mid]);
+					}
+					// A beam is brighter where it moves slowly, as on a real tube.
+					for (let i = 0; i < pts.length - 1; i++) {
+						const len = Math.hypot(((pts[i + 1][0] - pts[i][0]) * W) / 2, ((pts[i + 1][1] - pts[i][1]) * H) / 2);
+						alphas.push(Math.min(1.2, 5 / (len + 2)) * (0.6 + 1.2 * F.onset));
+					}
+					const c = hsvJs(F.hue, 0.25 + 0.45 * F.hueAmt, 1);
+					gStrip(pts, 1.3 * dpr, c, alphas);
+					gFlush();
+				});
+
+			// ---- F: flow field ----
+			const FLOW = 60000;
+			const flowBufs = [0, 1].map(() => ({ buf: gl.createBuffer(), vao: gl.createVertexArray() }));
+			{
+				const init = new Float32Array(FLOW * 3);
+				for (let i = 0; i < FLOW; i++) init.set([(Math.random() * 2 - 1) * 1.8, Math.random() * 2 - 1, Math.random()], i * 3);
+				for (const fb of flowBufs) {
+					gl.bindBuffer(gl.ARRAY_BUFFER, fb.buf);
+					gl.bufferData(gl.ARRAY_BUFFER, init, gl.DYNAMIC_COPY);
+					gl.bindVertexArray(fb.vao);
+					gl.enableVertexAttribArray(0);
+					gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+				}
+				gl.bindVertexArray(null);
+				gl.bindBuffer(gl.ARRAY_BUFFER, null);
+			}
+			let flowCur = 0;
+			const drawFlow = (dt) => {
+				const src = flowBufs[flowCur], dst = flowBufs[1 - flowCur];
+				gl.useProgram(P.flowUpdate.p);
+				setCommon(P.flowUpdate);
+				gl.uniform1f(P.flowUpdate.u.uDt, Math.min(dt, 0.05));
+				gl.uniform1f(P.flowUpdate.u.uAspect, W / H);
+				gl.enable(gl.RASTERIZER_DISCARD);
+				gl.bindBuffer(gl.ARRAY_BUFFER, null);
+				gl.bindVertexArray(src.vao);
+				gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
+				gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, dst.buf);
+				gl.beginTransformFeedback(gl.POINTS);
+				gl.drawArrays(gl.POINTS, 0, FLOW);
+				gl.endTransformFeedback();
+				gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+				gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+				gl.disable(gl.RASTERIZER_DISCARD);
+				flowCur = 1 - flowCur;
+				return withTrails(0.965 - 0.03 * F.onset, () => {
+					gl.useProgram(P.flowDraw.p);
+					setCommon(P.flowDraw);
+					gl.uniform1f(P.flowDraw.u.uAspect, W / H);
+					gl.uniform1f(P.flowDraw.u.uDpr, dpr);
+					gl.enable(gl.BLEND);
+					gl.blendFunc(gl.ONE, gl.ONE);
+					gl.bindVertexArray(flowBufs[flowCur].vao);
+					gl.drawArrays(gl.POINTS, 0, FLOW);
+					gl.disable(gl.BLEND);
+				});
+			};
+
+			// ---- G: plexus ----
+			const PLEX = 230;
+			const plex = [...Array(PLEX)].map((_, i) => {
+				const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = 0.5 + Math.random() * 0.6;
+				return { p: [Math.sqrt(1 - z * z) * Math.cos(a) * r, z * r, Math.sqrt(1 - z * z) * Math.sin(a) * r], v: [0, 0, 0], b: i % 32 };
+			});
+			let plexYaw = 0;
+			const drawPlexus = (dt) => {
+				clearScene([0.003, 0.003, 0.005]);
+				const R = 0.95 + 0.4 * Math.min(1, F.level);
+				for (const [i, q] of plex.entries()) {
+					const len = Math.hypot(...q.p) + 1e-4;
+					const e = F.bands[q.b];
+					for (let k = 0; k < 3; k++) {
+						q.v[k] += Math.sin(F.time * (0.21 + 0.03 * k) + i * (1.3 + k)) * 0.06 * dt;
+						q.v[k] += (-q.p[k] / len) * (len - R) * 0.9 * dt;
+						q.v[k] += (q.p[k] / len) * F.onset * (0.5 + 1.5 * e) * dt;
+						q.v[k] *= Math.exp(-dt * 1.4);
+						q.p[k] += q.v[k] * dt;
+					}
+				}
+				plexYaw += dt * (0.05 + 0.12 * F.centroid);
+				const aspect = W / H, cy = Math.cos(plexYaw), sy = Math.sin(plexYaw), tilt = 0.32, ct = Math.cos(tilt), st = Math.sin(tilt);
+				const proj = plex.map(({ p }) => {
+					let X = cy * p[0] + sy * p[2], Z = -sy * p[0] + cy * p[2];
+					const Y = ct * p[1] - st * Z; Z = st * p[1] + ct * Z;
+					const d = Z + 3.2, f = 2.4 / d;
+					return [(X * f) / aspect, Y * f, d];
+				});
+				const reach = 0.36 + 0.22 * Math.min(1, F.level);
+				for (let i = 0; i < PLEX; i++) {
+					for (let j = i + 1; j < PLEX; j++) {
+						const a = plex[i].p, b = plex[j].p;
+						const dd = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+						if (dd >= reach) continue;
+						const e = Math.max(F.bands[plex[i].b], F.bands[plex[j].b]);
+						const alpha = Math.pow(1 - dd / reach, 1.6) * (0.18 + 1.1 * e + 0.8 * F.onset);
+						gStrip([proj[i], proj[j]], 0.9 * dpr, hsvJs(F.hue + (i % 5) * 0.02, 0.25 + 0.4 * F.hueAmt, 1), alpha);
+					}
+				}
+				for (let i = 0; i < PLEX; i++) {
+					const [x, y, d] = proj[i];
+					const e = F.bands[plex[i].b];
+					const r = (0.006 + 0.014 * e) * (3.2 / d);
+					gQuad([[x - r / aspect, y - r], [x + r / aspect, y - r], [x + r / aspect, y + r], [x - r / aspect, y + r]], hsvJs(F.hue, 0.2, 1), 0.5 + 2 * e, [[-1, -1], [1, -1], [1, 1], [-1, 1]], 0);
+				}
+				gFlush();
+			};
+
 			// ---- The frame loop ----
 			let last = performance.now();
 			const loop = (now) => {
@@ -865,7 +1166,11 @@ void main() {
 					drawConstellation();
 				} else {
 					lctx.clearRect(0, 0, labels.width, labels.height);
-					scene = drawField(dt);
+					if (v === 'c') scene = drawField(dt);
+					else if (v === 'd') drawRidges(dt);
+					else if (v === 'e') scene = drawLissajous();
+					else if (v === 'f') scene = drawFlow(dt);
+					else drawPlexus(dt);
 				}
 				// Bloom at half and quarter size.
 				const bloomFrom = (src, a, b, threshold) => {
@@ -873,15 +1178,15 @@ void main() {
 					fullscreen(P.blur, b, (u) => { bindTex(0, a.tex, u.uTex); gl.uniform2f(u.uStep, 1 / a.w, 0); });
 					fullscreen(P.blur, a, (u) => { bindTex(0, b.tex, u.uTex); gl.uniform2f(u.uStep, 0, 1 / a.h); });
 				};
-				const threshold = v === 'a' ? 0.75 : v === 'b' ? 0.35 : 0.25;
+				const threshold = { a: 0.75, b: 0.35, c: 0.25, d: 0.3, e: 0.12, f: 0.18, g: 0.25 }[v];
 				bloomFrom(scene, T.b1, T.b1t, threshold);
 				bloomFrom(T.b1, T.b2, T.b2t, 0.0);
 				fullscreen(P.final, null, (u) => {
 					bindTex(0, scene.tex, u.uScene);
 					bindTex(1, T.b1.tex, u.uBloom1);
 					bindTex(2, T.b2.tex, u.uBloom2);
-					gl.uniform1f(u.uBloom, v === 'a' ? 0.7 : v === 'b' ? 1.1 : 0.9);
-					gl.uniform1f(u.uExposure, v === 'c' ? 1.4 : 1.1);
+					gl.uniform1f(u.uBloom, { a: 0.7, b: 1.1, c: 0.9, d: 0.7, e: 1.3, f: 0.8, g: 1.0 }[v]);
+					gl.uniform1f(u.uExposure, { a: 1.1, b: 1.1, c: 1.4, d: 1.2, e: 1.3, f: 1.5, g: 1.2 }[v]);
 				});
 				requestAnimationFrame(loop);
 			};

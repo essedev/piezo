@@ -23,7 +23,13 @@ function sameStructure(a: Patch, b: Patch): boolean {
   const modulesMatch = a.modules.every(
     (m, i) => m.id === b.modules[i].id && m.type === b.modules[i].type,
   );
-  return modulesMatch && a.cables.every((c, i) => cableKey(c) === cableKey(b.cables[i]));
+  // A new depth on a cable into a parameter travels with the structure, as set_amount.
+  return (
+    modulesMatch &&
+    a.cables.every(
+      (c, i) => cableKey(c) === cableKey(b.cables[i]) && c.amount === b.cables[i].amount,
+    )
+  );
 }
 
 /** A recording playing on the page's context: where it is, in seconds, and the way to stop it. */

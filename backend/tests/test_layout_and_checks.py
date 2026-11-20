@@ -187,6 +187,41 @@ def test_check_finds_nothing_wrong_in_the_demos(catalog: Catalog) -> None:
         assert severe == [], severe
 
 
+def test_a_scope_off_the_path_is_not_a_finding(catalog: Catalog) -> None:
+    data = json.loads(BASE.read_text())
+    watched = patch_of(
+        {
+            **data,
+            "modules": [
+                *data["modules"],
+                {"id": "oblo-1", "type": "scope", "params": {}},
+                {"id": "valvola-9", "type": "vca", "params": {}},
+            ],
+            "cables": [
+                *data["cables"],
+                {
+                    "from": {"module": "prisma-1", "port": "out"},
+                    "to": {"module": "oblo-1", "port": "in"},
+                },
+                {
+                    "from": {"module": "prisma-1", "port": "out"},
+                    "to": {"module": "valvola-9", "port": "in"},
+                },
+            ],
+            "layout": {
+                "modules": {
+                    **data["layout"]["modules"],
+                    "oblo-1": {"x": 800, "y": 0},
+                    "valvola-9": {"x": 800, "y": 400},
+                }
+            },
+        },
+        catalog,
+    )
+    # Looking at a signal is the scope's whole job; an amplifier going nowhere is not.
+    assert _codes(watched, catalog)["off_the_path"] == ["valvola-9"]
+
+
 def test_check_findings(catalog: Catalog) -> None:
     patch = base(catalog)
     # The base patch reaches the output, but its keyboard plays nothing and nothing gates it.

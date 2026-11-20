@@ -85,7 +85,13 @@ def check_patch(patch: Patch, catalog: Catalog, *, pages_open: int) -> list[Find
                     [module_id],
                 )
             )
-        elif module_id in wired and outputs and module_id not in upstream | set(outputs):
+        # A display module (scope, spectrum) is there to look at a signal, not to be heard.
+        elif (
+            module_id in wired
+            and outputs
+            and module_id not in upstream | set(outputs)
+            and not (spec is not None and spec.display)
+        ):
             findings.append(
                 Finding(
                     "info",

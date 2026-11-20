@@ -18,10 +18,12 @@ import { CableRopesContext, useReplug } from "../hooks/use-replug";
 import { CableEdge, JACK_RADIUS } from "./cable-edge";
 import { ConnectionLine } from "./connection-line";
 import { isParamEnd } from "../lib/param-cables";
+import { frameIdOf } from "../lib/frames";
+import { FrameNode } from "./frame-node";
 import { ModuleNode } from "./module-node";
 import { SignalLegend } from "./signal-legend";
 
-const nodeTypes = { module: ModuleNode };
+const nodeTypes = { module: ModuleNode, frame: FrameNode };
 const GRID = 16;
 const edgeTypes = { cable: CableEdge };
 // The minimap's size, set here and handed to the theme so the signal legend sits beside it.
@@ -50,6 +52,7 @@ interface Props {
 export type CanvasTarget =
   | { kind: "pane"; flow: Position }
   | { kind: "module"; id: string }
+  | { kind: "frame"; id: string }
   | { kind: "cable"; key: string };
 
 // The canvas is drawn from the patch: every change goes back as an operation.
@@ -100,14 +103,18 @@ export function PatchCanvas({
         }}
         onNodeContextMenu={(event, node) => {
           event.preventDefault();
-          onContextMenu?.({ kind: "module", id: node.id }, { x: event.clientX, y: event.clientY });
+          const frame = frameIdOf(node.id);
+          const target: CanvasTarget = frame
+            ? { kind: "frame", id: frame }
+            : { kind: "module", id: node.id };
+          onContextMenu?.(target, { x: event.clientX, y: event.clientY });
         }}
         onEdgeContextMenu={(event, edge) => {
           event.preventDefault();
           onContextMenu?.({ kind: "cable", key: edge.id }, { x: event.clientX, y: event.clientY });
         }}
         onSelectionContextMenu={(event) => event.preventDefault()}
-        onNodeClick={(_event, node) => onModuleClick?.(node.id)}
+        onNodeClick={(_event, node) => !frameIdOf(node.id) && onModuleClick?.(node.id)}
         connectionLineComponent={ConnectionLine}
         connectionMode={ConnectionMode.Strict}
         deleteKeyCode={["Backspace", "Delete"]}

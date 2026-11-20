@@ -77,5 +77,7 @@ def test_every_operation_is_covered() -> None:
         "disconnect",
         "set_amount",
         "set_param",
+        "set_frame",
+        "remove_frame",
         "replace_patch",
     }

@@ -40,10 +40,27 @@ export interface PatchSound {
   cables: Cable[];
 }
 
+// A named area of the canvas that groups modules, drawn behind them; dragging it carries the
+// modules inside. Only layout: it never changes the sound.
+export interface Frame {
+  title: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The smallest side of a frame, in canvas px. */
+export const FRAME_MIN = 160;
+/** The longest title of a frame. */
+export const FRAME_TITLE_MAX = 60;
+
 // Layout is kept apart from the sound: moving a module never changes what you hear. A cable's
-// color is not stored: it is the signal kind of the output it starts from (since v2).
+// color is not stored: it is the signal kind of the output it starts from (since v2). Frames
+// are left out when there are none.
 export interface Layout {
   modules: Record<string, Position>;
+  frames?: Record<string, Frame>;
 }
 
 export interface Patch extends PatchSound {
@@ -182,6 +199,24 @@ export function patchErrors(patch: Patch, catalog: Catalog): string[] {
   for (const id of Object.keys(patch.layout.modules)) {
     if (!ids.has(id)) errors.push(`position of missing module "${id}"`);
   }
+  for (const [id, frame] of Object.entries(patch.layout.frames ?? {})) {
+    errors.push(...frameErrors(id, frame));
+  }
+  return errors;
+}
+
+/** Every problem in a frame, as readable sentences; empty when it is valid. */
+export function frameErrors(id: string, frame: Frame): string[] {
+  const errors: string[] = [];
+  if (!MODULE_ID.test(id)) errors.push(`invalid frame id "${id}"`);
+  if (frame.title.length > FRAME_TITLE_MAX) {
+    errors.push(`frame "${id}" has a title longer than ${FRAME_TITLE_MAX} characters`);
+  }
+  const numbers = [frame.x, frame.y, frame.width, frame.height];
+  if (!numbers.every(Number.isFinite)) errors.push(`frame "${id}" has an invalid box`);
+  else if (frame.width < FRAME_MIN || frame.height < FRAME_MIN) {
+    errors.push(`frame "${id}" is smaller than ${FRAME_MIN} px`);
+  }
   return errors;
 }
 
@@ -233,12 +268,21 @@ export function parsePatch(
   const errors = soundErrors({ modules, cables }, catalog);
   if (errors.length > 0) return { ok: false, errors };
 
+  const frames: Record<string, Frame> = {};
+  for (const [id, f] of Object.entries(isObject(layoutData.frames) ? layoutData.frames : {})) {
+    if (!isFrame(f)) return fail(`frame "${id}" needs a title, x, y, width and height`);
+    frames[id] = { title: f.title, x: f.x, y: f.y, width: f.width, height: f.height };
+    const problems = frameErrors(id, frames[id]);
+    if (problems.length > 0) return { ok: false, errors: problems };
+  }
+
   const patch: Patch = {
     schema_version: PATCH_SCHEMA_VERSION,
     modules: modules.map((m) => withAllParams(m, catalog)),
     cables,
     layout: { modules: {} },
   };
+  if (Object.keys(frames).length > 0) patch.layout.frames = frames;
   modules.forEach((m, i) => {
     const p = layout[m.id];
     patch.layout.modules[m.id] =
@@ -258,6 +302,14 @@ export function withAllParams(module: PatchModule, catalog: Catalog): PatchModul
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFrame(value: unknown): value is Frame {
+  return (
+    isObject(value) &&
+    typeof value.title === "string" &&
+    ["x", "y", "width", "height"].every((k) => typeof value[k] === "number")
+  );
 }
 
 function isPortRef(value: unknown): value is PortRef {

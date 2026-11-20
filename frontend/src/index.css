@@ -311,6 +311,40 @@ body {
 .param-slot:hover .react-flow__handle.param-jack {
   visibility: visible;
 }
+/* A frame: a named area behind the modules. Only its title bar and its edges take the
+   pointer, so the canvas still pans and selects inside it. */
+/* React Flow sets pointer-events inline on every node: only !important lets the inside go. */
+.react-flow__node-frame {
+  pointer-events: none !important;
+}
+.frame-node {
+  background: color-mix(in srgb, var(--color-panel) 45%, transparent);
+  border: 1px solid var(--color-line);
+}
+.frame-node.frame-selected {
+  border-color: var(--color-accent);
+}
+.frame-title,
+.react-flow__node-frame .react-flow__resize-control {
+  pointer-events: all;
+}
+.frame-title {
+  cursor: grab;
+  border-bottom: 1px solid var(--color-line);
+}
+.frame-name {
+  color: var(--color-ink-muted);
+}
+.frame-resize-line {
+  border-color: var(--color-accent) !important;
+}
+.frame-resize-handle {
+  width: 8px !important;
+  height: 8px !important;
+  border: none !important;
+  background: var(--color-accent) !important;
+}
+
 /* The picture of a display module: a dark screen set into the panel. */
 .module-display {
   background: var(--color-jack);

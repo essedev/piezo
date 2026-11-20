@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, TypeAdapter
 
-from app.patch.schema import Patch, PortRef, Position, StrictModel
+from app.patch.schema import Frame, Patch, PortRef, Position, StrictModel
 
 type Actor = Literal["user", "llm"]
 
@@ -74,6 +74,21 @@ class SetParam(StrictModel):
     value: float
 
 
+class SetFrame(StrictModel):
+    """Creates a frame, or moves, resizes or renames one: the whole frame each time."""
+
+    op: Literal["set_frame"] = "set_frame"
+    id: str
+    frame: Frame
+
+
+class RemoveFrame(StrictModel):
+    """Removes a frame; the modules inside stay where they are."""
+
+    op: Literal["remove_frame"] = "remove_frame"
+    id: str
+
+
 class ReplacePatch(StrictModel):
     """Replaces the whole patch (a template, a saved patch, an import)."""
 
@@ -89,6 +104,8 @@ type Operation = Annotated[
     | Disconnect
     | SetAmount
     | SetParam
+    | SetFrame
+    | RemoveFrame
     | ReplacePatch,
     Field(discriminator="op"),
 ]

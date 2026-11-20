@@ -38,8 +38,15 @@ value; `set_amount` changes it. A cable into an input has no amount. The keyboar
 makes it polyphonic: its cables carry every voice, a module that receives them runs one copy \
 per voice, a mono signal reaches all voices, and the output sums them.
 
+The layout may also hold `frames`: named areas of the canvas (`title`, `x`, `y`, `width`, \
+`height`, at least 160 px a side) that group modules, drawn behind them; on the page, dragging \
+a frame carries the modules inside it. `set_frame` creates or changes one (the whole frame each \
+time), `remove_frame` removes it and leaves its modules. Frames never change the sound; in a big \
+patch, frame each section and give it a name the user would say.
+
 Every change is an operation, the same ones the page uses: add_module, remove_module, \
-move_module, connect, disconnect, set_amount, set_param, replace_patch. \
+move_module, connect, disconnect, set_amount, set_param, set_frame, remove_frame, \
+replace_patch. \
 `apply_operations` applies a list in order, all or nothing, as one undo step; `add_module` \
 adds one module and picks its id and a free spot on the canvas; `arrange` lays the modules \
 out by signal flow. `get_catalog` gives each type's footprint (size and jack positions) and \

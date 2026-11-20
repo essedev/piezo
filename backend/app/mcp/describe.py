@@ -15,9 +15,11 @@ from app.patch.operation_models import (
     Disconnect,
     MoveModule,
     Operation,
+    RemoveFrame,
     RemoveModule,
     ReplacePatch,
     SetAmount,
+    SetFrame,
     SetParam,
 )
 from app.patch.schema import Patch, Position, cable_key
@@ -156,6 +158,10 @@ def operation_summary(op: Operation) -> str:
             return f"set_amount {_ends(op)} = {op.amount:g}"
         case SetParam():
             return f"set_param {op.module}.{op.param} = {op.value:g}"
+        case SetFrame():
+            return f'set_frame {op.id} "{op.frame.title}"'
+        case RemoveFrame():
+            return f"remove_frame {op.id}"
         case ReplacePatch():
             return f"replace_patch with {len(op.patch.modules)} modules"
 

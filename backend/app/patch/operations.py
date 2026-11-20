@@ -20,21 +20,24 @@ from app.patch.operation_models import (
     Disconnect,
     MoveModule,
     Operation,
+    RemoveFrame,
     RemoveModule,
     ReplacePatch,
     SetAmount,
+    SetFrame,
     SetParam,
 )
 from app.patch.schema import (
     MAX_AMOUNT,
     MODULE_ID,
     Cable,
-    Layout,
+    Frame,
     Patch,
     PatchModule,
     PortRef,
     Position,
     cable_key,
+    frame_errors,
     patch_errors,
     with_all_params,
 )
@@ -121,6 +124,22 @@ def apply_operation(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
                 patch.model_copy(update={"modules": modules}),
                 [SetParam(module=op.module, param=op.param, value=old_value)],
             )
+        case SetFrame():
+            errors = frame_errors(op.id, op.frame)
+            if errors:
+                raise OperationError(f"cornice non valida: {'; '.join(errors)}")
+            old_frame = (patch.layout.frames or {}).get(op.id)
+            frames = {**(patch.layout.frames or {}), op.id: op.frame}
+            undo: Operation = (
+                SetFrame(id=op.id, frame=old_frame) if old_frame else RemoveFrame(id=op.id)
+            )
+            return Applied(_with_frames(patch, frames), [undo])
+        case RemoveFrame():
+            old_frame = (patch.layout.frames or {}).get(op.id)
+            if old_frame is None:
+                raise OperationError(f'la cornice "{op.id}" non esiste')
+            frames = {k: f for k, f in (patch.layout.frames or {}).items() if k != op.id}
+            return Applied(_with_frames(patch, frames), [SetFrame(id=op.id, frame=old_frame)])
         case ReplacePatch():
             errors = patch_errors(op.patch, catalog)
             if errors:
@@ -189,7 +208,7 @@ def _remove_module(patch: Patch, op: RemoveModule) -> Applied:
         update={
             "modules": [m for m in patch.modules if m.id != op.id],
             "cables": [c for c in patch.cables if not touches(c)],
-            "layout": Layout(modules=positions),
+            "layout": patch.layout.model_copy(update={"modules": positions}),
         }
     )
     return Applied(updated, [restore, *reconnect])
@@ -254,7 +273,13 @@ def _insert[T](items: list[T], index: int | None, item: T) -> None:
 
 
 def _with_layout(patch: Patch, modules: dict[str, Position]) -> Patch:
-    return patch.model_copy(update={"layout": Layout(modules=modules)})
+    return patch.model_copy(update={"layout": patch.layout.model_copy(update={"modules": modules})})
+
+
+def _with_frames(patch: Patch, frames: dict[str, Frame]) -> Patch:
+    """The patch with these frames; the key goes away with the last one, as in TypeScript."""
+    layout = patch.layout.model_copy(update={"frames": frames or None})
+    return patch.model_copy(update={"layout": layout})
 
 
 def _find_module(patch: Patch, module_id: str) -> PatchModule | None:

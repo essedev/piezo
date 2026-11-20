@@ -1,0 +1,451 @@
+{
+  "subject": "apply_operations",
+  "cases": [
+    {
+      "name": "creates a frame; undo removes it",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_frame",
+          "id": "cornice-1",
+          "frame": {
+            "title": "Voce",
+            "x": -300,
+            "y": -80,
+            "width": 900,
+            "height": 320
+          }
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 3,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {
+                "voices": 1
+              }
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": 0
+              }
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 1000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "in"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "frames": {
+              "cornice-1": {
+                "title": "Voce",
+                "x": -300,
+                "y": -80,
+                "width": 900,
+                "height": 320
+              }
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "remove_frame",
+            "id": "cornice-1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "moves and renames a frame; undo puts it back",
+      "patch": "framed",
+      "ops": [
+        {
+          "op": "set_frame",
+          "id": "cornice-1",
+          "frame": {
+            "title": "Voce principale",
+            "x": 40,
+            "y": -80,
+            "width": 900,
+            "height": 320
+          }
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 3,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {
+                "voices": 1
+              }
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": 0
+              }
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 1000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "in"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "frames": {
+              "cornice-1": {
+                "title": "Voce principale",
+                "x": 40,
+                "y": -80,
+                "width": 900,
+                "height": 320
+              }
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "set_frame",
+            "id": "cornice-1",
+            "frame": {
+              "title": "Voce",
+              "x": -300,
+              "y": -80,
+              "width": 900,
+              "height": 320
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "adds a second frame beside the first",
+      "patch": "framed",
+      "ops": [
+        {
+          "op": "set_frame",
+          "id": "cornice-2",
+          "frame": {
+            "title": "Effetti",
+            "x": 700,
+            "y": 0,
+            "width": 400,
+            "height": 300
+          }
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 3,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {
+                "voices": 1
+              }
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": 0
+              }
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 1000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "in"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            },
+            "frames": {
+              "cornice-1": {
+                "title": "Voce",
+                "x": -300,
+                "y": -80,
+                "width": 900,
+                "height": 320
+              },
+              "cornice-2": {
+                "title": "Effetti",
+                "x": 700,
+                "y": 0,
+                "width": 400,
+                "height": 300
+              }
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "remove_frame",
+            "id": "cornice-2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "refuses a frame smaller than the minimum",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_frame",
+          "id": "cornice-1",
+          "frame": {
+            "title": "Voce",
+            "x": -300,
+            "y": -80,
+            "width": 100,
+            "height": 320
+          }
+        }
+      ],
+      "expect": {
+        "error": "cornice non valida: frame \"cornice-1\" is smaller than 160 px"
+      }
+    },
+    {
+      "name": "refuses an id that is not lowercase ASCII",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_frame",
+          "id": "Cornice 1",
+          "frame": {
+            "title": "Voce",
+            "x": -300,
+            "y": -80,
+            "width": 900,
+            "height": 320
+          }
+        }
+      ],
+      "expect": {
+        "error": "cornice non valida: invalid frame id \"Cornice 1\""
+      }
+    },
+    {
+      "name": "refuses a title past sixty characters",
+      "patch": "base",
+      "ops": [
+        {
+          "op": "set_frame",
+          "id": "cornice-1",
+          "frame": {
+            "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "x": -300,
+            "y": -80,
+            "width": 900,
+            "height": 320
+          }
+        }
+      ],
+      "expect": {
+        "error": "cornice non valida: frame \"cornice-1\" has a title longer than 60 characters"
+      }
+    }
+  ]
+}

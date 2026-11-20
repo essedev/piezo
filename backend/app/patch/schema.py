@@ -70,10 +70,29 @@ class Position(StrictModel):
     y: float
 
 
+# The smallest side of a frame in canvas px, and its longest title.
+FRAME_MIN = 160.0
+FRAME_TITLE_MAX = 60
+
+
+class Frame(StrictModel):
+    """A named area of the canvas that groups modules: only layout, never the sound."""
+
+    title: str
+    x: float
+    y: float
+    width: float
+    height: float
+
+
 class Layout(StrictModel):
-    """Module positions: never part of the sound. Cable colors come from the signal kind."""
+    """Module positions and frames: never part of the sound. Cable colors come from the signal.
+
+    frames is left out when there are none, as in TypeScript.
+    """
 
     modules: dict[str, Position]
+    frames: dict[str, Frame] | None = None
 
 
 def migrate_patch(data: object) -> object:
@@ -248,4 +267,21 @@ def patch_errors(patch: Patch, catalog: Catalog) -> list[str]:
         elif not (math.isfinite(position.x) and math.isfinite(position.y)):
             errors.append(f'module "{m.id}" has an invalid position')
     errors += [f'position of missing module "{i}"' for i in patch.layout.modules if i not in ids]
+    for frame_id, frame in (patch.layout.frames or {}).items():
+        errors += frame_errors(frame_id, frame)
+    return errors
+
+
+def frame_errors(frame_id: str, frame: Frame) -> list[str]:
+    """Every problem in a frame, as readable sentences; empty when it is valid."""
+    errors: list[str] = []
+    if not MODULE_ID.fullmatch(frame_id):
+        errors.append(f'invalid frame id "{frame_id}"')
+    if len(frame.title) > FRAME_TITLE_MAX:
+        errors.append(f'frame "{frame_id}" has a title longer than {FRAME_TITLE_MAX} characters')
+    numbers = [frame.x, frame.y, frame.width, frame.height]
+    if not all(math.isfinite(n) for n in numbers):
+        errors.append(f'frame "{frame_id}" has an invalid box')
+    elif frame.width < FRAME_MIN or frame.height < FRAME_MIN:
+        errors.append(f'frame "{frame_id}" is smaller than {js_number(FRAME_MIN)} px')
     return errors

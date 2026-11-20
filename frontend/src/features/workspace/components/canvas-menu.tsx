@@ -1,6 +1,7 @@
 import type { Catalog } from "@engine/piezo_engine";
 import { cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
 import { freeModuleId, type Operation } from "../../patch/lib/operations";
+import { NEW_FRAME, freeFrame } from "../../canvas/lib/frames";
 import type { CanvasTarget } from "../../canvas/components/patch-canvas";
 import { Menu, MenuItem } from "./menu";
 
@@ -22,12 +23,32 @@ export function CanvasMenu({ target, at, patch, catalog, apply, onStudy, onClose
   };
 
   if (target.kind === "pane") {
+    const frame = freeFrame(patch);
     return (
       <Menu at={at} title="Aggiungi modulo" label="Aggiungi modulo" onClose={onClose}>
-        {catalog.modules.map((spec, i) => (
+        <MenuItem
+          autoFocus
+          hint="▭"
+          onSelect={() =>
+            run([
+              {
+                op: "set_frame",
+                id: frame.id,
+                frame: {
+                  title: frame.title,
+                  x: Math.round(target.flow.x),
+                  y: Math.round(target.flow.y),
+                  ...NEW_FRAME,
+                },
+              },
+            ])
+          }
+        >
+          Cornice
+        </MenuItem>
+        {catalog.modules.map((spec) => (
           <MenuItem
             key={spec.type}
-            autoFocus={i === 0}
             hint="+"
             onSelect={() =>
               run([
@@ -97,6 +118,23 @@ export function CanvasMenu({ target, at, patch, catalog, apply, onStudy, onClose
         </MenuItem>
         <MenuItem danger hint="Canc" onSelect={() => run([{ op: "remove_module", id: module.id }])}>
           Elimina
+        </MenuItem>
+      </Menu>
+    );
+  }
+
+  if (target.kind === "frame") {
+    const frame = patch.layout.frames?.[target.id];
+    if (!frame) return null;
+    return (
+      <Menu at={at} title={`Cornice · ${frame.title}`} label="Cornice" onClose={onClose}>
+        <MenuItem
+          autoFocus
+          danger
+          hint="Canc"
+          onSelect={() => run([{ op: "remove_frame", id: target.id }])}
+        >
+          Elimina cornice
         </MenuItem>
       </Menu>
     );

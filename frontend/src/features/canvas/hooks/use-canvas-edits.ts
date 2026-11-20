@@ -3,7 +3,8 @@ import type { Catalog } from "@engine/piezo_engine";
 import { cableKey, type Patch } from "@engine/patch";
 import type { Operation } from "../../patch/lib/operations";
 import type { CableEdgeType } from "../components/cable-edge";
-import type { ModuleNodeType } from "../components/module-node";
+import { frameIdOf } from "../lib/frames";
+import type { CanvasNode } from "./use-flow-elements";
 import { NEW_AMOUNT, isParamEnd } from "../lib/param-cables";
 
 // Cables drawn and things deleted on the canvas, turned into operations on the patch.
@@ -26,9 +27,11 @@ export function useCanvasEdits(patch: Patch, catalog: Catalog, apply: (ops: Oper
     return !patch.cables.some((cable) => cableKey(cable) === key);
   };
 
-  // Cables first, then modules: removing a module would take its cables with it anyway.
-  const onDelete: OnDelete<ModuleNodeType, CableEdgeType> = ({ nodes: removed, edges: cut }) => {
-    const removedIds = new Set(removed.map((n) => n.id));
+  // Cables first, then modules: removing a module would take its cables with it anyway. A
+  // frame goes alone: the modules inside it stay.
+  const onDelete: OnDelete<CanvasNode, CableEdgeType> = ({ nodes: removed, edges: cut }) => {
+    const frames = removed.flatMap((n) => frameIdOf(n.id) ?? []);
+    const removedIds = new Set(removed.filter((n) => !frameIdOf(n.id)).map((n) => n.id));
     const ops: Operation[] = [];
     for (const edge of cut) {
       const cable = patch.cables.find((c) => cableKey(c) === edge.id);
@@ -37,6 +40,7 @@ export function useCanvasEdits(patch: Patch, catalog: Catalog, apply: (ops: Oper
       }
     }
     for (const id of removedIds) ops.push({ op: "remove_module", id });
+    for (const id of frames) ops.push({ op: "remove_frame", id });
     apply(ops);
   };
 

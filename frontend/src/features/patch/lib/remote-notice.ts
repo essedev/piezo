@@ -59,6 +59,12 @@ export function describeOperation(op: Operation, before: Patch, catalog: Catalog
       const param = paramLabel(before, catalog, op.module, op.param) ?? op.param;
       return `ha regolato ${param} di ${label(op.module)}`;
     }
+    case "set_frame":
+      return before.layout.frames?.[op.id]
+        ? `ha cambiato la cornice ${op.frame.title}`
+        : `ha aggiunto la cornice ${op.frame.title}`;
+    case "remove_frame":
+      return `ha tolto la cornice ${before.layout.frames?.[op.id]?.title ?? op.id}`;
     case "replace_patch":
       return "ha sostituito la patch";
   }

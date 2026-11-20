@@ -5,10 +5,12 @@ import {
   MAX_AMOUNT,
   MODULE_ID,
   cableKey,
+  frameErrors,
   moduleSpec,
   patchErrors,
   withAllParams,
   type Cable,
+  type Frame,
   type Patch,
   type PortRef,
   type Position,
@@ -32,6 +34,9 @@ export type Operation =
   | { op: "disconnect"; from: PortRef; to: PortRef }
   | { op: "set_amount"; from: PortRef; to: PortRef; amount: number }
   | { op: "set_param"; module: string; param: string; value: number }
+  // Creates a frame, or moves, resizes or renames one: the whole frame each time
+  | { op: "set_frame"; id: string; frame: Frame }
+  | { op: "remove_frame"; id: string }
   | { op: "replace_patch"; patch: Patch };
 
 export class OperationError extends Error {}
@@ -95,7 +100,7 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
           ...patch,
           modules: patch.modules.filter((m) => m.id !== op.id),
           cables: patch.cables.filter((c) => !touches(c)),
-          layout: { modules: positions },
+          layout: { ...patch.layout, modules: positions },
         },
         inverse: [
           {
@@ -192,6 +197,29 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
         inverse: [{ op: "set_param", module: op.module, param: op.param, value: before }],
       };
     }
+    case "set_frame": {
+      const frame = { ...op.frame };
+      const errors = frameErrors(op.id, frame);
+      if (errors.length > 0) throw new OperationError(`cornice non valida: ${errors.join("; ")}`);
+      const before = patch.layout.frames?.[op.id];
+      return {
+        patch: withFrames(patch, { ...patch.layout.frames, [op.id]: frame }),
+        inverse: [
+          before
+            ? { op: "set_frame", id: op.id, frame: { ...before } }
+            : { op: "remove_frame", id: op.id },
+        ],
+      };
+    }
+    case "remove_frame": {
+      const before = patch.layout.frames?.[op.id];
+      if (!before) throw new OperationError(`la cornice "${op.id}" non esiste`);
+      const { [op.id]: _removed, ...frames } = patch.layout.frames ?? {};
+      return {
+        patch: withFrames(patch, frames),
+        inverse: [{ op: "set_frame", id: op.id, frame: { ...before } }],
+      };
+    }
     case "replace_patch": {
       const errors = patchErrors(op.patch, catalog);
       if (errors.length > 0) throw new OperationError(`patch non valida: ${errors.join("; ")}`);
@@ -216,6 +244,16 @@ export function freeModuleId(patch: Patch, catalog: Catalog, type: string): stri
     const id = `${base}-${n}`;
     if (!findModule(patch, id)) return id;
   }
+}
+
+// The patch with these frames; the key goes away with the last one, as a patch without frames
+// has none.
+function withFrames(patch: Patch, frames: Record<string, Frame>): Patch {
+  const { frames: _old, ...layout } = patch.layout;
+  return {
+    ...patch,
+    layout: Object.keys(frames).length > 0 ? { ...layout, frames } : layout,
+  };
 }
 
 // The operation that puts a cable back where it was, with its amount if it has one.

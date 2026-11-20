@@ -136,7 +136,12 @@ std::string catalog_json(const std::vector<ModuleType>& types) {
       append_number(out, s.step);
       out += ",\"scale\":";
       append_string(out, s.log_scale ? "log" : "linear");
-      out += '}';
+      out += ",\"options\":[";
+      for (size_t o = 0; o < s.options.size(); ++o) {
+        if (o > 0) out += ',';
+        append_string(out, s.options[o]);
+      }
+      out += "]}";
     }
     out += "]}";
   }

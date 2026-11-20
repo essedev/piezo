@@ -44,6 +44,7 @@
   --color-family-sound: oklch(0.78 0.1 30);
   --color-family-timbre: oklch(0.78 0.09 245);
   --color-family-dynamics: oklch(0.8 0.09 168);
+  --color-family-space: oklch(0.79 0.08 205);
   --color-family-io: var(--color-device-ink);
 
   /* Signals: what a cable carries, from the output it starts at; the jacks show what they
@@ -173,6 +174,9 @@ body {
 }
 .device-dynamics {
   --name-ink: var(--color-family-dynamics);
+}
+.device-space {
+  --name-ink: var(--color-family-space);
 }
 .device-io {
   --name-ink: var(--color-family-io);

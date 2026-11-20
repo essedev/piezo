@@ -224,3 +224,148 @@ def test_the_resonance_cv_adds_to_the_prism_resonance(catalog: Catalog) -> None:
     by_knob = prism({"resonance": 0.8}, None)
     assert np.allclose(by_knob, prism({"resonance": 0.2}, 0.6), atol=1e-3)
     assert not np.allclose(by_knob, prism({"resonance": 0.2}, None), atol=1e-3)
+
+
+def test_a_choice_names_its_values_in_the_catalog(catalog: Catalog) -> None:
+    spec = catalog.module("quantizer")
+    assert spec is not None
+    params = {p.id: p for p in spec.params}
+    scale, root = params["scale"], params["root"]
+    assert scale.options[:3] == ("cromatica", "maggiore", "minore")
+    assert len(scale.options) == scale.max - scale.min + 1
+    assert root.options[0] == "Do" and root.options[-1] == "Si"
+    numbers = catalog.module("osc")
+    assert numbers is not None and all(p.options == () for p in numbers.params)
+
+
+def test_pentagramma_snaps_to_the_scale_and_marks_each_change(catalog: Catalog) -> None:
+    # A rising ramp, from the Tide's saw, across one octave above middle C in D minor.
+    out = play(
+        catalog,
+        {
+            "marea-1": ("lfo", {"rate": 0.5, "shape": 0.5, "amount": 0.5}),
+            "leva-1": ("attenuverter", {"amount": 1, "shift": 6}),
+            "pentagramma-1": ("quantizer", {"scale": 2, "root": 2}),
+        },
+        [
+            ("marea-1", "out", "leva-1", "in"),
+            ("leva-1", "out", "pentagramma-1", "in"),
+            ("pentagramma-1", "out", "altoparlante-1", "left"),
+        ],
+        2.0,
+    )
+    semitones = set(np.round(window(out, 0.1, 1.9) * 12).astype(int).tolist())
+    d_minor = {2, 4, 5, 7, 9, 10, 0}
+    assert semitones and all(s % 12 in d_minor for s in semitones)
+    assert len(semitones) >= 6  # the ramp walks through the scale
+
+    changes = play(
+        catalog,
+        {
+            "marea-1": ("lfo", {"rate": 0.5, "shape": 0.5, "amount": 0.5}),
+            "pentagramma-1": ("quantizer", {"scale": 7}),
+        },
+        [
+            ("marea-1", "out", "pentagramma-1", "in"),
+            ("pentagramma-1", "change", "altoparlante-1", "left"),
+        ],
+        2.0,
+    )
+    # One short gate per note: about 5 ms each.
+    count = len(rises(changes))
+    assert count >= 5
+    assert abs((changes > 0.5).sum() / RATE - count * 0.005) < count * 0.0002
+
+
+def test_moneta_lets_through_about_its_probability(catalog: Catalog) -> None:
+    def passed(probability: float, seed: float) -> NDArray[np.float64]:
+        return rises(
+            play(
+                catalog,
+                {
+                    "pendolo-1": ("clock", {"bpm": 300, "division": 4}),
+                    "moneta-1": ("coin", {"probability": probability, "seed": seed}),
+                },
+                [
+                    ("pendolo-1", "tick", "moneta-1", "in"),
+                    ("moneta-1", "out", "altoparlante-1", "left"),
+                ],
+                10.0,
+            )
+        )
+
+    # 20 pulses a second: every one of them at probability 1, none at 0.
+    every = passed(1, 1)
+    assert abs(len(every) - 200) <= 1
+    assert len(passed(0, 1)) == 0
+    some = passed(0.3, 5)
+    assert 0.2 * len(every) <= len(some) <= 0.4 * len(every)
+    assert set(np.round(some, 3)) <= set(np.round(every, 3))  # only the clock's own pulses
+    assert np.array_equal(some, passed(0.3, 5))
+    assert not np.array_equal(some, passed(0.3, 6))
+
+
+def test_valle_echoes_after_its_time_and_fades(catalog: Catalog) -> None:
+    # One short blip from a gated amplifier, then nothing: the echoes are what is left.
+    out = play(
+        catalog,
+        {
+            "pendolo-1": ("clock", {"bpm": 30, "division": 1}),
+            "respiro-1": ("env", {"attack": 0.0011, "decay": 0.01, "sustain": 0}),
+            "cristallo-1": ("osc", {"tune": 12, "drift": 0}),
+            "valvola-1": ("vca", {}),
+            "valle-1": ("delay", {"time": 0.3, "feedback": 0.5, "mix": 1, "tone": 12000}),
+        },
+        [
+            ("pendolo-1", "tick", "respiro-1", "gate"),
+            ("cristallo-1", "out", "valvola-1", "in"),
+            ("respiro-1", "out", "valvola-1", "cv"),
+            ("valvola-1", "out", "valle-1", "in"),
+            ("valle-1", "out", "altoparlante-1", "left"),
+        ],
+        2.2,
+    )
+
+    def peak(at: float) -> float:
+        return float(np.abs(window(out, max(0.0, at - 0.03), at + 0.05)).max())
+
+    # Mix 1: no dry sound at the second blip, once the knobs have settled from their start.
+    assert peak(2.02) < 1e-3
+    first, second, third = peak(0.3), peak(0.6), peak(0.9)
+    assert first > 0.01  # the first blip is soft: the knobs are still rising from zero
+    assert 0.35 < second / first < 0.65 and 0.35 < third / second < 0.65
+    assert np.abs(window(out, 0.1, 0.25)).max() < 1e-3  # silence between the repeats
+
+
+def test_grotta_spreads_into_two_sides_and_rings_on(catalog: Catalog) -> None:
+    patch = {
+        "modules": [
+            {"id": "pendolo-1", "type": "clock", "params": {"bpm": 30, "division": 1}},
+            {
+                "id": "respiro-1",
+                "type": "env",
+                "params": {"attack": 0.0011, "decay": 0.05, "sustain": 0},
+            },
+            {"id": "cristallo-1", "type": "osc", "params": {"drift": 0}},
+            {"id": "valvola-1", "type": "vca", "params": {}},
+            {"id": "grotta-1", "type": "reverb", "params": {"decay": 4, "mix": 0.5}},
+            {"id": "altoparlante-1", "type": "output", "params": {}},
+        ],
+        "cables": [
+            {"from": {"module": a, "port": ap}, "to": {"module": b, "port": bp}}
+            for a, ap, b, bp in [
+                ("pendolo-1", "tick", "respiro-1", "gate"),
+                ("cristallo-1", "out", "valvola-1", "in"),
+                ("respiro-1", "out", "valvola-1", "cv"),
+                ("valvola-1", "out", "grotta-1", "in"),
+                ("grotta-1", "left", "altoparlante-1", "left"),
+                ("grotta-1", "right", "altoparlante-1", "right"),
+            ]
+        ],
+    }
+    left_array, right_array = host.configured_engine(RATE).render_moment(patch, [], 1.5)
+    left, right = np.asarray(left_array), np.asarray(right_array)
+    tail = slice(int(0.5 * RATE), int(1.5 * RATE))  # long after the 50 ms blip
+    assert np.abs(left[tail]).max() > 0.01 and np.abs(right[tail]).max() > 0.01
+    assert not np.allclose(left[tail], right[tail], atol=1e-3)  # two sides, not one
+    assert np.abs(left).max() < 1

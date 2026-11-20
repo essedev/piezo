@@ -12,18 +12,18 @@ every parameter value), `cables` (each from an output port of a module to an inp
 another) and `layout` (canvas positions, which never change the sound). A cable has no color \
 of its own: the page colors it by the signal of its output.
 
-Module types have a character name, the `label` the user sees (Cristallo, Prisma, Respiro...), \
-and a technical kind (oscillatore, filtro passa-basso, inviluppo...); the `type` id is \
-technical (`osc`, `ladder`, `env`). Name modules to the user as label plus kind, like \
-"Cristallo, the oscillator". Instance ids are the label in lowercase ASCII with a number: \
-`cristallo-1`, `cristallo-2`. Each type declares its parameters (range, default, unit), its \
-input and output ports with their signal (audio; control, such as pitch and envelopes; gate, \
-such as gates and clock ticks), a family (sound, timbre, dynamics, time, chance, modulation, \
-io) and a behavior (active: produces something by itself; passive: acts on what it receives; \
-live: played by the user). `get_catalog` lists them; `get_study_page` returns the Studio page the \
-user reads for a type, in Italian: how it works, every control and port, things to try. \
-Studio also has a guide for the user (signals, families, playing, documents, working with \
-you, a glossary): `get_study_page` with `index` lists its pages, to point the user to them.
+Module types have a character name, the `label` the user sees (Cristallo, Prisma, Respiro...), and \
+a technical kind (oscillatore, filtro passa-basso, inviluppo...); the `type` id is technical \
+(`osc`, `ladder`, `env`). Name modules to the user as label plus kind, like "Cristallo, the \
+oscillator". Instance ids are the label in lowercase ASCII with a number: `cristallo-1`, \
+`cristallo-2`. Each type declares its parameters (range, default, unit), its input and output \
+ports with their signal (audio; control, such as pitch and envelopes; gate, such as gates and \
+clock ticks), a family (sound, timbre, dynamics, space, time, chance, modulation, io) and a \
+behavior (active: produces something by itself; passive: acts on what it receives; live: played by \
+the user). `get_catalog` lists them; `get_study_page` returns the Studio page the user reads for a \
+type, in Italian: how it works, every control and port, things to try. Studio also has a guide for \
+the user (signals, families, playing, documents, working with you, a glossary): `get_study_page` \
+with `index` lists its pages, to point the user to them.
 
 Signals travel on cables: pitch is 1 unit per octave with 0 at middle C, a gate is open while \
 a note is held. Inputs declare the signal they expect, but any output may feed any input, as \

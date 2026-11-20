@@ -19,6 +19,7 @@ export const FAMILIES: { id: Family; label: string; description: string }[] = [
   { id: "sound", label: "Suono", description: "genera la vibrazione da cui nasce il suono" },
   { id: "timbre", label: "Timbro", description: "cambia il colore del suono" },
   { id: "dynamics", label: "Dinamica", description: "decide quanto e quando il suono si sente" },
+  { id: "space", label: "Spazio", description: "dà al suono un luogo: echi e riverberi" },
   { id: "io", label: "Ingressi e uscite", description: "collega la patch a te e alle casse" },
 ];
 

@@ -8,11 +8,12 @@ Ogni modulo dichiara due cose di sé: a quale famiglia appartiene, cioè cosa fa
 Il nome del modulo ha il colore della sua famiglia, sempre tenue, perché i pannelli restano tutti grafite.
 
 - **Tempo**, ocra: scandisce il tempo e fa avanzare la musica. Il [Pendolo](clock), il [Carillon](sequencer) e l'[Ingranaggio](divider).
-- **Caso**, lilla: porta valori imprevisti, ma ripetibili. Il [Dado](random).
-- **Modulazione**, verde salvia: muove, dosa e sposta i segnali di controllo. La [Marea](lfo) e la [Leva](attenuverter).
+- **Caso**, lilla: porta valori imprevisti, ma ripetibili. Il [Dado](random) e la [Moneta](coin).
+- **Modulazione**, verde salvia: muove, dosa e sposta i segnali di controllo. La [Marea](lfo), la [Leva](attenuverter) e il [Pentagramma](quantizer).
 - **Suono**, corallo: genera la vibrazione da cui nasce il suono. Il [Cristallo](osc).
 - **Timbro**, blu tenue: cambia il colore del suono. Il [Prisma](ladder).
 - **Dinamica**, verde acqua: decide quanto e quando il suono si sente. Il [Respiro](env) e la [Valvola](vca).
+- **Spazio**, celeste: dà al suono un luogo, con echi e riverberi. La [Valle](delay) e la [Grotta](reverb).
 - **Ingressi e uscite**, bianco: collegano la patch a te e alle casse. La [Tastiera](keyboard) e l'[Altoparlante](output).
 
 Il catalogo a sinistra elenca i moduli in questo ordine. Ogni colore ha un solo significato: quello dei cavi dice il segnale ([I segnali](segnali)), l'arancione è solo di LED, manopole e selezione.

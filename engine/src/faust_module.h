@@ -15,6 +15,28 @@ namespace piezo {
 
 namespace faust_detail {
 
+// The names of a Faust menu, "menu{'a':0;'b':1}", in the order of their values; empty for
+// any other style. The values must run from the slider's min, one step apart.
+inline std::vector<std::string> menu_options(const std::string& style) {
+  std::vector<std::pair<float, std::string>> items;
+  if (style.rfind("menu{", 0) != 0) return {};
+  size_t at = 5;
+  while (true) {
+    size_t open = style.find('\'', at);
+    if (open == std::string::npos) break;
+    size_t close = style.find('\'', open + 1);
+    size_t colon = style.find(':', close);
+    if (close == std::string::npos || colon == std::string::npos) return {};
+    items.push_back({std::strtof(style.c_str() + colon + 1, nullptr),
+                     style.substr(open + 1, close - open - 1)});
+    at = colon + 1;
+  }
+  std::sort(items.begin(), items.end());
+  std::vector<std::string> names;
+  for (auto& item : items) names.push_back(std::move(item.second));
+  return names;
+}
+
 struct Zone {
   FAUSTFLOAT* zone;
   ParamSpec spec;
@@ -57,6 +79,7 @@ class ParamCollector final : public UI {
       if (p.key == "label") spec.label = p.value;
       if (p.key == "unit") spec.unit = p.value;
       if (p.key == "scale") spec.log_scale = p.value == "log";
+      if (p.key == "style") spec.options = menu_options(p.value);
     }
     zones.push_back({zone, std::move(spec)});
   }
@@ -139,11 +162,12 @@ class FaustModule final : public Module {
 // or do not say what signal they carry.
 template <class Dsp>
 std::optional<ModuleType> describe_faust() {
-  Dsp probe;
+  // On the heap: a module with a delay line holds megabytes, far more than the stack.
+  auto probe = std::make_unique<Dsp>();
   faust_detail::MetaCollector meta;
-  probe.metadata(&meta);
+  probe->metadata(&meta);
   faust_detail::ParamCollector params;
-  probe.buildUserInterface(&params);
+  probe->buildUserInterface(&params);
 
   ModuleType type;
   type.id = meta.name;
@@ -161,8 +185,8 @@ std::optional<ModuleType> describe_faust() {
   for (const faust_detail::Zone& z : params.zones) type.params.push_back(z.spec);
   type.create = []() -> std::unique_ptr<Module> { return std::make_unique<FaustModule<Dsp>>(); };
 
-  if (static_cast<int>(type.inputs.size()) != probe.getNumInputs() ||
-      static_cast<int>(type.outputs.size()) != probe.getNumOutputs() || type.id.empty()) {
+  if (static_cast<int>(type.inputs.size()) != probe->getNumInputs() ||
+      static_cast<int>(type.outputs.size()) != probe->getNumOutputs() || type.id.empty()) {
     return std::nullopt;
   }
   return type;

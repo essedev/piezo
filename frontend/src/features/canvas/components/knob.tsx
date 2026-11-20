@@ -95,7 +95,7 @@ export function Knob({ spec, value, onChange }: Props) {
         <circle cx={SIZE / 2} cy={SIZE / 2} r={SIZE / 2 - 6} className="knob-cap" />
         <line x1={cx} y1={cy} x2={px} y2={py} className="knob-pointer" />
       </svg>
-      <span className="font-mono text-[9.5px] text-device-ink tabular-nums">
+      <span className="font-mono text-[9.5px] whitespace-nowrap text-device-ink tabular-nums">
         {formatValue(spec, value)}
       </span>
     </div>

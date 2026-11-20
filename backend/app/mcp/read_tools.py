@@ -40,6 +40,7 @@ FAMILIES = {
     "sound": "makes the raw sound",
     "timbre": "shapes its color",
     "dynamics": "shapes its loudness over time",
+    "space": "puts it in a place: echoes and reverb",
     "time": "keeps time and triggers events",
     "chance": "brings randomness",
     "modulation": "moves, scales and shifts control signals",

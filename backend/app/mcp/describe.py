@@ -102,6 +102,7 @@ def catalog_entry(spec: ModuleSpec) -> dict[str, Any]:
                 "default": p.default,
                 "step": p.step,
                 "scale": p.scale,
+                "options": list(p.options),
             }
             for p in spec.params
         ],

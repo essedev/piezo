@@ -47,6 +47,8 @@ class ParamSpec(_Spec):
     default: float
     step: float
     scale: Literal["linear", "log"]
+    # A choice: the name of each value from min up, one step apart; empty for a number.
+    options: tuple[str, ...] = ()
 
 
 class ModuleSpec(_Spec):
@@ -56,7 +58,7 @@ class ModuleSpec(_Spec):
     label: str
     kind: str
     jargon: str
-    family: Literal["sound", "timbre", "dynamics", "time", "chance", "modulation", "io"]
+    family: Literal["sound", "timbre", "dynamics", "space", "time", "chance", "modulation", "io"]
     behavior: Literal["active", "passive", "live"]
     columns: int
     inputs: list[PortSpec]

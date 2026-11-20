@@ -8,6 +8,7 @@ le parole del synth, in breve
 - **bpm**: battiti al minuto, la misura del tempo. Vedi il [Pendolo](clock).
 - **Clock**: un segnale di impulsi regolari che fa avanzare gli altri moduli. Vedi [I segnali](segnali).
 - **CV**: tensione di controllo, il nome classico dei segnali di controllo. Vedi [I segnali](segnali).
+- **Delay**: un'eco che ripete il suono dopo un tempo scelto. La [Valle](delay).
 - **Divisore di clock**: un modulo che da un tempo veloce ne ricava uno più lento. L'[Ingranaggio](divider).
 - **Filtro**: un modulo che lascia passare alcune frequenze e ne attenua altre. Il [Prisma](ladder) è un passa-basso.
 - **Gate**: un segnale acceso o spento, che dice quando una nota inizia e finisce. Vedi [I segnali](segnali).
@@ -20,8 +21,12 @@ le parole del synth, in breve
 - **Monofonico**: che suona una nota alla volta. Vedi [Suonare](suonare).
 - **Offset**: un valore fisso sommato a un segnale, per spostarlo in su o in giù. Vedi la [Leva](attenuverter).
 - **Oscillatore**: il modulo che vibra e fa il suono grezzo. Il [Cristallo](osc).
+- **Modi**: le scale che nascono partendo da una nota diversa della scala maggiore, come la dorica o la lidia. Vedi il [Pentagramma](quantizer).
 - **Ottava**: la distanza fra una nota e la stessa nota più acuta, il doppio della frequenza. Nell'altezza vale un'unità.
+- **Pentatonica**: una scala di cinque note, senza semitoni, che non stona mai. Vedi il [Pentagramma](quantizer).
 - **Patch**: l'insieme dei moduli e dei cavi, cioè lo strumento che hai costruito. Vedi [Patch e documenti](patch-documenti).
+- **Quantizzatore**: un modulo che aggancia un segnale alle note di una scala. Il [Pentagramma](quantizer).
+- **Riverbero**: la coda di un suono che rimbalza in uno spazio. La [Grotta](reverb).
 - **Risonanza**: l'enfasi di un filtro sulle frequenze vicine al taglio. Vedi il [Prisma](ladder).
 - **Sample and hold**: prendere un valore e tenerlo fermo fino al prossimo impulso. Vedi il [Dado](random).
 - **Semitono**: il passo più piccolo fra due note, un dodicesimo di ottava.

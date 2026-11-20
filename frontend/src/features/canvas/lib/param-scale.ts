@@ -31,6 +31,9 @@ export function fromNormalized(spec: ParamSpec, t: number): number {
 export function formatValue(spec: ParamSpec, value: number): string {
   // Semitones from middle C read as note names: 7 is Sol4.
   if (spec.unit === "nota") return noteName(60 + Math.round(value));
+  // A choice reads as the name of its value.
+  const option = spec.options[Math.round((value - spec.min) / (spec.step || 1))];
+  if (option !== undefined) return option;
   if (spec.step >= 1)
     return spec.unit ? `${Math.round(value)} ${spec.unit}` : `${Math.round(value)}`;
   const size = Math.abs(value);

@@ -89,6 +89,7 @@ class ParamCollector final : public UI {
 class MetaCollector final : public Meta {
  public:
   std::string name, label, kind, jargon, family, behavior, columns, inputs, outputs, normals;
+  std::string mixes_voices;
 
   void declare(const char* key, const char* value) override {
     std::string k = key;
@@ -102,6 +103,7 @@ class MetaCollector final : public Meta {
     if (k == "piezo_inputs") inputs = value;
     if (k == "piezo_outputs") outputs = value;
     if (k == "piezo_normals") normals = value;
+    if (k == "piezo_mixes_voices") mixes_voices = value;
   }
 };
 
@@ -249,6 +251,8 @@ std::optional<ModuleType> describe_faust() {
   type.family = meta.family;
   type.behavior = meta.behavior;
   type.columns = meta.columns.empty() ? 0 : std::atoi(meta.columns.c_str());
+  // A mix point (a mixer): it sums the voices it receives and runs once, like the output.
+  type.mixes_voices = meta.mixes_voices == "true";
   std::optional<std::vector<PortSpec>> inputs = faust_detail::parse_ports(meta.inputs);
   std::optional<std::vector<PortSpec>> outputs = faust_detail::parse_ports(meta.outputs);
   if (!inputs || !outputs) return std::nullopt;

@@ -109,3 +109,27 @@ test("an engine that rendered before renders a moment as a fresh one", () => {
 mkdirSync(`${ENGINE_DIR}build/identity`, { recursive: true });
 writeFileSync(`${ENGINE_DIR}build/identity/js.sha256`, `${reference.sha256}\n`);
 writeFileSync(`${ENGINE_DIR}build/identity/moment-js.sha256`, `${moment.sha256}\n`);
+
+test("a mixer sums the voices it receives: what follows it runs once", () => {
+  const engine = momentEngine();
+  engine.loadPatch({
+    modules: [
+      { id: "poly", type: "keyboard", params: { voices: 4 } },
+      { id: "voice", type: "osc", params: {} },
+      { id: "drone", type: "osc", params: {} },
+      { id: "mix", type: "mixer", params: {} },
+      { id: "space", type: "reverb", params: {} },
+      { id: "out", type: "output", params: {} },
+    ],
+    cables: [
+      { from: { module: "poly", port: "pitch" }, to: { module: "voice", port: "pitch" } },
+      { from: { module: "voice", port: "out" }, to: { module: "mix", port: "in1" } },
+      { from: { module: "drone", port: "out" }, to: { module: "mix", port: "in2" } },
+      { from: { module: "mix", port: "left" }, to: { module: "space", port: "in" } },
+      { from: { module: "space", port: "left" }, to: { module: "out", port: "left" } },
+    ],
+  });
+  engine.render(128);
+  assert.equal(engine.channelsOf("voice"), 4);
+  for (const id of ["mix", "space", "out"]) assert.equal(engine.channelsOf(id), 1, id);
+});

@@ -5,7 +5,7 @@ Un fiume raccoglie i torrenti che scendono dai lati e li porta avanti insieme. I
 
 ## Come funziona
 
-Ogni ingresso ha la sua colonna: in alto il Livello, sotto il Pan, come i canali di un mixer da studio. Ogni voce viene alzata o abbassata, poi messa nel suo punto fra i lati con lo stesso metodo del [Bilico](panner), e alla fine tutte si sommano sulle due uscite. Il Master regola l'insieme. Due cavi sullo stesso ingresso si sommano già da soli: il Fiume serve quando ogni voce vuole il suo volume e il suo posto.
+Ogni ingresso ha la sua colonna: in alto il Livello, sotto il Pan, come i canali di un mixer da studio. Ogni voce viene alzata o abbassata, poi messa nel suo punto fra i lati con lo stesso metodo del [Bilico](panner), e alla fine tutte si sommano sulle due uscite. Il Master regola l'insieme. Due cavi sullo stesso ingresso si sommano già da soli: il Fiume serve quando ogni voce vuole il suo volume e il suo posto. Se un canale riceve le voci di una [Tastiera](keyboard) polifonica, il Fiume le somma lì, come l'Altoparlante: dopo di lui il suono torna a una voce sola, e gli effetti che seguono lavorano una volta invece che per ogni voce.
 
 ## Controlli
 

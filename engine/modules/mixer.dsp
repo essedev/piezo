@@ -9,6 +9,7 @@ declare piezo_behavior "passive";
 declare piezo_inputs "in1=Canale 1:audio,in2=Canale 2:audio,in3=Canale 3:audio,in4=Canale 4:audio";
 declare piezo_outputs "left=Sinistra:audio,right=Destra:audio";
 // Levels on the first row, pans on the second: each column is a channel strip.
+declare piezo_mixes_voices "true";
 declare piezo_columns "4";
 
 import("stdfaust.lib");

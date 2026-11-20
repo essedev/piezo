@@ -22,7 +22,7 @@ Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicl
 - Il momento è un'istantanea della patch con il render conservato in Postgres, uno per versione del motore; scartati il riferimento al documento, i file su volume, l'object storage, il render rifatto al bisogno e `librosa` per le feature ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
 - CLAP `clap-htsat-unfused` in ONNX, scelto misurando su dieci suoni; scartati `larger_clap_general` e `larger_clap_music`, torch in produzione, la quantizzazione e il modello su volume ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
 
-**Prossimo passo**: la prova a mano di M5 in produzione ([features/moments.md](features/moments.md) #Prova a mano), insieme a quella di M4 con Claude Code; poi M6 (ciclo creativo con l'LLM).
+**Prossimo passo**: la prova a mano di M5 in produzione ([features/moments.md](features/moments.md) #Prova a mano), insieme a quella di M4 con Claude Code; poi M7 (ciclo creativo con l'LLM).
 
 ## Ciclo 5: online su terra, MCP con OAuth (M4) e sistema di colori
 

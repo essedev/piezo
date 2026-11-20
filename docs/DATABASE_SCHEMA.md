@@ -260,7 +260,7 @@ Un minuto di audio sono al più qualche MB; un momento di pochi secondi, qualche
 
 ### annotation
 
-Il giudizio dell'utente su un momento, dopo averne ascoltato un render: il gesto su cui lavora M6. Nasce solo dalla pagina (`POST /api/moments/{id}/annotations`).
+Il giudizio dell'utente su un momento, dopo averne ascoltato un render: il gesto su cui lavora M7. Nasce solo dalla pagina (`POST /api/moments/{id}/annotations`).
 
 | Campo | Tipo | Note |
 |-------|------|------|

@@ -3,7 +3,7 @@
 Level, brightness, roughness, attack, register, mode and tempo, measured on the mix of the two
 channels at the render's sample rate. Every value carries its unit in its name (dbfs, hz, ms,
 midi, bpm) or is a documented ratio; docs/features/moments.md#Feature explains each one. No
-mapping to valence and arousal here: that is M6's, on top of these numbers.
+mapping to valence and arousal here: that is M7's, on top of these numbers.
 
 Bump FEATURES_VERSION whenever a value changes meaning or computation, so stored features of
 an older version can be told apart and recomputed from the stored audio.

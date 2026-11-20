@@ -35,7 +35,7 @@ L'audio si conserva come FLAC stereo a 16 bit in Postgres (`render_audio`), sepa
 
 ## Feature
 
-Misurate sulla somma dei due canali, in `backend/app/render/` (`features.py` le raccoglie). Ogni valore porta l'unità nel nome o è un rapporto documentato qui. `features.version` (oggi 1) cambia quando un valore cambia significato o calcolo: le feature di una versione vecchia si ricalcolano dall'audio salvato. Niente mappatura su valenza e attivazione: è il lavoro di M6, sopra questi numeri.
+Misurate sulla somma dei due canali, in `backend/app/render/` (`features.py` le raccoglie). Ogni valore porta l'unità nel nome o è un rapporto documentato qui. `features.version` (oggi 1) cambia quando un valore cambia significato o calcolo: le feature di una versione vecchia si ricalcolano dall'audio salvato. Niente mappatura su valenza e attivazione: è il lavoro di M7, sopra questi numeri.
 
 - **Livello** (`level`): `rms_dbfs` e `peak_dbfs` in dB rispetto al fondo scala (0 il massimo); `loudest_dbfs`, i 43 ms più forti; `clipped_ratio`, la quota di campioni al fondo scala, dove l'Altoparlante taglia; `sounding_ratio`, la quota di tempo sopra -60 dBFS; `silent` se non c'è niente sopra -60 dBFS.
 - **Brillantezza** (`brightness`): `centroid_hz`, il baricentro dello spettro pesato per energia sui frame che suonano (una sinusoide è la sua frequenza, un basso scuro qualche centinaio di Hz); `rolloff_hz`, sotto cui sta l'85% dell'energia.

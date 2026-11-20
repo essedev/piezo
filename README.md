@@ -20,7 +20,7 @@ make dev      # backend (Postgres in Docker) e pagina su http://localhost:4690 i
 make check    # format, lint, typecheck, build e test
 ```
 
-Dal menu Modelli si parte da una patch già pronta, da un giro che suona da solo a un pad da suonare con i tasti. Si suona con la tastiera del computer (tasti bianchi su A S D F G H J K L, neri su W E T Y U O P, Z e X per l'ottava) o con una tastiera MIDI.
+Dal menu principale, sotto "Nuova patch", si parte da una patch vuota o da una demo, da un giro che suona da solo a un pad da suonare con i tasti fino a una patch generativa in quattro cornici. Si suona con la tastiera del computer (tasti bianchi su A S D F G H J K L, neri su W E T Y U O P, Z e X per l'ottava) o con una tastiera MIDI.
 
 Un client MCP come Claude Code lavora sulla stessa patch che hai aperto: `claude mcp add --transport http piezo http://localhost:4690/mcp` (in produzione `https://synth.esse.dev/mcp`), poi `/mcp` dentro Claude Code per il login e il consenso. Dettagli in [MCP con OAuth](docs/features/mcp.md).
 

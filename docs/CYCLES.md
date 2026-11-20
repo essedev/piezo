@@ -2,6 +2,31 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 7: rack completo (M6), moduli generativi e l'intro di un video
+
+**Obiettivo**: dare a piezo i mezzi per patch generative grandi come quelle di Bitwig Grid: modulazione di ogni parametro, polifonia, stereo, una trentina di tipi nuovi, strumenti per guardare il segnale e un canvas che regge 250 moduli.
+
+**Fatto**:
+
+- Prima di M6, sette moduli per far cambiare una patch nel tempo: Leva (attenuverter con offset, prima della famiglia modulazione), Marea (LFO da 0,01 a 20 Hz, dalla sinusoide a un passo casuale con seme), Ingranaggio (divisore di clock), ingressi CV per la forma del Cristallo e la risonanza del Prisma, e per l'ambient generativo Grotta (riverbero) e Valle (delay a nastro) in una nuova famiglia spazio, Pentagramma (quantizzatore su dieci scale) e Moneta (gate a probabilità). Un parametro può essere una scelta con nome, dal `style:menu` di Faust.
+- Patch v3: un cavo può finire su un parametro, con la profondità sul cavo (`amount`, operazione `set_amount`), sommata alla manopola una volta per blocco da 32 campioni; i cavi portano fino a 16 voci, decise dal parametro `voices` della Tastiera, con una copia di ogni modulo per voce e la somma nell'Altoparlante. Le patch senza l'una e l'altra suonano bit per bit come prima; migrazioni v2→v3 in TypeScript, Python e Alembic.
+- Motore: `piezo_normals` per gli ingressi scollegati (il destro legge il sinistro), un seme per voce, e un test che suona ogni tipo del catalogo al default e agli estremi. I pannelli seguono l'ordine dichiarato dei parametri, non quello alfabetico di Faust.
+- Trenta tipi nuovi, ognuno con la sua scheda Studio: spazio e dinamica (Nebbia, Stormo, Onda, Miraggio, Ventaglio, Bilico, Fiume, Diga), timbro (Lente, Brace, Origami, Fornace, Canna, Mosaico, con ADAA sui non lineari), suono (Vento, Corda, Campana, Orbita, Tamburo), modulazione (Scatto, Miele, Abaco, Altalena, Soglia, Bivio, Arco), ritmo e caso (Telaio e Memoria in C++, Grandine, Clessidra). Nella pagina le scelte a due valori sono manopole con nome, e la guida delle famiglie li elenca.
+- Oblò (oscilloscopio a due tracce con il picco) e Arcobaleno (spettro a 128 bande): l'immagine la calcola il motore, il worklet la copia in un SharedArrayBuffer e la pagina la disegna a ogni frame.
+- Cornici con nome in `layout.frames` (operazioni `set_frame` e `remove_frame`, in TypeScript e in Python con i casi condivisi): trascinata dal titolo, una cornice porta con sé i moduli che hanno l'angolo dentro, in un solo passo di annulla. Canvas misurato a 253 moduli e 300 cavi con l'audio acceso: 60 fps, senza virtualizzare i nodi.
+- Demo "Nebbia di vetro": Telaio e Memoria in un quantizzatore e una corda, un pad a quattro voci, diffusore, chorus e riverbero in un compressore, ordinati in quattro cornici.
+- Un esperimento: l'intro di un video con il pad suonato da piezo, poi una seconda direzione tutta in vetro, a confronto in `ab.html`.
+- Correzioni: il catalogo stampa i numeri come il float più corto che torna uguale (il minimo di un attacco non è più fuori dal suo stesso intervallo), il binding JS rinnova le viste sulle uscite quando il motore viene ricreato (un secondo render sullo stesso motore leggeva memoria liberata), la profondità trascinata sul canvas arriva al worklet, `make clap` esporta dalla radice del repository.
+
+**Decisioni**:
+
+- Modulazione di ogni parametro con la profondità sul cavo, a blocchi da 32 campioni; scartati gli ingressi CV dichiarati a mano su ogni modulo e l'attenuatore obbligatorio ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- Polifonia sui cavi con una copia del modulo per voce, scartata la duplicazione esplicita del grafo ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- Le cornici ricavano i moduli che contengono dalla posizione, scartati i sotto-grafi di React Flow ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- Oscilloscopio e spettro calcolati nel motore, niente analisi in JavaScript; ADAA contro l'aliasing, con l'oversampling nel [BACKLOG](BACKLOG.md) ([ARCHITECTURE.md](ARCHITECTURE.md) #Audio nel browser).
+
+**Prossimo passo**: M7 (ciclo creativo con l'LLM). Restano da fare a mano la prova di M5 in produzione, quella di M4 con Claude Code, il distacco dei cavi con mouse e trackpad e una tastiera MIDI vera.
+
 ## Ciclo 6: momenti, render e CLAP (M5), documenti e ritocchi alla pagina
 
 **Obiettivo**: dare a piezo una libreria di momenti ascoltati e giudicati, renderizzati fuori dal browser con lo stesso motore e misurati, cercabili per descrizione; prima, fare della patch dal vivo un documento da aprire e salvare e sistemare menu, barra e Studio.

@@ -11,10 +11,10 @@ declare piezo_outputs "out=Uscita:gate";
 
 import("stdfaust.lib");
 
-count = hslider("count[label:Colpi]", 4, 1, 16, 1);
-spacing = hslider("spacing[label:Distanza][unit:s][scale:log]", 0.06, 0.005, 1, 0.001);
-width = hslider("width[label:Larghezza]", 0.5, 0.05, 0.95, 0.01);
-accel = hslider("accel[label:Accelerazione]", 0, -1, 1, 0.01);
+count = hslider("[0]count[label:Colpi]", 4, 1, 16, 1);
+spacing = hslider("[1]spacing[label:Distanza][unit:s][scale:log]", 0.06, 0.005, 1, 0.001);
+width = hslider("[2]width[label:Larghezza]", 0.5, 0.05, 0.95, 0.01);
+accel = hslider("[3]accel[label:Accelerazione]", 0, -1, 1, 0.01);
 
 // A trigger that lands on a high pulse drops the output for one sample, so what follows sees a
 // new rising edge.

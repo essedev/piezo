@@ -11,10 +11,10 @@ declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 
-tune = hslider("tune[label:Intonazione][unit:st]", 0, -24, 24, 0.01) : si.smoo;
-shape = hslider("shape[label:Forma]", 0, 0, 1, 0.001) : si.smoo;
-level = hslider("level[label:Livello]", 0.8, 0, 1, 0.001) : si.smoo;
-drift = hslider("drift[label:Deriva]", 0.15, 0, 1, 0.001) : si.smoo;
+tune = hslider("[0]tune[label:Intonazione][unit:st]", 0, -24, 24, 0.01) : si.smoo;
+shape = hslider("[1]shape[label:Forma]", 0, 0, 1, 0.001) : si.smoo;
+level = hslider("[2]level[label:Livello]", 0.8, 0, 1, 0.001) : si.smoo;
+drift = hslider("[3]drift[label:Deriva]", 0.15, 0, 1, 0.001) : si.smoo;
 
 // Up to 40 cents of slow wander at full drift; deterministic noise, same in every host.
 wander = drift * 0.033 * no.lfnoise(0.4);

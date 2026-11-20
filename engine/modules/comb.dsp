@@ -11,10 +11,10 @@ declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 
-tune = hslider("tune[label:Intonazione][unit:st]", 0, -36, 36, 0.01) : si.smoo;
-feedback = hslider("feedback[label:Risonanza]", 0.9, -0.99, 0.99, 0.001) : si.smoo;
-damp = hslider("damp[label:Smorzamento]", 0.3, 0, 1, 0.001) : si.smoo;
-mix = hslider("mix[label:Mix]", 0.5, 0, 1, 0.001) : si.smoo;
+tune = hslider("[0]tune[label:Intonazione][unit:st]", 0, -36, 36, 0.01) : si.smoo;
+feedback = hslider("[1]feedback[label:Risonanza]", 0.9, -0.99, 0.99, 0.001) : si.smoo;
+damp = hslider("[2]damp[label:Smorzamento]", 0.3, 0, 1, 0.001) : si.smoo;
+mix = hslider("[3]mix[label:Mix]", 0.5, 0, 1, 0.001) : si.smoo;
 
 // A period of 20 Hz at 192 kHz fits in the line.
 MAX = 16384;

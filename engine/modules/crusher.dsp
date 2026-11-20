@@ -11,11 +11,11 @@ declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 
-bits = hslider("bits[label:Bit]", 8, 1, 16, 0.01) : si.smoo;
+bits = hslider("[0]bits[label:Bit]", 8, 1, 16, 0.01) : si.smoo;
 // Not smoothed: it only paces the hold, so a jump makes no click, and a smoothed value settles
 // a hair short of where it was set: at the host's rate a sample would be held now and then.
-rate = hslider("rate[label:Campionamento][unit:Hz][scale:log]", 12000, 100, 48000, 1);
-mix = hslider("mix[label:Mix]", 1, 0, 1, 0.001) : si.smoo;
+rate = hslider("[1]rate[label:Campionamento][unit:Hz][scale:log]", 12000, 100, 48000, 1);
+mix = hslider("[2]mix[label:Mix]", 1, 0, 1, 0.001) : si.smoo;
 
 process(x) = x * (1 - mix) + crushed * mix
 with {

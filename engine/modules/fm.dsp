@@ -15,11 +15,11 @@ import("stdfaust.lib");
 // sample already has its decay, level and color.
 smooth = si.smooth((1 - 44.1 / ma.SR) * 1');
 
-tune = hslider("tune[label:Intonazione][unit:st]", 0, -24, 24, 0.01) : smooth;
-ratio = hslider("ratio[label:Rapporto][scale:log]", 1, 0.25, 16, 0.001) : snap : smooth;
-index = hslider("index[label:Indice]", 2, 0, 10, 0.001) : smooth;
-feedback = hslider("feedback[label:Retroazione]", 0, 0, 1, 0.001) : smooth;
-level = hslider("level[label:Livello]", 0.8, 0, 1, 0.001) : smooth;
+tune = hslider("[0]tune[label:Intonazione][unit:st]", 0, -24, 24, 0.01) : smooth;
+ratio = hslider("[1]ratio[label:Rapporto][scale:log]", 1, 0.25, 16, 0.001) : snap : smooth;
+index = hslider("[2]index[label:Indice]", 2, 0, 10, 0.001) : smooth;
+feedback = hslider("[3]feedback[label:Retroazione]", 0, 0, 1, 0.001) : smooth;
+level = hslider("[4]level[label:Livello]", 0.8, 0, 1, 0.001) : smooth;
 
 // The knob is sticky around whole ratios (and quarters below 1): near one it barely moves
 // off it, halfway between two it passes through, so the curve stays continuous.

@@ -12,8 +12,8 @@ declare piezo_outputs "gate=Gate:gate,inverse=Inverso:gate";
 import("stdfaust.lib");
 
 // Levels act at once: a threshold that glided would open the gate late.
-threshold = hslider("threshold[label:Livello]", 0, -5, 5, 0.001);
-hysteresis = hslider("hysteresis[label:Isteresi]", 0.05, 0, 2, 0.001);
+threshold = hslider("[0]threshold[label:Livello]", 0, -5, 5, 0.001);
+hysteresis = hslider("[1]hysteresis[label:Isteresi]", 0.05, 0, 2, 0.001);
 
 process(x) = above, 1 - above
 with {

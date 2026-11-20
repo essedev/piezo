@@ -11,8 +11,8 @@ declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 
-mix = hslider("mix[label:Miscela]", 0.5, 0, 1, 0.001) : si.smoo;
-curve = hslider("curve[label:Curva][style:menu{'lineare':0;'a potenza costante':1}]", 0, 0, 1, 1);
+mix = hslider("[0]mix[label:Miscela]", 0.5, 0, 1, 0.001) : si.smoo;
+curve = hslider("[1]curve[label:Curva][style:menu{'lineare':0;'a potenza costante':1}]", 0, 0, 1, 1);
 
 process(a, b) = a * gain_a + b * gain_b
 with {

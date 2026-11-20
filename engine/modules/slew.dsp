@@ -12,9 +12,9 @@ declare piezo_outputs "out=Uscita:control";
 import("stdfaust.lib");
 
 // Smoothed from zero when the module starts: the floor keeps the first samples finite.
-rise = hslider("rise[label:Salita][unit:s][scale:log]", 0.1, 0.001, 10, 0.001) : si.smoo : max(0.001);
-fall = hslider("fall[label:Discesa][unit:s][scale:log]", 0.1, 0.001, 10, 0.001) : si.smoo : max(0.001);
-shape = hslider("shape[label:Forma][style:menu{'lineare':0;'esponenziale':1}]", 0, 0, 1, 1);
+rise = hslider("[0]rise[label:Salita][unit:s][scale:log]", 0.1, 0.001, 10, 0.001) : si.smoo : max(0.001);
+fall = hslider("[1]fall[label:Discesa][unit:s][scale:log]", 0.1, 0.001, 10, 0.001) : si.smoo : max(0.001);
+shape = hslider("[2]shape[label:Forma][style:menu{'lineare':0;'esponenziale':1}]", 0, 0, 1, 1);
 
 process(x) = step ~ _
 with {

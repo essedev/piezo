@@ -15,13 +15,13 @@ import("stdfaust.lib");
 // sample already has its decay, level and color.
 smooth = si.smooth((1 - 44.1 / ma.SR) * 1');
 
-tune = hslider("tune[label:Intonazione][unit:st]", -24, -48, 24, 0.01) : smooth;
-decay = hslider("decay[label:Durata][unit:s][scale:log]", 0.4, 0.02, 4, 0.001) : smooth;
-sweep = hslider("sweep[label:Caduta]", 0.4, 0, 1, 0.001) : smooth;
-noise_mix = hslider("noise[label:Rumore]", 0, 0, 1, 0.001) : smooth;
-tone = hslider("tone[label:Tono]", 0.5, 0, 1, 0.001) : smooth;
-level = hslider("level[label:Livello]", 0.8, 0, 1, 0.001) : smooth;
-seed = hslider("seed[label:Seme]", 1, 0, 9999, 1);
+tune = hslider("[0]tune[label:Intonazione][unit:st]", -24, -48, 24, 0.01) : smooth;
+decay = hslider("[1]decay[label:Durata][unit:s][scale:log]", 0.4, 0.02, 4, 0.001) : smooth;
+sweep = hslider("[2]sweep[label:Caduta]", 0.4, 0, 1, 0.001) : smooth;
+noise_mix = hslider("[3]noise[label:Rumore]", 0, 0, 1, 0.001) : smooth;
+tone = hslider("[4]tone[label:Tono]", 0.5, 0, 1, 0.001) : smooth;
+level = hslider("[5]level[label:Livello]", 0.8, 0, 1, 0.001) : smooth;
+seed = hslider("[6]seed[label:Seme]", 1, 0, 9999, 1);
 
 // At full sweep the hit starts four octaves above the pitch it settles on.
 SWEEP_OCTAVES = 4;

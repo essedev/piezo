@@ -11,9 +11,9 @@ declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 
-cutoff = hslider("cutoff[label:Taglio][unit:Hz][scale:log]", 1200, 20, 18000, 1) : si.smoo;
-resonance = hslider("resonance[label:Risonanza]", 0.3, 0, 1, 0.001) : si.smoo;
-cv_amount = hslider("cv_amount[label:Quantità modulazione][unit:oct]", 0, -5, 5, 0.01) : si.smoo;
+cutoff = hslider("[0]cutoff[label:Taglio][unit:Hz][scale:log]", 1200, 20, 18000, 1) : si.smoo;
+resonance = hslider("[1]resonance[label:Risonanza]", 0.3, 0, 1, 0.001) : si.smoo;
+cv_amount = hslider("[2]cv_amount[label:Quantità modulazione][unit:oct]", 0, -5, 5, 0.01) : si.smoo;
 
 process(x, cv, resonance_cv) = x : ve.lowpassLadder4(res * 3.98, fc)
 with {

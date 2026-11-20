@@ -11,11 +11,11 @@ declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 
-cutoff = hslider("cutoff[label:Taglio][unit:Hz][scale:log]", 1200, 20, 18000, 1) : si.smoo;
-resonance = hslider("resonance[label:Risonanza]", 0.3, 0, 1, 0.001) : si.smoo;
-drive = hslider("drive[label:Spinta][unit:dB]", 6, 0, 30, 0.1) : ba.db2linear : si.smoo;
-mode = hslider("mode[label:Modo][style:menu{'passa-basso':0;'passa-alto':1}]", 0, 0, 1, 1);
-cv_amount = hslider("cv_amount[label:Quantità modulazione][unit:oct]", 0, -5, 5, 0.01) : si.smoo;
+cutoff = hslider("[0]cutoff[label:Taglio][unit:Hz][scale:log]", 1200, 20, 18000, 1) : si.smoo;
+resonance = hslider("[1]resonance[label:Risonanza]", 0.3, 0, 1, 0.001) : si.smoo;
+drive = hslider("[2]drive[label:Spinta][unit:dB]", 6, 0, 30, 0.1) : ba.db2linear : si.smoo;
+mode = hslider("[3]mode[label:Modo][style:menu{'passa-basso':0;'passa-alto':1}]", 0, 0, 1, 1);
+cv_amount = hslider("[4]cv_amount[label:Quantità modulazione][unit:oct]", 0, -5, 5, 0.01) : si.smoo;
 
 // tanh with first-order antiderivative anti-aliasing: the mean of tanh between this sample and
 // the last, (F(u) - F(u')) / (u - u') with F = log cosh, written so that it never overflows.

@@ -15,10 +15,10 @@ import("stdfaust.lib");
 // sample already has its decay, level and color.
 smooth = si.smooth((1 - 44.1 / ma.SR) * 1');
 
-color = hslider("color[label:Colore][style:menu{'bianco':0;'rosa':1;'marrone':2}]", 0, 0, 2, 1)
+color = hslider("[0]color[label:Colore][style:menu{'bianco':0;'rosa':1;'marrone':2}]", 0, 0, 2, 1)
   : smooth;
-level = hslider("level[label:Livello]", 0.8, 0, 1, 0.001) : smooth;
-seed = hslider("seed[label:Seme]", 1, 0, 9999, 1);
+level = hslider("[1]level[label:Livello]", 0.8, 0, 1, 0.001) : smooth;
+seed = hslider("[2]seed[label:Seme]", 1, 0, 9999, 1);
 
 // Every color at about the same loudness: 0.25 RMS at full level, peaks near 1.
 RMS = 0.25;

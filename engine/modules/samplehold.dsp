@@ -11,7 +11,7 @@ declare piezo_outputs "out=Uscita:control";
 
 import("stdfaust.lib");
 
-mode = hslider("mode[label:Modo][style:menu{'campiona':0;'segui':1}]", 0, 0, 1, 1);
+mode = hslider("[0]mode[label:Modo][style:menu{'campiona':0;'segui':1}]", 0, 0, 1, 1);
 
 process(x, clock) = select2(mode, sample, track)
 with {

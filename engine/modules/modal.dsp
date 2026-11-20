@@ -15,11 +15,11 @@ import("stdfaust.lib");
 // sample already has its decay, level and color.
 smooth = si.smooth((1 - 44.1 / ma.SR) * 1');
 
-tune = hslider("tune[label:Intonazione][unit:st]", 0, -24, 24, 0.01) : smooth;
-decay = hslider("decay[label:Durata][unit:s][scale:log]", 2, 0.05, 30, 0.01) : smooth;
-brightness = hslider("brightness[label:Brillantezza]", 0.5, 0, 1, 0.001) : smooth;
-structure = hslider("structure[label:Struttura]", 0.5, 0, 1, 0.001) : smooth;
-level = hslider("level[label:Livello]", 0.8, 0, 1, 0.001) : smooth;
+tune = hslider("[0]tune[label:Intonazione][unit:st]", 0, -24, 24, 0.01) : smooth;
+decay = hslider("[1]decay[label:Durata][unit:s][scale:log]", 2, 0.05, 30, 0.01) : smooth;
+brightness = hslider("[2]brightness[label:Brillantezza]", 0.5, 0, 1, 0.001) : smooth;
+structure = hslider("[3]structure[label:Struttura]", 0.5, 0, 1, 0.001) : smooth;
+level = hslider("[4]level[label:Livello]", 0.8, 0, 1, 0.001) : smooth;
 
 MODES = 8;
 // Overtones of a bell, after Risset's: his partials over the lowest one.

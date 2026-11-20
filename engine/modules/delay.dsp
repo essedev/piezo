@@ -11,10 +11,10 @@ declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 
-time = hslider("time[label:Tempo][unit:s][scale:log]", 0.45, 0.02, 2, 0.001);
-feedback = hslider("feedback[label:Ripetizioni]", 0.5, 0, 0.95, 0.001) : si.smoo;
-tone = hslider("tone[label:Tono][unit:Hz][scale:log]", 3000, 300, 12000, 1) : si.smoo;
-mix = hslider("mix[label:Mix]", 0.35, 0, 1, 0.001) : si.smoo;
+time = hslider("[0]time[label:Tempo][unit:s][scale:log]", 0.45, 0.02, 2, 0.001);
+feedback = hslider("[1]feedback[label:Ripetizioni]", 0.5, 0, 0.95, 0.001) : si.smoo;
+tone = hslider("[2]tone[label:Tono][unit:Hz][scale:log]", 3000, 300, 12000, 1) : si.smoo;
+mix = hslider("[3]mix[label:Mix]", 0.35, 0, 1, 0.001) : si.smoo;
 
 // Two seconds at 96 kHz fit in the line.
 MAX = 262144;

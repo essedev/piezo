@@ -11,8 +11,8 @@ declare piezo_outputs "out=Uscita:gate";
 
 import("stdfaust.lib");
 
-delay = hslider("delay[label:Ritardo][unit:s][scale:log]", 0.001, 0.001, 4, 0.001);
-length = hslider("length[label:Durata][unit:s][scale:log]", 0.1, 0.001, 4, 0.001);
+delay = hslider("[0]delay[label:Ritardo][unit:s][scale:log]", 0.001, 0.001, 4, 0.001);
+length = hslider("[1]length[label:Durata][unit:s][scale:log]", 0.1, 0.001, 4, 0.001);
 
 process(gate) = (elapsed > wait) & (elapsed <= wait + hold)
 with {

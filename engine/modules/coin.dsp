@@ -11,8 +11,8 @@ declare piezo_outputs "out=Uscita:gate";
 
 import("stdfaust.lib");
 
-probability = hslider("probability[label:Probabilità]", 0.5, 0, 1, 0.001);
-seed = hslider("seed[label:Seme]", 1, 0, 9999, 1);
+probability = hslider("[0]probability[label:Probabilità]", 0.5, 0, 1, 0.001);
+seed = hslider("[1]seed[label:Seme]", 1, 0, 9999, 1);
 
 process(gate) = high * kept
 with {

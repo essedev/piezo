@@ -11,8 +11,8 @@ declare piezo_outputs "out=Uscita:control,change=Cambio:gate";
 
 import("stdfaust.lib");
 
-scale = hslider("scale[label:Scala][style:menu{'cromatica':0;'maggiore':1;'minore':2;'dorica':3;'frigia':4;'lidia':5;'misolidia':6;'penta magg':7;'penta min':8;'esatonale':9}]", 1, 0, 9, 1);
-root = hslider("root[label:Tonica][style:menu{'Do':0;'Do#':1;'Re':2;'Mib':3;'Mi':4;'Fa':5;'Fa#':6;'Sol':7;'Lab':8;'La':9;'Sib':10;'Si':11}]", 0, 0, 11, 1);
+scale = hslider("[0]scale[label:Scala][style:menu{'cromatica':0;'maggiore':1;'minore':2;'dorica':3;'frigia':4;'lidia':5;'misolidia':6;'penta magg':7;'penta min':8;'esatonale':9}]", 1, 0, 9, 1);
+root = hslider("[1]root[label:Tonica][style:menu{'Do':0;'Do#':1;'Re':2;'Mib':3;'Mi':4;'Fa':5;'Fa#':6;'Sol':7;'Lab':8;'La':9;'Sib':10;'Si':11}]", 0, 0, 11, 1);
 
 // For each scale, twelve rows: the offset from a semitone above the root to the nearest note
 // of the scale, ties going down. Generated with the scales above, in their order.

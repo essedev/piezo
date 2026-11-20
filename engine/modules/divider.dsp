@@ -11,7 +11,7 @@ declare piezo_outputs "out=Uscita:gate";
 
 import("stdfaust.lib");
 
-ratio = hslider("ratio[label:Rapporto]", 4, 1, 64, 1);
+ratio = hslider("[0]ratio[label:Rapporto]", 4, 1, 64, 1);
 
 process(clock, reset) = high * first
 with {

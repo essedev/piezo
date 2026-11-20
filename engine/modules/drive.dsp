@@ -11,11 +11,11 @@ declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
 
-drive = hslider("drive[label:Spinta][unit:dB]", 12, 0, 40, 0.1) : ba.db2linear : si.smoo;
-shape = hslider("shape[label:Curva][style:menu{'morbida':0;'dura':1;'asimmetrica':2}]", 0, 0, 2, 1);
-tone = hslider("tone[label:Tono][unit:Hz][scale:log]", 6000, 300, 16000, 1) : si.smoo;
-mix = hslider("mix[label:Mix]", 1, 0, 1, 0.001) : si.smoo;
-level = hslider("level[label:Livello]", 0.8, 0, 1, 0.001) : si.smoo;
+drive = hslider("[0]drive[label:Spinta][unit:dB]", 12, 0, 40, 0.1) : ba.db2linear : si.smoo;
+shape = hslider("[1]shape[label:Curva][style:menu{'morbida':0;'dura':1;'asimmetrica':2}]", 0, 0, 2, 1);
+tone = hslider("[2]tone[label:Tono][unit:Hz][scale:log]", 6000, 300, 16000, 1) : si.smoo;
+mix = hslider("[3]mix[label:Mix]", 1, 0, 1, 0.001) : si.smoo;
+level = hslider("[4]level[label:Livello]", 0.8, 0, 1, 0.001) : si.smoo;
 
 // First-order antiderivative anti-aliasing: the mean of the curve f between this sample and the
 // last, (F(u) - F(u')) / (u - u'), and f at the midpoint when the two are too close to divide.

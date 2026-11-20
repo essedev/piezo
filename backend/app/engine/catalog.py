@@ -61,6 +61,9 @@ class ModuleSpec(_Spec):
     family: Literal["sound", "timbre", "dynamics", "space", "time", "chance", "modulation", "io"]
     behavior: Literal["active", "passive", "live"]
     columns: int
+    # A module the page draws a picture of (an oscilloscope, a spectrum); empty for the others.
+    display: Literal["", "scope", "spectrum"] = ""
+    display_size: int = 0
     inputs: list[PortSpec]
     outputs: list[PortSpec]
     params: list[ParamSpec]

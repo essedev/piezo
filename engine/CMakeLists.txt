@@ -53,6 +53,7 @@ file(COPY_FILE ${GEN_DIR}/faust_registry.inc.tmp ${GEN_DIR}/faust_registry.inc O
 add_executable(engine
   src/api.cpp
   src/catalog.cpp
+  src/display_modules.cpp
   src/engine.cpp
   src/native_modules.cpp
   ${FAUST_SOURCES})

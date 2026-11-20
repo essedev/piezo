@@ -311,6 +311,11 @@ body {
 .param-slot:hover .react-flow__handle.param-jack {
   visibility: visible;
 }
+/* The picture of a display module: a dark screen set into the panel. */
+.module-display {
+  background: var(--color-jack);
+  box-shadow: inset 0 0 0 1px var(--device-line);
+}
 .knob-mod {
   fill: none;
   stroke: var(--color-signal-control);

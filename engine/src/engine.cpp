@@ -307,6 +307,10 @@ int Engine::commit() {
 
 int Engine::channels(int module) const { return alive(module) ? nodes_[module].channels : 0; }
 
+const float* Engine::display(int module) const {
+  return alive(module) ? nodes_[module].voices[0]->display() : nullptr;
+}
+
 const float* Engine::module_output(int module, int output) const {
   if (!alive(module) || output < 0 || output >= static_cast<int>(nodes_[module].outputs.size())) {
     return nullptr;

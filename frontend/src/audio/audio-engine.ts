@@ -4,6 +4,7 @@ import type { Catalog } from "@engine/piezo_engine";
 import { cableKey, type Patch } from "@engine/patch";
 import workletUrl from "./engine-worklet.ts?worker&url";
 import type { FromProcessor, ProcessorOptions, ToProcessor } from "./engine-worklet";
+import { createDisplays, displaySlots } from "./displays";
 import type { EngineModule } from "./engine-module";
 import {
   EventKind,
@@ -47,6 +48,9 @@ export class AudioEngine {
   private readonly writer: EventRingWriter;
   private readonly peaks: Float32Array;
   private readonly counters: Int32Array;
+  private readonly displays: Float32Array;
+  // Where each display module's picture sits, by module id, for the current patch.
+  private displayAt = new Map<string, Float32Array>();
   private patch: Patch;
   private generation = 0;
   private droppedEvents = 0;
@@ -59,6 +63,7 @@ export class AudioEngine {
     patch: Patch,
     events: SharedArrayBuffer,
     telemetry: SharedArrayBuffer,
+    displays: SharedArrayBuffer,
   ) {
     this.context = context;
     this.node = node;
@@ -67,6 +72,22 @@ export class AudioEngine {
     this.patch = patch;
     this.writer = new EventRingWriter(events);
     ({ peaks: this.peaks, counters: this.counters } = telemetryViews(telemetry));
+    this.displays = new Float32Array(displays);
+    this.placeDisplays();
+  }
+
+  /** What a display module shows, a live view the audio thread keeps writing; null if none. */
+  display(moduleId: string): Float32Array | null {
+    return this.displayAt.get(moduleId) ?? null;
+  }
+
+  private placeDisplays(): void {
+    this.displayAt = new Map(
+      displaySlots(this.patch, this.catalog).map((d) => [
+        d.moduleId,
+        this.displays.subarray(d.offset, d.offset + d.size),
+      ]),
+    );
   }
 
   // Must run from a user gesture: Chrome keeps an AudioContext suspended otherwise.
@@ -82,12 +103,14 @@ export class AudioEngine {
       await context.audioWorklet.addModule(workletUrl);
       const events = createEventRing();
       const telemetry = createTelemetry();
+      const displays = createDisplays();
       const processorOptions: ProcessorOptions = {
         wasm: engine.wasm,
         patch,
         generation: 0,
         events,
         telemetry,
+        displays,
       };
       const node = new AudioWorkletNode(context, "piezo-engine", {
         numberOfInputs: 0,
@@ -98,7 +121,16 @@ export class AudioEngine {
       await waitForReady(node);
       const master = new GainNode(context, { gain: 1 });
       node.connect(master).connect(context.destination);
-      return new AudioEngine(context, node, master, engine.catalog, patch, events, telemetry);
+      return new AudioEngine(
+        context,
+        node,
+        master,
+        engine.catalog,
+        patch,
+        events,
+        telemetry,
+        displays,
+      );
     } catch (error) {
       await context.close();
       throw error;
@@ -110,6 +142,7 @@ export class AudioEngine {
     const previous = this.patch;
     this.patch = patch;
     if (!sameStructure(previous, patch)) {
+      this.placeDisplays();
       this.generation++;
       const message: ToProcessor = { type: "patch", generation: this.generation, patch };
       this.node.port.postMessage(message);

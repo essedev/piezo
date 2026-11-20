@@ -8,18 +8,22 @@ import { AUTH_STATE, BASE_URL } from "./account.ts";
 const BACKEND_WS = "ws://127.0.0.1:4691/ws/live";
 const TIMEOUT_MS = 10_000;
 
-/** The first template with every parameter, as the page builds it from the engine's catalog. */
-export function firstTemplate(): Patch {
+/** A patch with every parameter, as the page builds it from the engine's catalog. */
+export function completePatch(raw: unknown): Patch {
   const wasm = readFileSync(new URL("../../engine/build/engine.wasm", import.meta.url));
   const catalog = new PiezoEngine(
     new WebAssembly.Instance(new WebAssembly.Module(wasm), ENGINE_IMPORTS),
     48000,
   ).catalog;
-  const file = new URL("../../patches/demos/primo-giro.json", import.meta.url);
-  const template: unknown = JSON.parse(readFileSync(file, "utf8"));
-  const parsed = parsePatch(template, catalog);
-  if (!parsed.ok) throw new Error(`first template invalid: ${parsed.errors.join("; ")}`);
+  const parsed = parsePatch(raw, catalog);
+  if (!parsed.ok) throw new Error(`patch invalid: ${parsed.errors.join("; ")}`);
   return parsed.patch;
+}
+
+/** The first template with every parameter. */
+export function firstTemplate(): Patch {
+  const file = new URL("../../patches/demos/primo-giro.json", import.meta.url);
+  return completePatch(JSON.parse(readFileSync(file, "utf8")));
 }
 
 /** The Cookie header of the logged-in E2E user. */
@@ -36,7 +40,7 @@ const BACKEND = "http://127.0.0.1:4691";
 
 /** Makes the E2E user's live patch the first demo again, untitled and saved (or creates it). */
 export async function resetLivePatch(): Promise<void> {
-  await putFirstTemplate();
+  await putLivePatch(firstTemplate());
   // A new patch from the demo drops the document the previous test left open.
   const started = await fetch(`${BACKEND}/api/live/new`, {
     method: "POST",
@@ -46,9 +50,9 @@ export async function resetLivePatch(): Promise<void> {
   if (!started.ok) throw new Error(`live patch not reset: ${started.status}`);
 }
 
-// The live patch through the socket: created with init on a fresh database, else replaced.
-async function putFirstTemplate(): Promise<void> {
-  const patch = firstTemplate();
+/** The live patch through the socket, as the page would: created with init on a fresh
+ * database, else replaced. */
+export async function putLivePatch(patch: unknown): Promise<void> {
   const id = crypto.randomUUID();
   // Node's WebSocket takes headers: the backend checks the Origin and reads the cookie.
   const socket = new WebSocket(BACKEND_WS, {

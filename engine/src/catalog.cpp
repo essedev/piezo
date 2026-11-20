@@ -5,6 +5,7 @@
 #include <optional>
 #include <system_error>
 
+#include "display_modules.h"
 #include "native_modules.h"
 
 namespace piezo {
@@ -44,6 +45,8 @@ std::optional<std::vector<ModuleType>> build() {
   types.push_back(Euclid::type());
   types.push_back(Turing::type());
   types.push_back(Output::type());
+  types.push_back(Scope::type());
+  types.push_back(Spectrum::type());
   for (const ModuleType& type : types) {
     if (!consistent(type)) return std::nullopt;
   }
@@ -129,6 +132,10 @@ std::string catalog_json(const std::vector<ModuleType>& types) {
     append_string(out, type.behavior);
     out += ",\"columns\":";
     out += std::to_string(type.columns);
+    out += ",\"display\":";
+    append_string(out, type.display);
+    out += ",\"display_size\":";
+    out += std::to_string(type.display_size);
     out += ",\"inputs\":";
     append_ports(out, type.inputs);
     out += ",\"outputs\":";

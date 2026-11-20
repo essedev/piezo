@@ -104,6 +104,8 @@ describe("characteristics", () => {
       gatelength: ["in in:gate", "out out:gate"],
       euclid: ["in clock:gate", "in reset:gate", "out out:gate"],
       turing: ["in clock:gate", "out out:control", "out gate:gate"],
+      scope: ["in in:audio", "in in_b:audio"],
+      spectrum: ["in in:audio"],
     });
   });
 });

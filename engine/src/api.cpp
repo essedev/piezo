@@ -74,6 +74,12 @@ PIEZO_EXPORT const float* piezo_module_output(int module, int output) {
   return g_engine ? g_engine->module_output(module, output) : nullptr;
 }
 
+// What a display module shows (its type's display_size floats), for the page to draw; 0 for
+// any other module.
+PIEZO_EXPORT const float* piezo_display(int module) {
+  return g_engine ? g_engine->display(module) : nullptr;
+}
+
 // The engine's internal block, the grid of parameter changes and of piezo_module_output.
 PIEZO_EXPORT int piezo_block() { return piezo::kBlock; }
 

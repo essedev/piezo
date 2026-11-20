@@ -14,7 +14,7 @@ Il nome del modulo ha il colore della sua famiglia, sempre tenue, perché i pann
 - **Timbro**, blu tenue: cambia il colore del suono. Il [Prisma](ladder), la [Lente](svf), la [Brace](sallenkey), la [Canna](comb), l'[Origami](folder), la [Fornace](drive) e il [Mosaico](crusher).
 - **Dinamica**, verde acqua: decide quanto e quando il suono si sente. Il [Respiro](env), la [Valvola](vca), il [Fiume](mixer) e la [Diga](compressor).
 - **Spazio**, celeste: dà al suono un luogo, con echi e riverberi. La [Valle](delay), la [Grotta](reverb), la [Nebbia](diffuser), lo [Stormo](chorus), l'[Onda](moddelay), il [Miraggio](pitchshift), il [Ventaglio](width) e il [Bilico](panner).
-- **Ingressi e uscite**, bianco: collegano la patch a te e alle casse. La [Tastiera](keyboard) e l'[Altoparlante](output).
+- **Ingressi e uscite**, bianco: collegano la patch a te e alle casse. La [Tastiera](keyboard) e l'[Altoparlante](output); l'[Oblò](scope) e l'[Arcobaleno](spectrum) ti fanno vedere un segnale.
 
 Il catalogo a sinistra elenca i moduli in questo ordine. Ogni colore ha un solo significato: quello dei cavi dice il segnale ([I segnali](segnali)), l'arancione è solo di LED, manopole e selezione.
 

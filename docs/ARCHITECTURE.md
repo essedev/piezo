@@ -75,7 +75,8 @@ piezo vive online: pagina, backend e database stanno su un server; l'audio gira 
 - Nel thread audio non si alloca memoria: niente garbage collector, niente click.
 - Il thread della pagina compila `engine.wasm` e lo passa al worklet, che lo istanzia in modo sincrono tramite il binding JS (`engine/bindings/js`).
 - Le modifiche alla struttura (moduli e cavi) arrivano al worklet come messaggio con un numero di generazione. Note e parametri passano su una coda lock-free in SharedArrayBuffer; un parametro indirizza il modulo con la sua posizione nella patch di una generazione, e il worklet lo trattiene finché non ha quella patch. Il worklet risponde con livelli e contatori di errori su un secondo buffer condiviso. SharedArrayBuffer richiede gli header COOP/COEP sul server.
-- Oversampling 2-4x su filtri e distorsioni contro l'aliasing: non c'è ancora, arriva con i blocchi che lo richiedono (vedi [BACKLOG](BACKLOG.md)).
+- I moduli che si guardano (l'Oblò, oscilloscopio, e l'Arcobaleno, spettro) calcolano la loro immagine nel motore, FFT compresa: il worklet la copia dopo ogni render in un SharedArrayBuffer, uno spazio per modulo nell'ordine della patch, e la pagina la disegna a ogni frame. Nessuna analisi in JavaScript, e il backend può leggere la stessa immagine.
+- Contro l'aliasing dei blocchi non lineari (l'Origami, la Fornace, la Brace) c'è l'anti-aliasing per antiderivata del primo ordine (ADAA), che costa poco e resta deterministico; l'oversampling 2-4x è nel [BACKLOG](BACKLOG.md), se un blocco lo richiederà.
 - Web MIDI c'è solo su Chrome: è il browser supportato.
 
 ## Boundary

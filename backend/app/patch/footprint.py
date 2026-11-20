@@ -38,6 +38,11 @@ CONTROL_HEIGHT = 18 + 4 + 34 + 4 + 9.5 * 1.5
 CONTROL_ROW_GAP = 8.0
 CONTROLS_BOTTOM = 12.0
 
+# A display module (scope, spectrum) is at least DISPLAY_UNITS wide and shows its picture
+# between the header and the controls: h-24, then mb-2.
+DISPLAY_UNITS = 5
+DISPLAY_HEIGHT = 96.0 + 8.0
+
 # Jack strip: border-t, py-1.5 on the strip and again on its cells, the label rows (8 px,
 # leading 9 px), gap-y-1, then the 18 px jack.
 STRIP_FRAME = 1 + 6 + 6 + 6 + 6
@@ -86,7 +91,8 @@ def control_columns(spec: ModuleSpec) -> int:
 
 def module_units(spec: ModuleSpec) -> int:
     """Width in units: room for a row of controls and for every jack in one row."""
-    return max(3, control_columns(spec), len(spec.inputs) + len(spec.outputs))
+    least = DISPLAY_UNITS if spec.display else 3
+    return max(least, control_columns(spec), len(spec.inputs) + len(spec.outputs))
 
 
 def _text_width(text: str, size: float, tracking: float = 0.0) -> float:
@@ -150,7 +156,8 @@ def footprint(spec: ModuleSpec, module_id: str | None = None) -> Footprint:
     strip = 0.0
     if spec.inputs or spec.outputs:
         strip = STRIP_FRAME + JACK_LABEL_LINE * _label_lines(spec) + JACK_GAP + JACK
-    height = 2 * BORDER + header + controls + strip
+    display = DISPLAY_HEIGHT if spec.display else 0.0
+    height = 2 * BORDER + header + display + controls + strip
     # Jack centers: half a jack above the strip's bottom padding (two py-1.5) and the border.
     jack_y = height - BORDER - 6 - 6 - JACK / 2
     first = BORDER + STRIP_SIDE

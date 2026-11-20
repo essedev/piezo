@@ -35,6 +35,8 @@ export interface ModuleSpec {
   family: "sound" | "timbre" | "dynamics" | "space" | "time" | "chance" | "modulation" | "io";
   behavior: "active" | "passive" | "live";
   columns: number; // controls per row; 0 lets the UI decide
+  display: "" | "scope" | "spectrum"; // a module the page draws a picture of
+  display_size: number; // floats in that picture
   inputs: PortSpec[];
   outputs: PortSpec[];
   params: ParamSpec[];
@@ -65,6 +67,7 @@ interface Exports {
   piezo_channels(module: number): number;
   piezo_module_output(module: number, output: number): number;
   piezo_block(): number;
+  piezo_display(module: number): number;
   piezo_set_rank(module: number, rank: number): number;
   piezo_commit(): number;
   piezo_note_on(time: number, note: number, velocity: number): number;
@@ -319,6 +322,19 @@ export class PiezoEngine {
     const pointer = this.wasm.piezo_module_output(placed.slot, output);
     const size = this.wasm.piezo_block() * this.wasm.piezo_channels(placed.slot);
     return new Float32Array(this.wasm.memory.buffer, pointer, size).slice();
+  }
+
+  // A view on what a display module shows, by engine slot; null for any other module. Valid
+  // until the engine's memory grows (memoryBuffer() changes) or the module goes: allocates a
+  // view, so the audio thread keeps it and checks memoryBuffer() before each use.
+  displayView(slot: number, size: number): Float32Array | null {
+    const pointer = this.wasm.piezo_display(slot);
+    return pointer ? new Float32Array(this.wasm.memory.buffer, pointer, size) : null;
+  }
+
+  // The buffer of the engine's memory: a new one after it grows, which drops every view.
+  memoryBuffer(): ArrayBuffer {
+    return this.wasm.memory.buffer;
   }
 
   // Engine slot of a module of the current patch, for setParamAt().

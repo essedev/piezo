@@ -3,6 +3,7 @@ import type { ModuleSpec, ParamSpec, PortSpec } from "@engine/piezo_engine";
 import { SIGNALS } from "../../catalog/lib/characteristics";
 import { isSwitch } from "../lib/param-scale";
 import { Knob } from "./knob";
+import { ModuleDisplay } from "./module-display";
 import { SwitchControl } from "./switch-control";
 
 export interface ModuleNodeData extends Record<string, unknown> {
@@ -26,9 +27,13 @@ function controlColumns(spec: ModuleSpec): number {
   return spec.params.length <= 4 ? spec.params.length : 3;
 }
 
+// A module that shows a signal is wide enough to read it.
+const DISPLAY_UNITS = 5;
+
 // Width in units: room for a row of controls and for every jack in one row.
 function moduleUnits(spec: ModuleSpec): number {
-  return Math.max(3, controlColumns(spec), spec.inputs.length + spec.outputs.length);
+  const least = spec.display ? DISPLAY_UNITS : 3;
+  return Math.max(least, controlColumns(spec), spec.inputs.length + spec.outputs.length);
 }
 
 // A module drawn as a flat device: faceplate with screws, printed name, knobs, then the
@@ -57,6 +62,8 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
           <span className="whitespace-nowrap">· {id}</span>
         </p>
       </header>
+
+      {spec.display && <ModuleDisplay moduleId={id} spec={spec} />}
 
       {spec.params.length > 0 && (
         <div

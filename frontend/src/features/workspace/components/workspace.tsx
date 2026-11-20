@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { EngineModule } from "../../../audio/engine-module";
 import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
 import { PatchCanvas } from "../../canvas/components/patch-canvas";
+import { DisplayContext, type DisplayReader } from "../../canvas/hooks/use-display";
 import type { DocumentActions } from "../../documents/hooks/use-document-actions";
 import { RecordButton } from "../../moments/components/record-button";
 import { ConnectedClientsMenu } from "../../oauth/components/connected-clients-menu";
@@ -106,6 +107,12 @@ export function Workspace(props: Props) {
     ) : null;
 
   const showOverview = !immersive || revealed.overview || help;
+  // The display modules read their pictures from the running engine, none while it is off.
+  const running = playback.running;
+  const readDisplay = useMemo<DisplayReader | null>(
+    () => (running ? (id) => running.display(id) : null),
+    [running],
+  );
   // data-audio lets the canvas styles follow whether the engine is playing.
   const canvas = (
     <div
@@ -113,17 +120,19 @@ export function Workspace(props: Props) {
       data-audio={playback.running ? "on" : "off"}
       className={`relative min-h-0 min-w-0 flex-1 ${showOverview ? "" : "overview-hidden"}`}
     >
-      <PatchCanvas
-        patch={patch}
-        catalog={catalog}
-        apply={apply}
-        onPaneDoubleClick={overlays.openCatalog}
-        onContextMenu={overlays.openMenu}
-        onStudy={overlays.setStudying}
-        playing={playback.active.size > 0}
-        onModuleClick={(id) => overlays.studying !== null && overlays.setStudying(id)}
-        overview={overview || (immersive && (revealed.overview || help))}
-      />
+      <DisplayContext value={readDisplay}>
+        <PatchCanvas
+          patch={patch}
+          catalog={catalog}
+          apply={apply}
+          onPaneDoubleClick={overlays.openCatalog}
+          onContextMenu={overlays.openMenu}
+          onStudy={overlays.setStudying}
+          playing={playback.active.size > 0}
+          onModuleClick={(id) => overlays.studying !== null && overlays.setStudying(id)}
+          overview={overview || (immersive && (revealed.overview || help))}
+        />
+      </DisplayContext>
       {!immersive && (
         <PlayHint
           relevant={playback.running !== null && patch.modules.some((m) => m.type === "keyboard")}

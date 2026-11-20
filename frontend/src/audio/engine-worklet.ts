@@ -2,6 +2,7 @@
 // engine; this file only moves events in and samples out, without allocating in process().
 import { PiezoEngine } from "@engine/piezo_engine";
 import type { Patch } from "@engine/patch";
+import { displaySlots } from "./displays";
 import { EventKind, EventRingReader, Telemetry, telemetryViews } from "./event-ring";
 
 // AudioWorkletGlobalScope is not in the TypeScript DOM lib.
@@ -17,6 +18,7 @@ export interface ProcessorOptions {
   generation: number;
   events: SharedArrayBuffer;
   telemetry: SharedArrayBuffer;
+  displays: SharedArrayBuffer;
 }
 
 // Structural edits travel as messages (rare, may allocate); parameters and notes on the ring.
@@ -38,11 +40,18 @@ class EngineProcessor extends AudioWorkletProcessor {
   private views: [Float32Array, Float32Array] | null = null;
   private source: [Float32Array, Float32Array] | null = null;
   private failed = false;
+  // The display modules: engine slot, size and place in the shared buffer, and a view on what
+  // they show, rebuilt when the patch changes or the engine's memory grows.
+  private readonly displays: Float32Array;
+  private displaySlots: { slot: number; size: number; offset: number }[] = [];
+  private displayViews: (Float32Array | null)[] = [];
+  private displayMemory: ArrayBuffer | null = null;
 
   constructor(options: { processorOptions: ProcessorOptions }) {
     super();
-    const { wasm, patch, generation, events, telemetry } = options.processorOptions;
+    const { wasm, patch, generation, events, telemetry, displays } = options.processorOptions;
     this.events = new EventRingReader(events);
+    this.displays = new Float32Array(displays);
     ({ peaks: this.peaks, counters: this.counters } = telemetryViews(telemetry));
     try {
       const engine = PiezoEngine.fromModule(wasm, sampleRate);
@@ -99,7 +108,22 @@ class EngineProcessor extends AudioWorkletProcessor {
       for (let i = 0; i < frames; i++) peak = Math.max(peak, Math.abs(view[i]));
       if (channel < 2) this.peaks[channel] = peak;
     }
+    this.publishDisplays(engine);
     return true;
+  }
+
+  // Copies what each display module shows to the page; views are made only after a patch
+  // change or a memory growth, never per block.
+  private publishDisplays(engine: PiezoEngine): void {
+    if (this.displaySlots.length === 0) return;
+    if (engine.memoryBuffer() !== this.displayMemory) {
+      this.displayViews = this.displaySlots.map((d) => engine.displayView(d.slot, d.size));
+      this.displayMemory = engine.memoryBuffer();
+    }
+    for (let i = 0; i < this.displaySlots.length; i++) {
+      const view = this.displayViews[i];
+      if (view) this.displays.set(view, this.displaySlots[i].offset);
+    }
   }
 
   private receive(message: ToProcessor): void {
@@ -116,6 +140,12 @@ class EngineProcessor extends AudioWorkletProcessor {
     const engine = this.engine!;
     this.slots = patch.modules.map((m) => engine.slotOf(m.id));
     this.generation = generation;
+    this.displaySlots = displaySlots(patch, engine.catalog).map((d) => ({
+      slot: engine.slotOf(d.moduleId),
+      size: d.size,
+      offset: d.offset,
+    }));
+    this.displayMemory = null;
   }
 
   private fail(message: string): void {

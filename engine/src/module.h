@@ -61,6 +61,9 @@ class Module {
   virtual void set_connected(const std::vector<bool>& /*inputs*/) {}
   // Sinks feed the engine output; channel 0 is left, 1 is right.
   virtual const float* sink(int /*channel*/) const { return nullptr; }
+  // What a display module shows (a scope's traces, a spectrum's bands): display_size floats,
+  // laid out as its type's display says. Hosts copy it out after each render; no sound reads it.
+  virtual const float* display() const { return nullptr; }
 };
 
 struct ModuleType {
@@ -76,6 +79,10 @@ struct ModuleType {
   int columns = 0;  // controls per row on the device; 0 lets the UI decide
   // Sums the voices it receives and runs once (the output): a mix point for polyphony.
   bool mixes_voices = false;
+  // A module the page draws a picture of: "scope" or "spectrum", empty for the others, and
+  // how many floats its display() holds.
+  std::string display;
+  int display_size = 0;
   std::vector<PortSpec> inputs;
   std::vector<PortSpec> outputs;
   std::vector<ParamSpec> params;

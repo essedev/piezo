@@ -4,10 +4,8 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { ENGINE_IMPORTS, PiezoEngine } from "../../engine/bindings/js/piezo_engine.ts";
-import { BASE_URL } from "./account.ts";
-import { resetLivePatch, sessionCookie } from "./live-patch.ts";
+import { putLivePatch, resetLivePatch } from "./live-patch.ts";
 
-const BACKEND_WS = "ws://127.0.0.1:4691/ws/live";
 const TOLERANCE = 1; // px, at zoom 1
 
 interface Port {
@@ -32,7 +30,11 @@ function everyType(): unknown {
   const ladder = catalog.modules.find((spec) => spec.type === "ladder");
   if (ladder) specs.push({ spec: ladder, n: "1234567890" });
   const modules = specs.map(({ spec, n }) => ({
-    id: `${spec.label.toLowerCase()}-${n}`,
+    // Lowercase ASCII, as the page names modules: "Oblò" is oblo-1.
+    id: `${spec.label
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()}-${n}`,
     type: spec.type,
     params: Object.fromEntries(spec.params.map((p) => [p.id, p.default])),
   }));
@@ -45,38 +47,10 @@ function everyType(): unknown {
   };
 }
 
-// Replaces the E2E user's live patch through the socket, as the page would.
-async function replaceLivePatch(patch: unknown): Promise<void> {
-  const id = crypto.randomUUID();
-  const socket = new WebSocket(BACKEND_WS, {
-    headers: { Origin: BASE_URL, Cookie: sessionCookie() },
-  } as unknown as string[]);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("replace timed out")), 10_000);
-      socket.onmessage = (event: MessageEvent<string>) => {
-        const message = JSON.parse(event.data) as Record<string, unknown>;
-        if (message.type === "snapshot") {
-          const ops = [{ op: "replace_patch", patch }];
-          socket.send(JSON.stringify({ type: "apply", id, base_version: message.version, ops }));
-        } else if (message.type === "change" && message.id === id) {
-          clearTimeout(timer);
-          resolve();
-        } else if (message.type === "reject") {
-          clearTimeout(timer);
-          reject(new Error(`replace refused: ${String(message.error)}`));
-        }
-      };
-    });
-  } finally {
-    socket.close();
-  }
-}
-
 test.beforeEach(resetLivePatch);
 
 test("every device is drawn at the footprint the backend computes", async ({ page }) => {
-  await replaceLivePatch(everyType());
+  await putLivePatch(everyType());
   const response = await page.request.get("/api/live/footprints");
   expect(response.ok()).toBe(true);
   const expected = ((await response.json()) as { modules: Record<string, Footprint> }).modules;

@@ -127,6 +127,15 @@ def cutoff(value: float, request_id: str | None = None, key: str | None = None) 
     return message
 
 
+async def joined_empty(ws: AsyncWebSocketSession) -> None:
+    """Waits for a socket's opening snapshot, before any patch exists.
+
+    A socket joins its user's pages only after the handshake: until its snapshot arrives,
+    another page's init may come first, and then this socket gets one snapshot instead of two.
+    """
+    assert (await receive(ws))["patch"] is None
+
+
 async def initialized(ws: AsyncWebSocketSession) -> Message:
     """Reads the empty snapshot, sends init with the base patch, returns the new snapshot."""
     first = await receive(ws)
@@ -226,8 +235,9 @@ async def test_an_invalid_group_is_rejected_without_side_effects(
     async with browser(app) as client:
         await log_in(client, user)
         async with socket(client) as a, socket(client) as b:
+            await joined_empty(b)
             await initialized(a)
-            await receive_all(b, 2)
+            await receive(b)
             bad = {
                 "type": "apply",
                 "id": "bad",
@@ -262,8 +272,9 @@ async def test_concurrent_edits_converge(
     async with browser(app) as client:
         await log_in(client, user)
         async with socket(client) as a, socket(client) as b:
+            await joined_empty(b)
             await initialized(a)
-            await receive_all(b, 2)
+            await receive(b)
 
             def knob(param: str, value: float) -> Message:
                 op = {"op": "set_param", "module": "prisma-1", "param": param, "value": value}
@@ -299,8 +310,9 @@ async def test_undo_and_redo_across_clients(make_app: Callable[..., FastAPI], us
     async with browser(app) as client:
         await log_in(client, user)
         async with socket(client) as a, socket(client) as b:
+            await joined_empty(b)
             await initialized(a)
-            snapshot_b = (await receive_all(b, 2))[1]
+            snapshot_b = await receive(b)
             # A drag from page a, three ticks with one key: one step.
             for value in (700, 800, 900):
                 await a.send_json(cutoff(value, key="param:prisma-1.cutoff"))
@@ -394,8 +406,9 @@ async def test_logout_closes_the_sockets_of_that_session(
         await log_in(leaving, user)
         await log_in(staying, user)
         async with socket(leaving) as gone, socket(staying) as kept:
+            await joined_empty(kept)
             await initialized(gone)
-            await receive_all(kept, 2)
+            await receive(kept)
             response = await leaving.post("/api/auth/logout", json={})
             assert response.status_code == 204
             assert await closed_with(gone) == 1008

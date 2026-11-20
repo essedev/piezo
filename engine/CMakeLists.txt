@@ -51,6 +51,7 @@ file(WRITE ${GEN_DIR}/faust_registry.inc.tmp "${REGISTRY}")
 file(COPY_FILE ${GEN_DIR}/faust_registry.inc.tmp ${GEN_DIR}/faust_registry.inc ONLY_IF_DIFFERENT)
 
 add_executable(engine
+  src/analysis.cpp
   src/api.cpp
   src/catalog.cpp
   src/display_modules.cpp

@@ -35,7 +35,9 @@ Engine::Engine(const std::vector<ModuleType>& types, float sample_rate)
     : types_(types),
       sample_rate_(sample_rate),
       out_left_(kMaxRenderFrames, 0.0f),
-      out_right_(kMaxRenderFrames, 0.0f) {}
+      out_right_(kMaxRenderFrames, 0.0f) {
+  analysis_.init(sample_rate);
+}
 
 bool Engine::alive(int module) const {
   return module >= 0 && module < static_cast<int>(nodes_.size()) && !nodes_[module].voices.empty();
@@ -463,6 +465,7 @@ void Engine::render_block() {
       }
     }
   }
+  if (analysing_) analysis_.push(block_left_.data(), block_right_.data(), kBlock);
   block_start_ += kBlock;
 }
 

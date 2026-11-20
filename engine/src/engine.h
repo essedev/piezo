@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 
+#include "analysis.h"
 #include "module.h"
 
 namespace piezo {
@@ -71,6 +72,11 @@ class Engine {
   // What a display module shows, display_size floats of its type; null for any other module.
   const float* display(int module) const;
 
+  // The analysis of the output (analysis.h), for the page's screensaver: off by default, it
+  // costs an FFT every Analysis::kHop samples while on.
+  void set_analysis(bool on) { analysing_ = on; }
+  const float* analysis() const { return analysis_.data(); }
+
   // Absolute index of the next sample render() will write.
   double now() const { return static_cast<double>(frames_out_); }
   int dropped_events() const { return dropped_events_; }
@@ -125,6 +131,8 @@ class Engine {
   std::vector<int> order_;
   bool committed_ = false;
   bool recommit_ = false;  // a module changed how many voices it makes
+  bool analysing_ = false;
+  Analysis analysis_;
 
   std::array<Event, kMaxEvents> events_{};
   int event_count_ = 0;

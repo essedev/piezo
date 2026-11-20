@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 
+#include "fft.h"
 #include "module.h"
 
 namespace piezo {
@@ -43,7 +44,7 @@ class Scope final : public Module {
 // a full-scale sine), each the loudest bin in its band, smoothed over time.
 class Spectrum final : public Module {
  public:
-  static constexpr int kFft = 2048;
+  static constexpr int kFft = Fft::kSize;
   static constexpr int kHop = 1024;
   static constexpr int kBands = 128;
   static constexpr float kFloorDb = -120;
@@ -56,18 +57,12 @@ class Spectrum final : public Module {
 
  private:
   void analyse();
-  void fft();
 
   float smoothing_ = 0.6f;
   std::array<float, kFft> ring_{};
   int write_ = 0;
   int until_hop_ = kHop;
-  std::array<float, kFft> window_{};
-  std::array<float, kFft> re_{};
-  std::array<float, kFft> im_{};
-  std::array<float, kFft / 2> cos_{};
-  std::array<float, kFft / 2> sin_{};
-  std::array<uint16_t, kFft> reversed_{};
+  Fft fft_;
   std::array<int, kBands> low_bin_{};
   std::array<int, kBands> high_bin_{};
   std::array<float, kBands> levels_{};

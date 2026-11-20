@@ -80,6 +80,18 @@ PIEZO_EXPORT const float* piezo_display(int module) {
   return g_engine ? g_engine->display(module) : nullptr;
 }
 
+// The analysis of the output for the page's screensaver: on or off, and its floats, laid out
+// as Analysis::Field says (piezo_analysis_size of them).
+PIEZO_EXPORT int piezo_set_analysis(int on) {
+  if (!g_engine) return piezo::kErrNotInitialized;
+  g_engine->set_analysis(on != 0);
+  return piezo::kOk;
+}
+
+PIEZO_EXPORT const float* piezo_analysis() { return g_engine ? g_engine->analysis() : nullptr; }
+
+PIEZO_EXPORT int piezo_analysis_size() { return piezo::Analysis::kSize; }
+
 // The engine's internal block, the grid of parameter changes and of piezo_module_output.
 PIEZO_EXPORT int piezo_block() { return piezo::kBlock; }
 

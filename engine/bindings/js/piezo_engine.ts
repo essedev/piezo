@@ -68,6 +68,9 @@ interface Exports {
   piezo_module_output(module: number, output: number): number;
   piezo_block(): number;
   piezo_display(module: number): number;
+  piezo_set_analysis(on: number): number;
+  piezo_analysis(): number;
+  piezo_analysis_size(): number;
   piezo_set_rank(module: number, rank: number): number;
   piezo_commit(): number;
   piezo_note_on(time: number, note: number, velocity: number): number;
@@ -330,6 +333,22 @@ export class PiezoEngine {
   displayView(slot: number, size: number): Float32Array | null {
     const pointer = this.wasm.piezo_display(slot);
     return pointer ? new Float32Array(this.wasm.memory.buffer, pointer, size) : null;
+  }
+
+  // Turns the analysis of the output on or off (engine/src/analysis.h): it costs an FFT every
+  // 1024 samples, so it runs only while something shows it.
+  setAnalysis(on: boolean): void {
+    check("piezo_set_analysis", this.wasm.piezo_set_analysis(on ? 1 : 0));
+  }
+
+  // A view on the analysis of the output, laid out as Analysis::Field in analysis.h. Valid
+  // until memoryBuffer() changes; allocates a view, so the audio thread keeps it.
+  analysisView(): Float32Array {
+    return new Float32Array(
+      this.wasm.memory.buffer,
+      this.wasm.piezo_analysis(),
+      this.wasm.piezo_analysis_size(),
+    );
   }
 
   // The buffer of the engine's memory: a new one after it grows, which drops every view.

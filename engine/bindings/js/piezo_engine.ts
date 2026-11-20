@@ -172,6 +172,9 @@ export class PiezoEngine {
   // Starts over from an empty engine (patch, clock, queue) and loads the patch.
   loadPatch(patch: PatchSound): void {
     check("piezo_init", this.wasm.piezo_init(this.sampleRate));
+    // A new engine has new output buffers, often at another address in the same memory: views
+    // on the old ones would read freed memory.
+    this.outputBuffer = null;
     this.modules.clear();
     this.cables.clear();
     this.bySlot = [];

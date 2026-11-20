@@ -104,8 +104,15 @@ export function momentNotes(): MomentNote[] {
 }
 
 // The moment case rendered through renderMoment, the way the backend renders a moment.
-export function renderMomentCase(): Rendered {
-  const engine = PiezoEngine.fromModule(wasm, momentCase.sample_rate);
+// Pass an engine to render on one that already rendered: it must start over all the same.
+export function renderMomentCase(
+  engine = PiezoEngine.fromModule(wasm, momentCase.sample_rate),
+): Rendered {
   const [left, right] = engine.renderMoment(momentCase.patch, momentNotes(), momentCase.duration_s);
   return { left, right, sha256: hashChannels(left, right) };
+}
+
+/** A fresh engine at the moment case's sample rate. */
+export function momentEngine(): PiezoEngine {
+  return PiezoEngine.fromModule(wasm, momentCase.sample_rate);
 }

@@ -4,7 +4,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PatchSound } from "../../bindings/js/patch.ts";
 import { framesOf } from "../../bindings/js/piezo_engine.ts";
-import { ENGINE_DIR, momentCase, renderMomentCase, renderScenario, scenario } from "./scenario.ts";
+import {
+  ENGINE_DIR,
+  momentCase,
+  momentEngine,
+  renderMomentCase,
+  renderScenario,
+  scenario,
+} from "./scenario.ts";
 
 const reference = renderScenario(128);
 
@@ -65,6 +72,15 @@ test("a moment renders its whole duration, and its notes sound", () => {
 
 test("a moment renders the same every time", () => {
   assert.equal(renderMomentCase().sha256, moment.sha256);
+});
+
+test("an engine that rendered before renders a moment as a fresh one", () => {
+  // Each render re-creates the engine inside the same memory, and its output buffers move: by
+  // the twentieth render they had moved under views the binding still held.
+  const engine = momentEngine();
+  for (let i = 0; i < 30; i++) {
+    assert.equal(renderMomentCase(engine).sha256, moment.sha256, `render ${i + 1}`);
+  }
 });
 
 // The Python test compares the wasmtime renders with these hashes.

@@ -280,4 +280,177 @@ void Random::process(const float* const* in, float* const* out) {
   }
 }
 
+ModuleType Euclid::type() {
+  ModuleType t;
+  t.id = "euclid";
+  t.family = "time";
+  t.behavior = "passive";
+  t.label = "Telaio";
+  t.kind = "ritmo euclideo";
+  t.jargon = "Euclidean rhythm";
+  t.inputs = {{"clock", "Clock", Signal::kGate}, {"reset", "Reset", Signal::kGate}};
+  t.outputs = {{"out", "Uscita", Signal::kGate}};
+  t.params = {
+      {"steps", "Passi", "passi", 1, kMaxSteps, 8, 1, false},
+      {"hits", "Colpi", "", 0, kMaxSteps, 3, 1, false},
+      {"rotate", "Rotazione", "passi", 0, kMaxSteps - 1, 0, 1, false},
+  };
+  t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Euclid>(); };
+  return t;
+}
+
+void Euclid::init(float /*sample_rate*/) { weave(); }
+
+void Euclid::set_param(int index, float value) {
+  // Cables move parameters off the knob's whole numbers: round, as the knob would.
+  auto whole = [](float v, float lo, float hi) {
+    return static_cast<int>(std::round(std::clamp(v, lo, hi)));
+  };
+  if (index == 0) steps_ = whole(value, 1, kMaxSteps);
+  if (index == 1) hits_ = whole(value, 0, kMaxSteps);
+  if (index == 2) rotate_ = whole(value, 0, kMaxSteps - 1);
+  if (index == 0 || index == 1) weave();
+}
+
+void Euclid::weave() {
+  // Bjorklund's algorithm, which gives the patterns of Toussaint's "The Euclidean Algorithm
+  // Generates Traditional Musical Rhythms" (16 steps, 5 hits: x..x..x..x..x....). Start from
+  // one group [x] per hit and one [.] per rest, then append a group of the remainder to each
+  // group of the front until at most one group is left over. Groups are bit strings, first
+  // step in bit 0; fixed arrays, since a cable may change the knobs during playback.
+  struct Group {
+    uint32_t bits;
+    int length;
+  };
+  int hits = std::min(hits_, steps_);
+  std::array<Group, kMaxSteps> front{};
+  std::array<Group, kMaxSteps> rest{};
+  int fronts = hits;
+  int rests = steps_ - hits;
+  for (int i = 0; i < fronts; ++i) front[i] = {1u, 1};
+  for (int i = 0; i < rests; ++i) rest[i] = {0u, 1};
+  while (fronts > 0 && rests > 1) {
+    int paired = std::min(fronts, rests);
+    std::array<Group, kMaxSteps> left{};
+    int lefts = 0;
+    for (int i = paired; i < fronts; ++i) left[lefts++] = front[i];
+    for (int i = paired; i < rests; ++i) left[lefts++] = rest[i];
+    for (int i = 0; i < paired; ++i) {
+      front[i].bits |= rest[i].bits << front[i].length;
+      front[i].length += rest[i].length;
+    }
+    fronts = paired;
+    rest = left;
+    rests = lefts;
+  }
+  int at = 0;
+  auto lay = [&](const Group& g) {
+    for (int b = 0; b < g.length; ++b) pattern_[at++] = ((g.bits >> b) & 1u) != 0;
+  };
+  for (int i = 0; i < fronts; ++i) lay(front[i]);
+  for (int i = 0; i < rests; ++i) lay(rest[i]);
+}
+
+bool Euclid::hit_at(int step) const {
+  int rotate = rotate_ % steps_;
+  return pattern_[(step - rotate + steps_) % steps_];
+}
+
+void Euclid::process(const float* const* in, float* const* out) {
+  for (int i = 0; i < kBlock; ++i) {
+    bool clock = in[0][i] > 0.5f;
+    bool reset = in[1][i] > 0.5f;
+    // The step and whether it hits are fixed at its rising edge, so a knob or a cable moving
+    // during a pulse never cuts it short. As on the Gear, a reset that lands while the clock
+    // is high makes that pulse the first step: a reset and a clock from two sources a sample
+    // apart still start together.
+    if (reset && !reset_high_) {
+      step_ = clock ? 0 : -1;
+      hit_ = clock && hit_at(0);
+    } else if (clock && !clock_high_) {
+      step_ = (step_ + 1) % steps_;
+      hit_ = hit_at(step_);
+    }
+    clock_high_ = clock;
+    reset_high_ = reset;
+    out[0][i] = clock && hit_ ? 1.0f : 0.0f;
+  }
+}
+
+ModuleType Turing::type() {
+  ModuleType t;
+  t.id = "turing";
+  t.family = "chance";
+  t.behavior = "passive";
+  t.label = "Memoria";
+  t.kind = "registro a scorrimento";
+  t.jargon = "Turing machine (shift register)";
+  t.inputs = {{"clock", "Clock", Signal::kGate}};
+  t.outputs = {{"out", "Uscita", Signal::kControl}, {"gate", "Gate", Signal::kGate}};
+  t.params = {
+      {"length", "Lunghezza", "passi", 2, kMaxLength, 8, 1, false},
+      {"change", "Cambio", "", 0, 1, 0.1f, 0.001f, false},
+      {"range", "Estensione", "oct", 0, 4, 1, 0.01f, false},
+      {"polarity", "Partenza", "", 0, 1, 0, 1, false, {"centro", "zero"}},
+      {"seed", "Seme", "", 0, 9999, 1, 1, false},
+  };
+  t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Turing>(); };
+  return t;
+}
+
+void Turing::init(float /*sample_rate*/) { reseed(); }
+
+void Turing::set_voice(int voice) {
+  voice_ = voice;
+  reseed();
+}
+
+void Turing::set_param(int index, float value) {
+  if (index == 0) length_ = static_cast<int>(std::round(std::clamp(value, 2.0f, 16.0f)));
+  if (index == 1) change_ = std::clamp(value, 0.0f, 1.0f);
+  if (index == 2) range_ = std::clamp(value, 0.0f, 4.0f);
+  if (index == 3) from_zero_ = value >= 0.5f;
+  if (index == 4) {
+    // Only a new whole seed writes a new loop: a cable wobbling around the same seed must not
+    // wipe the register at every block.
+    int seed = static_cast<int>(std::round(std::clamp(value, 0.0f, 9999.0f)));
+    if (seed != seed_) {
+      seed_ = seed;
+      reseed();
+    }
+  }
+}
+
+void Turing::reseed() {
+  // As in the Die: nearby seeds and voices give unrelated loops; xorshift needs a non-zero
+  // state.
+  state_ = static_cast<uint32_t>(seed_) * 2654435761u + 0x9E3779B9u +
+           static_cast<uint32_t>(voice_) * 0x85EBCA6Bu;
+  if (state_ == 0) state_ = 1;
+  register_ = next() >> 16;
+}
+
+uint32_t Turing::next() {
+  state_ ^= state_ << 13;
+  state_ ^= state_ >> 17;
+  state_ ^= state_ << 5;
+  return state_;
+}
+
+void Turing::process(const float* const* in, float* const* out) {
+  for (int i = 0; i < kBlock; ++i) {
+    bool clock = in[0][i] > 0.5f;
+    if (clock && !clock_high_) {
+      uint32_t leaving = (register_ >> (length_ - 1)) & 1u;
+      // A 24-bit draw against the threshold: Change 0 never flips and 1 always does, exactly.
+      bool flip = (next() >> 8) < static_cast<uint32_t>(change_ * 16777216.0f);
+      register_ = ((register_ << 1) | (leaving ^ (flip ? 1u : 0u))) & 0xFFFFu;
+    }
+    clock_high_ = clock;
+    float unit = static_cast<float>(register_ & 0xFFu) / 255.0f;
+    out[0][i] = (from_zero_ ? unit : unit - 0.5f) * range_;
+    out[1][i] = clock && (register_ & 1u) != 0 ? 1.0f : 0.0f;
+  }
+}
+
 }  // namespace piezo

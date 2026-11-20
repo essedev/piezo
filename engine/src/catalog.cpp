@@ -41,6 +41,8 @@ std::optional<std::vector<ModuleType>> build() {
 #undef PIEZO_FAUST_MODULE
   types.push_back(Sequencer::type());
   types.push_back(Random::type());
+  types.push_back(Euclid::type());
+  types.push_back(Turing::type());
   types.push_back(Output::type());
   for (const ModuleType& type : types) {
     if (!consistent(type)) return std::nullopt;

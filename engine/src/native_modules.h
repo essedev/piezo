@@ -129,4 +129,59 @@ class Random final : public Module {
   bool clock_high_ = false;
 };
 
+// The Loom: spreads a number of hits as evenly as it can over a number of steps (Bjorklund's
+// Euclidean rhythms), and lets the clock gate through on the steps that hit. Rotate shifts the
+// pattern later by whole steps; a rising edge on reset starts again from the first step.
+class Euclid final : public Module {
+ public:
+  static constexpr int kMaxSteps = 32;
+  static ModuleType type();
+
+  void init(float sample_rate) override;
+  void set_param(int index, float value) override;
+  void process(const float* const* in, float* const* out) override;
+
+ private:
+  void weave();  // fills pattern_ from steps_ and hits_
+  bool hit_at(int step) const;
+
+  std::array<bool, kMaxSteps> pattern_{};
+  int steps_ = 8;
+  int hits_ = 3;
+  int rotate_ = 0;
+  int step_ = -1;  // before the first clock edge
+  bool clock_high_ = false;
+  bool reset_high_ = false;
+  bool hit_ = false;
+};
+
+// The Memory: a Turing machine, a sixteen-bit shift register clocked by a gate. On each rising
+// edge the bit leaving the loop (at Length) comes back in as the newest one, flipped with the
+// Change probability: 0 repeats the loop forever, 1 flips every bit so it repeats over twice
+// the length. The newest eight bits, read as a number, make a control value.
+class Turing final : public Module {
+ public:
+  static constexpr int kMaxLength = 16;
+  static ModuleType type();
+
+  void init(float sample_rate) override;
+  void set_param(int index, float value) override;
+  void process(const float* const* in, float* const* out) override;
+  void set_voice(int voice) override;
+
+ private:
+  void reseed();
+  uint32_t next();  // xorshift32
+
+  uint32_t state_ = 1;
+  uint32_t register_ = 0;  // bit 0 is the newest
+  int length_ = 8;
+  float change_ = 0.1f;
+  float range_ = 1;
+  bool from_zero_ = false;
+  int seed_ = 1;
+  int voice_ = 0;
+  bool clock_high_ = false;
+};
+
 }  // namespace piezo

@@ -21,6 +21,8 @@ interface Deps {
   onClients: () => void;
   immersive: boolean;
   setImmersive: (on: boolean) => void;
+  screensaver: boolean;
+  setScreensaver: (on: boolean) => void;
   overview: boolean;
   setOverview: (on: boolean) => void;
   studying: string | null;
@@ -89,6 +91,8 @@ export function useWorkspaceCommands(deps: Deps): TopMenu[] {
     hasSelection,
     immersive: deps.immersive,
     toggleImmersive: () => deps.setImmersive(!deps.immersive),
+    screensaver: deps.screensaver,
+    toggleScreensaver: () => deps.setScreensaver(!deps.screensaver),
     fitView: () => void flow.fitView(FIT),
     arrange: () =>
       void session.arrange().then((refused) => {

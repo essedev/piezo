@@ -26,6 +26,8 @@ export interface WorkspaceCommands {
   hasSelection: boolean;
   immersive: boolean;
   toggleImmersive: () => void;
+  screensaver: boolean;
+  toggleScreensaver: () => void;
   fitView: () => void;
   arrange: () => void;
   overview: boolean;
@@ -101,6 +103,12 @@ export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
           checked: c.immersive,
           run: c.toggleImmersive,
           shortcut: SHORTCUTS.immersive,
+        },
+        {
+          kind: "check",
+          label: "Salvaschermo",
+          checked: c.screensaver,
+          run: c.toggleScreensaver,
         },
         { kind: "separator" },
         { kind: "item", label: "Adatta alla finestra", run: c.fitView },

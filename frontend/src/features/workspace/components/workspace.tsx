@@ -3,6 +3,7 @@ import type { EngineModule } from "../../../audio/engine-module";
 import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
 import { PatchCanvas } from "../../canvas/components/patch-canvas";
+import { Screensaver } from "../../screensaver/components/screensaver";
 import { DisplayContext, type DisplayReader } from "../../canvas/hooks/use-display";
 import type { DocumentActions } from "../../documents/hooks/use-document-actions";
 import { RecordButton } from "../../moments/components/record-button";
@@ -62,6 +63,8 @@ export function Workspace(props: Props) {
     !overlays.anyOpen && !menuOpen && !help && actions.dialog === null,
   );
   const [overview, setOverview] = useStoredFlag("piezo.overview", true);
+  // Off unless chosen in Visualizza: it starts by itself in the immersive view.
+  const [screensaver, setScreensaver] = useStoredFlag("piezo.screensaver", false);
   const revealed = useReveal(immersive, menuOpen || barFocus);
   const { canvasRef, addModule } = useAddModule(session, catalog);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -83,6 +86,8 @@ export function Workspace(props: Props) {
     },
     immersive,
     setImmersive,
+    screensaver,
+    setScreensaver,
     overview,
     setOverview,
     studying: overlays.studying,
@@ -164,6 +169,7 @@ export function Workspace(props: Props) {
     <>
       {help && <HelpOverlay immersive={immersive} octave={playback.octave} onClose={closeHelp} />}
       {toast && <UndoToast toast={toast} minimal={immersive} />}
+      <Screensaver enabled={screensaver} immersive={immersive} engine={playback.running} />
     </>
   );
   const slots = { canvas, bar, study, message: props.message, overlays: floating };

@@ -4,6 +4,7 @@ import type { Catalog } from "@engine/piezo_engine";
 import { cableKey, type Patch } from "@engine/patch";
 import workletUrl from "./engine-worklet.ts?worker&url";
 import type { FromProcessor, ProcessorOptions, ToProcessor } from "./engine-worklet";
+import { createAnalysis } from "./analysis";
 import { createDisplays, displaySlots } from "./displays";
 import type { EngineModule } from "./engine-module";
 import {
@@ -49,6 +50,7 @@ export class AudioEngine {
   private readonly peaks: Float32Array;
   private readonly counters: Int32Array;
   private readonly displays: Float32Array;
+  private readonly analysisBuffer: Float32Array;
   // Where each display module's picture sits, by module id, for the current patch.
   private displayAt = new Map<string, Float32Array>();
   private patch: Patch;
@@ -64,6 +66,7 @@ export class AudioEngine {
     events: SharedArrayBuffer,
     telemetry: SharedArrayBuffer,
     displays: SharedArrayBuffer,
+    analysis: SharedArrayBuffer,
   ) {
     this.context = context;
     this.node = node;
@@ -73,7 +76,19 @@ export class AudioEngine {
     this.writer = new EventRingWriter(events);
     ({ peaks: this.peaks, counters: this.counters } = telemetryViews(telemetry));
     this.displays = new Float32Array(displays);
+    this.analysisBuffer = new Float32Array(analysis);
     this.placeDisplays();
+  }
+
+  /** Turns on or off the analysis of the output, which costs the audio thread an FFT a hop. */
+  setAnalysis(on: boolean): void {
+    const message: ToProcessor = { type: "analysis", on };
+    this.node.port.postMessage(message);
+  }
+
+  /** The analysis of the output (layout in analysis.ts), live while it is on. */
+  analysis(): Float32Array {
+    return this.analysisBuffer;
   }
 
   /** What a display module shows, a live view the audio thread keeps writing; null if none. */
@@ -104,6 +119,7 @@ export class AudioEngine {
       const events = createEventRing();
       const telemetry = createTelemetry();
       const displays = createDisplays();
+      const analysis = createAnalysis();
       const processorOptions: ProcessorOptions = {
         wasm: engine.wasm,
         patch,
@@ -111,6 +127,7 @@ export class AudioEngine {
         events,
         telemetry,
         displays,
+        analysis,
       };
       const node = new AudioWorkletNode(context, "piezo-engine", {
         numberOfInputs: 0,
@@ -130,6 +147,7 @@ export class AudioEngine {
         events,
         telemetry,
         displays,
+        analysis,
       );
     } catch (error) {
       await context.close();

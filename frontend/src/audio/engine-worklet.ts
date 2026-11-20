@@ -2,6 +2,7 @@
 // engine; this file only moves events in and samples out, without allocating in process().
 import { PiezoEngine } from "@engine/piezo_engine";
 import type { Patch } from "@engine/patch";
+import { ANALYSIS } from "./analysis";
 import { displaySlots } from "./displays";
 import { EventKind, EventRingReader, Telemetry, telemetryViews } from "./event-ring";
 
@@ -19,10 +20,14 @@ export interface ProcessorOptions {
   events: SharedArrayBuffer;
   telemetry: SharedArrayBuffer;
   displays: SharedArrayBuffer;
+  analysis: SharedArrayBuffer;
 }
 
 // Structural edits travel as messages (rare, may allocate); parameters and notes on the ring.
-export type ToProcessor = { type: "patch"; generation: number; patch: Patch };
+export type ToProcessor =
+  | { type: "patch"; generation: number; patch: Patch }
+  // The screensaver shows the analysis of the output: on while it does, off otherwise.
+  | { type: "analysis"; on: boolean };
 
 export type FromProcessor = { type: "ready" } | { type: "error"; message: string };
 
@@ -46,10 +51,15 @@ class EngineProcessor extends AudioWorkletProcessor {
   private displaySlots: { slot: number; size: number; offset: number }[] = [];
   private displayViews: (Float32Array | null)[] = [];
   private displayMemory: ArrayBuffer | null = null;
+  private readonly analysis: Float32Array;
+  private analysing = false;
+  private analysisView: Float32Array | null = null;
 
   constructor(options: { processorOptions: ProcessorOptions }) {
     super();
-    const { wasm, patch, generation, events, telemetry, displays } = options.processorOptions;
+    const { wasm, patch, generation, events, telemetry, displays, analysis } =
+      options.processorOptions;
+    this.analysis = new Float32Array(analysis);
     this.events = new EventRingReader(events);
     this.displays = new Float32Array(displays);
     ({ peaks: this.peaks, counters: this.counters } = telemetryViews(telemetry));
@@ -109,6 +119,13 @@ class EngineProcessor extends AudioWorkletProcessor {
       if (channel < 2) this.peaks[channel] = peak;
     }
     this.publishDisplays(engine);
+    if (this.analysing) {
+      // A new view only after the engine's memory grew, never per block.
+      if (this.analysisView?.buffer !== engine.memoryBuffer()) {
+        this.analysisView = engine.analysisView().subarray(0, ANALYSIS.size);
+      }
+      this.analysis.set(this.analysisView);
+    }
     return true;
   }
 
@@ -128,6 +145,11 @@ class EngineProcessor extends AudioWorkletProcessor {
 
   private receive(message: ToProcessor): void {
     if (!this.engine || this.failed) return;
+    if (message.type === "analysis") {
+      this.engine.setAnalysis(message.on);
+      this.analysing = message.on;
+      return;
+    }
     try {
       this.engine.syncPatch(message.patch);
       this.adopt(message.patch, message.generation);

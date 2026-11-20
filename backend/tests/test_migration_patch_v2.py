@@ -24,6 +24,7 @@ from app.patch.service import Author, undo_change
 from tests.conftest import alembic_config, recreate_database, server_url
 
 BEFORE = "67d90144ac91"
+V2 = "4169556093b0"
 BASE = Path(__file__).resolve().parents[2] / "contracts" / "patches" / "base.json"
 GATE = {
     "from": {"module": "tastiera-1", "port": "gate"},
@@ -39,7 +40,20 @@ COLORS = {
 
 def v2_base() -> dict[str, Any]:
     data: dict[str, Any] = json.loads(BASE.read_text())
+    data["schema_version"] = 2
+    for module in data["modules"]:
+        module["params"].pop("voices", None)
     return data
+
+
+def v3(patch: dict[str, Any]) -> dict[str, Any]:
+    """The v2 patch as the v3 migration leaves it: the keyboard plays one voice."""
+    new = copy.deepcopy(patch)
+    new["schema_version"] = 3
+    for module in new["modules"]:
+        if module["type"] == "keyboard":
+            module["params"]["voices"] = 1
+    return new
 
 
 def v1(patch: dict[str, Any], colors: dict[str, int]) -> dict[str, Any]:
@@ -176,14 +190,14 @@ async def _undo_through_old_history(url: URL, user_id: uuid.UUID, catalog: Catal
     try:
         async with AsyncSession(engine, expire_on_commit=False) as session:
             page = Author("user", client="page:a")
-            await undo_change(session, user_id, page, catalog)  # the replace_patch, now v2
+            await undo_change(session, user_id, page, catalog)  # the replace_patch, now v3
             live = await session.scalar(select(LivePatch))
             assert live is not None
-            assert live.patch == BEFORE_REPLACE
+            assert live.patch == v3(BEFORE_REPLACE)
             # The recoloring is off the stack: the next undo removes the gate cable.
             await undo_change(session, user_id, page, catalog)
             await session.refresh(live)
-            unplugged = copy.deepcopy(BEFORE_REPLACE)
+            unplugged = v3(BEFORE_REPLACE)
             unplugged["cables"] = v2_base()["cables"]
             assert live.patch == unplugged
             await session.rollback()
@@ -197,7 +211,7 @@ def test_upgrade_rewrites_v1_data_and_downgrade_restores_it(catalog: Catalog) ->
     command.upgrade(config, BEFORE)
     user_id = asyncio.run(_seed(url))
 
-    command.upgrade(config, "head")
+    command.upgrade(config, V2)
     after = asyncio.run(_rows(url))
     assert after["live"] == AFTER_REPLACE
     assert patch_errors(Patch.model_validate(after["live"]), catalog) == []
@@ -216,7 +230,6 @@ def test_upgrade_rewrites_v1_data_and_downgrade_restores_it(catalog: Catalog) ->
     for row in history.values():
         OPERATIONS.validate_python(row["ops"])
         OPERATIONS.validate_python(row["inverse"])
-    asyncio.run(_undo_through_old_history(url, user_id, catalog))
 
     command.downgrade(config, BEFORE)
     down = asyncio.run(_rows(url))
@@ -229,5 +242,9 @@ def test_upgrade_rewrites_v1_data_and_downgrade_restores_it(catalog: Catalog) ->
     ]
     assert down["history"][1]["ops"] == [{"op": "connect", **GATE}]
 
-    command.upgrade(config, "head")
+    command.upgrade(config, V2)
     assert asyncio.run(_rows(url))["live"] == AFTER_REPLACE
+    # On to the current schema, the old history still undoes.
+    command.upgrade(config, "head")
+    assert asyncio.run(_rows(url))["live"] == v3(AFTER_REPLACE)
+    asyncio.run(_undo_through_old_history(url, user_id, catalog))

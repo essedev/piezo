@@ -1,14 +1,23 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { Edge, EdgeProps } from "@xyflow/react";
 import type { SignalKind } from "@engine/piezo_engine";
 import { useCableRopes } from "../hooks/use-replug";
+import { AMOUNT_DRAG_PX, clampAmount, formatAmount } from "../lib/param-cables";
 import type { Rope, Point } from "../lib/rope";
 
 // Handles report their bottom edge; plugs sit on the jack's center.
 export const JACK_RADIUS = 9;
 
-// The signal the cable carries, from its source output; unknown only for a broken patch.
-export type CableEdgeType = Edge<{ signal: SignalKind | undefined }, "cable">;
+// The signal the cable carries, from its source output; unknown only for a broken patch. A
+// cable into a parameter has its depth, and the way to change it.
+export type CableEdgeType = Edge<
+  {
+    signal: SignalKind | undefined;
+    amount?: number;
+    onAmount?: (key: string, amount: number) => void;
+  },
+  "cable"
+>;
 
 const reducedMotion =
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -38,6 +47,76 @@ export function CableEdge({
   return (
     <g className={`cable ${signal} ${selected ? "cable-selected" : ""}`}>
       <HangingCable rope={rope} a={a} b={b} hit />
+      {data?.amount !== undefined && data.onAmount && (
+        <AmountLabel at={b} amount={data.amount} onChange={(v) => data.onAmount?.(id, v)} />
+      )}
+    </g>
+  );
+}
+
+const LABEL_WIDTH = 34;
+const LABEL_HEIGHT = 14;
+
+// The depth of a cable into a parameter, beside its plug: drag up or down to change it (Shift
+// for fine), arrow keys a hundredth at a time. Kept out of the canvas's pan and of selecting
+// the cable.
+function AmountLabel({
+  at,
+  amount,
+  onChange,
+}: {
+  at: Point;
+  amount: number;
+  onChange: (amount: number) => void;
+}) {
+  const drag = useRef<{ y: number; amount: number } | null>(null);
+  const onPointerDown = (event: PointerEvent<SVGGElement>) => {
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { y: event.clientY, amount };
+  };
+  const onPointerMove = (event: PointerEvent<SVGGElement>) => {
+    if (!drag.current) return;
+    const scale = event.shiftKey ? 0.1 : 1;
+    const next = drag.current.amount + ((drag.current.y - event.clientY) / AMOUNT_DRAG_PX) * scale;
+    drag.current = { y: event.clientY, amount: next };
+    const value = clampAmount(next);
+    if (value !== amount) onChange(value);
+  };
+  const stop = () => {
+    drag.current = null;
+  };
+  return (
+    <g
+      transform={`translate(${at.x + 12} ${at.y - LABEL_HEIGHT / 2})`}
+      className="amount-label nodrag nopan"
+      role="slider"
+      tabIndex={0}
+      aria-label="Profondità della modulazione"
+      aria-valuemin={-1}
+      aria-valuemax={1}
+      aria-valuenow={amount}
+      aria-valuetext={formatAmount(amount)}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        const step = { ArrowUp: 0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowLeft: -0.01 }[
+          event.key
+        ];
+        if (step === undefined) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onChange(clampAmount(amount + step * (event.shiftKey ? 10 : 1)));
+      }}
+    >
+      <title>Profondità: trascina in su o in giù</title>
+      <rect width={LABEL_WIDTH} height={LABEL_HEIGHT} rx={3} className="amount-label-plate" />
+      <text x={LABEL_WIDTH / 2} y={LABEL_HEIGHT / 2} className="amount-label-text">
+        {formatAmount(amount)}
+      </text>
     </g>
   );
 }

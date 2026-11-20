@@ -17,13 +17,24 @@ ModuleType Keyboard::type() {
   t.outputs = {{"pitch", "Altezza", Signal::kControl},
                {"gate", "Gate", Signal::kGate},
                {"velocity", "Velocità", Signal::kControl}};
+  t.params = {{"voices", "Voci", "", 1, kMaxVoices, 1, 1, false}};
   t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Keyboard>(); };
   return t;
 }
 
 void Keyboard::init(float /*sample_rate*/) {}
 
-void Keyboard::set_param(int /*index*/, float /*value*/) {}
+void Keyboard::set_param(int index, float value) {
+  if (index != 0) return;
+  int voices = static_cast<int>(std::round(std::clamp(value, 1.0f, float(kMaxVoices))));
+  if (voices == voices_) return;
+  // A new layout of voices starts silent: no note is left hanging on a voice that went away.
+  voices_ = voices;
+  held_count_ = 0;
+  gate_ = 0;
+  retrigger_ = released_ = false;
+  poly_.fill(Voice{});
+}
 
 void Keyboard::queue(const Pending& event) {
   // Events arrive in time order; past capacity they are dropped rather than allocating.
@@ -67,15 +78,60 @@ void Keyboard::apply(const Pending& event) {
   }
 }
 
+void Keyboard::apply_poly(const Pending& event) {
+  Voice* playing = nullptr;
+  for (int v = 0; v < voices_; ++v) {
+    if (poly_[v].gate > 0 && poly_[v].note == event.note) playing = &poly_[v];
+  }
+  if (!event.on) {
+    if (playing != nullptr) {
+      playing->gate = 0;
+      playing->released = true;
+    }
+    return;
+  }
+  Voice* voice = playing;
+  if (voice == nullptr) {
+    // A free voice that started longest ago, so release tails ring out; else the oldest.
+    for (int pass = 0; pass < 2 && voice == nullptr; ++pass) {
+      for (int v = 0; v < voices_; ++v) {
+        if (pass == 0 && poly_[v].gate > 0) continue;
+        if (voice == nullptr || poly_[v].started < voice->started) voice = &poly_[v];
+      }
+    }
+  }
+  if (voice->gate > 0 || voice->released) voice->retrigger = true;
+  voice->note = event.note;
+  voice->pitch = static_cast<float>(event.note - 60) / 12.0f;
+  voice->velocity = event.velocity;
+  voice->gate = 1;
+  voice->started = ++note_ons_;
+}
+
 void Keyboard::process(const float* const* /*in*/, float* const* out) {
   int next = 0;
+  if (voices_ == 1) {
+    for (int i = 0; i < kBlock; ++i) {
+      while (next < pending_count_ && pending_[next].offset <= i) apply(pending_[next++]);
+      out[0][i] = pitch_;
+      out[1][i] = retrigger_ ? 0.0f : gate_;
+      out[2][i] = velocity_;
+      retrigger_ = false;
+      released_ = false;
+    }
+    pending_count_ = 0;
+    return;
+  }
   for (int i = 0; i < kBlock; ++i) {
-    while (next < pending_count_ && pending_[next].offset <= i) apply(pending_[next++]);
-    out[0][i] = pitch_;
-    out[1][i] = retrigger_ ? 0.0f : gate_;
-    out[2][i] = velocity_;
-    retrigger_ = false;
-    released_ = false;
+    while (next < pending_count_ && pending_[next].offset <= i) apply_poly(pending_[next++]);
+    for (int v = 0; v < voices_; ++v) {
+      Voice& voice = poly_[v];
+      out[v * 3][i] = voice.pitch;
+      out[v * 3 + 1][i] = voice.retrigger ? 0.0f : voice.gate;
+      out[v * 3 + 2][i] = voice.velocity;
+      voice.retrigger = false;
+      voice.released = false;
+    }
   }
   pending_count_ = 0;
 }
@@ -90,6 +146,7 @@ ModuleType Output::type() {
   t.jargon = "output";
   t.inputs = {{"left", "Sinistra", Signal::kAudio}, {"right", "Destra", Signal::kAudio}};
   t.params = {{"volume", "Volume", "", 0, 1, 0.8f, 0.001f, false}};
+  t.mixes_voices = true;
   t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Output>(); };
   return t;
 }
@@ -196,8 +253,10 @@ void Random::set_param(int index, float value) {
   if (index == 1) quantize_ = value >= 0.5f;
   if (index == 2) {
     seed_ = static_cast<int>(std::round(std::clamp(value, 0.0f, 9999.0f)));
-    // Spread the seed so nearby seeds give unrelated sequences; xorshift needs a non-zero state.
-    state_ = static_cast<uint32_t>(seed_) * 2654435761u + 0x9E3779B9u;
+    // Spread the seed so nearby seeds give unrelated sequences, and each voice its own one;
+    // xorshift needs a non-zero state.
+    state_ = static_cast<uint32_t>(seed_) * 2654435761u + 0x9E3779B9u +
+             static_cast<uint32_t>(voice_) * 0x85EBCA6Bu;
     if (state_ == 0) state_ = 1;
   }
 }

@@ -16,6 +16,18 @@ namespace piezo {
 
 namespace {
 
+// A cable names its end by id, an input or a parameter (patch v3): the two must not share one.
+// A log knob travels in octaves, so its range must stay above zero.
+bool consistent(const ModuleType& type) {
+  for (const ParamSpec& p : type.params) {
+    if (p.log_scale && !(p.min > 0)) return false;
+    for (const PortSpec& in : type.inputs) {
+      if (in.id == p.id) return false;
+    }
+  }
+  return true;
+}
+
 std::optional<std::vector<ModuleType>> build() {
   std::vector<ModuleType> types;
   types.push_back(Keyboard::type());
@@ -30,6 +42,9 @@ std::optional<std::vector<ModuleType>> build() {
   types.push_back(Sequencer::type());
   types.push_back(Random::type());
   types.push_back(Output::type());
+  for (const ModuleType& type : types) {
+    if (!consistent(type)) return std::nullopt;
+  }
   return types;
 }
 

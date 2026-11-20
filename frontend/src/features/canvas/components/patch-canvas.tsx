@@ -8,7 +8,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Patch, Position } from "@engine/patch";
 import type { Operation } from "../../patch/lib/operations";
@@ -17,6 +17,7 @@ import { useFlowElements } from "../hooks/use-flow-elements";
 import { CableRopesContext, useReplug } from "../hooks/use-replug";
 import { CableEdge, JACK_RADIUS } from "./cable-edge";
 import { ConnectionLine } from "./connection-line";
+import { isParamEnd } from "../lib/param-cables";
 import { ModuleNode } from "./module-node";
 import { SignalLegend } from "./signal-legend";
 
@@ -65,8 +66,11 @@ export function PatchCanvas({
 }: Props) {
   const flow = useReactFlow();
   const elements = useFlowElements({ patch, catalog, apply, onStudy, playing });
-  const edits = useCanvasEdits(patch, apply);
-  const replug = useReplug(apply);
+  const edits = useCanvasEdits(patch, catalog, apply);
+  const replug = useReplug(apply, (end) => isParamEnd(patch, catalog, end));
+  // While a cable is drawn or held, the parameters' jacks show where it can also go.
+  const [connecting, setConnecting] = useState(false);
+  const classes = [replug.holding && "cable-held", (connecting || replug.holding) && "connecting"];
 
   return (
     <CableRopesContext value={replug.ropes}>
@@ -76,7 +80,9 @@ export function PatchCanvas({
         {...replug.handlers}
         // The grip on an input plug covers the jack (see the theme for where it is drawn).
         reconnectRadius={JACK_RADIUS}
-        className={replug.holding ? "cable-held" : undefined}
+        className={classes.filter(Boolean).join(" ") || undefined}
+        onConnectStart={() => setConnecting(true)}
+        onConnectEnd={() => setConnecting(false)}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         style={MINIMAP_VARS}

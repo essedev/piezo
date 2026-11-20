@@ -5,6 +5,9 @@ import { cableKey, cableSignal, moduleSpec, type Patch, type Position } from "@e
 import type { Operation } from "../../patch/lib/operations";
 import type { CableEdgeType } from "../components/cable-edge";
 import type { ModuleNodeType } from "../components/module-node";
+import { modulation } from "../lib/param-cables";
+
+const NO_MODULATION: Record<string, number> = {};
 
 interface Size {
   width: number;
@@ -33,6 +36,18 @@ export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Opt
     [apply],
   );
 
+  // One history entry for a whole drag of a cable's depth, as for a knob.
+  const onAmount = useMemo(
+    () => (key: string, amount: number) => {
+      const cable = patch.cables.find((c) => cableKey(c) === key);
+      if (!cable) return;
+      apply([{ op: "set_amount", from: cable.from, to: cable.to, amount }], `amount:${key}`);
+    },
+    [apply, patch],
+  );
+
+  const moved = useMemo(() => modulation(patch), [patch]);
+
   const nodes = useMemo<ModuleNodeType[]>(
     () =>
       patch.modules.flatMap((m) => {
@@ -43,13 +58,20 @@ export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Opt
             id: m.id,
             type: "module" as const,
             position: dragging[m.id] ?? patch.layout.modules[m.id] ?? { x: 0, y: 0 },
-            data: { spec, params: m.params, onParam, onStudy, playing },
+            data: {
+              spec,
+              params: m.params,
+              modulation: moved.get(m.id) ?? NO_MODULATION,
+              onParam,
+              onStudy,
+              playing,
+            },
             selected: selectedNodes.has(m.id),
             measured: measured[m.id],
           },
         ];
       }),
-    [patch, catalog, dragging, measured, selectedNodes, onParam, onStudy, playing],
+    [patch, catalog, dragging, measured, selectedNodes, moved, onParam, onStudy, playing],
   );
 
   const edges = useMemo<CableEdgeType[]>(
@@ -59,7 +81,7 @@ export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Opt
         return {
           id,
           type: "cable" as const,
-          data: { signal: cableSignal(patch, catalog, c) },
+          data: { signal: cableSignal(patch, catalog, c), amount: c.amount, onAmount },
           source: c.from.module,
           sourceHandle: c.from.port,
           target: c.to.module,
@@ -69,7 +91,7 @@ export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Opt
           selected: selectedEdges.has(id),
         };
       }),
-    [patch, catalog, selectedEdges],
+    [patch, catalog, selectedEdges, onAmount],
   );
 
   const onNodesChange = (changes: NodeChange<ModuleNodeType>[]) => {

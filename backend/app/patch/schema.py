@@ -1,4 +1,4 @@
-"""Patch v2: the single contract between engine, UI, backend and LLM.
+"""Patch v3: the single contract between engine, UI, backend and LLM.
 
 Mirrors engine/bindings/js/patch.ts: same shape, same helpers, same messages. A change here is
 a change of schema: it bumps schema_version and moves engine, frontend and backend together.
@@ -13,7 +13,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.engine.catalog import Catalog, ModuleSpec
 from app.patch.js_number import js_number
 
-PATCH_SCHEMA_VERSION = 2
+PATCH_SCHEMA_VERSION = 3
+
+# How far a cable can move a parameter: 1 is the whole travel of its knob per unit of signal.
+MAX_AMOUNT = 1.0
 
 # Lowercase ASCII: the same order in every language, which the engine relies on (ranks).
 # Always used with fullmatch: Python's `$` would also accept a trailing newline.
@@ -49,10 +52,15 @@ class PatchModule(StrictModel):
 
 
 class Cable(StrictModel):
-    """A cable from an output to an input."""
+    """A cable from an output to an input, or to a parameter (since v3).
+
+    Into a parameter, amount says how far the signal moves the knob, in knob travel per unit of
+    signal, from -MAX_AMOUNT to MAX_AMOUNT; a cable into an input has none.
+    """
 
     from_: PortRef = Field(alias="from")
     to: PortRef
+    amount: float | None = None
 
 
 class Position(StrictModel):
@@ -72,16 +80,34 @@ def migrate_patch(data: object) -> object:
     """An older patch brought up to the current schema, as plain JSON; anything else unchanged.
 
     v1 -> v2 drops layout.cables: cable colors were a user choice in v1 and are now derived from
-    the signal kind of the source output. Mirrors migratePatch in TypeScript; the shared cases
-    in contracts/migrations keep the two aligned.
+    the signal kind of the source output. v2 -> v3 gives the keyboard its Voices knob at one
+    voice, as it played before; cables into parameters are new in v3, so no cable changes.
+    Mirrors migratePatch in TypeScript; the shared cases in contracts/migrations keep the two
+    aligned.
     """
-    if not isinstance(data, dict) or not _is_version(data.get("schema_version"), 1):
-        return data
-    migrated = {**data, "schema_version": 2}
-    layout = data.get("layout")
-    if isinstance(layout, dict):
-        migrated["layout"] = {k: v for k, v in layout.items() if k != "cables"}
+    migrated = data
+    if isinstance(migrated, dict) and _is_version(migrated.get("schema_version"), 1):
+        v2 = {**migrated, "schema_version": 2}
+        layout = migrated.get("layout")
+        if isinstance(layout, dict):
+            v2["layout"] = {k: v for k, v in layout.items() if k != "cables"}
+        migrated = v2
+    if isinstance(migrated, dict) and _is_version(migrated.get("schema_version"), 2):
+        v3 = {**migrated, "schema_version": 3}
+        modules = migrated.get("modules")
+        if isinstance(modules, list):
+            v3["modules"] = [_with_voices(m) for m in modules]
+        migrated = v3
     return migrated
+
+
+def _with_voices(module: object) -> object:
+    if not isinstance(module, dict) or module.get("type") != "keyboard":
+        return module
+    params = module.get("params")
+    if not isinstance(params, dict) or "voices" in params:
+        return module
+    return {**module, "params": {**params, "voices": 1}}
 
 
 def _is_version(value: object, version: int) -> bool:
@@ -96,7 +122,7 @@ class Patch(StrictModel):
     a saved patch, an operation in the history.
     """
 
-    schema_version: Literal[2]
+    schema_version: Literal[3]
     modules: list[PatchModule]
     cables: list[Cable]
     layout: Layout
@@ -107,8 +133,11 @@ class Patch(StrictModel):
         return migrate_patch(data)
 
     def to_json(self) -> dict[str, Any]:
-        """The patch as plain JSON data, as stored in JSONB and sent to clients."""
-        return self.model_dump(mode="json")
+        """The patch as plain JSON data, as stored in JSONB and sent to clients.
+
+        A cable into an input has no amount: the key is left out, as in TypeScript.
+        """
+        return self.model_dump(mode="json", exclude_none=True)
 
 
 def empty_patch() -> Patch:
@@ -182,7 +211,19 @@ def sound_errors(modules: list[PatchModule], cables: list[Cable], catalog: Catal
             errors.append(f'cable {key}: "{cable.from_.module}" has no output "{cable.from_.port}"')
         if dst is None:
             errors.append(f"cable {key} ends on a missing module")
-        elif not any(p.id == cable.to.port for p in dst.inputs):
+        elif any(p.id == cable.to.port for p in dst.inputs):
+            if cable.amount is not None:
+                errors.append(f"cable {key} into an input has an amount")
+        elif dst.param(cable.to.port) is not None:
+            amount = cable.amount
+            if amount is None:
+                errors.append(f"cable {key} into a parameter lacks its amount")
+            elif not math.isfinite(amount) or abs(amount) > MAX_AMOUNT:
+                limit = js_number(MAX_AMOUNT)
+                errors.append(
+                    f"cable {key} has amount {js_number(amount)}, outside -{limit}..{limit}"
+                )
+        else:
             errors.append(f'cable {key}: "{cable.to.module}" has no input "{cable.to.port}"')
     return errors
 

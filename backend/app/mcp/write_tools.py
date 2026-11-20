@@ -155,7 +155,8 @@ async def apply_operations_tool(
     note: Note = None,
 ) -> str:
     """Changes the live patch with the same operations the page uses: add_module,
-    remove_module, move_module, connect, disconnect, set_param, replace_patch. The list
+    remove_module, move_module, connect, disconnect, set_amount, set_param, replace_patch. A
+    connect into a parameter needs its amount (-1 to 1); set_amount changes it. The list
     applies in order as one step, all or nothing, and is one undo step. The user sees and
     hears it at once. Module ids are `<label>-<n>` in lowercase ASCII (cristallo-2); a new
     module needs a free id and a canvas position. add_module fills in every parameter you

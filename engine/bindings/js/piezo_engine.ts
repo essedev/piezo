@@ -53,6 +53,16 @@ interface Exports {
   piezo_remove_module(module: number): number;
   piezo_connect(src: number, output: number, dst: number, input: number): number;
   piezo_disconnect(src: number, output: number, dst: number, input: number): number;
+  piezo_connect_param(
+    src: number,
+    output: number,
+    dst: number,
+    param: number,
+    amount: number,
+  ): number;
+  piezo_disconnect_param(src: number, output: number, dst: number, param: number): number;
+  piezo_set_amount(src: number, output: number, dst: number, param: number, amount: number): number;
+  piezo_channels(module: number): number;
   piezo_set_rank(module: number, rank: number): number;
   piezo_commit(): number;
   piezo_note_on(time: number, note: number, velocity: number): number;
@@ -93,11 +103,14 @@ interface PlacedModule {
   params: Record<string, number>;
 }
 
+// A cable as the engine knows it: input is a parameter index when param is set.
 interface PlacedCable {
   src: number;
   output: number;
   dst: number;
   input: number;
+  param: boolean;
+  amount: number;
 }
 
 // A note of a moment: when it starts and how long it is held, in seconds; velocity 0 to 1.
@@ -141,7 +154,9 @@ export function momentEvents(notes: MomentNote[], sampleRate: number): MomentEve
 }
 
 // The only import engine.wasm needs; memory growth needs no action from the host.
-export const ENGINE_IMPORTS = { env: { emscripten_notify_memory_growth: () => {} } };
+export const ENGINE_IMPORTS = {
+  env: { emscripten_notify_memory_growth: () => {} },
+};
 
 export class PiezoEngine {
   readonly catalog: Catalog;
@@ -212,23 +227,63 @@ export class PiezoEngine {
     const wanted = new Map(patch.cables.map((c) => [cableKey(c), c]));
     for (const [key, c] of this.cables) {
       if (wanted.has(key)) continue;
-      check("piezo_disconnect", this.wasm.piezo_disconnect(c.src, c.output, c.dst, c.input));
+      if (c.param) {
+        check(
+          "piezo_disconnect_param",
+          this.wasm.piezo_disconnect_param(c.src, c.output, c.dst, c.input),
+        );
+      } else {
+        check("piezo_disconnect", this.wasm.piezo_disconnect(c.src, c.output, c.dst, c.input));
+      }
       this.cables.delete(key);
     }
     for (const [key, cable] of wanted) {
-      if (this.cables.has(key)) continue;
+      const existing = this.cables.get(key);
+      if (existing) {
+        const amount = cable.amount ?? 1;
+        if (existing.param && existing.amount !== amount) {
+          check(
+            "piezo_set_amount",
+            this.wasm.piezo_set_amount(
+              existing.src,
+              existing.output,
+              existing.dst,
+              existing.input,
+              amount,
+            ),
+          );
+          existing.amount = amount;
+        }
+        continue;
+      }
       const src = this.module(cable.from.module);
       const dst = this.module(cable.to.module);
-      const placed = {
+      const input = dst.spec.inputs.findIndex((p) => p.id === cable.to.port);
+      const placed: PlacedCable = {
         src: src.slot,
         output: src.spec.outputs.findIndex((p) => p.id === cable.from.port),
         dst: dst.slot,
-        input: dst.spec.inputs.findIndex((p) => p.id === cable.to.port),
+        input: input >= 0 ? input : dst.spec.params.findIndex((p) => p.id === cable.to.port),
+        param: input < 0,
+        amount: cable.amount ?? 1,
       };
-      check(
-        "piezo_connect",
-        this.wasm.piezo_connect(placed.src, placed.output, placed.dst, placed.input),
-      );
+      if (placed.param) {
+        check(
+          "piezo_connect_param",
+          this.wasm.piezo_connect_param(
+            placed.src,
+            placed.output,
+            placed.dst,
+            placed.input,
+            placed.amount,
+          ),
+        );
+      } else {
+        check(
+          "piezo_connect",
+          this.wasm.piezo_connect(placed.src, placed.output, placed.dst, placed.input),
+        );
+      }
       this.cables.set(key, placed);
     }
 
@@ -246,6 +301,11 @@ export class PiezoEngine {
         if (value !== placed.params[p.id]) this.setParamAt(now, placed.slot, index, value);
       });
     }
+  }
+
+  // Voices a module of the committed patch runs with: how many its cables carry.
+  channelsOf(moduleId: string): number {
+    return this.wasm.piezo_channels(this.module(moduleId).slot);
   }
 
   // Engine slot of a module of the current patch, for setParamAt().

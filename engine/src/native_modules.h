@@ -9,8 +9,10 @@
 
 namespace piezo {
 
-// Monophonic keyboard with last-note priority: pitch (V/oct, 0 = C4), gate and velocity.
-// A new note while another is held retriggers the gate with a one-sample drop.
+// The keyboard: pitch (V/oct, 0 = C4), gate and velocity, on as many voices as its Voices
+// knob says. With one voice it is monophonic with last-note priority, and a new note while
+// another is held retriggers the gate with a one-sample drop. With more, each note takes a free
+// voice (the one that started longest ago), or steals the oldest one when none is free.
 class Keyboard final : public Module {
  public:
   static ModuleType type();
@@ -20,8 +22,19 @@ class Keyboard final : public Module {
   void process(const float* const* in, float* const* out) override;
   void note_on(int offset, int note, float velocity) override;
   void note_off(int offset, int note) override;
+  int voices() const override { return voices_; }
 
  private:
+  struct Voice {
+    int note = -1;
+    float pitch = 0;
+    float gate = 0;
+    float velocity = 0;
+    bool retrigger = false;
+    bool released = false;
+    uint32_t started = 0;  // order of its last note on
+  };
+
   static constexpr int kMaxHeld = 16;
   static constexpr int kMaxPending = 64;
   struct Pending {
@@ -32,7 +45,12 @@ class Keyboard final : public Module {
   };
 
   void apply(const Pending& event);
+  void apply_poly(const Pending& event);
   void queue(const Pending& event);
+
+  int voices_ = 1;
+  std::array<Voice, kMaxVoices> poly_{};
+  uint32_t note_ons_ = 0;
 
   std::array<Pending, kMaxPending> pending_{};
   int pending_count_ = 0;
@@ -97,6 +115,7 @@ class Random final : public Module {
   void init(float sample_rate) override;
   void set_param(int index, float value) override;
   void process(const float* const* in, float* const* out) override;
+  void set_voice(int voice) override { voice_ = voice; }
 
  private:
   float next_unit();  // uniform in [-1, 1)
@@ -105,6 +124,7 @@ class Random final : public Module {
   float amount_ = 1;
   bool quantize_ = true;
   int seed_ = 1;
+  int voice_ = 0;
   float value_ = 0;
   bool clock_high_ = false;
 };

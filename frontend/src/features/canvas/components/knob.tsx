@@ -22,12 +22,15 @@ function arc(from: number, to: number, radius: number): string {
 interface Props {
   spec: ParamSpec;
   value: number;
+  // How far the cables into the parameter move it, in knob travel; undefined without cables.
+  modulation?: number;
   onChange: (value: number) => void;
 }
 
 // A flat knob: drag up or down (Shift for fine), arrows from the keyboard, double click for
-// the default. Label above, value always visible below.
-export function Knob({ spec, value, onChange }: Props) {
+// the default. Label above, value always visible below. A parameter moved by cables shows how
+// far, as an inner ring from the knob's position in the signal's color.
+export function Knob({ spec, value, modulation, onChange }: Props) {
   const drag = useRef<{ y: number; t: number } | null>(null);
   const t = toNormalized(spec, value);
   const [px, py] = polar(t, SIZE / 2 - 9);
@@ -92,6 +95,7 @@ export function Knob({ spec, value, onChange }: Props) {
       >
         <path d={arc(0, 1, SIZE / 2 - 2)} className="knob-track" />
         {t > 0.001 && <path d={arc(0, t, SIZE / 2 - 2)} className="knob-value" />}
+        {modulation !== undefined && <ModulationRing t={t} amount={modulation} />}
         <circle cx={SIZE / 2} cy={SIZE / 2} r={SIZE / 2 - 6} className="knob-cap" />
         <line x1={cx} y1={cy} x2={px} y2={py} className="knob-pointer" />
       </svg>
@@ -100,4 +104,13 @@ export function Knob({ spec, value, onChange }: Props) {
       </span>
     </div>
   );
+}
+
+// The reach of the cables: from the knob's position, forward for a positive depth and back for
+// a negative one, as far as the travel goes.
+function ModulationRing({ t, amount }: { t: number; amount: number }) {
+  const end = Math.min(1, Math.max(0, t + amount));
+  const [from, to] = end >= t ? [t, end] : [end, t];
+  if (to - from < 0.005) return null;
+  return <path d={arc(from, to, SIZE / 2 - 4.5)} className="knob-mod" />;
 }

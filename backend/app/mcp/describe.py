@@ -17,6 +17,7 @@ from app.patch.operation_models import (
     Operation,
     RemoveModule,
     ReplacePatch,
+    SetAmount,
     SetParam,
 )
 from app.patch.schema import Patch, Position, cable_key
@@ -133,7 +134,7 @@ def patch_summary(patch: Patch, catalog: Catalog) -> list[str]:
     return lines
 
 
-def _ends(op: Connect | Disconnect) -> str:
+def _ends(op: Connect | Disconnect | SetAmount) -> str:
     return cable_key(op).replace(">", " -> ")
 
 
@@ -147,9 +148,12 @@ def operation_summary(op: Operation) -> str:
         case MoveModule():
             return f"move_module {op.id}"
         case Connect():
-            return f"connect {_ends(op)}"
+            depth = "" if op.amount is None else f" by {op.amount:g}"
+            return f"connect {_ends(op)}{depth}"
         case Disconnect():
             return f"disconnect {_ends(op)}"
+        case SetAmount():
+            return f"set_amount {_ends(op)} = {op.amount:g}"
         case SetParam():
             return f"set_param {op.module}.{op.param} = {op.value:g}"
         case ReplacePatch():

@@ -1,5 +1,5 @@
 {
-  "description": "Mono synth with the ladder near self-oscillation, a sub oscillator summed into the filter and frequency-modulated by the filter output (a feedback loop): notes off the block grid, legato, a same-sample off/on pair and parameter sweeps; a clock driving the eight-step sequencer (with a reset) and the random module modulating the filter.",
+  "description": "Mono synth with the ladder near self-oscillation, a sub oscillator summed into the filter and frequency-modulated by the filter output (a feedback loop): notes off the block grid, legato, a same-sample off/on pair and parameter sweeps; a clock driving the eight-step sequencer (with a reset) and the random module modulating the filter. Patch v3 too: an LFO and a polyphonic die moving parameters through cables, and a second keyboard playing three voices, then four, into a pad summed by the output.",
   "sample_rate": 48000,
   "frames": 288000,
   "patch": {
@@ -80,6 +80,50 @@
         "params": {
           "amount": 0.8,
           "seed": 42
+        }
+      },
+      {
+        "id": "wobble",
+        "type": "lfo",
+        "params": {
+          "rate": 3.1
+        }
+      },
+      {
+        "id": "poly",
+        "type": "keyboard",
+        "params": {
+          "voices": 3
+        }
+      },
+      {
+        "id": "pad",
+        "type": "osc",
+        "params": {
+          "shape": 0.5,
+          "level": 0.4
+        }
+      },
+      {
+        "id": "padenv",
+        "type": "env",
+        "params": {
+          "attack": 0.02,
+          "release": 0.3
+        }
+      },
+      {
+        "id": "padvca",
+        "type": "vca",
+        "params": {}
+      },
+      {
+        "id": "scatter",
+        "type": "random",
+        "params": {
+          "amount": 0.5,
+          "quantize": 0,
+          "seed": 3
         }
       }
     ],
@@ -243,6 +287,99 @@
           "module": "seq",
           "port": "reset"
         }
+      },
+      {
+        "from": {
+          "module": "wobble",
+          "port": "out"
+        },
+        "to": {
+          "module": "osc",
+          "port": "shape"
+        },
+        "amount": 0.4
+      },
+      {
+        "from": {
+          "module": "wobble",
+          "port": "out"
+        },
+        "to": {
+          "module": "filter",
+          "port": "resonance"
+        },
+        "amount": -0.05
+      },
+      {
+        "from": {
+          "module": "poly",
+          "port": "pitch"
+        },
+        "to": {
+          "module": "pad",
+          "port": "pitch"
+        }
+      },
+      {
+        "from": {
+          "module": "poly",
+          "port": "gate"
+        },
+        "to": {
+          "module": "padenv",
+          "port": "gate"
+        }
+      },
+      {
+        "from": {
+          "module": "padenv",
+          "port": "out"
+        },
+        "to": {
+          "module": "padvca",
+          "port": "cv"
+        }
+      },
+      {
+        "from": {
+          "module": "pad",
+          "port": "out"
+        },
+        "to": {
+          "module": "padvca",
+          "port": "in"
+        }
+      },
+      {
+        "from": {
+          "module": "padvca",
+          "port": "out"
+        },
+        "to": {
+          "module": "out",
+          "port": "left"
+        }
+      },
+      {
+        "from": {
+          "module": "poly",
+          "port": "gate"
+        },
+        "to": {
+          "module": "scatter",
+          "port": "clock"
+        }
+      },
+      {
+        "from": {
+          "module": "scatter",
+          "port": "out"
+        },
+        "to": {
+          "module": "pad",
+          "port": "shape"
+        },
+        "amount": 0.3
       }
     ],
     "schema_version": 2,
@@ -388,6 +525,20 @@
       "module": "dado",
       "param": "seed",
       "value": 7
+    },
+    {
+      "time": 100000,
+      "type": "set_param",
+      "module": "poly",
+      "param": "voices",
+      "value": 4
+    },
+    {
+      "time": 180000,
+      "type": "set_param",
+      "module": "wobble",
+      "param": "rate",
+      "value": 0.7
     }
   ]
 }

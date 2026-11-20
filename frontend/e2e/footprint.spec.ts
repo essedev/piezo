@@ -38,7 +38,7 @@ function everyType(): unknown {
   }));
   const positions = modules.map((m, i) => [m.id, { x: (i % 3) * 700, y: Math.floor(i / 3) * 500 }]);
   return {
-    schema_version: 2,
+    schema_version: 3,
     modules,
     cables: [],
     layout: { modules: Object.fromEntries(positions) },
@@ -97,7 +97,9 @@ test("every device is drawn at the footprint the backend computes", async ({ pag
       const rect = node.getBoundingClientRect();
       const zoom = rect.width / node.offsetWidth;
       const ports: Record<string, Port> = {};
-      for (const handle of node.querySelectorAll<HTMLElement>(".react-flow__handle")) {
+      // The strip's jacks: a parameter's jack sits on its control, out of the layout.
+      const jacks = node.querySelectorAll<HTMLElement>(".react-flow__handle:not(.param-jack)");
+      for (const handle of jacks) {
         const r = handle.getBoundingClientRect();
         const side = handle.classList.contains("source") ? "out" : "in";
         ports[`${side}:${handle.dataset.handleid}`] = {

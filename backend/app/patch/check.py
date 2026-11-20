@@ -179,7 +179,13 @@ def _path_findings(
         if spec is None:
             continue
         for param in LEVEL_PARAMS:
-            if spec.param(param) is not None and params[module_id].get(param) == 0:
+            # A cable into the level opens it from zero: then zero is the resting point.
+            modulated = (module_id, param) in inputs_used
+            if (
+                spec.param(param) is not None
+                and params[module_id].get(param) == 0
+                and not modulated
+            ):
                 findings.append(
                     Finding(
                         "warning",

@@ -57,6 +57,28 @@ test("output is finite, within full scale and not silent", () => {
   assert.ok(rms > 0.01, `rms ${rms} is too low: the patch is not sounding`);
 });
 
+test("a polyphonic keyboard runs a copy of each module per voice, the output sums them", () => {
+  const { engine } = reference;
+  assert.equal(engine.channelsOf("poly"), 4, "the keyboard went from three voices to four");
+  for (const id of ["pad", "padenv", "padvca", "scatter"]) assert.equal(engine.channelsOf(id), 4);
+  for (const id of ["osc", "filter", "vca", "wobble", "out"])
+    assert.equal(engine.channelsOf(id), 1);
+});
+
+test("a cable into a parameter is heard, and so is a new amount", () => {
+  const { modules, cables } = scenario.patch;
+  const still: PatchSound = { modules, cables: cables.filter((c) => c.from.module !== "wobble") };
+  assert.notEqual(renderScenario(128, [], still).sha256, reference.sha256);
+  const deeper: PatchSound = {
+    modules,
+    cables: cables.map((c) => (c.amount === 0.4 ? { ...c, amount: 0.8 } : c)),
+  };
+  const fresh = renderScenario(128, [], deeper).sha256;
+  assert.notEqual(fresh, reference.sha256);
+  // Only the amount changes on the way: the engine updates it in place, as from a fresh load.
+  assert.equal(renderScenario(128, [scenario.patch], deeper).sha256, fresh);
+});
+
 test("mono patch is mirrored on both channels", () => {
   assert.deepEqual(reference.left, reference.right);
 });

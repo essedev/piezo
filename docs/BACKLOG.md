@@ -30,7 +30,6 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 
 ## Motore
 
-- Polifonia sui cavi (decisa in ARCHITECTURE): parametro `voices` sulla tastiera con allocazione delle voci, buffer per voce nel grafo, una copia del DSP Faust per voce, somma delle voci nell'uscita
 - Oversampling 2-4x sui blocchi non lineari, quando arrivano distorsioni o filtri saturati
 - SIMD128 nel build WASM (deterministico, a differenza di relaxed SIMD) se il carico lo richiede
 - Livello per presa d'uscita esposto dal worklet: oggi i cavi pulsano tutti allo stesso modo quando l'audio è acceso; con il livello si accendono solo quelli che portano segnale, e con la loro ampiezza

@@ -36,11 +36,15 @@ class MoveModule(StrictModel):
 
 
 class Connect(StrictModel):
-    """Adds a cable; index restores its place in the list on undo, the end by default."""
+    """Adds a cable; index restores its place in the list on undo, the end by default.
+
+    amount is required for a cable into a parameter, and only there.
+    """
 
     op: Literal["connect"] = "connect"
     from_: PortRef = Field(alias="from")
     to: PortRef
+    amount: float | None = None
     index: int | None = None
 
 
@@ -50,6 +54,15 @@ class Disconnect(StrictModel):
     op: Literal["disconnect"] = "disconnect"
     from_: PortRef = Field(alias="from")
     to: PortRef
+
+
+class SetAmount(StrictModel):
+    """Sets how far a cable into a parameter moves it."""
+
+    op: Literal["set_amount"] = "set_amount"
+    from_: PortRef = Field(alias="from")
+    to: PortRef
+    amount: float
 
 
 class SetParam(StrictModel):
@@ -69,7 +82,14 @@ class ReplacePatch(StrictModel):
 
 
 type Operation = Annotated[
-    AddModule | RemoveModule | MoveModule | Connect | Disconnect | SetParam | ReplacePatch,
+    AddModule
+    | RemoveModule
+    | MoveModule
+    | Connect
+    | Disconnect
+    | SetAmount
+    | SetParam
+    | ReplacePatch,
     Field(discriminator="op"),
 ]
 

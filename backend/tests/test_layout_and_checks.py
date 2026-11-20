@@ -25,7 +25,7 @@ BASE = Path(__file__).resolve().parents[2] / "contracts" / "patches" / "base.jso
 
 # type: width, height, one jack (id, x, y): measured in the page.
 MEASURED = {
-    "keyboard": (196, 105.25, ("velocity", 159, 83.25)),
+    "keyboard": (196, 191.5, ("velocity", 159, 169.5)),
     "osc": (256, 191.5, ("out", 217, 169.5)),
     "ladder": (256, 200.5, ("resonance_cv", 159, 178.5)),
     "vca": (196, 191.5, ("out", 159, 169.5)),

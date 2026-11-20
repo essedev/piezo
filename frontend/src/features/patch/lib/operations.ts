@@ -2,6 +2,7 @@
 // MCP tools (M3) produce the same operations, so undo, history and sync work for both.
 import type { Catalog } from "@engine/piezo_engine";
 import {
+  MAX_AMOUNT,
   MODULE_ID,
   cableKey,
   moduleSpec,
@@ -26,8 +27,10 @@ export type Operation =
     }
   | { op: "remove_module"; id: string }
   | { op: "move_module"; id: string; position: Position }
-  | { op: "connect"; from: PortRef; to: PortRef; index?: number }
+  // amount only for a cable into a parameter, where it is required
+  | { op: "connect"; from: PortRef; to: PortRef; amount?: number; index?: number }
   | { op: "disconnect"; from: PortRef; to: PortRef }
+  | { op: "set_amount"; from: PortRef; to: PortRef; amount: number }
   | { op: "set_param"; module: string; param: string; value: number }
   | { op: "replace_patch"; patch: Patch };
 
@@ -84,7 +87,7 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
       const touches = (c: Cable) => c.from.module === op.id || c.to.module === op.id;
       const reconnect: Operation[] = [];
       patch.cables.forEach((c, i) => {
-        if (touches(c)) reconnect.push({ op: "connect", from: c.from, to: c.to, index: i });
+        if (touches(c)) reconnect.push(connectOp(c, i));
       });
       const { [op.id]: position, ...positions } = patch.layout.modules;
       return {
@@ -129,8 +132,15 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
     case "connect": {
       const cable: Cable = { from: { ...op.from }, to: { ...op.to } };
       checkPort(patch, catalog, cable.from, "outputs");
-      checkPort(patch, catalog, cable.to, "inputs");
       const key = cableKey(cable);
+      if (checkPort(patch, catalog, cable.to, "inputs") === "param") {
+        if (op.amount === undefined) {
+          throw new OperationError(`il cavo ${key} va in un parametro: serve la profondità`);
+        }
+        cable.amount = checkAmount(op.amount);
+      } else if (op.amount !== undefined) {
+        throw new OperationError(`il cavo ${key} va in un ingresso: non ha profondità`);
+      }
       if (patch.cables.some((c) => cableKey(c) === key)) {
         throw new OperationError(`il cavo ${key} esiste già`);
       }
@@ -147,7 +157,24 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
       if (index < 0) throw new OperationError(`il cavo ${key} non esiste`);
       return {
         patch: { ...patch, cables: patch.cables.filter((_, i) => i !== index) },
-        inverse: [{ op: "connect", from: op.from, to: op.to, index }],
+        inverse: [connectOp(patch.cables[index], index)],
+      };
+    }
+    case "set_amount": {
+      const key = cableKey(op);
+      const index = patch.cables.findIndex((c) => cableKey(c) === key);
+      if (index < 0) throw new OperationError(`il cavo ${key} non esiste`);
+      const before = patch.cables[index].amount;
+      if (before === undefined) {
+        throw new OperationError(`il cavo ${key} va in un ingresso: non ha profondità`);
+      }
+      const amount = checkAmount(op.amount);
+      return {
+        patch: {
+          ...patch,
+          cables: patch.cables.map((c, i) => (i === index ? { ...c, amount } : c)),
+        },
+        inverse: [{ op: "set_amount", from: op.from, to: op.to, amount: before }],
       };
     }
     case "set_param": {
@@ -191,18 +218,40 @@ export function freeModuleId(patch: Patch, catalog: Catalog, type: string): stri
   }
 }
 
+// The operation that puts a cable back where it was, with its amount if it has one.
+function connectOp(cable: Cable, index: number): Operation {
+  const op: Operation = { op: "connect", from: cable.from, to: cable.to, index };
+  if (cable.amount !== undefined) op.amount = cable.amount;
+  return op;
+}
+
+function checkAmount(amount: number): number {
+  if (!Number.isFinite(amount) || Math.abs(amount) > MAX_AMOUNT) {
+    throw new OperationError(
+      `profondità ${amount} fuori dall'intervallo -${MAX_AMOUNT}..${MAX_AMOUNT}`,
+    );
+  }
+  return amount;
+}
+
 function findModule(patch: Patch, id: string) {
   return patch.modules.find((m) => m.id === id);
 }
 
-function checkPort(patch: Patch, catalog: Catalog, ref: PortRef, side: "inputs" | "outputs") {
+// Where a cable end lands: a port, or a parameter for the input side (patch v3).
+function checkPort(
+  patch: Patch,
+  catalog: Catalog,
+  ref: PortRef,
+  side: "inputs" | "outputs",
+): "port" | "param" {
   const module = findModule(patch, ref.module);
   if (!module) throw new OperationError(`il modulo "${ref.module}" non esiste`);
   const spec = moduleSpec(catalog, module.type);
-  if (!spec?.[side].some((p) => p.id === ref.port)) {
-    const kind = side === "inputs" ? "ingresso" : "uscita";
-    throw new OperationError(`"${ref.module}" non ha l'${kind} "${ref.port}"`);
-  }
+  if (spec?.[side].some((p) => p.id === ref.port)) return "port";
+  if (side === "inputs" && spec?.params.some((p) => p.id === ref.port)) return "param";
+  const kind = side === "inputs" ? "ingresso" : "uscita";
+  throw new OperationError(`"${ref.module}" non ha l'${kind} "${ref.port}"`);
 }
 
 function checkParam(catalog: Catalog, type: string, id: string, param: string, value: number) {

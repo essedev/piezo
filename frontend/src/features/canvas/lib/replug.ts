@@ -2,6 +2,7 @@
 // operations, and its rope moves with it so it never jumps. Pure; the canvas uses it.
 import { cableKey, type Cable, type PortRef } from "@engine/patch";
 import type { Operation } from "../../patch/lib/operations";
+import { NEW_AMOUNT } from "./param-cables";
 import { Rope, type Point } from "./rope";
 
 /** The operations of a drop and the cable it leaves plugged, if any. */
@@ -12,15 +13,22 @@ export interface Replug {
 
 /**
  * Where a pulled cable lands: back in its own input (nothing changes), in another input the
- * canvas accepts (it moves there, one undo step), anywhere else (it is unplugged).
+ * canvas accepts (it moves there, one undo step), anywhere else (it is unplugged). Landing on
+ * a parameter it keeps its depth, or takes the one of a new cable; on an input it has none.
  */
-export function replug(cable: Cable, over: PortRef | null, valid: boolean): Replug {
+export function replug(
+  cable: Cable,
+  over: PortRef | null,
+  valid: boolean,
+  intoParam = false,
+): Replug {
   if (over && over.module === cable.to.module && over.port === cable.to.port) {
     return { ops: [], plugged: cable };
   }
   const disconnect: Operation = { op: "disconnect", from: cable.from, to: cable.to };
   if (!over || !valid) return { ops: [disconnect], plugged: null };
-  const moved = { from: cable.from, to: over };
+  const moved: Cable = { from: cable.from, to: over };
+  if (intoParam) moved.amount = cable.amount ?? NEW_AMOUNT;
   return { ops: [disconnect, { op: "connect", ...moved }], plugged: moved };
 }
 

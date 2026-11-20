@@ -285,6 +285,62 @@ body {
 .react-flow__handle.jack.connectingto {
   border-color: var(--signal, var(--color-device-ink));
 }
+/* A parameter's jack sits beside its control, out of the device's layout, and shows only when
+   a cable reaches it, could reach it (one is being drawn or held), or the pointer is on the
+   control. It is a jack-sized target with a smaller ring, so cables meet it like any jack. */
+.react-flow__handle.param-jack {
+  position: absolute;
+  inset: auto;
+  top: 14px;
+  right: -3px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  visibility: hidden;
+}
+.react-flow__handle.param-jack::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 2px solid var(--signal);
+  background: var(--color-jack);
+}
+.react-flow__handle.param-jack-on,
+.connecting .react-flow__handle.param-jack,
+.param-slot:hover .react-flow__handle.param-jack {
+  visibility: visible;
+}
+.knob-mod {
+  fill: none;
+  stroke: var(--color-signal-control);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* The depth of a cable into a parameter, a small plate beside its plug. */
+.amount-label {
+  pointer-events: all;
+  cursor: ns-resize;
+}
+.amount-label:focus-visible {
+  outline: none;
+}
+.amount-label:focus-visible .amount-label-plate {
+  stroke: var(--color-accent);
+}
+.amount-label-plate {
+  fill: var(--color-panel-head);
+  stroke: var(--cable);
+  stroke-width: 1;
+}
+.amount-label-text {
+  fill: var(--color-device-ink);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
 .signal-audio {
   --signal: var(--color-signal-audio);
 }

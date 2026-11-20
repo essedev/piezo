@@ -1,5 +1,5 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import type { ModuleSpec, PortSpec } from "@engine/piezo_engine";
+import type { ModuleSpec, ParamSpec, PortSpec } from "@engine/piezo_engine";
 import { SIGNALS } from "../../catalog/lib/characteristics";
 import { isSwitch } from "../lib/param-scale";
 import { Knob } from "./knob";
@@ -8,6 +8,8 @@ import { SwitchControl } from "./switch-control";
 export interface ModuleNodeData extends Record<string, unknown> {
   spec: ModuleSpec;
   params: Record<string, number>;
+  // How far the cables into each parameter move it, summed; absent when none does.
+  modulation: Record<string, number>;
   onParam: (moduleId: string, paramId: string, value: number) => void;
   onStudy: (moduleId: string) => void;
   playing: boolean; // notes are held: lights the LED of live modules
@@ -32,7 +34,7 @@ function moduleUnits(spec: ModuleSpec): number {
 // A module drawn as a flat device: faceplate with screws, printed name, knobs, then the
 // jack strip. Outputs sit on an inverted plate, as on hardware.
 export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
-  const { spec, params, onParam, onStudy, playing } = data;
+  const { spec, params, modulation, onParam, onStudy, playing } = data;
   const units = moduleUnits(spec);
   const columns = Math.max(1, Math.min(units, controlColumns(spec)));
   return (
@@ -61,17 +63,25 @@ export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
           className="nodrag nowheel grid justify-center gap-y-2 px-2 pb-3"
           style={{ gridTemplateColumns: `repeat(${columns}, ${UNIT}px)` }}
         >
-          {spec.params.map((param) => {
-            const Control = isSwitch(param) ? SwitchControl : Knob;
-            return (
-              <Control
-                key={param.id}
-                spec={param}
-                value={params[param.id] ?? param.default}
-                onChange={(value) => onParam(id, param.id, value)}
-              />
-            );
-          })}
+          {spec.params.map((param) => (
+            <div key={param.id} className="param-slot relative">
+              {isSwitch(param) ? (
+                <SwitchControl
+                  spec={param}
+                  value={params[param.id] ?? param.default}
+                  onChange={(value) => onParam(id, param.id, value)}
+                />
+              ) : (
+                <Knob
+                  spec={param}
+                  value={params[param.id] ?? param.default}
+                  modulation={modulation[param.id]}
+                  onChange={(value) => onParam(id, param.id, value)}
+                />
+              )}
+              <ParamJack param={param} connected={param.id in modulation} />
+            </div>
+          ))}
         </div>
       )}
 
@@ -137,6 +147,21 @@ function Jack({ port, side }: { port: PortSpec; side: "input" | "output" }) {
         className={`jack signal-${port.signal}`}
       />
     </div>
+  );
+}
+
+// Every parameter is also an input (patch v3): a small jack beside its control, which stays
+// out of sight until a cable reaches it or could, and never starts a cable itself.
+function ParamJack({ param, connected }: { param: ParamSpec; connected: boolean }) {
+  return (
+    <Handle
+      type="target"
+      position={Position.Bottom}
+      id={param.id}
+      isConnectableStart={false}
+      title={`${param.label}: modula con un cavo`}
+      className={`jack param-jack signal-control ${connected ? "param-jack-on" : ""}`}
+    />
   );
 }
 

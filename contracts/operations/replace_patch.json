@@ -8,7 +8,7 @@
         {
           "op": "replace_patch",
           "patch": {
-            "schema_version": 2,
+            "schema_version": 3,
             "modules": [
               {
                 "id": "pendolo-1",
@@ -44,7 +44,7 @@
       ],
       "expect": {
         "patch": {
-          "schema_version": 2,
+          "schema_version": 3,
           "modules": [
             {
               "id": "pendolo-1",
@@ -80,12 +80,14 @@
           {
             "op": "replace_patch",
             "patch": {
-              "schema_version": 2,
+              "schema_version": 3,
               "modules": [
                 {
                   "id": "tastiera-1",
                   "type": "keyboard",
-                  "params": {}
+                  "params": {
+                    "voices": 1
+                  }
                 },
                 {
                   "id": "cristallo-1",
@@ -178,7 +180,7 @@
         {
           "op": "replace_patch",
           "patch": {
-            "schema_version": 2,
+            "schema_version": 3,
             "modules": [],
             "cables": [],
             "layout": {
@@ -189,7 +191,7 @@
       ],
       "expect": {
         "patch": {
-          "schema_version": 2,
+          "schema_version": 3,
           "modules": [],
           "cables": [],
           "layout": {
@@ -200,12 +202,14 @@
           {
             "op": "replace_patch",
             "patch": {
-              "schema_version": 2,
+              "schema_version": 3,
               "modules": [
                 {
                   "id": "tastiera-1",
                   "type": "keyboard",
-                  "params": {}
+                  "params": {
+                    "voices": 1
+                  }
                 },
                 {
                   "id": "cristallo-1",
@@ -298,7 +302,7 @@
         {
           "op": "replace_patch",
           "patch": {
-            "schema_version": 2,
+            "schema_version": 3,
             "modules": [
               {
                 "id": "x",
@@ -329,7 +333,7 @@
         {
           "op": "replace_patch",
           "patch": {
-            "schema_version": 2,
+            "schema_version": 3,
             "modules": [
               {
                 "id": "pendolo-1",

@@ -38,11 +38,16 @@ export interface Rendered {
 
 // Events are all queued up front, at their absolute sample: chunking must not change the audio.
 // Optional edits are synced before the final patch, as the canvas does while the user works.
-export function renderScenario(chunk: number, edits: PatchSound[] = []): Rendered {
+// The engine comes back too, to ask it about the patch after the render.
+export function renderScenario(
+  chunk: number,
+  edits: PatchSound[] = [],
+  patch: PatchSound = scenario.patch,
+): Rendered & { engine: PiezoEngine } {
   const engine = PiezoEngine.fromModule(wasm, scenario.sample_rate);
-  engine.loadPatch(edits[0] ?? scenario.patch);
+  engine.loadPatch(edits[0] ?? patch);
   for (const edit of edits.slice(1)) engine.syncPatch(edit);
-  if (edits.length > 0) engine.syncPatch(scenario.patch);
+  if (edits.length > 0) engine.syncPatch(patch);
   for (const e of scenario.events) {
     if (e.type === "note_on") engine.noteOn(e.time, e.note!, e.velocity!);
     if (e.type === "note_off") engine.noteOff(e.time, e.note!);
@@ -57,7 +62,7 @@ export function renderScenario(chunk: number, edits: PatchSound[] = []): Rendere
     left.set(out[0].subarray(0, frames), start);
     right.set(out[1].subarray(0, frames), start);
   }
-  return { left, right, sha256: hashChannels(left, right) };
+  return { left, right, sha256: hashChannels(left, right), engine };
 }
 
 // Hash of the left channel bytes followed by the right ones: the Python side does the same.

@@ -3,12 +3,14 @@
   "sample_rate": 48000,
   "duration_s": 3.0,
   "patch": {
-    "schema_version": 2,
+    "schema_version": 3,
     "modules": [
       {
         "id": "kbd",
         "type": "keyboard",
-        "params": {}
+        "params": {
+          "voices": 1
+        }
       },
       {
         "id": "osc",
@@ -191,11 +193,11 @@
   ],
   "burst": {
     "start_s": 2.0,
-    "step_s": 0.0000625,
+    "step_s": 6.25e-5,
     "count": 520,
     "first_note": 48,
     "span": 24,
     "velocity": 0.5,
-    "duration_s": 0.00005
+    "duration_s": 5e-5
   }
 }

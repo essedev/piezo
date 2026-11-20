@@ -115,8 +115,16 @@ class PiezoEngine:
             src, src_spec = self._module(cable["from"]["module"])
             dst, dst_spec = self._module(cable["to"]["module"])
             output = _port_index(src_spec["outputs"], cable["from"])
-            input_ = _port_index(dst_spec["inputs"], cable["to"])
-            _check("piezo_connect", self._call("piezo_connect", src, output, dst, input_))
+            port = cable["to"]["port"]
+            if any(p["id"] == port for p in dst_spec["inputs"]):
+                input_ = _port_index(dst_spec["inputs"], cable["to"])
+                _check("piezo_connect", self._call("piezo_connect", src, output, dst, input_))
+                continue
+            # A cable into a parameter (patch v3), with how far it moves the knob.
+            param = _port_index(dst_spec["params"], cable["to"])
+            amount = float(cable.get("amount", 1.0))
+            status = self._call("piezo_connect_param", src, output, dst, param, amount)
+            _check("piezo_connect_param", status)
         for rank, module_id in enumerate(sorted(self._modules)):
             slot = self._modules[module_id][0]
             _check("piezo_set_rank", self._call("piezo_set_rank", slot, rank))

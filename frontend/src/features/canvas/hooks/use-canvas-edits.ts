@@ -1,20 +1,20 @@
 import type { Connection, IsValidConnection, OnDelete } from "@xyflow/react";
+import type { Catalog } from "@engine/piezo_engine";
 import { cableKey, type Patch } from "@engine/patch";
 import type { Operation } from "../../patch/lib/operations";
 import type { CableEdgeType } from "../components/cable-edge";
 import type { ModuleNodeType } from "../components/module-node";
+import { NEW_AMOUNT, isParamEnd } from "../lib/param-cables";
 
 // Cables drawn and things deleted on the canvas, turned into operations on the patch.
-export function useCanvasEdits(patch: Patch, apply: (ops: Operation[]) => void) {
+export function useCanvasEdits(patch: Patch, catalog: Catalog, apply: (ops: Operation[]) => void) {
+  // A cable dropped on a parameter's jack starts at a quarter of the knob's travel.
   const onConnect = (c: Connection) => {
     if (!c.sourceHandle || !c.targetHandle) return;
-    apply([
-      {
-        op: "connect",
-        from: { module: c.source, port: c.sourceHandle },
-        to: { module: c.target, port: c.targetHandle },
-      },
-    ]);
+    const to = { module: c.target, port: c.targetHandle };
+    const from = { module: c.source, port: c.sourceHandle };
+    const amount = isParamEnd(patch, catalog, to) ? { amount: NEW_AMOUNT } : {};
+    apply([{ op: "connect", from, to, ...amount }]);
   };
 
   const isValidConnection: IsValidConnection = (c) => {

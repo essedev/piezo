@@ -49,6 +49,25 @@ PIEZO_EXPORT int piezo_disconnect(int src, int output, int dst, int input) {
   return g_engine ? g_engine->disconnect(src, output, dst, input) : piezo::kErrNotInitialized;
 }
 
+PIEZO_EXPORT int piezo_connect_param(int src, int output, int dst, int param, float amount) {
+  return g_engine ? g_engine->connect_param(src, output, dst, param, amount)
+                  : piezo::kErrNotInitialized;
+}
+
+PIEZO_EXPORT int piezo_disconnect_param(int src, int output, int dst, int param) {
+  return g_engine ? g_engine->disconnect_param(src, output, dst, param) : piezo::kErrNotInitialized;
+}
+
+PIEZO_EXPORT int piezo_set_amount(int src, int output, int dst, int param, float amount) {
+  return g_engine ? g_engine->set_amount(src, output, dst, param, amount)
+                  : piezo::kErrNotInitialized;
+}
+
+// Voices a module runs with in the committed patch: how many a cable from it carries.
+PIEZO_EXPORT int piezo_channels(int module) {
+  return g_engine ? g_engine->channels(module) : piezo::kErrNotInitialized;
+}
+
 PIEZO_EXPORT int piezo_set_rank(int module, int rank) {
   return g_engine ? g_engine->set_rank(module, rank) : piezo::kErrNotInitialized;
 }

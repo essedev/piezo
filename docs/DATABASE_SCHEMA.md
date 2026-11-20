@@ -1,6 +1,6 @@
 # Database Schema
 
-`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4), la quinta riscrive i dati per la patch v2 (vedi Versione della patch), la sesta aggiunge il documento della patch dal vivo e la nota delle modifiche, la settima `moment`, `render`, `render_audio` e `annotation` (M5), l'ottava il titolo di una patch senza nome (`live_patch.title`), la nona l'estensione `vector` e l'embedding CLAP dei render (`render.audio_embedding`, `render.embedding_model`); le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
+`user`, `live_patch`, `patch_change` e `patch` esistono dalla prima migrazione (M3), `web_session` e `login_attempt` dalla seconda, le pile di annulla in `patch_change` dalla terza, le tabelle `oauth_*` dalla quarta (M4), la quinta riscrive i dati per la patch v2 (vedi Versione della patch), la sesta aggiunge il documento della patch dal vivo e la nota delle modifiche, la settima `moment`, `render`, `render_audio` e `annotation` (M5), l'ottava il titolo di una patch senza nome (`live_patch.title`), la nona l'estensione `vector` e l'embedding CLAP dei render (`render.audio_embedding`, `render.embedding_model`), la decima riscrive i dati per la patch v3; le altre tabelle sono ancora una bozza e si consolidano con la milestone che le usa. Ogni entità dell'utente porta `user_id`: oggi l'utente è uno, ma il modello è già per più utenti. I modelli SQLAlchemy stanno in `backend/app/*/models.py`.
 
 ## Convenzioni
 
@@ -191,7 +191,7 @@ Una patch salvata nella libreria dell'utente ("Le mie patch"): un documento, che
 | user_id | UUID | FK user, indicizzata fra le patch non cancellate |
 | name | TEXT | |
 | graph | JSONB | la patch JSON, contratto condiviso con motore, UI e LLM |
-| schema_version | INT | versione del formato di `graph`, oggi 2 |
+| schema_version | INT | versione del formato di `graph`, oggi 3 |
 | parent_id | UUID | FK patch, nullable: la patch da cui deriva (albero genealogico): il documento aperto per "Salva come", l'originale per "Duplica" |
 | origin | TEXT | `user` o `llm`: chi l'ha salvata (`save_patch` di un client MCP è `llm`) |
 
@@ -199,13 +199,20 @@ Il grafo si controlla come la patch di un `replace_patch` (schema e catalogo) pr
 
 ### Versione della patch
 
-`live_patch.patch`, `patch.graph` e le operazioni `replace_patch` dentro `patch_change.ops` e `inverse` sono patch JSON con il loro `schema_version`, oggi 2. Ogni lettura passa da `Patch` (`backend/app/patch/schema.py`), che porta alla versione corrente i dati di una versione prima (`migrate_patch`): così regge anche una riga sfuggita alla migrazione dei dati. La migrazione Alembic `4169556093b0` riscrive comunque tutto, senza cambiare tabelle:
+`live_patch.patch`, `patch.graph`, `moment.patch` e le operazioni `replace_patch` dentro `patch_change.ops` e `inverse` sono patch JSON con il loro `schema_version`, oggi 3. Ogni lettura passa da `Patch` (`backend/app/patch/schema.py`), che porta alla versione corrente i dati di una versione prima (`migrate_patch`): così regge anche una riga sfuggita alla migrazione dei dati. Le migrazioni Alembic riscrivono comunque tutto, senza cambiare tabelle.
+
+La `4169556093b0` porta alla v2:
 
 - patch dal vivo e patch salvate perdono `layout.cables` e passano a `schema_version` 2, colonna compresa;
 - nella cronologia `connect` perde `color`, `set_cable_color` sparisce e le patch dentro `replace_patch` passano alla v2. Le righe restano tutte, con versione, autore e legami di annulla e ripeti: una modifica che cambiava solo un colore resta senza operazioni ed esce dalle pile, perché annullarla non cambierebbe niente. Senza la riscrittura il backend non saprebbe leggere la cronologia vecchia (modelli delle operazioni stretti), e annulla, ripeti e `get_history` fallirebbero;
 - il downgrade torna alla v1 con colori assegnati per posizione (indice del cavo modulo 6): i colori scelti prima e le modifiche di solo colore non tornano.
 
-Il codice di prima non legge i dati v2: migrazione e codice nuovo vanno insieme, come fa il deploy `recreate` (migrazione, poi avvio).
+La `790ec75b06e3` porta alla v3:
+
+- patch dal vivo, salvate e dei momenti passano a `schema_version` 3, colonne comprese, e ogni Tastiera prende `voices` 1, la voce con cui suonava; le patch dentro `replace_patch` lo stesso. Le altre operazioni non cambiano: `add_module` riempie i parametri che mancano, e la v2 non aveva cavi verso i parametri;
+- il downgrade toglie `voices` e i cavi verso i parametri, che la v2 non sa tenere; nella cronologia spariscono `set_amount` e i `connect` con profondità, e la modifica che li conteneva esce dalle pile, perché annullarla in v2 non ridarebbe quello che l'utente aveva fatto.
+
+Il codice di prima non legge i dati della versione nuova: migrazione e codice nuovo vanno insieme, come fa il deploy `recreate` (migrazione, poi avvio).
 
 ### moment
 
@@ -217,7 +224,7 @@ L'unità che si ascolta, si renderizza e si etichetta: una patch suonata con una
 | user_id | UUID | FK user. Indice con `created_at` fra i momenti non cancellati |
 | title | TEXT | nullable, al più 120 caratteri (vincolo `CHECK`) |
 | patch | JSONB | la patch intera com'era quando è stata suonata, suono e layout: un'istantanea, non un riferimento, perché la patch dal vivo va avanti e può non essere mai salvata, e una patch salvata si sovrascrive |
-| schema_version | INT | versione del formato di `patch`, oggi 2 |
+| schema_version | INT | versione del formato di `patch`, oggi 3 |
 | patch_id | UUID | FK patch, nullable: il documento che la patch dal vivo stava modificando, da dove viene il momento |
 | notes | JSONB | `[{time_s, note, velocity, duration_s}]` in ordine di tempo: inizio in secondi dall'inizio del momento, nota MIDI (60 è il do centrale), velocity da 0 a 1, durata in secondi. Al più 1000 note |
 | duration_s | DOUBLE PRECISION | da 0 escluso a 60 (vincolo `CHECK`): quanto dura il render. Una nota tenuta oltre la fine si taglia |

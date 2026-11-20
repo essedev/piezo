@@ -1,0 +1,203 @@
+{
+  "subject": "apply_operations",
+  "cases": [
+    {
+      "name": "changes how far a cable moves its parameter",
+      "patch": "modulated",
+      "ops": [
+        {
+          "op": "set_amount",
+          "from": {
+            "module": "tastiera-1",
+            "port": "velocity"
+          },
+          "to": {
+            "module": "prisma-1",
+            "port": "cutoff"
+          },
+          "amount": -1
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 3,
+          "modules": [
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {
+                "voices": 1
+              }
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "drift": 0,
+                "level": 0.5,
+                "shape": 0,
+                "tune": 0
+              }
+            },
+            {
+              "id": "prisma-1",
+              "type": "ladder",
+              "params": {
+                "cutoff": 1000,
+                "cv_amount": 0,
+                "resonance": 0.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.5
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "in"
+              }
+            },
+            {
+              "from": {
+                "module": "tastiera-1",
+                "port": "velocity"
+              },
+              "to": {
+                "module": "prisma-1",
+                "port": "cutoff"
+              },
+              "amount": -1
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "prisma-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "right"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "tastiera-1": {
+                "x": -260,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 0,
+                "y": 0
+              },
+              "prisma-1": {
+                "x": 260.5,
+                "y": -40
+              },
+              "altoparlante-1": {
+                "x": 520,
+                "y": 0
+              }
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "set_amount",
+            "from": {
+              "module": "tastiera-1",
+              "port": "velocity"
+            },
+            "to": {
+              "module": "prisma-1",
+              "port": "cutoff"
+            },
+            "amount": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "name": "a cable into an input has no amount to set",
+      "patch": "modulated",
+      "ops": [
+        {
+          "op": "set_amount",
+          "from": {
+            "module": "cristallo-1",
+            "port": "out"
+          },
+          "to": {
+            "module": "prisma-1",
+            "port": "in"
+          },
+          "amount": 0.5
+        }
+      ],
+      "expect": {
+        "error": "il cavo cristallo-1.out>prisma-1.in va in un ingresso: non ha profondità"
+      }
+    },
+    {
+      "name": "rejects a missing cable",
+      "patch": "modulated",
+      "ops": [
+        {
+          "op": "set_amount",
+          "from": {
+            "module": "tastiera-1",
+            "port": "gate"
+          },
+          "to": {
+            "module": "prisma-1",
+            "port": "cutoff"
+          },
+          "amount": 0.5
+        }
+      ],
+      "expect": {
+        "error": "il cavo tastiera-1.gate>prisma-1.cutoff non esiste"
+      }
+    },
+    {
+      "name": "rejects an amount past full travel",
+      "patch": "modulated",
+      "ops": [
+        {
+          "op": "set_amount",
+          "from": {
+            "module": "tastiera-1",
+            "port": "velocity"
+          },
+          "to": {
+            "module": "prisma-1",
+            "port": "cutoff"
+          },
+          "amount": -2
+        }
+      ],
+      "expect": {
+        "error": "profondità -2 fuori dall'intervallo -1..1"
+      }
+    }
+  ]
+}

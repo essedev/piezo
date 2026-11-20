@@ -44,6 +44,12 @@ class Engine {
   int remove_module(int module);
   int connect(int src, int output, int dst, int input);
   int disconnect(int src, int output, int dst, int input);
+  // A cable into a parameter: each block the parameter moves from its knob by amount times the
+  // signal, in knob travel (1 is the whole range; on a log scale, the whole range in octaves).
+  int connect_param(int src, int output, int dst, int param, float amount);
+  int disconnect_param(int src, int output, int dst, int param);
+  // Changes the depth of a parameter cable without a commit: safe while dragging.
+  int set_amount(int src, int output, int dst, int param, float amount);
   // Rank of a module in the patch (hosts use the order of module ids). Processing order and
   // signal sums follow ranks, not slots, so a patch sounds the same however it was built.
   int set_rank(int module, int rank);
@@ -57,25 +63,52 @@ class Engine {
   int render(int frames);
   const float* output(int channel) const;
 
+  // Voices a module runs with in the committed patch, 0 for a free slot.
+  int channels(int module) const;
+
   // Absolute index of the next sample render() will write.
   double now() const { return static_cast<double>(frames_out_); }
   int dropped_events() const { return dropped_events_; }
 
  private:
+  using Buffer = std::array<float, kBlock * kMaxVoices>;
+  // One output feeding an input or a parameter: data holds `channels` voices back to back.
+  struct Source {
+    const float* data;
+    int channels;
+  };
+  struct Mod {
+    int param;
+    std::vector<Source> sources;
+    std::vector<int> cables;  // index in cables_ of each source, for its amount
+  };
   struct Node {
     int type;
     int rank = 0;
-    std::unique_ptr<Module> module;  // null when the slot is free
-    std::vector<std::array<float, kBlock>> outputs;
-    std::vector<std::array<float, kBlock>> mixes;
-    std::vector<std::vector<const float*>> sources;
-    std::vector<const float*> in;
-    std::vector<float*> out;
+    std::vector<std::unique_ptr<Module>> voices;  // empty when the slot is free
+    int channels = 1;
+    std::vector<Buffer> outputs;
+    std::vector<Buffer> mixes;  // one per input; used when the input needs a sum
+    std::vector<std::vector<Source>> sources;
+    std::vector<bool> mixed;       // per input: whether `mixes` holds it
+    std::vector<const float*> in;  // channels * inputs
+    std::vector<float*> out;       // channels * outputs
+    std::vector<float> base;       // each parameter as its knob sets it
+    std::vector<bool> modulated;   // per parameter
+    std::vector<float> applied;    // channels * params: the value a modulated copy has
+    std::vector<Mod> mods;
   };
   struct Cable {
     int src, output, dst, input;
+    bool param = false;  // input is a parameter index
+    float amount = 1;
   };
 
+  int find_cable(int src, int output, int dst, int input, bool param) const;
+  std::unique_ptr<Module> make_voice(const Node& node, int voice) const;
+  void set_channels(Node& node, int channels);
+  void apply_mods(Node& node);
+  void mix_inputs(Node& node);
   bool alive(int module) const;
   void render_block();
   void dispatch(const Event& event, uint64_t block_start);
@@ -86,12 +119,13 @@ class Engine {
   std::vector<Cable> cables_;
   std::vector<int> order_;
   bool committed_ = false;
+  bool recommit_ = false;  // a module changed how many voices it makes
 
   std::array<Event, kMaxEvents> events_{};
   int event_count_ = 0;
   int dropped_events_ = 0;
 
-  std::array<float, kBlock> zeros_{};
+  Buffer zeros_{};
   std::array<float, kBlock> block_left_{};
   std::array<float, kBlock> block_right_{};
   int block_read_ = kBlock;

@@ -22,9 +22,11 @@ from app.patch.operation_models import (
     Operation,
     RemoveModule,
     ReplacePatch,
+    SetAmount,
     SetParam,
 )
 from app.patch.schema import (
+    MAX_AMOUNT,
     MODULE_ID,
     Cable,
     Layout,
@@ -98,8 +100,10 @@ def apply_operation(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
             cables = [c for i, c in enumerate(patch.cables) if i != index]
             return Applied(
                 patch.model_copy(update={"cables": cables}),
-                [Connect(from_=op.from_, to=op.to, index=index)],
+                [_connect_op(patch.cables[index], index)],
             )
+        case SetAmount():
+            return _set_amount(patch, op)
         case SetParam():
             module = _find_module(patch, op.module)
             if module is None:
@@ -169,7 +173,7 @@ def _remove_module(patch: Patch, op: RemoveModule) -> Applied:
         return c.from_.module == op.id or c.to.module == op.id
 
     reconnect: list[Operation] = [
-        Connect(from_=c.from_, to=c.to, index=i) for i, c in enumerate(patch.cables) if touches(c)
+        _connect_op(c, i) for i, c in enumerate(patch.cables) if touches(c)
     ]
     positions = {k: p for k, p in patch.layout.modules.items() if k != op.id}
     # A valid patch has a position for every module; the origin only covers a broken one.
@@ -194,8 +198,13 @@ def _remove_module(patch: Patch, op: RemoveModule) -> Applied:
 def _connect(patch: Patch, op: Connect, catalog: Catalog) -> Applied:
     cable = Cable(from_=op.from_, to=op.to)
     _check_port(patch, catalog, cable.from_, "outputs")
-    _check_port(patch, catalog, cable.to, "inputs")
     key = cable_key(cable)
+    if _check_port(patch, catalog, cable.to, "inputs") == "param":
+        if op.amount is None:
+            raise OperationError(f"il cavo {key} va in un parametro: serve la profondità")
+        cable = cable.model_copy(update={"amount": _check_amount(op.amount)})
+    elif op.amount is not None:
+        raise OperationError(f"il cavo {key} va in un ingresso: non ha profondità")
     if _find_cable(patch, key) >= 0:
         raise OperationError(f"il cavo {key} esiste già")
     cables = list(patch.cables)
@@ -204,6 +213,39 @@ def _connect(patch: Patch, op: Connect, catalog: Catalog) -> Applied:
         patch.model_copy(update={"cables": cables}),
         [Disconnect(from_=cable.from_, to=cable.to)],
     )
+
+
+def _set_amount(patch: Patch, op: SetAmount) -> Applied:
+    key = cable_key(op)
+    index = _find_cable(patch, key)
+    if index < 0:
+        raise OperationError(f"il cavo {key} non esiste")
+    before = patch.cables[index].amount
+    if before is None:
+        raise OperationError(f"il cavo {key} va in un ingresso: non ha profondità")
+    amount = _check_amount(op.amount)
+    cables = [
+        c.model_copy(update={"amount": amount}) if i == index else c
+        for i, c in enumerate(patch.cables)
+    ]
+    return Applied(
+        patch.model_copy(update={"cables": cables}),
+        [SetAmount(from_=op.from_, to=op.to, amount=before)],
+    )
+
+
+def _connect_op(cable: Cable, index: int) -> Connect:
+    """The operation that puts a cable back where it was, with its amount if it has one."""
+    return Connect(from_=cable.from_, to=cable.to, amount=cable.amount, index=index)
+
+
+def _check_amount(amount: float) -> float:
+    if not math.isfinite(amount) or abs(amount) > MAX_AMOUNT:
+        limit = js_number(MAX_AMOUNT)
+        raise OperationError(
+            f"profondità {js_number(amount)} fuori dall'intervallo -{limit}..{limit}"
+        )
+    return amount
 
 
 def _insert[T](items: list[T], index: int | None, item: T) -> None:
@@ -225,15 +267,19 @@ def _find_cable(patch: Patch, key: str) -> int:
 
 def _check_port(
     patch: Patch, catalog: Catalog, ref: PortRef, side: Literal["inputs", "outputs"]
-) -> None:
+) -> Literal["port", "param"]:
+    """Where a cable end lands: a port, or a parameter for the input side (patch v3)."""
     module = _find_module(patch, ref.module)
     if module is None:
         raise OperationError(f'il modulo "{ref.module}" non esiste')
     spec = catalog.module(module.type)
     ports = (spec.inputs if side == "inputs" else spec.outputs) if spec else []
-    if not any(p.id == ref.port for p in ports):
-        kind = "ingresso" if side == "inputs" else "uscita"
-        raise OperationError(f'"{ref.module}" non ha l\'{kind} "{ref.port}"')
+    if any(p.id == ref.port for p in ports):
+        return "port"
+    if side == "inputs" and spec is not None and spec.param(ref.port) is not None:
+        return "param"
+    kind = "ingresso" if side == "inputs" else "uscita"
+    raise OperationError(f'"{ref.module}" non ha l\'{kind} "{ref.port}"')
 
 
 def _check_param(

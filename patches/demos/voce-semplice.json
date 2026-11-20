@@ -1,10 +1,12 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "modules": [
     {
       "id": "tastiera-1",
       "type": "keyboard",
-      "params": {}
+      "params": {
+        "voices": 1
+      }
     },
     {
       "id": "cristallo-1",

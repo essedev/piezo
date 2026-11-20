@@ -2,7 +2,10 @@
 // Erasable TypeScript only: Node runs this file directly, without a build step.
 import type { Catalog, ModuleSpec, SignalKind } from "./piezo_engine.ts";
 
-export const PATCH_SCHEMA_VERSION = 2;
+export const PATCH_SCHEMA_VERSION = 3;
+
+// How far a cable can move a parameter: 1 is the whole travel of its knob per unit of signal.
+export const MAX_AMOUNT = 1;
 
 // Lowercase ASCII: the same order in every language, which the engine relies on (ranks).
 export const MODULE_ID = /^[a-z][a-z0-9_-]{0,63}$/;
@@ -18,9 +21,12 @@ export interface PatchModule {
   params: Record<string, number>;
 }
 
+// A cable ends on an input, or on a parameter (since v3): then amount says how far the signal
+// moves the knob, in knob travel per unit of signal, from -MAX_AMOUNT to MAX_AMOUNT.
 export interface Cable {
   from: PortRef;
   to: PortRef;
+  amount?: number;
 }
 
 export interface Position {
@@ -61,16 +67,45 @@ export function cableSignal(
   return spec?.outputs.find((p) => p.id === cable.from.port)?.signal;
 }
 
+// Whether a cable ends on a parameter of its destination rather than on an input; undefined
+// when the destination is missing from the patch or the catalog.
+export function cableTarget(
+  patch: Pick<Patch, "modules">,
+  catalog: Catalog,
+  cable: Cable,
+): "input" | "param" | undefined {
+  const module = patch.modules.find((m) => m.id === cable.to.module);
+  const spec = module && moduleSpec(catalog, module.type);
+  if (spec?.inputs.some((p) => p.id === cable.to.port)) return "input";
+  if (spec?.params.some((p) => p.id === cable.to.port)) return "param";
+  return undefined;
+}
+
 // Brings an older patch up to the current schema, as plain JSON; anything else comes back as it
 // is, for parsePatch to judge. v1 -> v2 drops layout.cables: cable colors were a user choice in
-// v1 and are now derived from the signal. Mirrors migrate_patch in the backend; the shared cases
-// in contracts/migrations keep the two aligned.
+// v1 and are now derived from the signal. v2 -> v3 gives the keyboard its Voices knob at one
+// voice, as it played before; cables into parameters are new in v3, so no cable changes. Mirrors
+// migrate_patch in the backend; the shared cases in contracts/migrations keep the two aligned.
 export function migratePatch(data: unknown): unknown {
-  if (!isObject(data) || data.schema_version !== 1) return data;
-  const migrated: Record<string, unknown> = { ...data, schema_version: 2 };
-  if (isObject(data.layout)) {
-    const { cables: _colors, ...layout } = data.layout;
-    migrated.layout = layout;
+  let migrated = data;
+  if (isObject(migrated) && migrated.schema_version === 1) {
+    const v2: Record<string, unknown> = { ...migrated, schema_version: 2 };
+    if (isObject(migrated.layout)) {
+      const { cables: _colors, ...layout } = migrated.layout;
+      v2.layout = layout;
+    }
+    migrated = v2;
+  }
+  if (isObject(migrated) && migrated.schema_version === 2) {
+    const v3: Record<string, unknown> = { ...migrated, schema_version: 3 };
+    if (Array.isArray(migrated.modules)) {
+      v3.modules = migrated.modules.map((m: unknown) =>
+        isObject(m) && m.type === "keyboard" && isObject(m.params) && !("voices" in m.params)
+          ? { ...m, params: { ...m.params, voices: 1 } }
+          : m,
+      );
+    }
+    migrated = v3;
   }
   return migrated;
 }
@@ -111,8 +146,17 @@ export function soundErrors(patch: PatchSound, catalog: Catalog): string[] {
     else if (!src.outputs.some((p) => p.id === cable.from.port)) {
       errors.push(`cable ${key}: "${cable.from.module}" has no output "${cable.from.port}"`);
     }
-    if (!dst) errors.push(`cable ${key} ends on a missing module`);
-    else if (!dst.inputs.some((p) => p.id === cable.to.port)) {
+    if (!dst) {
+      errors.push(`cable ${key} ends on a missing module`);
+    } else if (dst.inputs.some((p) => p.id === cable.to.port)) {
+      if (cable.amount !== undefined) errors.push(`cable ${key} into an input has an amount`);
+    } else if (dst.params.some((p) => p.id === cable.to.port)) {
+      const amount = cable.amount;
+      if (amount === undefined) errors.push(`cable ${key} into a parameter lacks its amount`);
+      else if (!Number.isFinite(amount) || Math.abs(amount) > MAX_AMOUNT) {
+        errors.push(`cable ${key} has amount ${amount}, outside -${MAX_AMOUNT}..${MAX_AMOUNT}`);
+      }
+    } else {
       errors.push(`cable ${key}: "${cable.to.module}" has no input "${cable.to.port}"`);
     }
   }
@@ -179,7 +223,12 @@ export function parsePatch(
     if (!isObject(c) || !isPortRef(c.from) || !isPortRef(c.to)) {
       return fail("every cable needs from and to, each with module and port");
     }
-    cables.push({ from: { ...c.from }, to: { ...c.to } });
+    if (c.amount !== undefined && typeof c.amount !== "number") {
+      return fail("a cable amount must be a number");
+    }
+    const cable: Cable = { from: { ...c.from }, to: { ...c.to } };
+    if (c.amount !== undefined) cable.amount = c.amount;
+    cables.push(cable);
   }
   const errors = soundErrors({ modules, cables }, catalog);
   if (errors.length > 0) return { ok: false, errors };

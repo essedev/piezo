@@ -31,8 +31,15 @@ on a modular. Nothing is heard unless a chain reaches an `output` module (Altopa
 `keyboard` module (Tastiera) brings in the notes the user plays; a `clock` (Pendolo) makes a \
 patch move by itself.
 
+A cable can also end on a parameter: `to.port` is the parameter id and `amount`, from -1 to 1, \
+says how far the signal moves the knob, in knob travel per unit of signal (1 sweeps the whole \
+range; on a log knob, the whole range in octaves). It applies every 32 samples, around the knob \
+value; `set_amount` changes it. A cable into an input has no amount. The keyboard's `voices` \
+makes it polyphonic: its cables carry every voice, a module that receives them runs one copy \
+per voice, a mono signal reaches all voices, and the output sums them.
+
 Every change is an operation, the same ones the page uses: add_module, remove_module, \
-move_module, connect, disconnect, set_param, replace_patch. \
+move_module, connect, disconnect, set_amount, set_param, replace_patch. \
 `apply_operations` applies a list in order, all or nothing, as one undo step; `add_module` \
 adds one module and picks its id and a free spot on the canvas; `arrange` lays the modules \
 out by signal flow. `get_catalog` gives each type's footprint (size and jack positions) and \

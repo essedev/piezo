@@ -11,6 +11,11 @@ namespace piezo {
 // feedback connections are delayed by exactly one block, whatever the host buffer size.
 inline constexpr int kBlock = 32;
 
+// A cable carries up to this many voices, each kBlock samples after the previous one. A module
+// that receives several voices runs one copy of itself per voice (ARCHITECTURE #Polifonia sui
+// cavi): modules never know they are polyphonic.
+inline constexpr int kMaxVoices = 16;
+
 // What a port carries: audio, a control voltage (pitch, envelopes, random values) or a gate
 // (gates, triggers, clock ticks). Inputs declare what they expect; any output can still feed
 // any input, as on a modular. The UI colors cables and jacks by it.
@@ -40,8 +45,15 @@ class Module {
   virtual ~Module() = default;
   virtual void init(float sample_rate) = 0;
   virtual void set_param(int index, float value) = 0;
-  // Renders kBlock samples; every in[i] and out[i] points to kBlock floats.
+  // Renders kBlock samples; every in[i] and out[i] points to kBlock floats. A module that makes
+  // its own voices gets every voice at once: in[v * inputs + i] and out[v * outputs + o].
   virtual void process(const float* const* in, float* const* out) = 0;
+  // How many voices the module makes by itself (the keyboard); 0 for every other module, which
+  // the engine copies once per voice it receives.
+  virtual int voices() const { return 0; }
+  // Which copy this is, set once after init(): modules with a random generator mix it into
+  // their seed, so voices do not repeat each other.
+  virtual void set_voice(int /*voice*/) {}
   // Note events, with the sample offset inside the next block. Only the keyboard uses them.
   virtual void note_on(int /*offset*/, int /*note*/, float /*velocity*/) {}
   virtual void note_off(int /*offset*/, int /*note*/) {}
@@ -62,6 +74,8 @@ struct ModuleType {
   // active: produces something on its own; passive: acts on what it receives; live: played.
   std::string behavior;
   int columns = 0;  // controls per row on the device; 0 lets the UI decide
+  // Sums the voices it receives and runs once (the output): a mix point for polyphony.
+  bool mixes_voices = false;
   std::vector<PortSpec> inputs;
   std::vector<PortSpec> outputs;
   std::vector<ParamSpec> params;

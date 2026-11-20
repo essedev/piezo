@@ -22,6 +22,13 @@ function moduleLabel(patch: Patch, catalog: Catalog, id: string): string {
   return (module && moduleSpec(catalog, module.type)?.label) ?? id;
 }
 
+// The label of a parameter, or undefined when the id is not a parameter of the module.
+function paramLabel(patch: Patch, catalog: Catalog, id: string, param: string) {
+  const module = patch.modules.find((m) => m.id === id);
+  const spec = module && moduleSpec(catalog, module.type);
+  return spec?.params.find((p) => p.id === param)?.label;
+}
+
 function joinItalian(items: string[]): string {
   return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`;
 }
@@ -36,14 +43,20 @@ export function describeOperation(op: Operation, before: Patch, catalog: Catalog
       return `ha tolto ${label(op.id)}`;
     case "move_module":
       return `ha spostato ${label(op.id)}`;
-    case "connect":
-      return `ha collegato ${label(op.from.module)} a ${label(op.to.module)}`;
+    case "connect": {
+      const param = paramLabel(before, catalog, op.to.module, op.to.port);
+      return param
+        ? `ha collegato ${label(op.from.module)} a ${param} di ${label(op.to.module)}`
+        : `ha collegato ${label(op.from.module)} a ${label(op.to.module)}`;
+    }
+    case "set_amount": {
+      const param = paramLabel(before, catalog, op.to.module, op.to.port) ?? op.to.port;
+      return `ha cambiato quanto ${label(op.from.module)} muove ${param} di ${label(op.to.module)}`;
+    }
     case "disconnect":
       return `ha scollegato ${label(op.from.module)} da ${label(op.to.module)}`;
     case "set_param": {
-      const module = before.modules.find((m) => m.id === op.module);
-      const spec = module && moduleSpec(catalog, module.type);
-      const param = spec?.params.find((p) => p.id === op.param)?.label ?? op.param;
+      const param = paramLabel(before, catalog, op.module, op.param) ?? op.param;
       return `ha regolato ${param} di ${label(op.module)}`;
     }
     case "replace_patch":

@@ -62,4 +62,16 @@ describe("cable ropes", () => {
     expect(ropes.held).toBeNull();
     expect(ropes.ropeFor("old", a, b)).not.toBe(rope);
   });
+  it("keeps a cable's depth when it moves to another parameter", () => {
+    const modulating = { ...cable, to: { module: "prisma-1", port: "cutoff" }, amount: -0.5 };
+    const to = { module: "prisma-1", port: "resonance" };
+    expect(replug(modulating, to, true, true).plugged).toEqual({ ...modulating, to });
+  });
+
+  it("gives a depth to a cable that moves into a parameter, and none back into an input", () => {
+    const to = { module: "prisma-1", port: "cutoff" };
+    expect(replug(cable, to, true, true).plugged).toEqual({ ...cable, to, amount: 0.25 });
+    const modulating = { ...cable, to, amount: 0.5 };
+    expect(replug(modulating, right, true, false).plugged).toEqual({ from: cable.from, to: right });
+  });
 });

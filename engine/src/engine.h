@@ -65,6 +65,9 @@ class Engine {
 
   // Voices a module runs with in the committed patch, 0 for a free slot.
   int channels(int module) const;
+  // The last internal block an output of a module wrote, every voice kBlock samples after the
+  // previous one; null for a free slot or an output it does not have.
+  const float* module_output(int module, int output) const;
 
   // Absolute index of the next sample render() will write.
   double now() const { return static_cast<double>(frames_out_); }

@@ -68,6 +68,15 @@ PIEZO_EXPORT int piezo_channels(int module) {
   return g_engine ? g_engine->channels(module) : piezo::kErrNotInitialized;
 }
 
+// The last internal block of a module's output: kBlock samples per voice, voices back to back.
+// For hosts that show a signal (a scope, a meter) and for tests; 0 when there is none.
+PIEZO_EXPORT const float* piezo_module_output(int module, int output) {
+  return g_engine ? g_engine->module_output(module, output) : nullptr;
+}
+
+// The engine's internal block, the grid of parameter changes and of piezo_module_output.
+PIEZO_EXPORT int piezo_block() { return piezo::kBlock; }
+
 PIEZO_EXPORT int piezo_set_rank(int module, int rank) {
   return g_engine ? g_engine->set_rank(module, rank) : piezo::kErrNotInitialized;
 }

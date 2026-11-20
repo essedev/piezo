@@ -307,6 +307,13 @@ int Engine::commit() {
 
 int Engine::channels(int module) const { return alive(module) ? nodes_[module].channels : 0; }
 
+const float* Engine::module_output(int module, int output) const {
+  if (!alive(module) || output < 0 || output >= static_cast<int>(nodes_[module].outputs.size())) {
+    return nullptr;
+  }
+  return nodes_[module].outputs[output].data();
+}
+
 int Engine::push(const Event& event) {
   if (!std::isfinite(event.time)) return kErrInvalidArgument;
   if (event.type == EventType::kSetParam) {

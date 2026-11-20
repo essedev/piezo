@@ -20,6 +20,9 @@ Regole specifiche di questo progetto. Per gli standard trasversali vedi il CLAUD
 
 - C++20, nessuna dipendenza da framework (né JUCE né Web Audio)
 - Un blocco Faust per file in `engine/modules/`, con `declare piezo_label` (nome di carattere), `piezo_kind` (nome tecnico in italiano), `piezo_jargon` (il termine del gergo), `piezo_family` e `piezo_behavior` (valori in `frontend/src/features/catalog/lib/characteristics.ts`, verificati da un test), `piezo_inputs` e `piezo_outputs` (`id=Etichetta:segnale`, con segnale `audio`, `control` o `gate`, dedotto da cosa fa il DSP; i moduli in C++ lo dichiarano nel loro `ModuleType`) e, se serve, `piezo_columns`; i parametri hanno id inglese, che vede l'LLM, ed etichetta italiana in `[label:...]`, che vede l'utente
+- Stereo dove serve: un modulo che lavora sui due lati ha gli ingressi `in` e `in_right` (Sinistra e Destra) e le uscite `left` e `right`, e dichiara `piezo_normals "in_right=in"`: un ingresso scollegato legge quello che nomina, così un suono mono entra da un cavo solo
+- Un modulo con un generatore casuale ha un parametro `seed`: il motore lo sposta da sé per ogni voce oltre la prima (Faust in `faust_module.h`, C++ con `set_voice`), così le voci non si ripetono e una voce sola suona come prima
+- Ogni tipo del catalogo deve reggere i suoi estremi: `engine/tests/modules` lo suona con un segnale in ogni ingresso, con le manopole al default, al minimo e al massimo, e vuole uscite finite, entro limiti larghi, e non mute al default
 - Ogni modulo, Faust o C++, ha la sua scheda in `engine/modules/docs/<tipo>.md`: titolo uguale al nome di carattere, seconda riga il nome tecnico, e ogni controllo e presa spiegato in grassetto. Un test lo verifica
 - Nel percorso audio (`process()`): niente allocazioni, lock, eccezioni o I/O
 - Ogni parametro ha un intervallo e un valore di default dichiarati, e viene interpolato per evitare click

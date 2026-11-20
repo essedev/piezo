@@ -63,6 +63,8 @@ interface Exports {
   piezo_disconnect_param(src: number, output: number, dst: number, param: number): number;
   piezo_set_amount(src: number, output: number, dst: number, param: number, amount: number): number;
   piezo_channels(module: number): number;
+  piezo_module_output(module: number, output: number): number;
+  piezo_block(): number;
   piezo_set_rank(module: number, rank: number): number;
   piezo_commit(): number;
   piezo_note_on(time: number, note: number, velocity: number): number;
@@ -306,6 +308,17 @@ export class PiezoEngine {
   // Voices a module of the committed patch runs with: how many its cables carry.
   channelsOf(moduleId: string): number {
     return this.wasm.piezo_channels(this.module(moduleId).slot);
+  }
+
+  // The last internal block of a module's output, voice by voice: a copy, so the caller may
+  // keep it. Allocates: for tests and the page thread, not for the audio thread.
+  moduleOutput(moduleId: string, portId: string): Float32Array {
+    const placed = this.module(moduleId);
+    const output = placed.spec.outputs.findIndex((p) => p.id === portId);
+    if (output < 0) throw new Error(`no output "${portId}" on "${moduleId}"`);
+    const pointer = this.wasm.piezo_module_output(placed.slot, output);
+    const size = this.wasm.piezo_block() * this.wasm.piezo_channels(placed.slot);
+    return new Float32Array(this.wasm.memory.buffer, pointer, size).slice();
   }
 
   // Engine slot of a module of the current patch, for setParamAt().

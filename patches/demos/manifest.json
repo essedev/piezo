@@ -29,6 +29,11 @@
       "id": "poliritmo",
       "title": "Poliritmo",
       "description": "Lo stesso Pendolo fa girare due Carillon: uno di 5 passi suona le note, uno di 7 muove il Prisma. I due giri si incontrano di nuovo solo ogni 35 battiti."
+    },
+    {
+      "id": "nebbia-di-vetro",
+      "title": "Nebbia di vetro",
+      "description": "Un Telaio euclideo fa avanzare la Memoria, che sceglie per la Corda note sempre intonate; la Marea apre piano la Lente del pad. Nebbia, Stormo e Grotta allargano tutto. Suona da sola: tieni premuti degli accordi per il pad a quattro voci."
     }
   ]
 }

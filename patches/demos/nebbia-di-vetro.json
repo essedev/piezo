@@ -1,0 +1,513 @@
+{
+  "schema_version": 3,
+  "modules": [
+    {
+      "id": "pendolo-1",
+      "type": "clock",
+      "params": {
+        "bpm": 84,
+        "division": 4
+      }
+    },
+    {
+      "id": "telaio-1",
+      "type": "euclid",
+      "params": {
+        "steps": 16,
+        "hits": 7,
+        "rotate": 2
+      }
+    },
+    {
+      "id": "memoria-1",
+      "type": "turing",
+      "params": {
+        "length": 8,
+        "change": 0.12,
+        "range": 2,
+        "seed": 7
+      }
+    },
+    {
+      "id": "pentagramma-1",
+      "type": "quantizer",
+      "params": {
+        "scale": 8,
+        "root": 9
+      }
+    },
+    {
+      "id": "corda-1",
+      "type": "pluck",
+      "params": {
+        "tune": -12,
+        "decay": 4,
+        "brightness": 0.4,
+        "position": 0.23,
+        "level": 0.7
+      }
+    },
+    {
+      "id": "tastiera-1",
+      "type": "keyboard",
+      "params": {
+        "voices": 4
+      }
+    },
+    {
+      "id": "marea-1",
+      "type": "lfo",
+      "params": {
+        "rate": 0.05
+      }
+    },
+    {
+      "id": "cristallo-1",
+      "type": "osc",
+      "params": {
+        "tune": -12,
+        "shape": 0.35,
+        "level": 0.5,
+        "drift": 0.3
+      }
+    },
+    {
+      "id": "lente-1",
+      "type": "svf",
+      "params": {
+        "cutoff": 900,
+        "resonance": 0.3
+      }
+    },
+    {
+      "id": "respiro-1",
+      "type": "env",
+      "params": {
+        "attack": 0.8,
+        "decay": 1,
+        "sustain": 0.7,
+        "release": 2.5
+      }
+    },
+    {
+      "id": "valvola-1",
+      "type": "vca",
+      "params": {}
+    },
+    {
+      "id": "fiume-1",
+      "type": "mixer",
+      "params": {
+        "level1": 0.4,
+        "level2": 0.35,
+        "pan1": -0.3,
+        "pan2": 0.3
+      }
+    },
+    {
+      "id": "nebbia-1",
+      "type": "diffuser",
+      "params": {
+        "size": 1.2,
+        "diffusion": 0.65,
+        "stages": 8,
+        "motion": 0.4,
+        "mix": 0.7
+      }
+    },
+    {
+      "id": "stormo-1",
+      "type": "chorus",
+      "params": {
+        "rate": 0.25,
+        "depth": 0.5,
+        "delay": 14,
+        "mix": 0.4
+      }
+    },
+    {
+      "id": "grotta-1",
+      "type": "reverb",
+      "params": {
+        "decay": 9,
+        "size": 2,
+        "damp": 0.5,
+        "mix": 0.6
+      }
+    },
+    {
+      "id": "diga-1",
+      "type": "compressor",
+      "params": {
+        "threshold": -24,
+        "ratio": 4,
+        "attack": 20,
+        "release": 300,
+        "makeup": 0
+      }
+    },
+    {
+      "id": "altoparlante-1",
+      "type": "output",
+      "params": {
+        "volume": 0.8
+      }
+    }
+  ],
+  "cables": [
+    {
+      "from": {
+        "module": "pendolo-1",
+        "port": "tick"
+      },
+      "to": {
+        "module": "telaio-1",
+        "port": "clock"
+      }
+    },
+    {
+      "from": {
+        "module": "telaio-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "memoria-1",
+        "port": "clock"
+      }
+    },
+    {
+      "from": {
+        "module": "memoria-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "pentagramma-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "pentagramma-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "corda-1",
+        "port": "pitch"
+      }
+    },
+    {
+      "from": {
+        "module": "memoria-1",
+        "port": "gate"
+      },
+      "to": {
+        "module": "corda-1",
+        "port": "gate"
+      }
+    },
+    {
+      "from": {
+        "module": "memoria-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "corda-1",
+        "port": "brightness"
+      },
+      "amount": 0.3
+    },
+    {
+      "from": {
+        "module": "tastiera-1",
+        "port": "pitch"
+      },
+      "to": {
+        "module": "cristallo-1",
+        "port": "pitch"
+      }
+    },
+    {
+      "from": {
+        "module": "tastiera-1",
+        "port": "gate"
+      },
+      "to": {
+        "module": "respiro-1",
+        "port": "gate"
+      }
+    },
+    {
+      "from": {
+        "module": "marea-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "lente-1",
+        "port": "cutoff"
+      },
+      "amount": 0.2
+    },
+    {
+      "from": {
+        "module": "cristallo-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "lente-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "lente-1",
+        "port": "lowpass"
+      },
+      "to": {
+        "module": "valvola-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "respiro-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "valvola-1",
+        "port": "cv"
+      }
+    },
+    {
+      "from": {
+        "module": "corda-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "fiume-1",
+        "port": "in1"
+      }
+    },
+    {
+      "from": {
+        "module": "valvola-1",
+        "port": "out"
+      },
+      "to": {
+        "module": "fiume-1",
+        "port": "in2"
+      }
+    },
+    {
+      "from": {
+        "module": "fiume-1",
+        "port": "left"
+      },
+      "to": {
+        "module": "nebbia-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "fiume-1",
+        "port": "right"
+      },
+      "to": {
+        "module": "nebbia-1",
+        "port": "in_right"
+      }
+    },
+    {
+      "from": {
+        "module": "nebbia-1",
+        "port": "left"
+      },
+      "to": {
+        "module": "stormo-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "nebbia-1",
+        "port": "right"
+      },
+      "to": {
+        "module": "stormo-1",
+        "port": "in_right"
+      }
+    },
+    {
+      "from": {
+        "module": "stormo-1",
+        "port": "left"
+      },
+      "to": {
+        "module": "diga-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "stormo-1",
+        "port": "right"
+      },
+      "to": {
+        "module": "diga-1",
+        "port": "in_right"
+      }
+    },
+    {
+      "from": {
+        "module": "fiume-1",
+        "port": "left"
+      },
+      "to": {
+        "module": "grotta-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "grotta-1",
+        "port": "left"
+      },
+      "to": {
+        "module": "diga-1",
+        "port": "in"
+      }
+    },
+    {
+      "from": {
+        "module": "grotta-1",
+        "port": "right"
+      },
+      "to": {
+        "module": "diga-1",
+        "port": "in_right"
+      }
+    },
+    {
+      "from": {
+        "module": "diga-1",
+        "port": "left"
+      },
+      "to": {
+        "module": "altoparlante-1",
+        "port": "left"
+      }
+    },
+    {
+      "from": {
+        "module": "diga-1",
+        "port": "right"
+      },
+      "to": {
+        "module": "altoparlante-1",
+        "port": "right"
+      }
+    }
+  ],
+  "layout": {
+    "modules": {
+      "pendolo-1": {
+        "x": 0,
+        "y": 0
+      },
+      "telaio-1": {
+        "x": 260,
+        "y": 0
+      },
+      "memoria-1": {
+        "x": 520,
+        "y": 0
+      },
+      "pentagramma-1": {
+        "x": 880,
+        "y": 0
+      },
+      "corda-1": {
+        "x": 1240,
+        "y": 0
+      },
+      "tastiera-1": {
+        "x": 0,
+        "y": 480
+      },
+      "marea-1": {
+        "x": 260,
+        "y": 480
+      },
+      "cristallo-1": {
+        "x": 560,
+        "y": 480
+      },
+      "lente-1": {
+        "x": 860,
+        "y": 480
+      },
+      "respiro-1": {
+        "x": 1280,
+        "y": 480
+      },
+      "valvola-1": {
+        "x": 1580,
+        "y": 480
+      },
+      "fiume-1": {
+        "x": 0,
+        "y": 960
+      },
+      "nebbia-1": {
+        "x": 420,
+        "y": 960
+      },
+      "stormo-1": {
+        "x": 760,
+        "y": 960
+      },
+      "grotta-1": {
+        "x": 1080,
+        "y": 960
+      },
+      "diga-1": {
+        "x": 1360,
+        "y": 960
+      },
+      "altoparlante-1": {
+        "x": 1700,
+        "y": 960
+      }
+    },
+    "frames": {
+      "cornice-1": {
+        "title": "Ritmo",
+        "x": -40,
+        "y": -60,
+        "width": 1220,
+        "height": 380
+      },
+      "cornice-2": {
+        "title": "Corda",
+        "x": 1200,
+        "y": -60,
+        "width": 420,
+        "height": 380
+      },
+      "cornice-3": {
+        "title": "Pad",
+        "x": -40,
+        "y": 420,
+        "width": 1880,
+        "height": 380
+      },
+      "cornice-4": {
+        "title": "Spazio",
+        "x": -40,
+        "y": 900,
+        "width": 1980,
+        "height": 560
+      }
+    }
+  }
+}

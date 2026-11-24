@@ -2,6 +2,28 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 9: ascolto dei livelli, funzioni per account e il brano senza UI (M8a)
+
+**Obiettivo**: ascoltare una patch a pezzi mentre suona, rendere spegnibile ogni funzione opzionale, poi aprire M8 con il brano: un documento che i client MCP arrangiano e renderizzano, senza toccare la patch dal vivo.
+
+**Fatto**:
+
+- Motore: un cavo silenziato legge silenzio dal commit successivo e resta collegato (`set_muted`), una sonda manda una sola uscita all'Altoparlante (`set_probe`); il binding JS li tiene fra una sincronizzazione e l'altra e li toglie nel render di un momento.
+- Pagina: il pannello Livelli ricava dal grafo i punti dove i suoni si sommano (un Fiume, l'Altoparlante, un ingresso con più cavi) e dà muto e solo per ciascuno, più "Ascolta qui" su ogni uscita audio. È stato d'ascolto della pagina, mai un'operazione sulla patch; la funzione prende il nome dai livelli per non confondersi con l'ascolto dei render dei momenti.
+- Funzioni: la finestra Funzioni in Visualizza accende e spegne Livelli, Momenti e Salvaschermo per account (`user.preferences`, `PUT /api/me/preferences`); una funzione spenta sparisce da menu, barre, menu contestuali e home. Nuova regola: una funzione opzionale nasce in `FEATURES`.
+- Piano di M8 in ROADMAP: il brano come documento con la sua `schema_version`, poi timeline e piano roll (M8b), clip lanciati per scene (M8c) e moduli di sequenza.
+- Motore: `renderMoment` e `render_moment` accettano cambi di parametro nel tempo accanto alle note, a parità di campione prima dei note off e on, verificati dal caso d'identità `moment.json` (un cambio sul campione di una nota e una rampa di 200). Il binding Python accetta velocity intere dal JSON.
+- MCP: `render_patch` e il nuovo `render_audio` suonano anche una patch in JSON o salvata, con l'automazione, senza toccare patch dal vivo e cronologia; `render_audio` consegna un FLAC da un link temporaneo (`audio_file`, `/api/audio/<token>`, 24 ore, al più 1 GiB per utente); `save_patch` con `patch` e `name` salva una patch nuova senza aprirla. Ogni render riporta `samples_sha256`: la discrepanza di rumore vista nella prova del teaser non si è riprodotta, render del server e locale coincidono bit per bit sulle dodici parti.
+- M8a, il brano senza UI ([features/songs.md](features/songs.md)): tracce in battiti a un tempo, ognuna con la sua copia della patch, guadagno, pan, clip di note e curve di automazione, in `song` (migrazioni per preferenze, file audio e brani). Ogni traccia si renderizza come un momento lungo quanto il brano, con le curve in gradini ogni 10 ms; il backend somma le tracce con un bilanciamento. Il render è un lavoro in background in `song_render`, seguito con `get_song_render`, con i link al mix e alle tracce separate; un riavvio fa fallire i render interrotti. Tool `create_song`, `update_song`, `set_track`, `remove_track`, `delete_song`, `list_songs`, `get_song`, `render_song`, `get_song_render`, quelli che sostituiscono dichiarati distruttivi.
+
+**Decisioni**:
+
+- Isolare i livelli è stato d'ascolto della pagina sui punti di somma che il grafo ha già, scartato un livello per Altoparlante che obbliga a impostare la patch per filoni ([ARCHITECTURE.md](ARCHITECTURE.md) #Audio nel browser).
+- Le funzioni accese e spente stanno sull'account, con elenco e default nella pagina; scartato il localStorage, che resta per le scelte di vista ([ARCHITECTURE.md](ARCHITECTURE.md) #Audio nel browser).
+- Il brano è un documento a parte con una copia della patch per traccia e il render in background; scartati i momenti creabili dall'MCP come base dell'arrangiamento e il render sincrono. Il mix sta nel backend finché la pagina non suona i brani ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+
+**Prossimo passo**: M8b, timeline e piano roll sullo stesso documento, partendo dalla misura di quante tracce regge il worklet con un motore per traccia e da un caso condiviso per la conversione da battiti a secondi, che oggi esiste solo in Python. Restano da fare a mano le prove di M5 in produzione e di M4 con Claude Code, il distacco dei cavi con mouse e trackpad e una tastiera MIDI vera.
+
 ## Ciclo 8: un salvaschermo che segue la musica, e le lacune dell'MCP per chi produce
 
 **Obiettivo**: dopo M6, dare alla vista immersiva un salvaschermo guidato dalla musica che suona, e raccogliere quello che manca all'MCP quando un agente deve consegnare un brano.

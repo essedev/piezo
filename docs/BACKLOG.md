@@ -24,17 +24,13 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 
 ## MCP per agenti che producono musica
 
-Emerso da una prova del 2026-11-24: un agente ha fatto via MCP la musica di un teaser video di 20 s (12 patch "motio teaser - ..."). Progettare i timbri per intento, il catalogo, le misure di `render_patch` e il motore deterministico hanno funzionato bene; consegnare il brano no. L'audio è uscito solo renderizzando in locale con `piezo_engine.py`, arrangiamento e mix sono stati fatti fuori da piezo. In ordine di priorità:
+Emerso da una prova del 2026-11-24: un agente ha fatto via MCP la musica di un teaser video di 20 s (12 patch "motio teaser - ..."). Render come audio, prove fuori dalla patch dal vivo, arrangiamento in tracce e automazione sono arrivati con M8a ([features/songs.md](features/songs.md)). Resta:
 
-- Un tool `render_audio`: patch (JSON o id), note e durata, restituisce un link temporaneo al FLAC più l'hash del motore. Oggi `render_patch` restituisce solo le misure e scarta l'audio, e un client MCP non può creare momenti, quindi un agente sente un suono ma non può consegnarlo
-- Patch di prova che non toccano la patch dal vivo: `render_patch` e `save_patch` che accettano una patch come argomento senza aprirla nella pagina. Oggi ogni prova passa dalla patch aperta dell'utente: una ventina di versioni nella sua cronologia, il documento che diventa modificato e il ripristino a mano alla fine
-- Un arrangiamento in una chiamata: più patch con le loro note, guadagno e pan, in uscita le tracce separate e il mix. In alternativa, momenti creabili dall'MCP con un permesso dedicato
-- Automazione e instradamento per nota: eventi di parametro con il loro istante dentro la sequenza (oggi aggirati con la velocity sul filtro o la nota cablata sull'attacco), e note mandate a voci diverse per un kit di batteria su più note (oggi serve una patch per ogni suono)
-- `replace_patch` che mette i default dei parametri come `add_module` (oggi vuole ogni parametro esplicito, e una patch intera da circa 3 KB va incollata nella chiamata)
-- Guida più compatta nelle risposte di `render_patch` (circa 1,5 KB ripetuti a ogni chiamata) e un avviso quando la sequenza intera satura, anche se l'estratto ascoltato no
-- Bug: nel binding Python `_push` passa la velocity così com'è, e un `1` intero letto da JSON fa fallire wasmtime con `TypeError`; va convertita in float
-- Bug da capire: sulle patch con rumore (clap, rullante, hat) le misure di `render_patch` differiscono da un render locale con lo stesso `engine.wasm` (hash `47e73f8e...`) fino a 0,16 dB RMS e 1 dB di picco, mentre su una cassa coincidono al centesimo; il render locale è deterministico, quindi lo scarto sta lato server (seed del rumore, durata o finestra di misura)
+- Instradamento per nota: note mandate a voci diverse per un kit di batteria su più note (oggi serve una traccia, con la sua patch, per ogni suono)
+- `replace_patch` che mette i default dei parametri come `add_module` (oggi vuole ogni parametro esplicito, e una patch intera da circa 3 KB va incollata nella chiamata); `render_patch`, `render_audio`, `save_patch` e le tracce dei brani li mettono già
+- Guida più compatta nelle risposte di `render_patch` (circa 1,5 KB ripetuti a ogni chiamata)
 - La similarità CLAP dipende molto dalla descrizione: lo stesso suono misura 0,13 come "cinematic impact hit" e 0,31 come "crash cymbal and bass drum hit"; valutare di suggerire più descrizioni o di riportare la migliore fra alcune varianti
+- Brani: cambi di tempo dentro il brano, e render delle tracce in parallelo su più thread (wasmtime lascia il GIL durante le chiamate) se i brani lunghi diventano la norma
 
 ## Emozioni
 
@@ -45,6 +41,7 @@ Emerso da una prova del 2026-11-24: un agente ha fatto via MCP la musica di un t
 
 ## Motore
 
+- Il motore in wasmtime suona le patch polifoniche circa in tempo reale (il pad del teaser, con riverbero: 16,7 s per 19,8 s di audio), la cassa 90 volte più veloce: capire dove va il tempo (copie per voce dei moduli dopo la tastiera, riverberi per voce) prima di ottimizzare
 - Oversampling 2-4x sui blocchi non lineari, quando arrivano distorsioni o filtri saturati
 - SIMD128 nel build WASM (deterministico, a differenza di relaxed SIMD) se il carico lo richiede
 - Livello per presa d'uscita esposto dal worklet: oggi i cavi pulsano tutti allo stesso modo quando l'audio è acceso; con il livello si accendono solo quelli che portano segnale, e con la loro ampiezza

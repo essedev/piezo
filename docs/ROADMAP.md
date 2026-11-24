@@ -8,7 +8,7 @@ M6 chiusa: il rack completo per patch generative grandi. Ogni parametro si modul
 
 - [ ] **M8: piezo per fare musica**. Ogni pezzo nuovo è una funzione spegnibile (finestra Funzioni). Il brano è un documento JSON con la sua `schema_version`: tempo in battiti con BPM e metro, tracce con la propria copia della patch (più il legame alla patch d'origine), guadagno, pan, clip di note e curve di automazione; il render lo converte in secondi con la regola dei momenti. In ordine:
   - [x] Funzioni accese e spente per account
-  - [ ] M8a: il brano senza UI. Modello e tabella, render nel backend (mix e tracce separate), tool MCP per crearlo e renderizzarlo, `render_audio`, prove che non toccano la patch dal vivo, i bug della voce "MCP per agenti che producono musica" del [BACKLOG](BACKLOG.md)
+  - [x] M8a: il brano senza UI. Modello e tabella, render nel backend (mix e tracce separate), tool MCP per crearlo e renderizzarlo, `render_audio`, prove che non toccano la patch dal vivo, i bug della voce "MCP per agenti che producono musica" del [BACKLOG](BACKLOG.md)
   - [ ] M8b: timeline e piano roll sullo stesso modello, con le curve di automazione; prima, la misura di quante tracce regge il worklet con un motore per traccia
   - [ ] M8c: griglia di clip lanciati per scene, sui clip della timeline
   - [ ] Moduli di sequenza nella patch (sequencer lunghi, pattern, sezioni), indipendenti dal resto

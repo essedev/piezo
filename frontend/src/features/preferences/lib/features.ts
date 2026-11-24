@@ -1,0 +1,43 @@
+// The optional features of the page: each can be turned off by the user and then disappears
+// from menus, bars and panels. The list and the defaults live here; the server only keeps
+// what the user changed (app/users/preferences.py).
+
+/** An optional feature, as the Funzioni dialog shows it. */
+export interface Feature {
+  id: string;
+  label: string;
+  description: string;
+}
+
+/** Every optional feature, in the order the dialog lists them. All on until turned off. */
+export const FEATURES = [
+  {
+    id: "layers",
+    label: "Livelli",
+    description:
+      "Muto, solo e Ascolta qui: senti una parte della patch mentre suona, senza cambiarla.",
+  },
+  {
+    id: "moments",
+    label: "Momenti",
+    description: "Registrare quello che suoni, riascoltarlo e giudicarlo in I miei momenti.",
+  },
+  {
+    id: "screensaver",
+    label: "Salvaschermo",
+    description: "Nella vista immersiva, una scena che segue la musica quando il mouse è fermo.",
+  },
+] as const satisfies readonly Feature[];
+
+/** The id of an optional feature. */
+export type FeatureId = (typeof FEATURES)[number]["id"];
+
+/** What the user changed, by feature id: what the server keeps. */
+export interface Preferences {
+  features: Partial<Record<string, boolean>>;
+}
+
+/** Whether a feature is on: what the user chose, else on. */
+export function featureOn(preferences: Preferences | undefined, id: FeatureId): boolean {
+  return preferences?.features[id] ?? true;
+}

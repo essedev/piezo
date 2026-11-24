@@ -29,9 +29,22 @@ export interface LayerListening {
 const sameOutput = (a: PortRef | null, b: PortRef) =>
   a !== null && a.module === b.module && a.port === b.port;
 
-/** The layers of the patch and what the user isolates, sent to the running engine. */
-export function useLayers(patch: Patch, catalog: Catalog, engine: AudioEngine | null) {
+/**
+ * The layers of the patch and what the user isolates, sent to the running engine. With the
+ * feature turned off the whole patch plays, and what was isolated is forgotten.
+ */
+export function useLayers(
+  patch: Patch,
+  catalog: Catalog,
+  engine: AudioEngine | null,
+  enabled: boolean,
+) {
   const [stored, setStored] = useState<ListeningState>(LISTEN_ALL);
+  const [wasEnabled, setWasEnabled] = useState(enabled);
+  if (wasEnabled !== enabled) {
+    setWasEnabled(enabled);
+    if (!enabled) setStored(LISTEN_ALL);
+  }
   const layers = useMemo(() => layersOf(patch, catalog), [patch, catalog]);
   // What the patch lost is left out, not forgotten: an undo brings a cable back still muted.
   const state = useMemo(() => pruned(stored, patch, layers), [stored, patch, layers]);

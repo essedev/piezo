@@ -27,6 +27,7 @@ Chi usa piezo. La registrazione è chiusa: gli account si creano con un comando.
 | email | TEXT | in minuscolo (vincolo `CHECK`), unica fra gli utenti non cancellati |
 | password_hash | TEXT | argon2 |
 | display_name | TEXT | |
+| preferences | JSONB | `{"features": {id: bool}}`: le funzioni opzionali della pagina che l'utente ha acceso o spento, scritte da `PUT /api/me/preferences` (`backend/app/users/preferences.py`). Vuoto finché non cambia niente: elenco delle funzioni e default stanno nella pagina (`frontend/src/features/preferences/lib/features.ts`), e una funzione che manca resta accesa |
 
 ### web_session
 

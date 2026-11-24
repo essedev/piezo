@@ -1,6 +1,6 @@
 // The menus of the workspace bar, from what the workspace can do right now. Pure: the
 // workspace hands in its commands and states, the menu bar draws the result.
-import type { TopMenu } from "./menu-model";
+import type { MenuEntry, TopMenu } from "./menu-model";
 import { SHORTCUTS } from "./shortcuts";
 
 /** What the menus can run, and the states their entries show. */
@@ -39,24 +39,29 @@ export interface WorkspaceCommands {
   guide: () => void;
   clients: () => void;
   shortcuts: () => void;
+  // The optional features the user keeps on: an entry of one turned off is left out.
+  available: { layers: boolean; moments: boolean; screensaver: boolean };
+  features: () => void;
 }
 
 /** File, Modifica, Visualizza, Connessioni and Aiuto, with their shortcuts. */
 export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
-  return [
+  const menus: TopMenu[] = [
     {
       label: "File",
       entries: [
         { kind: "item", label: "Nuova patch", run: c.newEmpty },
         { kind: "item", label: "Menu principale", run: c.home, shortcut: SHORTCUTS.home },
         { kind: "separator" },
-        {
-          kind: "item",
-          label: c.recording ? "Ferma la registrazione" : "Registra un momento",
-          run: c.record,
-        },
-        { kind: "item", label: "Cattura alcuni secondi…", run: c.capture, disabled: c.recording },
-        { kind: "item", label: "I miei momenti", run: c.moments },
+        ...when(c.available.moments, [
+          {
+            kind: "item",
+            label: c.recording ? "Ferma la registrazione" : "Registra un momento",
+            run: c.record,
+          },
+          { kind: "item", label: "Cattura alcuni secondi…", run: c.capture, disabled: c.recording },
+          { kind: "item", label: "I miei momenti", run: c.moments },
+        ]),
         { kind: "separator" },
         { kind: "item", label: "Salva", run: c.save, shortcut: SHORTCUTS.save },
         { kind: "item", label: "Salva come…", run: c.saveAs, shortcut: SHORTCUTS.saveAs },
@@ -106,12 +111,14 @@ export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
           run: c.toggleImmersive,
           shortcut: SHORTCUTS.immersive,
         },
-        {
-          kind: "check",
-          label: "Salvaschermo",
-          checked: c.screensaver,
-          run: c.toggleScreensaver,
-        },
+        ...when(c.available.screensaver, [
+          {
+            kind: "check",
+            label: "Salvaschermo",
+            checked: c.screensaver,
+            run: c.toggleScreensaver,
+          },
+        ]),
         { kind: "separator" },
         { kind: "item", label: "Adatta alla finestra", run: c.fitView },
         { kind: "item", label: "Disponi i moduli", run: c.arrange },
@@ -122,8 +129,12 @@ export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
           checked: c.overview,
           run: c.toggleOverview,
         },
-        { kind: "check", label: "Livelli", checked: c.layers, run: c.toggleLayers },
+        ...when(c.available.layers, [
+          { kind: "check", label: "Livelli", checked: c.layers, run: c.toggleLayers },
+        ]),
         { kind: "check", label: "Studio", checked: c.study, run: c.toggleStudy },
+        { kind: "separator" },
+        { kind: "item", label: "Funzioni…", run: c.features },
       ],
     },
     {
@@ -143,4 +154,22 @@ export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
       ],
     },
   ];
+  return menus.map((menu) => ({ ...menu, entries: tidy(menu.entries) }));
+}
+
+function when(on: boolean, entries: MenuEntry[]): MenuEntry[] {
+  return on ? entries : [];
+}
+
+// Separators only between groups: none doubled, none at either end, once entries are left out.
+function tidy(entries: MenuEntry[]): MenuEntry[] {
+  const kept: MenuEntry[] = [];
+  for (const entry of entries) {
+    if (entry.kind === "separator" && (kept.length === 0 || kept.at(-1)?.kind === "separator")) {
+      continue;
+    }
+    kept.push(entry);
+  }
+  if (kept.at(-1)?.kind === "separator") kept.pop();
+  return kept;
 }

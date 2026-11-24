@@ -11,6 +11,7 @@ import { LibrarySection } from "./library-section";
 import type { Listen } from "./listen-button";
 import { NewPatchSection } from "./new-patch-section";
 import { ResumeCard } from "./resume-card";
+import { useFeatures } from "../../preferences/hooks/use-features";
 
 interface Props {
   catalog: Catalog;
@@ -36,6 +37,7 @@ interface Props {
  */
 export function HomeScreen(props: Props) {
   const { actions } = props;
+  const features = useFeatures();
   return (
     <div className="relative flex h-screen flex-col overflow-hidden">
       <header className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-1.5">
@@ -71,7 +73,7 @@ export function HomeScreen(props: Props) {
               actions={actions}
               onDuplicate={props.onDuplicate}
             />
-            <MomentsSection onOpen={props.onOpenMoment} />
+            {features.on("moments") && <MomentsSection onOpen={props.onOpenMoment} />}
           </div>
           <NewPatchSection
             query={props.demos.query}

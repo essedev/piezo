@@ -10,6 +10,8 @@ import { RecordButton } from "../../moments/components/record-button";
 import { LayersPanel } from "../../layers/components/layers-panel";
 import { useLayers } from "../../layers/hooks/use-layers";
 import { ConnectedClientsMenu } from "../../oauth/components/connected-clients-menu";
+import { FeaturesDialog } from "../../preferences/components/features-dialog";
+import { useFeatures } from "../../preferences/hooks/use-features";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { StudyPanel } from "../../study/components/study-panel";
 import { useAddModule } from "../hooks/use-add-module";
@@ -67,8 +69,15 @@ export function Workspace(props: Props) {
   const [overview, setOverview] = useStoredFlag("piezo.overview", true);
   // Off unless chosen in Visualizza: it starts by itself in the immersive view.
   const [screensaver, setScreensaver] = useStoredFlag("piezo.screensaver", false);
+  const features = useFeatures();
+  const [featuresOpen, setFeaturesOpen] = useState(false);
+  const available = {
+    layers: features.on("layers"),
+    moments: features.on("moments"),
+    screensaver: features.on("screensaver"),
+  };
   const [layersOpen, setLayersOpen] = useStoredFlag("piezo.layers", false);
-  const listen = useLayers(patch, catalog, playback.running);
+  const listen = useLayers(patch, catalog, playback.running, available.layers);
   const revealed = useReveal(immersive, menuOpen || barFocus);
   const { canvasRef, addModule } = useAddModule(session, catalog);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -96,6 +105,8 @@ export function Workspace(props: Props) {
     setOverview,
     layers: layersOpen,
     setLayers: setLayersOpen,
+    available,
+    onFeatures: () => setFeaturesOpen(true),
     studying: overlays.studying,
     setStudying: overlays.setStudying,
     openStudyPage: overlays.openStudyPage,
@@ -145,7 +156,7 @@ export function Workspace(props: Props) {
           silenced={listen.silenced}
         />
       </DisplayContext>
-      {layersOpen && (
+      {available.layers && layersOpen && (
         <LayersPanel
           listen={listen}
           patch={patch}
@@ -172,15 +183,17 @@ export function Workspace(props: Props) {
       onHome={props.onHome}
       onMenuOpenChange={setMenuOpen}
       record={
-        <RecordButton
-          recorder={recorder}
-          onRecord={props.onRecord}
-          playable={patch.modules.some((m) => m.type === "keyboard")}
-        />
+        available.moments && (
+          <RecordButton
+            recorder={recorder}
+            onRecord={props.onRecord}
+            playable={patch.modules.some((m) => m.type === "keyboard")}
+          />
+        )
       }
       extra={
         <>
-          {listen.isolating && (
+          {available.layers && listen.isolating && (
             <Isolating onListenAll={listen.listenAll} onShow={() => setLayersOpen(true)} />
           )}
           {immersive && <ExitImmersive onClick={() => setImmersive(false)} />}
@@ -192,7 +205,14 @@ export function Workspace(props: Props) {
     <>
       {help && <HelpOverlay immersive={immersive} octave={playback.octave} onClose={closeHelp} />}
       {toast && <UndoToast toast={toast} minimal={immersive} />}
-      <Screensaver enabled={screensaver} immersive={immersive} engine={playback.running} />
+      <Screensaver
+        enabled={available.screensaver && screensaver}
+        immersive={immersive}
+        engine={playback.running}
+      />
+      {featuresOpen && (
+        <FeaturesDialog features={features} onClose={() => setFeaturesOpen(false)} />
+      )}
     </>
   );
   const slots = { canvas, bar, study, message: props.message, overlays: floating };
@@ -226,7 +246,7 @@ export function Workspace(props: Props) {
           apply={apply}
           onStudy={overlays.setStudying}
           onClose={overlays.closeMenu}
-          listen={listen}
+          listen={available.layers ? listen : null}
         />
       )}
     </div>

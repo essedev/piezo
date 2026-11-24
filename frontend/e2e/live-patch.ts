@@ -38,8 +38,12 @@ export function sessionCookie(): string {
 
 const BACKEND = "http://127.0.0.1:4691";
 
-/** Makes the E2E user's live patch the first demo again, untitled and saved (or creates it). */
+/**
+ * Makes the E2E user's live patch the first demo again, untitled and saved (or creates it),
+ * with every optional feature back on.
+ */
 export async function resetLivePatch(): Promise<void> {
+  await resetPreferences();
   await putLivePatch(firstTemplate());
   // A new patch from the demo drops the document the previous test left open.
   const started = await fetch(`${BACKEND}/api/live/new`, {
@@ -48,6 +52,16 @@ export async function resetLivePatch(): Promise<void> {
     body: JSON.stringify({ demo_id: "primo-giro", discard_unsaved: true }),
   });
   if (!started.ok) throw new Error(`live patch not reset: ${started.status}`);
+}
+
+/** The E2E user's preferences as a new user's: every optional feature on. */
+export async function resetPreferences(): Promise<void> {
+  const reset = await fetch(`${BACKEND}/api/me/preferences`, {
+    method: "PUT",
+    headers: { Origin: BASE_URL, Cookie: sessionCookie(), "Content-Type": "application/json" },
+    body: JSON.stringify({ features: {} }),
+  });
+  if (!reset.ok) throw new Error(`preferences not reset: ${reset.status}`);
 }
 
 /** The live patch through the socket, as the page would: created with init on a fresh

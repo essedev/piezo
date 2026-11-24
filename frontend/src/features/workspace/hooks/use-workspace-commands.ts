@@ -4,7 +4,7 @@ import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { downloadPatch } from "../../patch/lib/storage";
 import type { TopMenu } from "../lib/menu-model";
 import { SHORTCUTS } from "../lib/shortcuts";
-import { workspaceMenus } from "../lib/workspace-menus";
+import { workspaceMenus, type WorkspaceCommands } from "../lib/workspace-menus";
 import { useShortcuts } from "./use-shortcuts";
 
 interface Deps {
@@ -27,6 +27,8 @@ interface Deps {
   setOverview: (on: boolean) => void;
   layers: boolean;
   setLayers: (on: boolean) => void;
+  available: WorkspaceCommands["available"];
+  onFeatures: () => void;
   studying: string | null;
   setStudying: (id: string | null) => void;
   openStudyPage: (page: string) => void;
@@ -111,5 +113,7 @@ export function useWorkspaceCommands(deps: Deps): TopMenu[] {
     guide: () => deps.openStudyPage("introduzione"),
     clients: deps.onClients,
     shortcuts: () => deps.setHelp(true),
+    available: deps.available,
+    features: deps.onFeatures,
   });
 }

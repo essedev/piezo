@@ -15,8 +15,9 @@ interface Props {
   apply: (ops: Operation[]) => void;
   onStudy: (moduleId: string) => void;
   onClose: () => void;
-  // Mute, solo and "listen here": what the user hears, never the patch.
-  listen: LayerListening;
+  // Mute, solo and "listen here": what the user hears, never the patch; null when the user
+  // turned the layers off.
+  listen: LayerListening | null;
 }
 
 // What a right click (or a double click on the empty canvas) offers, by target.
@@ -85,8 +86,8 @@ export function CanvasMenu(props: Props) {
     const spec = module && moduleSpec(catalog, module.type);
     if (!module || !spec) return null;
     const position = patch.layout.modules[module.id] ?? { x: 0, y: 0 };
-    const sounds = spec.outputs.filter((p) => p.signal === "audio");
-    const probe = listen.state.probe;
+    const sounds = listen ? spec.outputs.filter((p) => p.signal === "audio") : [];
+    const probe = listen?.state.probe ?? null;
     return (
       <Menu at={at} title={`${spec.label} · ${module.id}`} label="Modulo" onClose={onClose}>
         <MenuItem
@@ -104,7 +105,7 @@ export function CanvasMenu(props: Props) {
           return (
             <MenuItem
               key={port.id}
-              onSelect={then(() => listen.toggleProbe({ module: module.id, port: port.id }))}
+              onSelect={then(() => listen?.toggleProbe({ module: module.id, port: port.id }))}
             >
               {here ? `Smetti di ascoltare qui${where}` : `Ascolta qui${where}`}
             </MenuItem>
@@ -166,7 +167,7 @@ export function CanvasMenu(props: Props) {
   const cable = patch.cables.find((c) => cableKey(c) === target.key);
   if (!cable) return null;
   const key = target.key;
-  const layer = flatten(listen.layers).find((l) => l.cables.includes(key));
+  const layer = listen && flatten(listen.layers).find((l) => l.cables.includes(key));
   return (
     <Menu
       at={at}
@@ -174,15 +175,18 @@ export function CanvasMenu(props: Props) {
       label="Cavo"
       onClose={onClose}
     >
-      <MenuItem autoFocus onSelect={then(() => listen.toggleMute([key]))}>
-        {listen.state.muted.has(key) ? "Togli il muto" : "Muto"}
-      </MenuItem>
-      {layer && (
+      {listen && (
+        <MenuItem autoFocus onSelect={then(() => listen.toggleMute([key]))}>
+          {listen.state.muted.has(key) ? "Togli il muto" : "Muto"}
+        </MenuItem>
+      )}
+      {listen && layer && (
         <MenuItem onSelect={then(() => listen.toggleSolo(layer.id))}>
           {listen.state.soloed.has(layer.id) ? "Togli il solo" : `Solo: ${layer.title}`}
         </MenuItem>
       )}
       <MenuItem
+        autoFocus={!listen}
         danger
         hint="Canc"
         onSelect={() => run([{ op: "disconnect", from: cable.from, to: cable.to }])}

@@ -56,6 +56,7 @@ Regole specifiche di questo progetto. Per gli standard trasversali vedi il CLAUD
 - Max righe per componente: ~200
 - `cursor-pointer` esplicito sugli elementi interattivi
 - Ogni vista gestisce loading, empty, error e success
+- Una funzione che l'utente può non volere (un pannello, una vista, un modo di lavorare) nasce spegnibile: va in `FEATURES` (`src/features/preferences/lib/features.ts`), e da spenta sparisce da menu, barre, menu contestuali e home, non resta disabilitata in grigio
 
 ## Test
 

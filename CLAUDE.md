@@ -37,6 +37,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Nessun DSP in JavaScript e nessun grafo Web Audio fra i blocchi: il grafo vive nel motore.
 - I pannelli si disegnano dalla definizione dei blocchi; stile solo nel tema.
 - Il canvas è derivato dalla patch: ogni modifica passa da un'operazione con il suo inverso (`frontend/src/features/patch/lib/operations.ts`), mai stato parallelo.
+- Una funzione opzionale nuova va in `FEATURES` (`frontend/src/features/preferences/lib/features.ts`) e da spenta sparisce da menu e barre.
 - Le operazioni esistono in TypeScript e in Python (`backend/app/patch/operations.py`): si cambiano insieme, con un caso in `contracts/operations/` che gira in Vitest e in pytest.
 
 ## Gotcha
@@ -61,7 +62,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Una route nuova del backend fuori da `/api`, `/ws`, `/mcp`, `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` e `/health` va aggiunta anche a `deploy/Caddyfile`: altrimenti in produzione risponde la pagina.
 - Un file Python nuovo fuori da `backend/app` e `backend/alembic`, o un file del motore che il backend legge a runtime, va copiato anche in `deploy/Dockerfile`.
 - Il backend distribuisce le modifiche della sessione dal vivo in memoria: gira come un processo solo (`--workers 1`), finché la distribuzione non passa da `LISTEN/NOTIFY` (`docs/features/live-session.md`).
-- La patch dal vivo dell'utente E2E sta sul server e passa da un test all'altro: ogni spec parte da `resetLivePatch` (`frontend/e2e/live-patch.ts`), quelle sui momenti anche da `clearMoments` (`frontend/e2e/moments.ts`), e Playwright gira con un worker solo.
+- La patch dal vivo e le preferenze dell'utente E2E stanno sul server e passano da un test all'altro: ogni spec parte da `resetLivePatch` (`frontend/e2e/live-patch.ts`), che riaccende anche tutte le funzioni, quelle sui momenti anche da `clearMoments` (`frontend/e2e/moments.ts`), e Playwright gira con un worker solo.
 - L'issuer OAuth è `PUBLIC_URL`, confrontato come stringa esatta: in sviluppo `http://localhost:4690`, l'origine di Vite, che inoltra al backend `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` e `/mcp`. Un client MCP in sviluppo usa `http://localhost:4690/mcp`, non la porta del backend. `/consent` invece è una pagina (`App.tsx` sceglie per percorso) e non va nel proxy.
 - Nei test dei Client ID Metadata Document si sostituiscono `cimd.resolve_host` e `cimd.open_transport`, mai il resolver del processo: lo scaricamento si connette all'IP già controllato, non al nome.
 - Le route OAuth parlano OAuth (form, `error`/`error_description`, niente cookie) e stanno fuori da `/api`, quindi fuori dal controllo dell'Origin; il consenso e i client collegati sono API della pagina sotto `/api/oauth`, con cookie e Origin.

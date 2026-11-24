@@ -63,6 +63,17 @@ PIEZO_EXPORT int piezo_set_amount(int src, int output, int dst, int param, float
                   : piezo::kErrNotInitialized;
 }
 
+// Listening only (engine.h): a muted cable carries silence from the next commit; a probe plays
+// one output in place of the output modules, module -1 to stop.
+PIEZO_EXPORT int piezo_set_muted(int src, int output, int dst, int input, int param, int muted) {
+  return g_engine ? g_engine->set_muted(src, output, dst, input, param != 0, muted != 0)
+                  : piezo::kErrNotInitialized;
+}
+
+PIEZO_EXPORT int piezo_set_probe(int module, int output) {
+  return g_engine ? g_engine->set_probe(module, output) : piezo::kErrNotInitialized;
+}
+
 // Voices a module runs with in the committed patch: how many a cable from it carries.
 PIEZO_EXPORT int piezo_channels(int module) {
   return g_engine ? g_engine->channels(module) : piezo::kErrNotInitialized;

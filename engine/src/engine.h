@@ -51,6 +51,12 @@ class Engine {
   int disconnect_param(int src, int output, int dst, int param);
   // Changes the depth of a parameter cable without a commit: safe while dragging.
   int set_amount(int src, int output, int dst, int param, float amount);
+  // Listening, not sound: hosts set these so the user can isolate parts of a patch while it
+  // plays, never for a render. A muted cable carries silence from the next commit on, and its
+  // destination still sees it plugged, so nothing else changes. A probe sends one output, its
+  // voices summed, to the speakers in place of the output modules; module -1 turns it off.
+  int set_muted(int src, int output, int dst, int input, bool param, bool muted);
+  int set_probe(int module, int output);
   // Rank of a module in the patch (hosts use the order of module ids). Processing order and
   // signal sums follow ranks, not slots, so a patch sounds the same however it was built.
   int set_rank(int module, int rank);
@@ -113,6 +119,7 @@ class Engine {
     int src, output, dst, input;
     bool param = false;  // input is a parameter index
     float amount = 1;
+    bool muted = false;
   };
 
   int find_cable(int src, int output, int dst, int input, bool param) const;
@@ -133,6 +140,8 @@ class Engine {
   bool recommit_ = false;  // a module changed how many voices it makes
   bool analysing_ = false;
   Analysis analysis_;
+  int probe_module_ = -1;
+  int probe_output_ = 0;
 
   std::array<Event, kMaxEvents> events_{};
   int event_count_ = 0;

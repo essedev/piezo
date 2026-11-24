@@ -10,6 +10,8 @@ namespace piezo {
 namespace {
 
 constexpr float kUnset = std::numeric_limits<float>::quiet_NaN();
+// A probe plays like an output module at its default volume, with the same limit.
+constexpr float kProbeGain = 0.8f;
 
 // A knob value as knob travel: 0 at its minimum, 1 at its maximum, in octaves on a log scale.
 float to_travel(const ParamSpec& spec, float value) {
@@ -79,6 +81,8 @@ int Engine::remove_module(int module) {
   if (!alive(module)) return kErrInvalidArgument;
   std::erase_if(cables_, [module](const Cable& c) { return c.src == module || c.dst == module; });
   nodes_[module] = Node{};
+  // The slot may be reused by another module: the probe must not follow it there.
+  if (probe_module_ == module) probe_module_ = -1;
   committed_ = false;
   return kOk;
 }
@@ -153,6 +157,30 @@ int Engine::set_amount(int src, int output, int dst, int param, float amount) {
   return kOk;
 }
 
+int Engine::set_muted(int src, int output, int dst, int input, bool param, bool muted) {
+  int at = find_cable(src, output, dst, input, param);
+  if (at < 0) return kErrInvalidArgument;
+  if (cables_[at].muted != muted) {
+    cables_[at].muted = muted;
+    committed_ = false;
+  }
+  return kOk;
+}
+
+int Engine::set_probe(int module, int output) {
+  if (module < 0) {
+    probe_module_ = -1;
+    return kOk;
+  }
+  if (!alive(module) || output < 0 ||
+      output >= static_cast<int>(types_[nodes_[module].type].outputs.size())) {
+    return kErrInvalidArgument;
+  }
+  probe_module_ = module;
+  probe_output_ = output;
+  return kOk;
+}
+
 void Engine::set_channels(Node& node, int channels) {
   node.channels = channels;
   if (node.voices[0]->voices() > 0) return;  // one copy makes every voice
@@ -208,7 +236,8 @@ int Engine::commit() {
   for (int index : sorted) {
     const Cable& c = cables_[index];
     const Node& src = nodes_[c.src];
-    Source source{src.outputs[c.output].data(), src.channels};
+    // A muted cable reads silence; it keeps its voices, so the patch keeps its shape.
+    Source source{c.muted ? zeros_.data() : src.outputs[c.output].data(), src.channels};
     Node& dst = nodes_[c.dst];
     if (!c.param) {
       dst.sources[c.input].push_back(source);
@@ -454,14 +483,26 @@ void Engine::render_block() {
 
   block_left_.fill(0.0f);
   block_right_.fill(0.0f);
-  for (int id : order_) {
-    for (const auto& voice : nodes_[id].voices) {
-      const float* left = voice->sink(0);
-      if (left == nullptr) continue;
-      const float* right = voice->sink(1);
-      for (int s = 0; s < kBlock; ++s) {
-        block_left_[s] += left[s];
-        block_right_[s] += right[s];
+  if (probe_module_ >= 0) {
+    const Node& node = nodes_[probe_module_];
+    const float* data = node.outputs[probe_output_].data();
+    for (int v = 0; v < node.channels; ++v) {
+      for (int s = 0; s < kBlock; ++s) block_left_[s] += data[v * kBlock + s];
+    }
+    for (int s = 0; s < kBlock; ++s) {
+      block_left_[s] = std::clamp(block_left_[s] * kProbeGain, -1.0f, 1.0f);
+      block_right_[s] = block_left_[s];
+    }
+  } else {
+    for (int id : order_) {
+      for (const auto& voice : nodes_[id].voices) {
+        const float* left = voice->sink(0);
+        if (left == nullptr) continue;
+        const float* right = voice->sink(1);
+        for (int s = 0; s < kBlock; ++s) {
+          block_left_[s] += left[s];
+          block_right_[s] += right[s];
+        }
       }
     }
   }

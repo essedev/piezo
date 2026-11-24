@@ -1,6 +1,6 @@
 // JavaScript host for engine.wasm, shared by the AudioWorklet, the page and the Node tests.
 // Erasable TypeScript only: Node runs this file directly, without a build step.
-import { cableKey, soundErrors, type PatchSound } from "./patch.ts";
+import { cableKey, soundErrors, type PatchSound, type PortRef } from "./patch.ts";
 
 // What a port carries: audio, a control signal (pitch, envelopes, random values) or a gate
 // (gates, triggers, clock ticks). Inputs declare what they expect; any output can still feed
@@ -64,6 +64,15 @@ interface Exports {
   ): number;
   piezo_disconnect_param(src: number, output: number, dst: number, param: number): number;
   piezo_set_amount(src: number, output: number, dst: number, param: number, amount: number): number;
+  piezo_set_muted(
+    src: number,
+    output: number,
+    dst: number,
+    input: number,
+    param: number,
+    muted: number,
+  ): number;
+  piezo_set_probe(module: number, output: number): number;
   piezo_channels(module: number): number;
   piezo_module_output(module: number, output: number): number;
   piezo_block(): number;
@@ -119,6 +128,16 @@ interface PlacedCable {
   input: number;
   param: boolean;
   amount: number;
+  muted: boolean;
+}
+
+/**
+ * What the user listens to while the patch plays: cables muted by key, and an output played
+ * alone in place of the output modules. Never part of the patch, and never of a render.
+ */
+export interface Listening {
+  muted: ReadonlySet<string>;
+  probe: PortRef | null;
 }
 
 // A note of a moment: when it starts and how long it is held, in seconds; velocity 0 to 1.
@@ -174,6 +193,7 @@ export class PiezoEngine {
   private modules = new Map<string, PlacedModule>();
   private cables = new Map<string, PlacedCable>();
   private bySlot: (PlacedModule | undefined)[] = [];
+  private listening: Listening = { muted: new Set(), probe: null };
   private outputBuffer: ArrayBuffer | null = null;
   private outputs: [Float32Array, Float32Array] = [new Float32Array(0), new Float32Array(0)];
 
@@ -274,6 +294,7 @@ export class PiezoEngine {
         input: input >= 0 ? input : dst.spec.params.findIndex((p) => p.id === cable.to.port),
         param: input < 0,
         amount: cable.amount ?? 1,
+        muted: false,
       };
       if (placed.param) {
         check(
@@ -294,12 +315,14 @@ export class PiezoEngine {
       }
       this.cables.set(key, placed);
     }
+    this.muteCables();
 
     // Ranks from the sorted ids: the same order the Python host uses.
     [...this.modules.keys()].sort().forEach((id, rank) => {
       check("piezo_set_rank", this.wasm.piezo_set_rank(this.module(id).slot, rank));
     });
     check("piezo_commit", this.wasm.piezo_commit());
+    this.placeProbe();
 
     const now = this.now();
     for (const m of patch.modules) {
@@ -309,6 +332,16 @@ export class PiezoEngine {
         if (value !== placed.params[p.id]) this.setParamAt(now, placed.slot, index, value);
       });
     }
+  }
+
+  // Sets what the user listens to (see Listening): cables of the patch take their muted state at
+  // once, cables that come later when they are connected; a probe on a module the patch lacks
+  // stays off until the module arrives. Commits when a cable changed: not for the audio
+  // thread's process(), like syncPatch().
+  setListening(listening: Listening): void {
+    this.listening = listening;
+    if (this.muteCables()) check("piezo_commit", this.wasm.piezo_commit());
+    this.placeProbe();
   }
 
   // Voices a module of the committed patch runs with: how many its cables carry.
@@ -419,6 +452,8 @@ export class PiezoEngine {
     notes: MomentNote[],
     durationS: number,
   ): [Float32Array, Float32Array] {
+    // A render is always the whole patch, whatever the user was listening to.
+    this.listening = { muted: new Set(), probe: null };
     this.loadPatch(patch);
     const frames = framesOf(durationS, this.sampleRate);
     const events = momentEvents(notes, this.sampleRate).filter((e) => e.sample < frames);
@@ -450,6 +485,33 @@ export class PiezoEngine {
       start = end;
     }
     return [left, right];
+  }
+
+  // Brings every placed cable to its muted state; true when one changed.
+  private muteCables(): boolean {
+    let changed = false;
+    for (const [key, c] of this.cables) {
+      const muted = this.listening.muted.has(key);
+      if (c.muted === muted) continue;
+      check(
+        "piezo_set_muted",
+        this.wasm.piezo_set_muted(c.src, c.output, c.dst, c.input, c.param ? 1 : 0, muted ? 1 : 0),
+      );
+      c.muted = muted;
+      changed = true;
+    }
+    return changed;
+  }
+
+  private placeProbe(): void {
+    const probe = this.listening.probe;
+    const placed = probe && this.modules.get(probe.module);
+    const output = placed ? placed.spec.outputs.findIndex((p) => p.id === probe.port) : -1;
+    if (placed && output >= 0) {
+      check("piezo_set_probe", this.wasm.piezo_set_probe(placed.slot, output));
+    } else {
+      check("piezo_set_probe", this.wasm.piezo_set_probe(-1, 0));
+    }
   }
 
   private module(id: string): PlacedModule {

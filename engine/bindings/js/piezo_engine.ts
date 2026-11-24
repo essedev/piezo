@@ -148,12 +148,28 @@ export interface MomentNote {
   duration_s: number;
 }
 
+// A parameter change of a moment: when, in seconds, and the knob's new value.
+export interface MomentParam {
+  time_s: number;
+  module: string;
+  param: string;
+  value: number;
+}
+
 // A note event of a moment at its absolute sample, ready for the engine.
 export interface MomentEvent {
   sample: number;
   on: boolean;
   note: number;
   velocity: number;
+}
+
+// A parameter change of a moment at its absolute sample, ready for the engine.
+export interface ParamEvent {
+  sample: number;
+  module: string;
+  param: string;
+  value: number;
 }
 
 // The engine's internal block: a sequence is pushed block-aligned, so no event is late.
@@ -165,16 +181,25 @@ export function framesOf(seconds: number, sampleRate: number): number {
   return Math.floor(seconds * sampleRate + 0.5);
 }
 
-// The note on and off events of a moment's notes, in the order the engine receives them:
-// by sample, offs before ons at the same sample (a repeated note retriggers), then by position
-// in the list. moment_events in bindings/python gives the same list.
-export function momentEvents(notes: MomentNote[], sampleRate: number): MomentEvent[] {
-  const keyed: [number, number, number, MomentEvent][] = [];
+// The events of a moment's notes and parameter changes, in the order the engine receives
+// them: by sample; at the same sample parameter changes first, then note offs, then note ons
+// (a repeated note retriggers, on the new parameter values); then by position in their list.
+// moment_events in bindings/python gives the same list.
+export function momentEvents(
+  notes: MomentNote[],
+  sampleRate: number,
+  params: MomentParam[] = [],
+): (MomentEvent | ParamEvent)[] {
+  const keyed: [number, number, number, MomentEvent | ParamEvent][] = [];
   notes.forEach((n, index) => {
     const start = framesOf(n.time_s, sampleRate);
     const end = framesOf(n.time_s + n.duration_s, sampleRate);
     keyed.push([start, 1, index, { sample: start, on: true, note: n.note, velocity: n.velocity }]);
     keyed.push([end, 0, index, { sample: end, on: false, note: n.note, velocity: 0 }]);
+  });
+  params.forEach((p, index) => {
+    const at = framesOf(p.time_s, sampleRate);
+    keyed.push([at, -1, index, { sample: at, module: p.module, param: p.param, value: p.value }]);
   });
   keyed.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
   return keyed.map((k) => k[3]);
@@ -442,21 +467,24 @@ export class PiezoEngine {
     return this.outputs;
   }
 
-  // A moment from a fresh engine: the patch, its notes from time 0, durationS long. Events are
-  // queued block by block, never after the block that holds them was rendered, so the samples
-  // do not depend on the chunking; a full queue is drained by rendering up to the block of the
-  // event that did not fit. Mirrors render_moment in bindings/python. Allocates: not for the
-  // audio thread.
+  // A moment from a fresh engine: the patch, its notes and parameter changes from time 0,
+  // durationS long. Events are queued block by block, never after the block that holds them
+  // was rendered, so the samples do not depend on the chunking; a full queue is drained by
+  // rendering up to the block of the event that did not fit. A parameter change names a module
+  // and a parameter of the patch (an Error otherwise) and moves the knob as setParam does.
+  // Mirrors render_moment in bindings/python. Allocates: not for the audio thread.
   renderMoment(
     patch: PatchSound,
     notes: MomentNote[],
     durationS: number,
+    params: MomentParam[] = [],
   ): [Float32Array, Float32Array] {
     // A render is always the whole patch, whatever the user was listening to.
     this.listening = { muted: new Set(), probe: null };
     this.loadPatch(patch);
     const frames = framesOf(durationS, this.sampleRate);
-    const events = momentEvents(notes, this.sampleRate).filter((e) => e.sample < frames);
+    const events = momentEvents(notes, this.sampleRate, params).filter((e) => e.sample < frames);
+    for (const e of events) if ("module" in e) this.paramIndex(e.module, e.param);
     const left = new Float32Array(frames);
     const right = new Float32Array(frames);
     const step = Math.floor(this.maxRenderFrames / BLOCK) * BLOCK;
@@ -466,16 +494,26 @@ export class PiezoEngine {
       let end = Math.min(start + step, frames);
       while (pending < events.length && events[pending].sample < end) {
         const e = events[pending];
-        const code = e.on
-          ? this.wasm.piezo_note_on(e.sample, e.note, e.velocity)
-          : this.wasm.piezo_note_off(e.sample, e.note);
+        let call: string;
+        let code: number;
+        if ("module" in e) {
+          const [slot, index] = this.paramIndex(e.module, e.param);
+          call = "piezo_set_param";
+          code = this.wasm.piezo_set_param(e.sample, slot, index, e.value);
+        } else if (e.on) {
+          call = "piezo_note_on";
+          code = this.wasm.piezo_note_on(e.sample, e.note, e.velocity);
+        } else {
+          call = "piezo_note_off";
+          code = this.wasm.piezo_note_off(e.sample, e.note);
+        }
         if (code === QUEUE_FULL) {
           // Render up to the block of the event that did not fit, then retry it.
           end = Math.floor(e.sample / BLOCK) * BLOCK;
           if (end <= start) throw new EngineError("piezo_note_on", QUEUE_FULL);
           break;
         }
-        check(e.on ? "piezo_note_on" : "piezo_note_off", code);
+        check(call, code);
         pending++;
       }
       const out = this.render(end - start);
@@ -512,6 +550,14 @@ export class PiezoEngine {
     } else {
       check("piezo_set_probe", this.wasm.piezo_set_probe(-1, 0));
     }
+  }
+
+  // The slot and parameter index of a module's parameter; an Error when there is none.
+  private paramIndex(moduleId: string, paramId: string): [number, number] {
+    const placed = this.module(moduleId);
+    const index = placed.spec.params.findIndex((p) => p.id === paramId);
+    if (index < 0) throw new Error(`no parameter "${paramId}" on "${moduleId}"`);
+    return [placed.slot, index];
   }
 
   private module(id: string): PlacedModule {

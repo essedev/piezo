@@ -1,5 +1,5 @@
 {
-  "description": "A moment for the identity of renders: notes off the block grid, overlapping and repeated notes (an off and an on on the same sample), a note held past the end, and a burst of short notes in less than 4096 frames, more events than the engine queue holds, which the hosts drain block by block. The burst is spelled out by both tests from `burst`: note i starts at start_s + i * step_s, with note first_note + i % span.",
+  "description": "A moment for the identity of renders: notes off the block grid, overlapping and repeated notes (an off and an on on the same sample), a note held past the end, and a burst of short notes in less than 4096 frames, more events than the engine queue holds, which the hosts drain block by block. The burst is spelled out by both tests from `burst`: note i starts at start_s + i * step_s, with note first_note + i % span. Parameter changes move the filter: one on the same sample as a note on (the change comes first), and a ramp spelled out by both tests from `ramp`: change i at start_s + i * step_s, to from + (to - from) * i / count.",
   "sample_rate": 48000,
   "duration_s": 3.0,
   "patch": {
@@ -199,5 +199,28 @@
     "span": 24,
     "velocity": 0.5,
     "duration_s": 5e-5
+  },
+  "params": [
+    {
+      "time_s": 0.25,
+      "module": "filter",
+      "param": "cutoff",
+      "value": 2400
+    },
+    {
+      "time_s": 0.55,
+      "module": "filter",
+      "param": "resonance",
+      "value": 0.2
+    }
+  ],
+  "ramp": {
+    "module": "filter",
+    "param": "cutoff",
+    "start_s": 1.0,
+    "step_s": 0.005,
+    "count": 200,
+    "from": 300,
+    "to": 4000
   }
 }

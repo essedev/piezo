@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { PiezoEngine, type MomentNote } from "../../bindings/js/piezo_engine.ts";
+import { PiezoEngine, type MomentNote, type MomentParam } from "../../bindings/js/piezo_engine.ts";
 import type { Patch, PatchSound } from "../../bindings/js/patch.ts";
 
 export const ENGINE_DIR = fileURLToPath(new URL("../../", import.meta.url));
@@ -87,6 +87,16 @@ interface MomentCase {
     velocity: number;
     duration_s: number;
   };
+  params: MomentParam[];
+  ramp: {
+    module: string;
+    param: string;
+    start_s: number;
+    step_s: number;
+    count: number;
+    from: number;
+    to: number;
+  };
 }
 
 export const momentCase = JSON.parse(
@@ -108,12 +118,32 @@ export function momentNotes(): MomentNote[] {
   return notes;
 }
 
+// The parameter changes of the moment case, its ramp spelled out as test_identity.py does.
+export function momentParams(): MomentParam[] {
+  const { ramp } = momentCase;
+  const params = [...momentCase.params];
+  for (let i = 0; i < ramp.count; i++) {
+    params.push({
+      time_s: ramp.start_s + i * ramp.step_s,
+      module: ramp.module,
+      param: ramp.param,
+      value: ramp.from + ((ramp.to - ramp.from) * i) / ramp.count,
+    });
+  }
+  return params;
+}
+
 // The moment case rendered through renderMoment, the way the backend renders a moment.
 // Pass an engine to render on one that already rendered: it must start over all the same.
 export function renderMomentCase(
   engine = PiezoEngine.fromModule(wasm, momentCase.sample_rate),
 ): Rendered {
-  const [left, right] = engine.renderMoment(momentCase.patch, momentNotes(), momentCase.duration_s);
+  const [left, right] = engine.renderMoment(
+    momentCase.patch,
+    momentNotes(),
+    momentCase.duration_s,
+    momentParams(),
+  );
   return { left, right, sha256: hashChannels(left, right) };
 }
 

@@ -41,21 +41,40 @@ def frames_of(seconds: float, sample_rate: float) -> int:
     return math.floor(seconds * sample_rate + 0.5)
 
 
-def moment_events(notes: list[dict[str, Any]], sample_rate: float) -> list[MomentEvent]:
-    """The note on and off events of a moment's notes, in the order the engine receives them.
+class ParamEvent(NamedTuple):
+    """A parameter change of a moment at its absolute sample, ready for the engine."""
 
-    Each note is {time_s, note, velocity, duration_s}. Sorted by sample, offs before ons at the
-    same sample (a repeated note retriggers), then by position in the list: momentEvents in
-    bindings/js gives the same list, so both hosts queue the same events in the same order.
-    Numbers read from JSON may be ints: wasmtime takes only a float for an f32 argument.
+    sample: int
+    module: str
+    param: str
+    value: float
+
+
+def moment_events(
+    notes: list[dict[str, Any]],
+    sample_rate: float,
+    params: list[dict[str, Any]] | None = None,
+) -> list[MomentEvent | ParamEvent]:
+    """The events of a moment's notes and parameter changes, in the order the engine gets them.
+
+    Each note is {time_s, note, velocity, duration_s}, each parameter change {time_s, module,
+    param, value}. Sorted by sample; at the same sample parameter changes come first, then note
+    offs, then note ons (a repeated note retriggers, on the new parameter values); then by
+    position in their list. momentEvents in bindings/js gives the same list, so both hosts
+    queue the same events in the same order. Numbers read from JSON may be ints: wasmtime takes
+    only a float for an f32 argument, so values become floats here.
     """
-    keyed: list[tuple[int, int, int, MomentEvent]] = []
+    keyed: list[tuple[int, int, int, MomentEvent | ParamEvent]] = []
     for index, n in enumerate(notes):
         start = frames_of(n["time_s"], sample_rate)
         end = frames_of(n["time_s"] + n["duration_s"], sample_rate)
         on = MomentEvent(start, True, int(n["note"]), float(n["velocity"]))
         keyed.append((start, 1, index, on))
         keyed.append((end, 0, index, MomentEvent(end, False, int(n["note"]), 0.0)))
+    for index, p in enumerate(params or []):
+        at = frames_of(p["time_s"], sample_rate)
+        change = ParamEvent(at, p["module"], p["param"], float(p["value"]))
+        keyed.append((at, -1, index, change))
     keyed.sort(key=lambda k: k[:3])
     return [k[3] for k in keyed]
 
@@ -164,17 +183,27 @@ class PiezoEngine:
         return self._read_floats(0, frames), self._read_floats(1, frames)
 
     def render_moment(
-        self, patch: dict[str, Any], notes: list[dict[str, Any]], duration_s: float
+        self,
+        patch: dict[str, Any],
+        notes: list[dict[str, Any]],
+        duration_s: float,
+        params: list[dict[str, Any]] | None = None,
     ) -> tuple[array, array]:
-        """A moment from a fresh engine: the patch, its notes from time 0, duration_s long.
+        """A moment from a fresh engine: the patch, its notes and parameter changes from time 0,
+        duration_s long.
 
         Events are queued block by block, never after the block that holds them was rendered,
         so the samples do not depend on the chunking; a full queue is drained by rendering up
-        to the block of the event that did not fit. Mirrors renderMoment in bindings/js.
+        to the block of the event that did not fit. A parameter change names a module and a
+        parameter of the patch (ValueError otherwise) and moves the knob as set_param does.
+        Mirrors renderMoment in bindings/js.
         """
         self.load_patch(patch)
         frames = frames_of(duration_s, self.sample_rate)
-        events = [e for e in moment_events(notes, self.sample_rate) if e.sample < frames]
+        events = [e for e in moment_events(notes, self.sample_rate, params) if e.sample < frames]
+        for event in events:
+            if isinstance(event, ParamEvent):
+                self._param_index(event.module, event.param)
         left, right = array("f"), array("f")
         start = 0
         pending = 0
@@ -194,15 +223,29 @@ class PiezoEngine:
             start = end
         return left, right
 
-    def _push(self, event: MomentEvent) -> bool:
-        if event.on:
-            code = self._call("piezo_note_on", float(event.sample), event.note, event.velocity)
+    def _push(self, event: MomentEvent | ParamEvent) -> bool:
+        time = float(event.sample)
+        if isinstance(event, ParamEvent):
+            slot, index = self._param_index(event.module, event.param)
+            call = "piezo_set_param"
+            code = self._call(call, time, slot, index, event.value)
+        elif event.on:
+            call = "piezo_note_on"
+            code = self._call(call, time, event.note, event.velocity)
         else:
-            code = self._call("piezo_note_off", float(event.sample), event.note)
+            call = "piezo_note_off"
+            code = self._call(call, time, event.note)
         if code == QUEUE_FULL:
             return False
-        _check("piezo_note_on" if event.on else "piezo_note_off", code)
+        _check(call, code)
         return True
+
+    def _param_index(self, module_id: str, param_id: str) -> tuple[int, int]:
+        slot, spec = self._module(module_id)
+        ids = [p["id"] for p in spec["params"]]
+        if param_id not in ids:
+            raise ValueError(f'no parameter "{param_id}" on "{module_id}"')
+        return slot, ids.index(param_id)
 
     def _module(self, module_id: str) -> tuple[int, dict[str, Any]]:
         if module_id not in self._modules:

@@ -3,8 +3,8 @@ import { cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
 import { freeModuleId, type Operation } from "../../patch/lib/operations";
 import { NEW_FRAME, freeFrame } from "../../canvas/lib/frames";
 import type { CanvasTarget } from "../../canvas/components/patch-canvas";
-import type { Listening } from "../../listening/hooks/use-listening";
-import { flatten } from "../../listening/lib/layers";
+import type { LayerListening } from "../../layers/hooks/use-layers";
+import { flatten } from "../../layers/lib/layers";
 import { Menu, MenuItem } from "./menu";
 
 interface Props {
@@ -16,12 +16,12 @@ interface Props {
   onStudy: (moduleId: string) => void;
   onClose: () => void;
   // Mute, solo and "listen here": what the user hears, never the patch.
-  listening: Listening;
+  listen: LayerListening;
 }
 
 // What a right click (or a double click on the empty canvas) offers, by target.
 export function CanvasMenu(props: Props) {
-  const { target, at, patch, catalog, apply, onStudy, onClose, listening } = props;
+  const { target, at, patch, catalog, apply, onStudy, onClose, listen } = props;
   const run = (ops: Operation[]) => {
     apply(ops);
     onClose();
@@ -86,7 +86,7 @@ export function CanvasMenu(props: Props) {
     if (!module || !spec) return null;
     const position = patch.layout.modules[module.id] ?? { x: 0, y: 0 };
     const sounds = spec.outputs.filter((p) => p.signal === "audio");
-    const probe = listening.state.probe;
+    const probe = listen.state.probe;
     return (
       <Menu at={at} title={`${spec.label} · ${module.id}`} label="Modulo" onClose={onClose}>
         <MenuItem
@@ -104,7 +104,7 @@ export function CanvasMenu(props: Props) {
           return (
             <MenuItem
               key={port.id}
-              onSelect={then(() => listening.toggleProbe({ module: module.id, port: port.id }))}
+              onSelect={then(() => listen.toggleProbe({ module: module.id, port: port.id }))}
             >
               {here ? `Smetti di ascoltare qui${where}` : `Ascolta qui${where}`}
             </MenuItem>
@@ -166,7 +166,7 @@ export function CanvasMenu(props: Props) {
   const cable = patch.cables.find((c) => cableKey(c) === target.key);
   if (!cable) return null;
   const key = target.key;
-  const layer = flatten(listening.layers).find((l) => l.cables.includes(key));
+  const layer = flatten(listen.layers).find((l) => l.cables.includes(key));
   return (
     <Menu
       at={at}
@@ -174,12 +174,12 @@ export function CanvasMenu(props: Props) {
       label="Cavo"
       onClose={onClose}
     >
-      <MenuItem autoFocus onSelect={then(() => listening.toggleMute([key]))}>
-        {listening.state.muted.has(key) ? "Togli il muto" : "Muto"}
+      <MenuItem autoFocus onSelect={then(() => listen.toggleMute([key]))}>
+        {listen.state.muted.has(key) ? "Togli il muto" : "Muto"}
       </MenuItem>
       {layer && (
-        <MenuItem onSelect={then(() => listening.toggleSolo(layer.id))}>
-          {listening.state.soloed.has(layer.id) ? "Togli il solo" : `Solo: ${layer.title}`}
+        <MenuItem onSelect={then(() => listen.toggleSolo(layer.id))}>
+          {listen.state.soloed.has(layer.id) ? "Togli il solo" : `Solo: ${layer.title}`}
         </MenuItem>
       )}
       <MenuItem

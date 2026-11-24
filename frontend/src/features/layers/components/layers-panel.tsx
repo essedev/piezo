@@ -1,10 +1,10 @@
 import type { Catalog } from "@engine/piezo_engine";
 import { moduleSpec, type Patch } from "@engine/patch";
-import type { Listening } from "../hooks/use-listening";
+import type { LayerListening } from "../hooks/use-layers";
 import { layerMuted, moduleName, type Layer } from "../lib/layers";
 
 interface Props {
-  listening: Listening;
+  listen: LayerListening;
   patch: Patch;
   catalog: Catalog;
   onClose: () => void;
@@ -16,8 +16,8 @@ interface Props {
  * The layers of the patch with a mute and a solo each, as on a mixing desk: what the user
  * hears while it plays, never what the patch is.
  */
-export function LayersPanel({ listening, patch, catalog, onClose, immersive }: Props) {
-  const { layers, state, isolating, listenAll } = listening;
+export function LayersPanel({ listen, patch, catalog, onClose, immersive }: Props) {
+  const { layers, state, isolating, listenAll } = listen;
   const probe = state.probe;
   const probedPort =
     probe &&
@@ -59,7 +59,7 @@ export function LayersPanel({ listening, patch, catalog, onClose, immersive }: P
           </p>
           <button
             type="button"
-            onClick={() => listening.toggleProbe(probe)}
+            onClick={() => listen.toggleProbe(probe)}
             className="shrink-0 cursor-pointer rounded-block border border-line px-2 py-1 font-mono text-[10px] tracking-[0.06em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink"
           >
             Smetti
@@ -69,7 +69,7 @@ export function LayersPanel({ listening, patch, catalog, onClose, immersive }: P
       {layers.length > 0 ? (
         <ul className="min-h-0 overflow-y-auto py-1">
           {layers.map((layer) => (
-            <LayerRow key={layer.id} layer={layer} depth={0} audible listening={listening} />
+            <LayerRow key={layer.id} layer={layer} depth={0} audible listen={listen} />
           ))}
         </ul>
       ) : (
@@ -86,14 +86,14 @@ function LayerRow({
   layer,
   depth,
   audible: parentAudible,
-  listening,
+  listen,
 }: {
   layer: Layer;
   depth: number;
   audible: boolean;
-  listening: Listening;
+  listen: LayerListening;
 }) {
-  const { state, silenced } = listening;
+  const { state, silenced } = listen;
   const audible = parentAudible && !layer.cables.some((key) => silenced.has(key));
   const muted = layerMuted(layer, state);
   const soloed = state.soloed.has(layer.id);
@@ -110,13 +110,13 @@ function LayerRow({
           label="M"
           name={`Muto: ${layer.title}`}
           pressed={muted}
-          onClick={() => listening.toggleMute(layer.cables)}
+          onClick={() => listen.toggleMute(layer.cables)}
         />
         <Toggle
           label="S"
           name={`Solo: ${layer.title}`}
           pressed={soloed}
-          onClick={() => listening.toggleSolo(layer.id)}
+          onClick={() => listen.toggleSolo(layer.id)}
         />
       </div>
       {layer.children.length > 0 && (
@@ -127,7 +127,7 @@ function LayerRow({
               layer={child}
               depth={depth + 1}
               audible={audible}
-              listening={listening}
+              listen={listen}
             />
           ))}
         </ul>

@@ -15,7 +15,7 @@ import {
 } from "../lib/layers";
 
 /** The layers of the patch, what is isolated, and the ways to change it. */
-export interface Listening {
+export interface LayerListening {
   layers: Layer[];
   state: ListeningState;
   silenced: ReadonlySet<string>;
@@ -29,7 +29,8 @@ export interface Listening {
 const sameOutput = (a: PortRef | null, b: PortRef) =>
   a !== null && a.module === b.module && a.port === b.port;
 
-export function useListening(patch: Patch, catalog: Catalog, engine: AudioEngine | null) {
+/** The layers of the patch and what the user isolates, sent to the running engine. */
+export function useLayers(patch: Patch, catalog: Catalog, engine: AudioEngine | null) {
   const [stored, setStored] = useState<ListeningState>(LISTEN_ALL);
   const layers = useMemo(() => layersOf(patch, catalog), [patch, catalog]);
   // What the patch lost is left out, not forgotten: an undo brings a cable back still muted.
@@ -49,7 +50,7 @@ export function useListening(patch: Patch, catalog: Catalog, engine: AudioEngine
     engine.listen(signature ? signature.split("|") : [], probe);
   }, [engine, signature, probeKey]);
 
-  return useMemo<Listening>(
+  return useMemo<LayerListening>(
     () => ({
       layers,
       state,

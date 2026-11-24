@@ -7,8 +7,8 @@ import { Screensaver } from "../../screensaver/components/screensaver";
 import { DisplayContext, type DisplayReader } from "../../canvas/hooks/use-display";
 import type { DocumentActions } from "../../documents/hooks/use-document-actions";
 import { RecordButton } from "../../moments/components/record-button";
-import { LayersPanel } from "../../listening/components/layers-panel";
-import { useListening } from "../../listening/hooks/use-listening";
+import { LayersPanel } from "../../layers/components/layers-panel";
+import { useLayers } from "../../layers/hooks/use-layers";
 import { ConnectedClientsMenu } from "../../oauth/components/connected-clients-menu";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { StudyPanel } from "../../study/components/study-panel";
@@ -68,7 +68,7 @@ export function Workspace(props: Props) {
   // Off unless chosen in Visualizza: it starts by itself in the immersive view.
   const [screensaver, setScreensaver] = useStoredFlag("piezo.screensaver", false);
   const [layersOpen, setLayersOpen] = useStoredFlag("piezo.layers", false);
-  const listening = useListening(patch, catalog, playback.running);
+  const listen = useLayers(patch, catalog, playback.running);
   const revealed = useReveal(immersive, menuOpen || barFocus);
   const { canvasRef, addModule } = useAddModule(session, catalog);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -142,12 +142,12 @@ export function Workspace(props: Props) {
           playing={playback.active.size > 0}
           onModuleClick={(id) => overlays.studying !== null && overlays.setStudying(id)}
           overview={overview || (immersive && (revealed.overview || help))}
-          silenced={listening.silenced}
+          silenced={listen.silenced}
         />
       </DisplayContext>
       {layersOpen && (
         <LayersPanel
-          listening={listening}
+          listen={listen}
           patch={patch}
           catalog={catalog}
           immersive={immersive}
@@ -180,8 +180,8 @@ export function Workspace(props: Props) {
       }
       extra={
         <>
-          {listening.isolating && (
-            <Isolating onListenAll={listening.listenAll} onShow={() => setLayersOpen(true)} />
+          {listen.isolating && (
+            <Isolating onListenAll={listen.listenAll} onShow={() => setLayersOpen(true)} />
           )}
           {immersive && <ExitImmersive onClick={() => setImmersive(false)} />}
         </>
@@ -226,7 +226,7 @@ export function Workspace(props: Props) {
           apply={apply}
           onStudy={overlays.setStudying}
           onClose={overlays.closeMenu}
-          listening={listening}
+          listen={listen}
         />
       )}
     </div>

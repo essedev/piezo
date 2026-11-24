@@ -8,7 +8,8 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 - Il cristallo come display del suono: pulsa alla frequenza, si illumina col volume, le sfaccettature seguono gli armonici
 - Il cristallo come display dell'emozione: colore dalla valenza, ritmo della pulsazione dall'attivazione
 - Minerali diversi per forme d'onda diverse (quarzo sinusoide, ametista dente di sega, ossidiana rumore)
-- Cristallo come shader WebGL alimentato dai dati audio reali
+- Cristallo come shader WebGL alimentato dai dati audio reali, sul canvas: lo shader esiste già come scena del salvaschermo (`frontend/src/features/screensaver/lib/shaders.ts`), nutrito dall'analisi dell'uscita del motore
+- Salvaschermo: scegliere la scena invece della rotazione ogni 90 secondi (lasciato aperto nel [concept](concepts/concept-c-salvaschermo.html))
 - La libreria di suoni come collezione di cristalli
 - Icona PNG del logo per installare piezo come app, solo se un giorno serve un manifest: oggi ci sono il wordmark e la favicon SVG ([concept del logo](concepts/concept-a-logo.html))
 

@@ -2,6 +2,25 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 8: un salvaschermo che segue la musica, e le lacune dell'MCP per chi produce
+
+**Obiettivo**: dopo M6, dare alla vista immersiva un salvaschermo guidato dalla musica che suona, e raccogliere quello che manca all'MCP quando un agente deve consegnare un brano.
+
+**Fatto**:
+
+- Concept `docs/concepts/concept-c-salvaschermo.html`: tre scene alimentate dall'audio vero (cristallo, costellazione della patch, campo di particelle), poi quattro astratte (creste, Lissajous, flusso, plexus) dopo che le prime non avevano convinto del tutto. Scelte tutte tranne la costellazione.
+- Motore: l'analisi della sua uscita (`engine/src/analysis.h`), ogni 1024 campioni e solo mentre serve: livello, 32 bande, attacchi, brillantezza, armonia sul circolo delle quinte dai picchi interpolati, spettro fine e ultimi campioni dei due lati. L'Arcobaleno e l'analisi usano la stessa FFT (`engine/src/fft.h`).
+- Pagina: il salvaschermo della vista immersiva, spento di default e acceso da Visualizza, parte dopo un minuto senza puntatore se l'audio suona e mostra sei scene WebGL2 a rotazione; il puntatore o Esc lo chiudono, le note no, e lo schermo resta acceso. E2E in `frontend/e2e/screensaver.spec.ts`.
+- Correzioni: il Fiume somma le voci che riceve come l'Altoparlante (una Tastiera polifonica su un canale faceva girare quattro copie del mixer e degli effetti dopo, e suonava quattro volte più forte), `check_patch` non segnala più Oblò e Arcobaleno come fuori dal percorso del suono, due test che su CI non aspettavano abbastanza (sessione dal vivo con due pagine, salvataggio di un momento).
+- Una prova del 2026-11-24, un agente che fa via MCP la musica di un teaser video, ha messo in fila quello che manca per consegnare un brano: render con l'audio, prove che non toccano la patch dal vivo, arrangiamento, automazione, due bug ([BACKLOG.md](BACKLOG.md) #MCP per agenti che producono musica).
+
+**Decisioni**:
+
+- La musica per il salvaschermo la misura il motore, scartata un'analisi in JavaScript con un AnalyserNode; scartata la scena della costellazione della patch ([ARCHITECTURE.md](ARCHITECTURE.md) #Audio nel browser).
+- Un modulo può dichiararsi punto di mix (`piezo_mixes_voices`): somma le voci e gira una volta sola, come l'Altoparlante ([CONVENTIONS.md](CONVENTIONS.md) #Motore).
+
+**Prossimo passo**: M7 (ciclo creativo con l'LLM), con davanti le lacune dell'MCP emerse dalla prova del teaser. Restano da fare a mano le prove di M5 in produzione e di M4 con Claude Code, il distacco dei cavi con mouse e trackpad e una tastiera MIDI vera.
+
 ## Ciclo 7: rack completo (M6), moduli generativi e l'intro di un video
 
 **Obiettivo**: dare a piezo i mezzi per patch generative grandi come quelle di Bitwig Grid: modulazione di ogni parametro, polifonia, stereo, una trentina di tipi nuovi, strumenti per guardare il segnale e un canvas che regge 250 moduli.

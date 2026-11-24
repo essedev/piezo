@@ -53,4 +53,4 @@ I segreti stanno cifrati con sops in `.env.prod.enc` (oggi la sola password di P
 - [Sessione dal vivo](docs/features/live-session.md)
 - [MCP con OAuth](docs/features/mcp.md)
 - [Momenti, render e feature](docs/features/moments.md)
-- Concept visivi di logo, cavi e colori, con le varianti scartate: le pagine HTML in `docs/concepts/`
+- Concept visivi di logo, cavi, colori e salvaschermo, con le varianti scartate: le pagine HTML in `docs/concepts/`

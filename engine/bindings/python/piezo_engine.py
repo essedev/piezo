@@ -47,13 +47,15 @@ def moment_events(notes: list[dict[str, Any]], sample_rate: float) -> list[Momen
     Each note is {time_s, note, velocity, duration_s}. Sorted by sample, offs before ons at the
     same sample (a repeated note retriggers), then by position in the list: momentEvents in
     bindings/js gives the same list, so both hosts queue the same events in the same order.
+    Numbers read from JSON may be ints: wasmtime takes only a float for an f32 argument.
     """
     keyed: list[tuple[int, int, int, MomentEvent]] = []
     for index, n in enumerate(notes):
         start = frames_of(n["time_s"], sample_rate)
         end = frames_of(n["time_s"] + n["duration_s"], sample_rate)
-        keyed.append((start, 1, index, MomentEvent(start, True, n["note"], n["velocity"])))
-        keyed.append((end, 0, index, MomentEvent(end, False, n["note"], 0.0)))
+        on = MomentEvent(start, True, int(n["note"]), float(n["velocity"]))
+        keyed.append((start, 1, index, on))
+        keyed.append((end, 0, index, MomentEvent(end, False, int(n["note"]), 0.0)))
     keyed.sort(key=lambda k: k[:3])
     return [k[3] for k in keyed]
 

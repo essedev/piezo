@@ -71,3 +71,11 @@ def test_a_moment_renders_in_wasmtime_as_in_javascript() -> None:
     digest = hashlib.sha256(left.tobytes() + right.tobytes()).hexdigest()
     assert digest == MOMENT_JS_HASH.read_text().strip()
     assert engine._call("piezo_dropped_events") > 0  # the queue did fill up on the way
+
+
+def test_numbers_read_from_json_may_be_ints() -> None:
+    # JSON writes 1.0 as 1; wasmtime accepts only a float for an f32 argument.
+    engine = PiezoEngine(ENGINE_DIR / "build" / "engine.wasm", MOMENT["sample_rate"])
+    notes = [{"time_s": 0, "note": 60, "velocity": 1, "duration_s": 1}]
+    left, _ = engine.render_moment(MOMENT["patch"], notes, 1.5)
+    assert max(abs(s) for s in left) > 0.01

@@ -35,11 +35,13 @@ interface Options {
   apply: (ops: Operation[], coalesceKey?: string) => void;
   onStudy: (moduleId: string) => void;
   playing: boolean;
+  // Cables the user silenced to isolate other parts, by key.
+  silenced: ReadonlySet<string>;
 }
 
 // The React Flow nodes and edges, drawn from the patch. Only what is transient (a drag in
 // progress, selection, measured sizes) is held here; a finished drag goes back as operations.
-export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Options) {
+export function useFlowElements({ patch, catalog, apply, onStudy, playing, silenced }: Options) {
   const [dragging, setDragging] = useState<Record<string, Position>>({});
   const [measured, setMeasured] = useState<Record<string, Size>>({});
   const [selectedNodes, setSelectedNodes] = useState<ReadonlySet<string>>(new Set());
@@ -138,7 +140,12 @@ export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Opt
         return {
           id,
           type: "cable" as const,
-          data: { signal: cableSignal(patch, catalog, c), amount: c.amount, onAmount },
+          data: {
+            signal: cableSignal(patch, catalog, c),
+            silenced: silenced.has(id),
+            amount: c.amount,
+            onAmount,
+          },
           source: c.from.module,
           sourceHandle: c.from.port,
           target: c.to.module,
@@ -148,7 +155,7 @@ export function useFlowElements({ patch, catalog, apply, onStudy, playing }: Opt
           selected: selectedEdges.has(id),
         };
       }),
-    [patch, catalog, selectedEdges, onAmount],
+    [patch, catalog, selectedEdges, onAmount, silenced],
   );
 
   const onNodesChange = (changes: NodeChange<CanvasNode>[]) => {

@@ -25,6 +25,8 @@ interface Deps {
   setScreensaver: (on: boolean) => void;
   overview: boolean;
   setOverview: (on: boolean) => void;
+  layers: boolean;
+  setLayers: (on: boolean) => void;
   studying: string | null;
   setStudying: (id: string | null) => void;
   openStudyPage: (page: string) => void;
@@ -102,6 +104,8 @@ export function useWorkspaceCommands(deps: Deps): TopMenu[] {
       }),
     overview: deps.overview,
     toggleOverview: () => deps.setOverview(!deps.overview),
+    layers: deps.layers,
+    toggleLayers: () => deps.setLayers(!deps.layers),
     study: deps.studying !== null,
     toggleStudy,
     guide: () => deps.openStudyPage("introduzione"),

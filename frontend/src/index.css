@@ -491,6 +491,15 @@ body {
 .cable-dragging .cable-flow {
   display: none;
 }
+/* A cable silenced while the user isolates other parts of the patch: its color sinks toward the
+   panels and its pulses stop, so what still plays stands out. Listening only, never the patch. */
+.cable-silenced {
+  --cable: color-mix(in oklab, var(--signal, var(--color-device-print)) 28%, var(--color-panel));
+}
+[data-audio="on"] .cable-silenced .cable-flow {
+  opacity: 0;
+  animation: none;
+}
 @keyframes cable-flow {
   to {
     stroke-dashoffset: -36;

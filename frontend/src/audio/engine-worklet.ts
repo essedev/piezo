@@ -1,7 +1,7 @@
 // AudioWorklet processor: hosts engine.wasm on the audio thread. The graph lives in the
 // engine; this file only moves events in and samples out, without allocating in process().
 import { PiezoEngine } from "@engine/piezo_engine";
-import type { Patch } from "@engine/patch";
+import type { Patch, PortRef } from "@engine/patch";
 import { ANALYSIS } from "./analysis";
 import { displaySlots } from "./displays";
 import { EventKind, EventRingReader, Telemetry, telemetryViews } from "./event-ring";
@@ -27,7 +27,9 @@ export interface ProcessorOptions {
 export type ToProcessor =
   | { type: "patch"; generation: number; patch: Patch }
   // The screensaver shows the analysis of the output: on while it does, off otherwise.
-  | { type: "analysis"; on: boolean };
+  | { type: "analysis"; on: boolean }
+  // What the user isolates while listening: muted cable keys and an output played alone.
+  | { type: "listen"; muted: string[]; probe: PortRef | null };
 
 export type FromProcessor = { type: "ready" } | { type: "error"; message: string };
 
@@ -148,6 +150,14 @@ class EngineProcessor extends AudioWorkletProcessor {
     if (message.type === "analysis") {
       this.engine.setAnalysis(message.on);
       this.analysing = message.on;
+      return;
+    }
+    if (message.type === "listen") {
+      try {
+        this.engine.setListening({ muted: new Set(message.muted), probe: message.probe });
+      } catch (error) {
+        this.fail(`listening rejected: ${String(error)}`);
+      }
       return;
     }
     try {

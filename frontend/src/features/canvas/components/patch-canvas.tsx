@@ -47,7 +47,11 @@ interface Props {
   onModuleClick?: (moduleId: string) => void;
   // The minimap and the signal legend; off when the user hides them.
   overview?: boolean;
+  // Cables silenced while the user isolates other parts of the patch, by key.
+  silenced?: ReadonlySet<string>;
 }
+
+const NOTHING_SILENCED: ReadonlySet<string> = new Set();
 
 export type CanvasTarget =
   | { kind: "pane"; flow: Position }
@@ -66,9 +70,10 @@ export function PatchCanvas({
   onModuleClick,
   playing = false,
   overview = true,
+  silenced = NOTHING_SILENCED,
 }: Props) {
   const flow = useReactFlow();
-  const elements = useFlowElements({ patch, catalog, apply, onStudy, playing });
+  const elements = useFlowElements({ patch, catalog, apply, onStudy, playing, silenced });
   const edits = useCanvasEdits(patch, catalog, apply);
   const replug = useReplug(apply, (end) => isParamEnd(patch, catalog, end));
   // While a cable is drawn or held, the parameters' jacks show where it can also go.

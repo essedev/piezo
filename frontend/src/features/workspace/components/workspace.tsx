@@ -7,6 +7,8 @@ import { Screensaver } from "../../screensaver/components/screensaver";
 import { DisplayContext, type DisplayReader } from "../../canvas/hooks/use-display";
 import type { DocumentActions } from "../../documents/hooks/use-document-actions";
 import { RecordButton } from "../../moments/components/record-button";
+import { LayersPanel } from "../../listening/components/layers-panel";
+import { useListening } from "../../listening/hooks/use-listening";
 import { ConnectedClientsMenu } from "../../oauth/components/connected-clients-menu";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { StudyPanel } from "../../study/components/study-panel";
@@ -21,7 +23,7 @@ import { CanvasMenu } from "./canvas-menu";
 import { HelpOverlay } from "./help-overlay";
 import { PlayHint } from "./play-hint";
 import { UndoToast, type Toast } from "./undo-toast";
-import { ExitImmersive, WorkspaceBar } from "./workspace-bar";
+import { ExitImmersive, Isolating, WorkspaceBar } from "./workspace-bar";
 import { ClassicLayout, ImmersiveLayout } from "./workspace-layouts";
 
 /** The logged-in user, a failed logout to report, the way out and what to do when it ends. */
@@ -65,6 +67,8 @@ export function Workspace(props: Props) {
   const [overview, setOverview] = useStoredFlag("piezo.overview", true);
   // Off unless chosen in Visualizza: it starts by itself in the immersive view.
   const [screensaver, setScreensaver] = useStoredFlag("piezo.screensaver", false);
+  const [layersOpen, setLayersOpen] = useStoredFlag("piezo.layers", false);
+  const listening = useListening(patch, catalog, playback.running);
   const revealed = useReveal(immersive, menuOpen || barFocus);
   const { canvasRef, addModule } = useAddModule(session, catalog);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -90,6 +94,8 @@ export function Workspace(props: Props) {
     setScreensaver,
     overview,
     setOverview,
+    layers: layersOpen,
+    setLayers: setLayersOpen,
     studying: overlays.studying,
     setStudying: overlays.setStudying,
     openStudyPage: overlays.openStudyPage,
@@ -136,8 +142,18 @@ export function Workspace(props: Props) {
           playing={playback.active.size > 0}
           onModuleClick={(id) => overlays.studying !== null && overlays.setStudying(id)}
           overview={overview || (immersive && (revealed.overview || help))}
+          silenced={listening.silenced}
         />
       </DisplayContext>
+      {layersOpen && (
+        <LayersPanel
+          listening={listening}
+          patch={patch}
+          catalog={catalog}
+          immersive={immersive}
+          onClose={() => setLayersOpen(false)}
+        />
+      )}
       {!immersive && (
         <PlayHint
           relevant={playback.running !== null && patch.modules.some((m) => m.type === "keyboard")}
@@ -162,7 +178,14 @@ export function Workspace(props: Props) {
           playable={patch.modules.some((m) => m.type === "keyboard")}
         />
       }
-      extra={immersive && <ExitImmersive onClick={() => setImmersive(false)} />}
+      extra={
+        <>
+          {listening.isolating && (
+            <Isolating onListenAll={listening.listenAll} onShow={() => setLayersOpen(true)} />
+          )}
+          {immersive && <ExitImmersive onClick={() => setImmersive(false)} />}
+        </>
+      }
     />
   );
   const floating = (
@@ -203,6 +226,7 @@ export function Workspace(props: Props) {
           apply={apply}
           onStudy={overlays.setStudying}
           onClose={overlays.closeMenu}
+          listening={listening}
         />
       )}
     </div>

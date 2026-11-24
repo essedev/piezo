@@ -13,6 +13,8 @@ export const JACK_RADIUS = 9;
 export type CableEdgeType = Edge<
   {
     signal: SignalKind | undefined;
+    // Silenced while the user isolates other parts of the patch: listening, not the patch.
+    silenced?: boolean;
     amount?: number;
     onAmount?: (key: string, amount: number) => void;
   },
@@ -45,7 +47,9 @@ export function CableEdge({
 
   const signal = data?.signal ? `signal-${data.signal}` : "";
   return (
-    <g className={`cable ${signal} ${selected ? "cable-selected" : ""}`}>
+    <g
+      className={`cable ${signal} ${selected ? "cable-selected" : ""} ${data?.silenced ? "cable-silenced" : ""}`}
+    >
       <HangingCable rope={rope} a={a} b={b} hit />
       {data?.amount !== undefined && data.onAmount && (
         <AmountLabel at={b} amount={data.amount} onChange={(v) => data.onAmount?.(id, v)} />

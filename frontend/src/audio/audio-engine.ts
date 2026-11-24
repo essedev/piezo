@@ -1,7 +1,7 @@
 // Page-thread side of the engine: owns the AudioContext and the worklet node. Structural
 // patch changes go as messages, parameters and notes through the shared ring.
 import type { Catalog } from "@engine/piezo_engine";
-import { cableKey, type Patch } from "@engine/patch";
+import { cableKey, type Patch, type PortRef } from "@engine/patch";
 import workletUrl from "./engine-worklet.ts?worker&url";
 import type { FromProcessor, ProcessorOptions, ToProcessor } from "./engine-worklet";
 import { createAnalysis } from "./analysis";
@@ -83,6 +83,15 @@ export class AudioEngine {
   /** Turns on or off the analysis of the output, which costs the audio thread an FFT a hop. */
   setAnalysis(on: boolean): void {
     const message: ToProcessor = { type: "analysis", on };
+    this.node.port.postMessage(message);
+  }
+
+  /**
+   * What the user isolates: cables muted by key, and an output played alone in place of the
+   * speakers. Listening only: the patch, and every render of it, stay whole.
+   */
+  listen(muted: Iterable<string>, probe: PortRef | null): void {
+    const message: ToProcessor = { type: "listen", muted: [...muted], probe };
     this.node.port.postMessage(message);
   }
 

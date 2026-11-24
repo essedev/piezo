@@ -49,6 +49,12 @@ Emerso da una prova del 2026-11-24: un agente ha fatto via MCP la musica di un t
 - SIMD128 nel build WASM (deterministico, a differenza di relaxed SIMD) se il carico lo richiede
 - Livello per presa d'uscita esposto dal worklet: oggi i cavi pulsano tutti allo stesso modo quando l'audio è acceso; con il livello si accendono solo quelli che portano segnale, e con la loro ampiezza
 
+## Ascolto dei livelli
+
+- L'LLM non sa cosa sta isolando l'utente: `get_session` potrebbe riportare muti, solo e "Ascolta qui", così non scambia un silenzio voluto per un errore della patch
+- Sul canvas il modulo ascoltato con "Ascolta qui" non è segnato, e i cavi a valle continuano a pulsare anche se non arrivano all'uscita
+- Tracce separate di un momento: un render per livello, con gli stessi cavi silenziati (il motore lo sa già fare), per riascoltare un momento a livelli e per consegnare stem dall'MCP
+
 ## Backend e account
 
 - Distribuzione delle modifiche della sessione dal vivo via Postgres `LISTEN/NOTIFY`, quando il backend dovrà girare in più processi: oggi le distribuisce in memoria e gira con `--workers 1`. Il protocollo non cambia ([features/live-session.md](features/live-session.md) #Processo)

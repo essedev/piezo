@@ -32,6 +32,8 @@ export interface WorkspaceCommands {
   arrange: () => void;
   overview: boolean;
   toggleOverview: () => void;
+  layers: boolean;
+  toggleLayers: () => void;
   study: boolean;
   toggleStudy: () => void;
   guide: () => void;
@@ -120,6 +122,7 @@ export function workspaceMenus(c: WorkspaceCommands): TopMenu[] {
           checked: c.overview,
           run: c.toggleOverview,
         },
+        { kind: "check", label: "Livelli", checked: c.layers, run: c.toggleLayers },
         { kind: "check", label: "Studio", checked: c.study, run: c.toggleStudy },
       ],
     },

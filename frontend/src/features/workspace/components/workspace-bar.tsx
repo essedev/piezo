@@ -82,3 +82,35 @@ export function ExitImmersive({ onClick }: { onClick: () => void }) {
     </button>
   );
 }
+
+/**
+ * In the bar while the user hears only part of the patch, so a silence is never a mystery: the
+ * label opens the layers, the button brings the whole patch back.
+ */
+export function Isolating({
+  onListenAll,
+  onShow,
+}: {
+  onListenAll: () => void;
+  onShow: () => void;
+}) {
+  return (
+    <span className="flex items-center rounded-block border border-accent font-mono text-[11px] tracking-[0.06em] uppercase">
+      <button
+        type="button"
+        onClick={onShow}
+        title="Mostra i livelli"
+        className="cursor-pointer px-2 py-1 text-accent hover:bg-panel-head"
+      >
+        Ascolto isolato
+      </button>
+      <button
+        type="button"
+        onClick={onListenAll}
+        className="cursor-pointer border-l border-accent px-2 py-1 text-ink-muted hover:bg-panel-head hover:text-ink"
+      >
+        Ascolta tutto
+      </button>
+    </span>
+  );
+}

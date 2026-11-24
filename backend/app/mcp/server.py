@@ -20,7 +20,14 @@ from pydantic import ConfigDict
 from starlette.applications import Starlette
 
 from app.core.config import get_settings
-from app.mcp import library_tools, moment_tools, read_tools, session_tools, write_tools
+from app.mcp import (
+    library_tools,
+    moment_tools,
+    read_tools,
+    render_tools,
+    session_tools,
+    write_tools,
+)
 from app.mcp.instructions import INSTRUCTIONS
 from app.oauth.urls import public_host
 
@@ -39,7 +46,8 @@ _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("get_session", "Pages, audio and held notes", session_tools.get_session_tool),
     ("check_patch", "Check the patch without hearing it", session_tools.check_patch_tool),
     ("list_patches", "Saved patches and demos", library_tools.list_patches_tool),
-    ("render_patch", "Render the live patch and measure it", moment_tools.render_patch_tool),
+    ("render_patch", "Render a patch and measure it", render_tools.render_patch_tool),
+    ("render_audio", "Render a patch to a FLAC link", render_tools.render_audio_tool),
     ("list_moments", "The user's saved moments", moment_tools.list_moments_tool),
     ("get_moment", "One saved moment in full", moment_tools.get_moment_tool),
     ("search_moments", "Search saved moments by sound", moment_tools.search_moments_tool),

@@ -9,9 +9,12 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.engine.catalog import Catalog
 from app.moments.models import MAX_DURATION_S
+from app.patch.schema import Patch
 
 MAX_NOTES = 1000
+MAX_PARAM_CHANGES = 5000
 MIN_NOTE_S = 0.005
 # Without an explicit duration, the moment lasts until the last note ends plus this release.
 DEFAULT_TAIL_S = 2.0
@@ -37,6 +40,20 @@ class Note(BaseModel):
 
 
 Notes = Annotated[list[Note], Field(max_length=MAX_NOTES)]
+
+
+class ParamChange(BaseModel):
+    """A knob of the patch turned at an instant of the moment: automation."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    time_s: Annotated[float, Field(ge=0, lt=MAX_DURATION_S, description="When, in seconds.")]
+    module: Annotated[str, Field(description="The id of a module of the patch.")]
+    param: Annotated[str, Field(description="The id of one of its parameters (get_catalog).")]
+    value: Annotated[float, Field(description="The new value, within the parameter's range.")]
+
+
+ParamChanges = Annotated[list[ParamChange], Field(max_length=MAX_PARAM_CHANGES)]
 
 
 def moment_duration(notes: list[Note], duration_s: float | None) -> float:
@@ -72,3 +89,30 @@ def notes_sound(patch: dict[str, Any]) -> bool:
     """
     keyboards = {m["id"] for m in patch.get("modules", []) if m.get("type") == "keyboard"}
     return any(c["from"]["module"] in keyboards for c in patch.get("cables", []))
+
+
+def param_errors(patch: Patch, changes: list[dict[str, Any]], catalog: Catalog) -> list[str]:
+    """Every change that names no parameter of the patch or leaves its range, as sentences.
+
+    Each change is {module, param, value, ...}: the shape of a moment's changes and of a
+    song's automation curves alike.
+    """
+    types = {m.id: m.type for m in patch.modules}
+    errors: list[str] = []
+    for change in changes:
+        module, param, value = change["module"], change["param"], change["value"]
+        module_type = types.get(module)
+        spec = catalog.module(module_type) if module_type else None
+        p = spec.param(param) if spec else None
+        if module_type is None:
+            errors.append(f'nessun modulo "{module}" nella patch')
+        elif p is None:
+            errors.append(f'il modulo "{module}" non ha il parametro "{param}"')
+        elif not p.min <= value <= p.max:
+            errors.append(f'"{module}.{param}" va da {p.min:g} a {p.max:g}, non {value:g}')
+    return list(dict.fromkeys(errors))
+
+
+def params_json(changes: list[ParamChange]) -> list[dict[str, Any]]:
+    """The changes as sent to the engine, in order of time (stable for ties)."""
+    return [c.model_dump() for c in sorted(changes, key=lambda c: c.time_s)]

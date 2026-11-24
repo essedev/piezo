@@ -35,11 +35,34 @@ def burst_notes(case: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def ramp_params(case: dict[str, Any]) -> list[dict[str, Any]]:
+    """The parameter changes of the shared moment case, its ramp spelled out."""
+    ramp = case["ramp"]
+    return [
+        *case["params"],
+        *(
+            {
+                "time_s": ramp["start_s"] + i * ramp["step_s"],
+                "module": ramp["module"],
+                "param": ramp["param"],
+                "value": ramp["from"] + (ramp["to"] - ramp["from"]) * i / ramp["count"],
+            }
+            for i in range(ramp["count"])
+        ),
+    ]
+
+
 def test_the_backend_renders_a_moment_as_the_page_does() -> None:
     if not JS_MOMENT_HASH.exists():
         pytest.skip("run `make test-engine` first: the JavaScript render writes the reference")
     case = json.loads((IDENTITY / "moment.json").read_text())
-    rendered = render(case["patch"], burst_notes(case), case["duration_s"], keyboard_hears=True)
+    rendered = render(
+        case["patch"],
+        burst_notes(case),
+        case["duration_s"],
+        keyboard_hears=True,
+        params=ramp_params(case),
+    )
     assert rendered.samples_sha256 == JS_MOMENT_HASH.read_text().strip()
 
 

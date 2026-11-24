@@ -22,10 +22,11 @@ Le note arrivano solo alle Tastiere: se nessuna Tastiera ha un cavo in uscita, l
 Lo stesso `engine.wasm` della pagina, in wasmtime, a 48 kHz come l'AudioContext. La regola che trasforma un momento in campioni sta nei binding del motore, una volta per lingua: `renderMoment` in `engine/bindings/js/piezo_engine.ts` e `render_moment` in `engine/bindings/python/piezo_engine.py`.
 
 - I secondi diventano campioni con `floor(t * 48000 + 0.5)`, la stessa operazione in virgola mobile nelle due lingue.
-- Gli eventi si ordinano per campione, a parità di campione prima i rilasci e poi le pressioni (una nota ripetuta riparte), poi per posizione nella lista.
+- Oltre alle note, un render può ricevere cambi di parametro (`time_s`, `module`, `param`, `value`): l'automazione di `render_patch` e delle tracce di un brano ([songs](songs.md)). Ogni cambio è un gradino, che il modulo ammorbidisce come quando si gira la manopola.
+- Gli eventi si ordinano per campione; a parità di campione prima i cambi di parametro, poi i rilasci e poi le pressioni (una nota ripetuta riparte, sui valori nuovi); poi per posizione nella loro lista.
 - Gli eventi entrano nella coda del motore blocco per blocco, mai dopo che il blocco che li contiene è stato calcolato, così il risultato non dipende da come si spezza il render. Quando la coda (1024 eventi) è piena si renderizza fino al blocco dell'evento che non ci sta e si riprova; se non ci sta nemmeno così, troppi eventi nello stesso istante, il render si rifiuta (422, "troppe note nello stesso istante").
 
-Il test d'identità `engine/tests/identity/moment.json` (note fuori griglia, note ripetute sullo stesso campione, una raffica che riempie la coda) dà lo stesso hash in Node e in wasmtime, e `backend/tests/test_render_engine.py` verifica che anche il render del backend dia quell'hash. Così l'audio del backend vale come quello che sente l'utente.
+Il test d'identità `engine/tests/identity/moment.json` (note fuori griglia, note ripetute sullo stesso campione, una raffica che riempie la coda, un cambio di parametro sul campione di una nota e una rampa) dà lo stesso hash in Node e in wasmtime, e `backend/tests/test_render_engine.py` verifica che anche il render del backend dia quell'hash. Così l'audio del backend vale come quello che sente l'utente.
 
 Il render è deterministico, quindi ce n'è uno per momento e versione del motore (SHA-256 di `engine.wasm`): rifarlo con lo stesso motore restituisce quello che c'è. Quando il motore cambia, `POST .../render` ne aggiunge uno nuovo e il vecchio resta, perché è l'audio su cui l'utente ha dato il giudizio. Con l'audio si salvano l'hash dei campioni float32 (canale sinistro, poi destro, come i test d'identità) e le feature.
 

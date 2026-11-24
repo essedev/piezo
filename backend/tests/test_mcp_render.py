@@ -1,0 +1,162 @@
+"""Renders without the live patch: render_patch and render_audio on a patch given as JSON or a
+saved one, render_audio's temporary link, automation, and save_patch of a given patch. Real
+Postgres and OAuth tokens; the live patch must stay as it was (here: never created)."""
+
+import io
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import numpy as np
+import soundfile
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.audio.models import AudioFile
+from app.engine.catalog import get_catalog
+from app.library.service import create_patch
+from app.mcp.render_tools import file_name
+from app.patch.models import LivePatch, SavedPatch
+from tests.mcp_support import access_token, browser, call_tool, mcp_app
+from tests.moment_support import phrase, played_patch
+from tests.test_mcp_tools import sessions
+
+__all__ = ["sessions"]  # fixture
+
+
+def bare_patch() -> dict[str, Any]:
+    """played_patch as a client would write it: no layout, only the parameters it changes."""
+    patch = played_patch(get_catalog())
+    modules = [{**m, "params": {}} for m in patch["modules"]]
+    modules[1]["params"] = {"shape": 0.5}
+    return {"modules": modules, "cables": patch["cables"]}
+
+
+async def live_patches(sessions: async_sessionmaker[AsyncSession]) -> int:
+    async with sessions() as session:
+        return await session.scalar(select(func.count()).select_from(LivePatch)) or 0
+
+
+async def test_a_given_or_saved_patch_renders_without_touching_the_live_one(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, user = await access_token(app, sessions, scopes=["patch:read"])
+        before = await live_patches(sessions)
+
+        failed, heard = await call_tool(client, token, "render_patch", {"patch": bare_patch()})
+        assert not failed, heard
+        assert heard["source"] == "given" and heard["version"] is None
+        assert heard["features"]["register"]["pitch_name"] == "C4"
+
+        async with sessions() as session, session.begin():
+            saved = await create_patch(
+                session,
+                user.id,
+                name="Basso",
+                graph=played_patch(get_catalog()),
+                catalog=get_catalog(),
+            )
+        failed, heard = await call_tool(
+            client, token, "render_patch", {"patch_id": str(saved.id), "notes": phrase(note=45)}
+        )
+        assert not failed, heard
+        assert heard["source"] == "saved" and heard["name"] == "Basso"
+        assert heard["features"]["register"]["pitch_name"] == "A2"
+        assert await live_patches(sessions) == before
+
+        failed, error = await call_tool(
+            client, token, "render_patch", {"patch": bare_patch(), "patch_id": str(saved.id)}
+        )
+        assert failed and "not both" in error
+        wrong = {**bare_patch(), "modules": [{"id": "x", "type": "nope", "params": {}}]}
+        failed, error = await call_tool(client, token, "render_patch", {"patch": wrong})
+        assert failed and "unknown type" in error
+
+
+async def test_automation_turns_a_knob_while_the_patch_plays(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, _ = await access_token(app, sessions, scopes=["patch:read"])
+        notes = [{"time_s": 0, "note": 57, "velocity": 1, "duration_s": 2}]
+        args = {"patch": bare_patch(), "notes": notes}
+        _, still = await call_tool(client, token, "render_patch", args)
+        sweep = [
+            {"time_s": i * 0.02, "module": "cristallo-1", "param": "tune", "value": i * 0.2}
+            for i in range(50)
+        ]
+        failed, moved = await call_tool(
+            client, token, "render_patch", {**args, "automation": sweep}
+        )
+        assert not failed, moved
+        assert moved["rendered"]["automation"] == 50
+        assert moved["rendered"]["samples_sha256"] != still["rendered"]["samples_sha256"]
+        assert (
+            moved["features"]["register"]["high_midi"] > still["features"]["register"]["high_midi"]
+        )
+
+        wrong = [{"time_s": 0, "module": "cristallo-1", "param": "nope", "value": 1}]
+        failed, error = await call_tool(
+            client, token, "render_patch", {**args, "automation": wrong}
+        )
+        assert failed and "Invalid automation" in error and "nope" in error
+
+
+async def test_render_audio_hands_over_a_flac_until_it_expires(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, _ = await access_token(app, sessions, scopes=["patch:read"])
+        failed, done = await call_tool(
+            client,
+            token,
+            "render_audio",
+            {"patch": bare_patch(), "notes": phrase(), "name": "basso/prova"},
+        )
+        assert not failed, done
+        audio = done["audio"]
+        assert audio["filename"] == "basso-prova.flac"
+        assert audio["samples_sha256"] == done["rendered"]["samples_sha256"]
+        path = audio["url"].removeprefix("http://localhost:4690")
+
+        response = await client.get(path, headers={"Origin": ""})
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "audio/flac"
+        assert "basso-prova.flac" in response.headers["content-disposition"]
+        samples, rate = soundfile.read(io.BytesIO(response.content), dtype="float32")
+        assert rate == 48000
+        assert samples.shape == (round(done["rendered"]["duration_s"] * 48000), 2)
+        assert np.abs(samples).max() > 0.01
+
+        async with sessions() as session, session.begin():
+            await session.execute(
+                update(AudioFile).values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
+            )
+        assert (await client.get(path)).status_code == 404
+        assert (await client.get("/api/audio/nope")).status_code == 404
+
+
+async def test_save_patch_keeps_a_given_patch_without_opening_it(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, user = await access_token(app, sessions, scopes=["patch:write"])
+        before = await live_patches(sessions)
+        failed, error = await call_tool(client, token, "save_patch", {"patch": bare_patch()})
+        assert failed and "name" in error
+
+        failed, saved = await call_tool(
+            client, token, "save_patch", {"patch": bare_patch(), "name": "Prova cassa"}
+        )
+        assert not failed, saved
+        async with sessions() as session:
+            row = await session.get(SavedPatch, saved["patch_id"])
+        assert row is not None and row.user_id == user.id and row.origin == "llm"
+        assert row.graph["modules"][1]["params"]["shape"] == 0.5
+        assert set(row.graph["layout"]["modules"]) == {m["id"] for m in row.graph["modules"]}
+        assert await live_patches(sessions) == before
+
+
+def test_file_names_drop_separators() -> None:
+    assert file_name("a/b\\c\n") == "a-b-c.flac"
+    assert file_name(" .. ") == "piezo.flac"

@@ -1,0 +1,115 @@
+"""Audio files behind temporary links: stored when a render is asked for, served by token until
+they expire, then deleted.
+
+Every store deletes the expired files first, so the table holds at most a day of renders, and
+caps what one user keeps at once.
+"""
+
+import secrets
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.audio.models import AudioFile
+from app.core.config import get_settings
+
+LINK_LIFETIME = timedelta(hours=24)
+# What one user's unexpired files may weigh together: a few hours of stereo FLAC.
+MAX_BYTES_PER_USER = 1024 * 1024 * 1024
+AUDIO_PATH = "/api/audio"
+
+
+class AudioQuota(Exception):
+    """The user's unexpired files already weigh MAX_BYTES_PER_USER."""
+
+
+@dataclass(frozen=True)
+class AudioLink:
+    """Where a file is downloaded, until when, and what it holds."""
+
+    url: str
+    filename: str
+    byte_size: int
+    expires_at: datetime
+    samples_sha256: str
+
+    @classmethod
+    def of(cls, row: AudioFile) -> AudioLink:
+        """The link of a stored file."""
+        return cls(
+            url=f"{get_settings().public_url}{AUDIO_PATH}/{row.token}",
+            filename=row.filename,
+            byte_size=row.byte_size,
+            expires_at=row.expires_at,
+            samples_sha256=row.samples_sha256,
+        )
+
+    def to_json(self) -> dict[str, Any]:
+        """The link as a tool result shows it."""
+        return {
+            "url": self.url,
+            "filename": self.filename,
+            "bytes": self.byte_size,
+            "expires_at": self.expires_at.isoformat(),
+            "samples_sha256": self.samples_sha256,
+        }
+
+
+async def purge_expired(session: AsyncSession, now: datetime | None = None) -> None:
+    """Deletes the files past their expiry."""
+    await session.execute(
+        delete(AudioFile).where(AudioFile.expires_at <= (now or datetime.now(UTC)))
+    )
+
+
+async def store_audio(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    filename: str,
+    media_type: str,
+    content: bytes,
+    sample_rate: int,
+    frames: int,
+    samples_sha256: str,
+    engine_version: str,
+    expires_at: datetime | None = None,
+) -> AudioFile:
+    """A new file of the user with a fresh link, flushed; AudioQuota when it does not fit."""
+    now = datetime.now(UTC)
+    await purge_expired(session, now)
+    used = await session.scalar(
+        select(func.coalesce(func.sum(AudioFile.byte_size), 0)).where(
+            AudioFile.user_id == user_id, AudioFile.expires_at > now
+        )
+    )
+    if (used or 0) + len(content) > MAX_BYTES_PER_USER:
+        raise AudioQuota
+    row = AudioFile(
+        user_id=user_id,
+        token=secrets.token_urlsafe(32),
+        filename=filename,
+        media_type=media_type,
+        content=content,
+        byte_size=len(content),
+        sample_rate=sample_rate,
+        frames=frames,
+        samples_sha256=samples_sha256,
+        engine_version=engine_version,
+        expires_at=expires_at or now + LINK_LIFETIME,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def find_audio(session: AsyncSession, token: str) -> AudioFile | None:
+    """The unexpired file behind a token, if any."""
+    row: AudioFile | None = await session.scalar(
+        select(AudioFile).where(AudioFile.token == token, AudioFile.expires_at > datetime.now(UTC))
+    )
+    return row

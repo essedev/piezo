@@ -24,10 +24,18 @@ from app.library.documents import (
     save_as,
     save_document,
 )
+from app.library.given import given_patch
 from app.library.names import InvalidName, checked_name
-from app.library.service import MAX_PATCHES_PER_USER, LibraryFull, PatchNotFound, list_patches
+from app.library.service import (
+    MAX_PATCHES_PER_USER,
+    InvalidPatch,
+    LibraryFull,
+    PatchNotFound,
+    create_patch,
+    list_patches,
+)
 from app.live.protocol import document_message
-from app.mcp.context import current_call
+from app.mcp.context import McpCall, current_call
 from app.mcp.live import commit, earlier_change
 from app.mcp.live import request_id as request_id_of
 from app.mcp.read_tools import as_text
@@ -156,13 +164,24 @@ async def save_patch_tool(
             "out to overwrite the open document.",
         ),
     ] = None,
+    patch: Annotated[
+        dict[str, Any] | None,
+        Field(
+            description="A patch as JSON to save as a new patch named `name`, instead of the "
+            "live patch, which stays as it is: modules and cables as in get_patch, parameters "
+            "left out take their default, the layout may be left out."
+        ),
+    ] = None,
 ) -> str:
-    """Saves the live patch in the user's library: over the open document, or as a new saved
-    patch with `name` (which then becomes the open document). Save only when the user asks, or
-    agrees: the library is theirs. An untitled patch needs a name."""
+    """Saves a patch in the user's library. Without `patch`, the live patch: over the open
+    document, or as a new saved patch with `name` (which then becomes the open document); an
+    untitled patch needs a name. With `patch` and `name`, that patch as a new saved patch,
+    without opening it. Save only when the user asks, or agrees: the library is theirs."""
     call = current_call(scopes.WRITE)
     catalog = get_catalog()
     user_id = call.access.user_id
+    if patch is not None:
+        return await _save_given(call, user_id, name, patch)
     async with call.hub.lock(user_id):
         async with call.sessions() as session, session.begin():
             try:
@@ -188,3 +207,41 @@ async def save_patch_tool(
         call.hub.broadcast(user_id, document_message(version, document))
     data: dict[str, Any] = {"saved": True, "patch_id": str(row.id), "name": row.name}
     return as_text({**data, "version": version, "document": document.to_json()})
+
+
+async def _save_given(
+    call: McpCall, user_id: uuid.UUID, name: str | None, graph: dict[str, Any]
+) -> str:
+    if name is None:
+        raise ToolError("A patch passed as JSON is saved as a new patch: pass its name too.")
+    catalog = get_catalog()
+    try:
+        cleaned = checked_name(name)
+        patch = given_patch(graph, catalog)
+    except InvalidName as error:
+        raise ToolError(f"Invalid name: {error}.") from None
+    except InvalidPatch as error:
+        raise ToolError(f"{error}. Check types and ports with get_catalog.") from None
+    async with call.sessions() as session, session.begin():
+        try:
+            row = await create_patch(
+                session,
+                user_id,
+                name=cleaned,
+                graph=patch.to_json(),
+                catalog=catalog,
+                origin="llm",
+            )
+        except LibraryFull:
+            raise ToolError(
+                f"The library is full ({MAX_PATCHES_PER_USER} patches): ask the user to "
+                "delete some."
+            ) from None
+    return as_text(
+        {
+            "saved": True,
+            "patch_id": str(row.id),
+            "name": row.name,
+            "detail": "Saved as a new patch; the live patch was not touched.",
+        }
+    )

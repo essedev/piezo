@@ -1,0 +1,40 @@
+"""Table of the audio files an MCP client downloads by a temporary link (audio_file).
+
+A file is a render made on request (render_audio, a song's mix or tracks), not part of the
+user's library: it expires, and expired rows are deleted, because the same engine renders the
+same samples again from what made them (docs/DATABASE_SCHEMA.md#audio_file).
+"""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, LargeBinary, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Record
+
+
+class AudioFile(Record):
+    """One FLAC file behind a temporary link."""
+
+    __tablename__ = "audio_file"
+    __table_args__ = (
+        Index("ix_audio_file_user_id_expires_at", "user_id", "expires_at"),
+        Index("ix_audio_file_expires_at", "expires_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
+    # The secret part of the link. Kept in clear, unlike session tokens: it opens only the
+    # content stored next to it, and a song render hands its links out again until it expires.
+    token: Mapped[str] = mapped_column(Text, unique=True)
+    # The file name a download gets, with its extension.
+    filename: Mapped[str] = mapped_column(Text)
+    media_type: Mapped[str] = mapped_column(Text)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    byte_size: Mapped[int] = mapped_column(Integer)
+    sample_rate: Mapped[int] = mapped_column(Integer)
+    frames: Mapped[int] = mapped_column(Integer)
+    # SHA-256 of the float32 samples (left then right) and of the engine.wasm that made them.
+    samples_sha256: Mapped[str] = mapped_column(Text)
+    engine_version: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

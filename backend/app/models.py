@@ -1,5 +1,6 @@
 """Every table, imported in one place for Alembic and the tests."""
 
+from app.audio.models import AudioFile
 from app.auth.models import LoginAttempt, WebSession
 from app.core.db import Base
 from app.moments.models import Annotation, Moment
@@ -10,6 +11,7 @@ from app.users.models import User
 
 __all__ = [
     "Annotation",
+    "AudioFile",
     "Base",
     "LivePatch",
     "LoginAttempt",

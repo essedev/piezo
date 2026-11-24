@@ -13,6 +13,7 @@
 - I blocchi DSP non stanno nel database: sono codice in `engine/`, con la loro definizione versionata insieme al motore
 - Segreti mai in chiaro: password con hash argon2, codici e token OAuth salvati come hash
 - Accessi che scadono o si revocano usano `expires_at` e `revoked_at`, non il soft delete
+- I file audio dei link temporanei (`audio_file`) sono render rifatti su richiesta, non dati dell'utente: scadono con `expires_at` e le righe scadute si cancellano davvero; il loro token sta in chiaro, perché apre solo il contenuto che gli sta accanto
 - Fanno eccezione i registri tecnici come `login_attempt` e `oauth_attempt`: niente `updated_at` né `deleted_at`, e le righe vecchie si cancellano davvero, perché non sono dati dell'utente ma la memoria di un limite
 
 ## Entità
@@ -266,6 +267,25 @@ L'audio di un render, compresso: FLAC stereo a 16 bit. Sta in una tabella a part
 
 Un minuto di audio sono al più qualche MB; un momento di pochi secondi, qualche centinaio di KB.
 
+### audio_file
+
+Un file FLAC dietro un link temporaneo, per i client MCP: il render di `render_audio` o il mix e le tracce di un brano ([features/songs.md](features/songs.md)). Il link è `PUBLIC_URL/api/audio/<token>` e si scarica senza sessione, con una GET qualsiasi. Scade dopo 24 ore; ogni nuovo file cancella prima quelli scaduti, e i file non scaduti di un utente pesano al più 1 GiB insieme.
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| user_id | UUID | FK user |
+| token | TEXT | unico: la parte segreta del link (`token_urlsafe(32)`) |
+| filename | TEXT | il nome del file scaricato |
+| media_type | TEXT | `audio/flac` |
+| content | BYTEA | i byte del file |
+| byte_size | INT | la dimensione, per la quota senza leggere `content` |
+| sample_rate | INT | 48000 |
+| frames | INT | campioni per canale |
+| samples_sha256 | TEXT | SHA-256 dei campioni float32, come in `render` |
+| engine_version | TEXT | SHA-256 di `engine.wasm` |
+| expires_at | TIMESTAMPTZ | indice con `user_id` per la quota, e da solo per la pulizia |
+
 ### annotation
 
 Il giudizio dell'utente su un momento, dopo averne ascoltato un render: il gesto su cui lavora M7. Nasce solo dalla pagina (`POST /api/moments/{id}/annotations`).
@@ -310,6 +330,7 @@ Quello che succede in una sessione con l'LLM fuori dalla patch dal vivo, che ha 
 ## Relazioni
 
 - `user` 1-N `web_session`
+- `user` 1-N `audio_file`
 - `user` 1-1 `live_patch`, `live_patch` 1-N `patch_change`, `patch` 1-N `live_patch` (via `document_id`: il documento aperto)
 - `user` 1-N `oauth_grant`, `oauth_client` 1-N `oauth_grant`, `oauth_grant` 1-N `oauth_token`
 - `oauth_client` 1-N `oauth_request`, `oauth_client` 1-N `patch_change`

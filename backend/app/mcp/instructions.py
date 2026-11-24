@@ -80,6 +80,13 @@ keyboard modules; then ask the user what they hear. Give `render_patch` an `inte
 English caption of the sound you are after, and it also says how close the render is to it \
 (CLAP similarity): keep the same intent across attempts and compare.
 
+To try sounds without touching what the user has open, pass `render_patch` a `patch` as JSON \
+(parameters you leave out take their default, the layout may be left out) or a saved \
+`patch_id`: the live patch, its history and the page stay as they are. `automation` turns \
+knobs while it plays. `render_audio` renders the same way and hands over the audio, a FLAC \
+behind a link that expires in a day; `save_patch` with a `patch` and a `name` keeps a patch \
+in the library without opening it.
+
 The user saves moments: a patch played with a sequence of notes, rendered, and judged by \
 them with valence (-1 unpleasant or sad, 1 pleasant), arousal (-1 calm, 1 agitated) and \
 words. `list_moments` and `get_moment` read them with their measures, `search_moments` finds \

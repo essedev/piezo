@@ -62,16 +62,19 @@ def render(
     *,
     keyboard_hears: bool,
     tempo_bpm: float | None = None,
+    params: list[dict[str, Any]] | None = None,
 ) -> Rendered:
     """Renders a moment and measures it, in the calling thread.
 
     `keyboard_hears` says whether the notes reach a connected keyboard module
     (app/moments/sequence.py notes_sound): only then do they count as the moment's pulse.
+    `params` are timed parameter changes {time_s, module, param, value} of modules of the
+    patch, checked by the caller (a song's automation).
     """
     version = host.engine_version()
     engine = host.configured_engine(RENDER_SAMPLE_RATE)
     try:
-        left_array, right_array = engine.render_moment(patch, notes, duration_s)
+        left_array, right_array = engine.render_moment(patch, notes, duration_s, params)
     except RuntimeError as error:  # EngineError: the queue cannot hold one instant's events
         raise RenderFailed("troppe note nello stesso istante: il motore non le contiene") from error
     left = np.frombuffer(left_array, dtype=np.float32)
@@ -96,6 +99,7 @@ async def render_in_worker(
     *,
     keyboard_hears: bool,
     tempo_bpm: float | None = None,
+    params: list[dict[str, Any]] | None = None,
 ) -> Rendered:
     """render() in a worker thread, one render at a time, the event loop free meanwhile.
 
@@ -103,7 +107,14 @@ async def render_in_worker(
     25 MB of samples plus the analysis); the duration limit of a moment bounds each one.
     """
     return await one_at_a_time(
-        lambda: render(patch, notes, duration_s, keyboard_hears=keyboard_hears, tempo_bpm=tempo_bpm)
+        lambda: render(
+            patch,
+            notes,
+            duration_s,
+            keyboard_hears=keyboard_hears,
+            tempo_bpm=tempo_bpm,
+            params=params,
+        )
     )
 
 

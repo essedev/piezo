@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.routing import Route
 
+from app.audio.router import router as audio_router
 from app.auth.origin import OriginGuard
 from app.auth.passwords import warm_up
 from app.auth.router import router as auth_router
@@ -72,6 +73,7 @@ def create_app() -> FastAPI:
     app.add_middleware(BodyLimit)
     # Outermost: a 413 of the body limit still carries the CORS header a browser client needs.
     app.add_middleware(PublicCors)
+    app.include_router(audio_router)
     app.include_router(auth_router)
     app.include_router(library_router)
     app.include_router(live_api_router)

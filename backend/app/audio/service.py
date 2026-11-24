@@ -21,6 +21,7 @@ LINK_LIFETIME = timedelta(hours=24)
 # What one user's unexpired files may weigh together: a few hours of stereo FLAC.
 MAX_BYTES_PER_USER = 1024 * 1024 * 1024
 AUDIO_PATH = "/api/audio"
+MAX_FILENAME = 80
 
 
 class AudioQuota(Exception):
@@ -59,6 +60,13 @@ class AudioLink:
         }
 
 
+def file_name(name: str) -> str:
+    """A FLAC file name from a title: no path separators or control characters."""
+    printable = "".join(c for c in name if ord(c) >= 32)
+    cleaned = printable.replace("/", "-").replace("\\", "-").strip(" .")
+    return f"{cleaned[:MAX_FILENAME] or 'piezo'}.flac"
+
+
 async def purge_expired(session: AsyncSession, now: datetime | None = None) -> None:
     """Deletes the files past their expiry."""
     await session.execute(
@@ -78,6 +86,8 @@ async def store_audio(
     samples_sha256: str,
     engine_version: str,
     expires_at: datetime | None = None,
+    song_render_id: uuid.UUID | None = None,
+    track_id: str | None = None,
 ) -> AudioFile:
     """A new file of the user with a fresh link, flushed; AudioQuota when it does not fit."""
     now = datetime.now(UTC)
@@ -91,6 +101,8 @@ async def store_audio(
         raise AudioQuota
     row = AudioFile(
         user_id=user_id,
+        song_render_id=song_render_id,
+        track_id=track_id,
         token=secrets.token_urlsafe(32),
         filename=filename,
         media_type=media_type,

@@ -24,6 +24,9 @@ TABLES = {
     "render",
     "render_audio",
     "annotation",
+    "audio_file",
+    "song",
+    "song_render",
 }
 
 

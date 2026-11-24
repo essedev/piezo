@@ -17,7 +17,7 @@ from app.auth.passwords import warm_up
 from app.auth.router import router as auth_router
 from app.core.body_limit import BodyLimit
 from app.core.config import get_settings
-from app.core.db import get_engine, get_session
+from app.core.db import get_engine, get_session, get_sessionmaker
 from app.engine.catalog import get_catalog
 from app.library.live_api import router as live_api_router
 from app.library.router import router as library_router
@@ -31,6 +31,7 @@ from app.oauth.api import router as oauth_api_router
 from app.oauth.cors import PublicCors
 from app.oauth.router import router as oauth_router
 from app.oauth.urls import MCP_PATH
+from app.songs.render import fail_interrupted
 from app.users.preferences import router as preferences_router
 
 
@@ -39,6 +40,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Fail at boot, not on the first edit, if engine.wasm is missing or unreadable.
     get_catalog()
     await warm_up()
+    await fail_interrupted(get_sessionmaker())
     async with running(app):
         yield
     await get_engine().dispose()

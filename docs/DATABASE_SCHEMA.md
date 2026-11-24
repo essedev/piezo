@@ -269,12 +269,14 @@ Un minuto di audio sono al più qualche MB; un momento di pochi secondi, qualche
 
 ### audio_file
 
-Un file FLAC dietro un link temporaneo, per i client MCP: il render di `render_audio` o il mix e le tracce di un brano ([features/songs.md](features/songs.md)). Il link è `PUBLIC_URL/api/audio/<token>` e si scarica senza sessione, con una GET qualsiasi. Scade dopo 24 ore; ogni nuovo file cancella prima quelli scaduti, e i file non scaduti di un utente pesano al più 1 GiB insieme.
+Un file FLAC dietro un link temporaneo, per i client MCP: il render di `render_audio` o il mix e le tracce di un render di brano (`song_render`). Il link è `PUBLIC_URL/api/audio/<token>` e si scarica senza sessione, con una GET qualsiasi. Scade dopo 24 ore; ogni nuovo file cancella prima quelli scaduti, e i file non scaduti di un utente pesano al più 1 GiB insieme.
 
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
 | user_id | UUID | FK user |
+| song_render_id | UUID | nullable, FK song_render con `ON DELETE CASCADE`, indice: il render di brano a cui appartiene; nullo per `render_audio` |
+| track_id | TEXT | nullable: la traccia del render di brano, nullo per il mix |
 | token | TEXT | unico: la parte segreta del link (`token_urlsafe(32)`) |
 | filename | TEXT | il nome del file scaricato |
 | media_type | TEXT | `audio/flac` |
@@ -285,6 +287,39 @@ Un file FLAC dietro un link temporaneo, per i client MCP: il render di `render_a
 | samples_sha256 | TEXT | SHA-256 dei campioni float32, come in `render` |
 | engine_version | TEXT | SHA-256 di `engine.wasm` |
 | expires_at | TIMESTAMPTZ | indice con `user_id` per la quota, e da solo per la pulizia |
+
+### song
+
+Un brano dell'utente: il documento con le tracce, ognuna con la sua patch dentro ([features/songs.md](features/songs.md)). Si crea e si cambia dai tool MCP; ogni cambio sostituisce il documento intero.
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| user_id | UUID | FK user; indice parziale con `updated_at` sui brani non cancellati |
+| title | TEXT | al più 120 caratteri (vincolo `CHECK`) |
+| document | JSONB | il documento di `backend/app/songs/schema.py`; le patch delle tracce si migrano alla lettura come ogni patch |
+| schema_version | INT | versione dello schema del brano, oggi 1 |
+| version | INT | 1 alla creazione, uno in più a ogni cambio: il confronto di `expected_version` |
+
+### song_render
+
+Un render di una versione di un brano: mix e, a richiesta, tracce separate, i cui file stanno in `audio_file`. È lavoro fatto su richiesta: niente `deleted_at`, scade con `expires_at` (24 ore) e le righe scadute si cancellano davvero, con i loro file, quando si chiede un render nuovo.
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| user_id | UUID | FK user |
+| song_id | UUID | FK song; indice con `song_version` per ritrovare il render di una versione |
+| song_version | INT | la versione del brano renderizzata |
+| document | JSONB | copia del documento a quella versione: il brano può cambiare mentre si renderizza |
+| engine_version | TEXT | SHA-256 di `engine.wasm` |
+| stems | BOOLEAN | se tiene anche un file per traccia |
+| status | TEXT | `queued`, `rendering`, `done` o `failed` (vincolo `CHECK`), indice: all'avvio quelli in attesa o in corso diventano `failed` |
+| progress | DOUBLE | da 0 a 1 (vincolo `CHECK`) |
+| error | TEXT | nullable: perché è fallito, in italiano |
+| report | JSONB | nullable, a render fatto: durata, hash e feature del mix, e per ogni traccia id, nome, guadagno, pan, hash e feature; le tracce mute |
+| finished_at | TIMESTAMPTZ | nullable |
+| expires_at | TIMESTAMPTZ | indice, per la pulizia |
 
 ### annotation
 
@@ -331,6 +366,7 @@ Quello che succede in una sessione con l'LLM fuori dalla patch dal vivo, che ha 
 
 - `user` 1-N `web_session`
 - `user` 1-N `audio_file`
+- `user` 1-N `song`, `song` 1-N `song_render`, `song_render` 1-N `audio_file` (il mix e le tracce)
 - `user` 1-1 `live_patch`, `live_patch` 1-N `patch_change`, `patch` 1-N `live_patch` (via `document_id`: il documento aperto)
 - `user` 1-N `oauth_grant`, `oauth_client` 1-N `oauth_grant`, `oauth_grant` 1-N `oauth_token`
 - `oauth_client` 1-N `oauth_request`, `oauth_client` 1-N `patch_change`

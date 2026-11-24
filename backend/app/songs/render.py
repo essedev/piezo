@@ -1,0 +1,340 @@
+"""Renders of songs: every track on its own engine, summed into a mix, in the background.
+
+A track plays like a moment (render_moment, its notes and automation from app/songs/timeline.py)
+for the whole song, so its samples are the ones the page would play for that patch. The mix
+sums the tracks in float32, in track order, each scaled by its gain and its balance:
+
+    left = 10^(gain_db / 20) * min(1, 1 - pan), right = 10^(gain_db / 20) * min(1, 1 + pan)
+
+A balance, not a pan law: a track is already stereo, and at pan 0 and 0 dB it reaches the mix
+untouched, so a song of one track mixes to that track's samples.
+
+The engine renders polyphonic patches at about real time, so a song takes minutes: the render
+is a task of this process, its state in song_render (queued, rendering with its progress, done
+or failed), and its files expire with it. One render per song version, engine and stems. The
+backend runs as one process (CLAUDE.md), so the tasks live in app.state; a restart fails the
+renders it interrupts (fail_interrupted).
+"""
+
+import asyncio
+import logging
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any, cast
+
+import numpy as np
+from numpy.typing import NDArray
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.applications import Starlette
+
+from app.audio.models import AudioFile
+from app.audio.service import LINK_LIFETIME, AudioLink, AudioQuota, file_name, store_audio
+from app.engine import host
+from app.moments.sequence import notes_sound
+from app.render.engine import (
+    AUDIO_MEDIA_TYPE,
+    RENDER_SAMPLE_RATE,
+    RenderFailed,
+    flac_of,
+    one_at_a_time,
+    render_in_worker,
+    samples_sha256,
+)
+from app.render.features import measure
+from app.songs.models import SavedSong, SongRender
+from app.songs.schema import Song
+from app.songs.service import get_song
+from app.songs.timeline import track_notes, track_params
+
+logger = logging.getLogger(__name__)
+
+# Renders waiting or running for one user at once: each one is minutes of CPU.
+MAX_PENDING_PER_USER = 3
+PENDING = ("queued", "rendering")
+INTERRUPTED = "interrotto da un riavvio del server: rifai il render"
+
+
+class TooManyRenders(Exception):
+    """The user already has MAX_PENDING_PER_USER renders waiting or running."""
+
+
+class SongFailed(Exception):
+    """A song that cannot be rendered as it is; the message is for the user, in Italian."""
+
+
+def track_gains(gain_db: float, pan: float) -> tuple[float, float]:
+    """The left and right factors of a track in the mix: its gain and its balance."""
+    gain = 10.0 ** (gain_db / 20.0)
+    return gain * min(1.0, 1.0 - pan), gain * min(1.0, 1.0 + pan)
+
+
+def tasks_of(app: Starlette) -> dict[uuid.UUID, asyncio.Task[None]]:
+    """The song renders running in this process, by render id."""
+    state = app.state
+    if not hasattr(state, "song_renders"):
+        state.song_renders = {}
+    return cast(dict[uuid.UUID, asyncio.Task[None]], state.song_renders)
+
+
+async def request_render(
+    app: Starlette,
+    sessions: async_sessionmaker[AsyncSession],
+    user_id: uuid.UUID,
+    song_id: uuid.UUID,
+    *,
+    stems: bool,
+) -> tuple[SongRender, bool]:
+    """The render of the song's current version, started if needed; True if it was there.
+
+    A render of the same version and engine that is waiting, running or done (with the tracks,
+    when they are asked for) is the answer. SongNotFound (app/songs/service.py) and
+    TooManyRenders otherwise.
+    """
+    now = datetime.now(UTC)
+    engine = host.engine_version()
+    async with sessions() as session, session.begin():
+        await session.execute(delete(SongRender).where(SongRender.expires_at <= now))
+        song = await get_song(session, user_id, song_id)
+        query = select(SongRender).where(
+            SongRender.song_id == song.id,
+            SongRender.song_version == song.version,
+            SongRender.engine_version == engine,
+            SongRender.status != "failed",
+            SongRender.expires_at > now,
+        )
+        if stems:
+            query = query.where(SongRender.stems.is_(True))
+        existing = await session.scalar(query.order_by(SongRender.created_at.desc()).limit(1))
+        if existing is not None:
+            return existing, True
+        pending = await session.scalar(
+            select(func.count())
+            .select_from(SongRender)
+            .where(SongRender.user_id == user_id, SongRender.status.in_(PENDING))
+        )
+        if (pending or 0) >= MAX_PENDING_PER_USER:
+            raise TooManyRenders
+        row = SongRender(
+            user_id=user_id,
+            song_id=song.id,
+            song_version=song.version,
+            document=song.document,
+            engine_version=engine,
+            stems=stems,
+            status="queued",
+            progress=0.0,
+            expires_at=now + LINK_LIFETIME,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(row)
+        await session.flush()
+    tasks = tasks_of(app)
+    task = asyncio.create_task(run_render(sessions, row.id))
+    tasks[row.id] = task
+    task.add_done_callback(lambda _: tasks.pop(row.id, None))
+    return row, False
+
+
+async def wait_render(app: Starlette, render_id: uuid.UUID, seconds: float) -> None:
+    """Waits up to `seconds` for a render of this process to end; at once if it is not running."""
+    task = tasks_of(app).get(render_id)
+    if task is not None and seconds > 0:
+        await asyncio.wait({task}, timeout=seconds)
+
+
+async def render_files(session: AsyncSession, render_id: uuid.UUID) -> dict[str | None, AudioLink]:
+    """The unexpired files of a render by track id, the mix under None."""
+    rows = await session.execute(
+        select(AudioFile).where(
+            AudioFile.song_render_id == render_id, AudioFile.expires_at > datetime.now(UTC)
+        )
+    )
+    return {row.track_id: AudioLink.of(row) for row in rows.scalars()}
+
+
+async def fail_interrupted(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """Fails the renders a previous process left waiting or running: no task runs them now."""
+    async with sessions() as session, session.begin():
+        await session.execute(
+            update(SongRender)
+            .where(SongRender.status.in_(PENDING))
+            .values(status="failed", error=INTERRUPTED, finished_at=datetime.now(UTC))
+        )
+
+
+async def run_render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UUID) -> None:
+    """Renders a queued song render to the end, or marks it failed with the reason."""
+    try:
+        await _render(sessions, render_id)
+    except (SongFailed, RenderFailed) as error:
+        await _finish(sessions, render_id, status="failed", error=str(error))
+    except AudioQuota:
+        await _finish(
+            sessions,
+            render_id,
+            status="failed",
+            error="troppo audio in attesa di essere scaricato: i link scadono dopo un giorno",
+        )
+    except Exception:
+        logger.exception("song render %s failed", render_id)
+        await _finish(sessions, render_id, status="failed", error="errore interno del render")
+
+
+async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UUID) -> None:
+    async with sessions() as session, session.begin():
+        row = await session.get_one(SongRender, render_id, with_for_update=True)
+        if row.status != "queued":  # failed meanwhile (a restart): nothing to resume
+            return
+        row.status = "rendering"
+        title = await session.scalar(select(SavedSong.title).where(SavedSong.id == row.song_id))
+        user_id, expires_at, stems = row.user_id, row.expires_at, row.stems
+        engine = row.engine_version
+        song = Song.model_validate(row.document)
+    duration = song.duration_s()
+    if duration <= 0:
+        raise SongFailed("il brano non ha note: dagli una durata con length_beats")
+    playing = [t for t in song.tracks if not t.muted]
+    if not playing:
+        raise SongFailed("nessuna traccia da suonare: sono tutte mute o non ce ne sono")
+    name = title or "brano"
+    left: NDArray[np.float32] | None = None
+    right: NDArray[np.float32] | None = None
+    tracks: list[dict[str, Any]] = []
+    for index, track in enumerate(playing):
+        patch = track.patch.to_json()
+        rendered = await render_in_worker(
+            patch,
+            track_notes(song, track),
+            duration,
+            keyboard_hears=notes_sound(patch),
+            tempo_bpm=song.tempo_bpm,
+            params=track_params(song, track, duration),
+        )
+        if rendered.engine_version != engine:
+            raise SongFailed("il motore è cambiato durante il render: rifallo")
+        gain_left, gain_right = track_gains(track.gain_db, track.pan)
+        scaled_left = rendered.left * np.float32(gain_left)
+        scaled_right = rendered.right * np.float32(gain_right)
+        left = scaled_left if left is None else left + scaled_left
+        right = scaled_right if right is None else right + scaled_right
+        tracks.append(
+            {
+                "id": track.id,
+                "name": track.name,
+                "gain_db": track.gain_db,
+                "pan": track.pan,
+                "samples_sha256": rendered.samples_sha256,
+                "features": rendered.features,
+            }
+        )
+        if stems:
+            flac = await one_at_a_time(rendered.flac)
+            await _store(
+                sessions,
+                user_id,
+                render_id,
+                track.id,
+                file_name(f"{name} - {track.name}"),
+                flac,
+                rendered.frames,
+                rendered.samples_sha256,
+                engine,
+                expires_at,
+            )
+        await _progress(sessions, render_id, (index + 1) / (len(playing) + 1))
+    assert left is not None and right is not None
+    mix_left, mix_right = left, right
+    features = await one_at_a_time(
+        lambda: measure(mix_left, mix_right, RENDER_SAMPLE_RATE, tempo_bpm=song.tempo_bpm)
+    )
+    flac = await one_at_a_time(lambda: flac_of(mix_left, mix_right, RENDER_SAMPLE_RATE))
+    digest_mix = samples_sha256(mix_left, mix_right)
+    await _store(
+        sessions,
+        user_id,
+        render_id,
+        None,
+        file_name(name),
+        flac,
+        len(mix_left),
+        digest_mix,
+        engine,
+        expires_at,
+    )
+    report = {
+        "duration_s": round(duration, 3),
+        "sample_rate": RENDER_SAMPLE_RATE,
+        "mix": {"samples_sha256": digest_mix, "features": features},
+        "tracks": tracks,
+        "muted": [t.id for t in song.tracks if t.muted],
+    }
+    await _finish(sessions, render_id, status="done", report=report)
+
+
+async def _store(
+    sessions: async_sessionmaker[AsyncSession],
+    user_id: uuid.UUID,
+    render_id: uuid.UUID,
+    track_id: str | None,
+    filename: str,
+    content: bytes,
+    frames: int,
+    digest_value: str,
+    engine: str,
+    expires_at: datetime,
+) -> None:
+    async with sessions() as session, session.begin():
+        await store_audio(
+            session,
+            user_id,
+            filename=filename,
+            media_type=AUDIO_MEDIA_TYPE,
+            content=content,
+            sample_rate=RENDER_SAMPLE_RATE,
+            frames=frames,
+            samples_sha256=digest_value,
+            engine_version=engine,
+            expires_at=expires_at,
+            song_render_id=render_id,
+            track_id=track_id,
+        )
+
+
+async def _progress(
+    sessions: async_sessionmaker[AsyncSession], render_id: uuid.UUID, progress: float
+) -> None:
+    await _update(sessions, render_id, lambda row: setattr(row, "progress", round(progress, 3)))
+
+
+async def _finish(
+    sessions: async_sessionmaker[AsyncSession],
+    render_id: uuid.UUID,
+    *,
+    status: str,
+    error: str | None = None,
+    report: dict[str, Any] | None = None,
+) -> None:
+    def finish(row: SongRender) -> None:
+        row.status = status
+        row.error = error
+        row.report = report
+        row.finished_at = datetime.now(UTC)
+        if status == "done":
+            row.progress = 1.0
+
+    await _update(sessions, render_id, finish)
+
+
+async def _update(
+    sessions: async_sessionmaker[AsyncSession],
+    render_id: uuid.UUID,
+    change: Callable[[SongRender], None],
+) -> None:
+    async with sessions() as session, session.begin():
+        row = await session.get(SongRender, render_id)
+        if row is not None:  # expired and deleted meanwhile: nothing left to tell
+            change(row)
+            row.updated_at = datetime.now(UTC)

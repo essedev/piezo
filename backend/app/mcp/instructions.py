@@ -87,6 +87,15 @@ knobs while it plays. `render_audio` renders the same way and hands over the aud
 behind a link that expires in a day; `save_patch` with a `patch` and a `name` keeps a patch \
 in the library without opening it.
 
+To deliver music, make a song: tracks over a beat grid at one tempo (a beat is a quarter \
+note), each with its own copy of a patch, gain, pan, clips of notes and automation curves. \
+`create_song` takes the whole arrangement in one call; `set_track`, `remove_track` and \
+`update_song` change it, without undo, so change only what the user asked. `render_song` \
+renders every track and the stereo mix with the browser's engine: a long song takes \
+minutes, so it answers with the progress and `get_song_render` follows it; when done it gives \
+FLAC links for the mix (and each track with `stems`) and the measures, clipping included. \
+Songs never touch the live patch.
+
 The user saves moments: a patch played with a sequence of notes, rendered, and judged by \
 them with valence (-1 unpleasant or sad, 1 pleasant), arousal (-1 calm, 1 agitated) and \
 words. `list_moments` and `get_moment` read them with their measures, `search_moments` finds \

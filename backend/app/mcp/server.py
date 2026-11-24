@@ -26,6 +26,7 @@ from app.mcp import (
     read_tools,
     render_tools,
     session_tools,
+    song_tools,
     write_tools,
 )
 from app.mcp.instructions import INSTRUCTIONS
@@ -37,6 +38,7 @@ MAX_BODY = 1024 * 1024
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 # Writes change a shared patch but never lose anything: every change can be undone.
 EDIT = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+REPLACE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
 
 _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("get_catalog", "Module catalog", read_tools.get_catalog_tool),
@@ -51,6 +53,10 @@ _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("list_moments", "The user's saved moments", moment_tools.list_moments_tool),
     ("get_moment", "One saved moment in full", moment_tools.get_moment_tool),
     ("search_moments", "Search saved moments by sound", moment_tools.search_moments_tool),
+    ("list_songs", "The user's songs", song_tools.list_songs_tool),
+    ("get_song", "One song", song_tools.get_song_tool),
+    ("render_song", "Render a song: mix and tracks", song_tools.render_song_tool),
+    ("get_song_render", "Follow a song render", song_tools.get_song_render_tool),
 ]
 _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("apply_operations", "Apply operations", write_tools.apply_operations_tool),
@@ -60,10 +66,18 @@ _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("play_test_note", "Play a test note", write_tools.play_test_note_tool),
     ("arrange", "Arrange the modules", session_tools.arrange_tool),
     ("open_patch", "Open a saved patch or a demo", library_tools.open_patch_tool),
-    ("save_patch", "Save the live patch", library_tools.save_patch_tool),
+    ("save_patch", "Save a patch", library_tools.save_patch_tool),
+    ("create_song", "Create a song", song_tools.create_song_tool),
+]
+# Changes of a song replace what was there, without undo: clients may ask the user first.
+_REPLACE: list[tuple[str, str, Callable[..., Any]]] = [
+    ("update_song", "Change a song's tempo, meter or length", song_tools.update_song_tool),
+    ("set_track", "Add or change a track of a song", song_tools.set_track_tool),
+    ("remove_track", "Remove a track from a song", song_tools.remove_track_tool),
+    ("delete_song", "Delete a song", song_tools.delete_song_tool),
 ]
 
-WRITE_TOOLS = frozenset(name for name, _, _ in _WRITE)
+WRITE_TOOLS = frozenset(name for name, _, _ in [*_WRITE, *_REPLACE])
 """The tools that need patch:write; the endpoint answers 403 to them without it."""
 
 
@@ -101,6 +115,7 @@ def build_server() -> MCPServer[Any]:
     """The MCP server with every tool; its session manager is created here too."""
     tools = [strict_tool(fn, name, title, READ_ONLY) for name, title, fn in _READ]
     tools += [strict_tool(fn, name, title, EDIT) for name, title, fn in _WRITE]
+    tools += [strict_tool(fn, name, title, REPLACE) for name, title, fn in _REPLACE]
     server: MCPServer[Any] = MCPServer(
         "piezo",
         title="piezo",

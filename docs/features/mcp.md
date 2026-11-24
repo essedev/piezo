@@ -48,8 +48,8 @@ Stato: realizzato in M4 (vedi [ROADMAP](../ROADMAP.md)): server di autorizzazion
 
 ## Permessi
 
-- `patch:read`: catalogo, patch dal vivo, schede Studio, cronologia, sessione, controllo della patch, elenco della libreria, render offline della patch dal vivo con la vicinanza a un intento, e momenti salvati con le loro misure e i giudizi, anche cercati per descrizione.
-- `patch:write`: operazioni, annulla e ripeti, nota di prova, disposizione, apertura e salvataggio. Implica `patch:read`.
+- `patch:read`: catalogo, patch dal vivo, schede Studio, cronologia, sessione, controllo della patch, elenco della libreria, render offline di una patch (dal vivo, salvata o in JSON) con la vicinanza a un intento e il suo audio come link temporaneo, momenti salvati con le loro misure e i giudizi, anche cercati per descrizione, e brani, letti e renderizzati.
+- `patch:write`: operazioni, annulla e ripeti, nota di prova, disposizione, apertura e salvataggio, creazione e cambi dei brani. Implica `patch:read`.
 
 Le implicazioni si espandono quando si emette il token. Il server pubblica l'insieme completo; si restringe nella pagina di consenso.
 
@@ -93,6 +93,8 @@ Scrittura (`patch:write`):
 - `arrange`: dispone i moduli per flusso del segnale, come "Disponi" nella pagina (`backend/app/patch/arrange.py`): colonne da sinistra a destra (sorgenti e tempo, poi suono, timbro, dinamica, l'uscita sempre ultima), in ogni colonna i moduli impilati senza sovrapposizioni, a partire dall'angolo in alto a sinistra della patch. Deterministica: la stessa patch dà la stessa disposizione in qualunque ordine siano i moduli. Si applica come `move_module` in una sola modifica, sulla versione su cui è stata calcolata; se è già in ordine non scrive niente.
 - `open_patch`: apre una patch salvata (diventa il documento), una demo o la patch di un momento (`moment_id`, da `list_moments`; tutte e due senza nome, con il loro titolo) con una modifica `replace_patch`. Sopra modifiche non salvate non apre e lo dice nel risultato, con il documento: il modello chiede all'utente e richiama con `discard_unsaved: true`, oppure salva prima.
 - `save_patch`: senza `name` sovrascrive il documento aperto (rifiutato se la patch è senza nome); con `name` salva come patch nuova, figlia del documento aperto, con `origin` `llm`, e la apre. Con `patch` (JSON, completata come in `render_patch`) e `name` salva quella patch come patch nuova senza aprirla: la patch dal vivo non cambia. Le istruzioni dicono di salvare solo quando l'utente lo chiede o è d'accordo: la libreria è sua.
+
+- I brani: `list_songs`, `get_song`, `render_song` e `get_song_render` in lettura, `create_song`, `update_song`, `set_track`, `remove_track` e `delete_song` in scrittura, descritti in [songs](songs.md) #Tool MCP. I cambi di un brano non si annullano: i quattro tool che sostituiscono portano `destructiveHint`.
 
 **Patch che non c'è ancora.** Le letture rispondono con uno stato vuoto e una spiegazione. La prima scrittura crea la patch dal vivo da una patch vuota, nella stessa transazione, e le pagine aperte ricevono uno `snapshot`. Non dalla prima demo: chi arriva dall'MCP sta già costruendo qualcosa.
 

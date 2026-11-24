@@ -49,10 +49,20 @@ class Rendered:
 
     def flac(self) -> bytes:
         """The audio as 16-bit stereo FLAC, the format it is stored and served in."""
-        buffer = io.BytesIO()
-        stereo = np.clip(np.stack([self.left, self.right], axis=1), -1.0, 1.0)
-        soundfile.write(buffer, stereo, self.sample_rate, format="FLAC", subtype="PCM_16")
-        return buffer.getvalue()
+        return flac_of(self.left, self.right, self.sample_rate)
+
+
+def flac_of(left: NDArray[np.float32], right: NDArray[np.float32], sample_rate: int) -> bytes:
+    """Two channels as 16-bit stereo FLAC; samples past full scale are clipped."""
+    buffer = io.BytesIO()
+    stereo = np.clip(np.stack([left, right], axis=1), -1.0, 1.0)
+    soundfile.write(buffer, stereo, sample_rate, format="FLAC", subtype="PCM_16")
+    return buffer.getvalue()
+
+
+def samples_sha256(left: NDArray[np.float32], right: NDArray[np.float32]) -> str:
+    """The SHA-256 of float32 samples, left channel then right, as the identity tests hash."""
+    return hashlib.sha256(left.tobytes() + right.tobytes()).hexdigest()
 
 
 def render(
@@ -79,7 +89,7 @@ def render(
         raise RenderFailed("troppe note nello stesso istante: il motore non le contiene") from error
     left = np.frombuffer(left_array, dtype=np.float32)
     right = np.frombuffer(right_array, dtype=np.float32)
-    digest = hashlib.sha256(left.tobytes() + right.tobytes()).hexdigest()
+    digest = samples_sha256(left, right)
     starts = [n["time_s"] for n in notes] if keyboard_hears else None
     features = measure(left, right, RENDER_SAMPLE_RATE, note_starts=starts, tempo_bpm=tempo_bpm)
     return Rendered(

@@ -12,10 +12,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.audio.models import AudioFile
+from app.audio.service import file_name
 from app.engine.catalog import get_catalog
 from app.library.service import create_patch
-from app.mcp.render_tools import file_name
 from app.patch.models import LivePatch, SavedPatch
+from app.users.models import User
 from tests.mcp_support import access_token, browser, call_tool, mcp_app
 from tests.moment_support import phrase, played_patch
 from tests.test_mcp_tools import sessions
@@ -31,9 +32,10 @@ def bare_patch() -> dict[str, Any]:
     return {"modules": modules, "cables": patch["cables"]}
 
 
-async def live_patches(sessions: async_sessionmaker[AsyncSession]) -> int:
+async def live_patches(sessions: async_sessionmaker[AsyncSession], user: User) -> int:
     async with sessions() as session:
-        return await session.scalar(select(func.count()).select_from(LivePatch)) or 0
+        query = select(func.count()).where(LivePatch.user_id == user.id)
+        return await session.scalar(query) or 0
 
 
 async def test_a_given_or_saved_patch_renders_without_touching_the_live_one(
@@ -41,7 +43,6 @@ async def test_a_given_or_saved_patch_renders_without_touching_the_live_one(
 ) -> None:
     async with mcp_app(sessions) as app, browser(app) as client:
         token, user = await access_token(app, sessions, scopes=["patch:read"])
-        before = await live_patches(sessions)
 
         failed, heard = await call_tool(client, token, "render_patch", {"patch": bare_patch()})
         assert not failed, heard
@@ -62,7 +63,7 @@ async def test_a_given_or_saved_patch_renders_without_touching_the_live_one(
         assert not failed, heard
         assert heard["source"] == "saved" and heard["name"] == "Basso"
         assert heard["features"]["register"]["pitch_name"] == "A2"
-        assert await live_patches(sessions) == before
+        assert await live_patches(sessions, user) == 0
 
         failed, error = await call_tool(
             client, token, "render_patch", {"patch": bare_patch(), "patch_id": str(saved.id)}
@@ -141,7 +142,6 @@ async def test_save_patch_keeps_a_given_patch_without_opening_it(
 ) -> None:
     async with mcp_app(sessions) as app, browser(app) as client:
         token, user = await access_token(app, sessions, scopes=["patch:write"])
-        before = await live_patches(sessions)
         failed, error = await call_tool(client, token, "save_patch", {"patch": bare_patch()})
         assert failed and "name" in error
 
@@ -154,7 +154,7 @@ async def test_save_patch_keeps_a_given_patch_without_opening_it(
         assert row is not None and row.user_id == user.id and row.origin == "llm"
         assert row.graph["modules"][1]["params"]["shape"] == 0.5
         assert set(row.graph["layout"]["modules"]) == {m["id"] for m in row.graph["modules"]}
-        assert await live_patches(sessions) == before
+        assert await live_patches(sessions, user) == 0
 
 
 def test_file_names_drop_separators() -> None:

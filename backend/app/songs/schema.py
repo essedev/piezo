@@ -1,0 +1,208 @@
+"""The song document: tracks of patches played by clips of notes over a beat grid.
+
+A song is JSON with its own schema_version (docs/features/songs.md). Time is in beats (a beat
+is a quarter note) at one tempo; each track carries its own copy of a patch, as a moment does,
+so a song keeps sounding the same when the saved patch it came from changes. Validation here
+is the shape; song_errors checks the rest against the catalog and the limits.
+"""
+
+import uuid
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.engine.catalog import Catalog
+from app.moments.models import TEMPO_RANGE_BPM
+from app.moments.sequence import MIN_NOTE_S, param_errors
+from app.patch.schema import MODULE_ID, Patch, patch_errors
+
+SONG_SCHEMA_VERSION = 1
+MAX_TRACKS = 16
+MAX_SONG_S = 300.0
+MAX_CLIPS = 256
+MAX_SONG_NOTES = 20000
+MAX_CURVES = 32
+MAX_POINTS = 2000
+MAX_TRACK_NAME = 60
+GAIN_DB_RANGE = (-60.0, 12.0)
+# Without an explicit length, a song lasts until its last note ends plus this release.
+DEFAULT_TAIL_S = 2.0
+METER_UNITS = (1, 2, 4, 8, 16)
+
+
+class InvalidSong(ValueError):
+    """A song that cannot be saved or rendered; the message is for the user, in Italian."""
+
+
+class SongModel(BaseModel):
+    """Base of the song models: no unknown keys, immutable, finite numbers."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+
+class Meter(SongModel):
+    """The time signature: how many beats of which unit make a bar."""
+
+    beats: Annotated[int, Field(ge=1, le=32, description="Beats per bar, as 3 in 3/4.")]
+    unit: Annotated[
+        Literal[1, 2, 4, 8, 16], Field(description="The note value of a beat, as 4 in 3/4.")
+    ]
+
+    def bar_beats(self) -> float:
+        """The length of a bar in quarter notes, the song's beats."""
+        return self.beats * 4 / self.unit
+
+
+class ClipNote(SongModel):
+    """A note of a clip, its time from the start of the clip."""
+
+    beat: Annotated[float, Field(ge=0, description="Start, in beats from the clip's start.")]
+    note: Annotated[int, Field(ge=0, le=127, description="MIDI note; 60 is middle C.")]
+    velocity: Annotated[float, Field(gt=0, le=1, description="How hard, from 0 to 1.")]
+    length_beats: Annotated[float, Field(gt=0, description="How long it is held, in beats.")]
+
+
+class Clip(SongModel):
+    """A stretch of a track with its notes; a note held past the clip's end is cut by it."""
+
+    start_beat: Annotated[float, Field(ge=0, description="Where it starts in the song.")]
+    length_beats: Annotated[float, Field(gt=0, description="How long it lasts.")]
+    notes: Annotated[list[ClipNote], Field(max_length=MAX_SONG_NOTES)]
+
+    @model_validator(mode="after")
+    def _notes_inside(self) -> Clip:
+        late = [n for n in self.notes if n.beat >= self.length_beats]
+        if late:
+            raise ValueError(
+                f"{len(late)} note iniziano dopo la fine della clip ({self.length_beats:g} battiti)"
+            )
+        return self
+
+
+class AutomationPoint(SongModel):
+    """A value of a knob at a beat; between two points it moves in a straight line."""
+
+    beat: Annotated[float, Field(ge=0)]
+    value: float
+
+
+class Automation(SongModel):
+    """A curve that turns one knob of the track's patch over the song.
+
+    The knob takes the first point's value from the start of the song and holds the last
+    one after the last point. Two points on the same beat make a jump.
+    """
+
+    module: Annotated[str, Field(description="The id of a module of the track's patch.")]
+    param: Annotated[str, Field(description="The id of one of its parameters.")]
+    points: Annotated[list[AutomationPoint], Field(min_length=1, max_length=MAX_POINTS)]
+
+    @model_validator(mode="after")
+    def _in_order(self) -> Automation:
+        beats = [p.beat for p in self.points]
+        if beats != sorted(beats):
+            raise ValueError(f"i punti di {self.module}.{self.param} vanno in ordine di battito")
+        return self
+
+
+class Track(SongModel):
+    """A part of the song: a patch, how loud and where it sits, and what it plays."""
+
+    id: Annotated[str, Field(description="Lowercase ASCII id, unique in the song: bass, kick.")]
+    name: Annotated[str, Field(min_length=1, max_length=MAX_TRACK_NAME)]
+    patch: Patch
+    # The saved patch it was copied from, if any: where it comes from, never read to play.
+    source_patch_id: uuid.UUID | None = None
+    gain_db: Annotated[float, Field(ge=GAIN_DB_RANGE[0], le=GAIN_DB_RANGE[1])] = 0.0
+    pan: Annotated[float, Field(ge=-1, le=1)] = 0.0
+    muted: bool = False
+    clips: Annotated[list[Clip], Field(max_length=MAX_CLIPS)] = []
+    automation: Annotated[list[Automation], Field(max_length=MAX_CURVES)] = []
+
+
+class Song(SongModel):
+    """A whole song document."""
+
+    schema_version: Literal[1] = 1
+    tempo_bpm: Annotated[float, Field(ge=TEMPO_RANGE_BPM[0], le=TEMPO_RANGE_BPM[1])] = 120.0
+    meter: Meter = Meter(beats=4, unit=4)
+    # The song's length in beats; None lasts until the last note ends plus a release tail.
+    length_beats: Annotated[float | None, Field(gt=0)] = None
+    tracks: Annotated[list[Track], Field(max_length=MAX_TRACKS)] = []
+
+    def seconds(self, beats: float) -> float:
+        """A time in beats as seconds, at the song's tempo."""
+        return beats * 60.0 / self.tempo_bpm
+
+    def duration_s(self) -> float:
+        """How long the song lasts, in seconds: its length, or the last note's end plus a tail.
+
+        Muted tracks count: muting a track does not shorten the song.
+        """
+        if self.length_beats is not None:
+            return self.seconds(self.length_beats)
+        ends = [
+            clip.start_beat + min(n.beat + n.length_beats, clip.length_beats)
+            for track in self.tracks
+            for clip in track.clips
+            for n in clip.notes
+        ]
+        if not ends:
+            return 0.0
+        return self.seconds(max(ends)) + DEFAULT_TAIL_S
+
+    def to_json(self) -> dict[str, Any]:
+        """The song as plain JSON data, as stored in JSONB and sent to clients."""
+        return self.model_dump(mode="json", exclude_none=False)
+
+    def track(self, track_id: str) -> Track | None:
+        """The track with this id, if any."""
+        return next((t for t in self.tracks if t.id == track_id), None)
+
+
+def song_errors(song: Song, catalog: Catalog) -> list[str]:
+    """Every problem of a song beyond its shape, as sentences in Italian; empty when valid."""
+    errors: list[str] = []
+    seen: set[str] = set()
+    for track in song.tracks:
+        where = f'traccia "{track.id}"'
+        if not MODULE_ID.fullmatch(track.id):
+            errors.append(f"{where}: id non valido (minuscole ASCII, cifre, - e _)")
+        if track.id in seen:
+            errors.append(f"{where}: id ripetuto")
+        seen.add(track.id)
+        errors += [f"{where}: {e}" for e in patch_errors(track.patch, catalog)]
+        changes = [
+            {"module": a.module, "param": a.param, "value": p.value}
+            for a in track.automation
+            for p in a.points
+        ]
+        errors += [f"{where}: {e}" for e in param_errors(track.patch, changes, catalog)]
+        curves = [(a.module, a.param) for a in track.automation]
+        if len(curves) != len(set(curves)):
+            errors.append(f"{where}: due curve sullo stesso parametro")
+        short = [
+            n
+            for clip in track.clips
+            for n in clip.notes
+            if song.seconds(min(n.length_beats, clip.length_beats - n.beat)) < MIN_NOTE_S
+        ]
+        if short:
+            errors.append(f"{where}: {len(short)} note durano meno di {MIN_NOTE_S * 1000:g} ms")
+    notes = sum(len(c.notes) for t in song.tracks for c in t.clips)
+    if notes > MAX_SONG_NOTES:
+        errors.append(f"il brano ha {notes} note, al più {MAX_SONG_NOTES}")
+    if song.duration_s() > MAX_SONG_S:
+        errors.append(
+            f"il brano dura {song.duration_s():.1f} s, al più {MAX_SONG_S:g} "
+            "(accorcia length_beats o le clip)"
+        )
+    return errors
+
+
+def checked_song(song: Song, catalog: Catalog) -> Song:
+    """The song itself when valid; InvalidSong with every problem otherwise."""
+    errors = song_errors(song, catalog)
+    if errors:
+        raise InvalidSong("; ".join(errors))
+    return song

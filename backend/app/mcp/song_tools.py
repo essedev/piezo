@@ -1,0 +1,532 @@
+"""The MCP tools on songs: create and change them (patch:write), read and render them
+(patch:read).
+
+A song is the arrangement an agent delivers: tracks, each with its own copy of a patch, gain,
+pan, clips of notes on a beat grid and automation curves (app/songs/schema.py). Rendering takes
+minutes for long or polyphonic songs, so render_song starts the work and waits a little;
+get_song_render follows it until the mix and the tracks are ready as FLAC links. Songs never
+touch the live patch.
+"""
+
+import uuid
+from typing import Annotated, Any
+
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from app.engine.catalog import get_catalog
+from app.library.given import given_patch
+from app.library.names import InvalidName, checked_name
+from app.library.service import InvalidPatch, PatchNotFound, get_patch
+from app.mcp.context import McpCall, current_call
+from app.mcp.describe import patch_summary
+from app.mcp.hearing import FEATURE_GUIDE, digest, hearing
+from app.mcp.read_tools import as_text
+from app.moments.models import TEMPO_RANGE_BPM
+from app.oauth import scopes
+from app.patch.schema import Patch
+from app.patch.service import find_live_patch
+from app.songs.models import SavedSong, SongRender
+from app.songs.render import (
+    MAX_PENDING_PER_USER,
+    TooManyRenders,
+    render_files,
+    request_render,
+    wait_render,
+)
+from app.songs.schema import (
+    GAIN_DB_RANGE,
+    MAX_TRACK_NAME,
+    MAX_TRACKS,
+    Automation,
+    Clip,
+    InvalidSong,
+    Meter,
+    Song,
+    Track,
+)
+from app.songs.service import (
+    MAX_SONGS_PER_USER,
+    SongConflict,
+    SongLimit,
+    SongNotFound,
+    change_song,
+    create_song,
+    delete_song,
+    document_of,
+    get_song,
+    list_songs,
+)
+
+MAX_WAIT_S = 50
+DEFAULT_WAIT_S = 20
+
+
+class TrackInput(BaseModel):
+    """A track to add, or the fields of an existing track to change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[
+        str,
+        Field(description="Lowercase ASCII id, unique in the song (kick, bass, pad-2)."),
+    ]
+    name: Annotated[
+        str | None,
+        Field(min_length=1, max_length=MAX_TRACK_NAME, description="What the user reads."),
+    ] = None
+    patch: Annotated[
+        dict[str, Any] | None,
+        Field(
+            description="The track's patch as JSON, as in get_patch: modules and cables; "
+            "parameters left out take their default, the layout may be left out."
+        ),
+    ] = None
+    patch_id: Annotated[
+        uuid.UUID | None, Field(description="Copy a saved patch (list_patches) as the patch.")
+    ] = None
+    from_live: Annotated[
+        bool, Field(description="Copy the live patch as it is now as the patch.")
+    ] = False
+    gain_db: Annotated[
+        float | None,
+        Field(ge=GAIN_DB_RANGE[0], le=GAIN_DB_RANGE[1], description="Level in the mix, dB."),
+    ] = None
+    pan: Annotated[
+        float | None,
+        Field(ge=-1, le=1, description="Balance: -1 left only, 0 untouched, 1 right only."),
+    ] = None
+    muted: Annotated[bool | None, Field(description="Left out of the mix and stems.")] = None
+    clips: Annotated[
+        list[Clip] | None,
+        Field(
+            description="Replaces all the clips: {start_beat, length_beats, notes: [{beat "
+            "(from the clip's start), note (MIDI), velocity (0 to 1), length_beats}]}. A beat "
+            "is a quarter note; a note held past its clip's end is cut."
+        ),
+    ] = None
+    automation: Annotated[
+        list[Automation] | None,
+        Field(
+            description="Replaces all the curves: {module, param, points: [{beat, value}]}, "
+            "points in order; the knob moves in a straight line between points, holds the "
+            "first value from the start and the last after the end; two points on one beat "
+            "jump."
+        ),
+    ] = None
+
+
+SongId = Annotated[uuid.UUID, Field(description="The id of a song, from list_songs.")]
+ExpectedVersion = Annotated[
+    int | None,
+    Field(
+        ge=1,
+        description="Refuse instead of changing if the song is no longer at this version.",
+    ),
+]
+Wait = Annotated[
+    int,
+    Field(
+        ge=0,
+        le=MAX_WAIT_S,
+        description="How many seconds to wait for the render to end before answering.",
+    ),
+]
+
+
+async def _track_patch(call: McpCall, given: TrackInput) -> tuple[Patch, uuid.UUID | None] | None:
+    """The patch a track input brings, and the saved patch it comes from; None if none."""
+    sources = sum([given.patch is not None, given.patch_id is not None, given.from_live])
+    if sources > 1:
+        raise ToolError(f'Track "{given.id}": pass one of patch, patch_id and from_live.')
+    if given.patch is not None:
+        try:
+            return given_patch(given.patch, get_catalog()), None
+        except InvalidPatch as error:
+            raise ToolError(f'Track "{given.id}": {error}.') from None
+    async with call.sessions() as session:
+        if given.patch_id is not None:
+            try:
+                row = await get_patch(session, call.access.user_id, given.patch_id)
+            except PatchNotFound:
+                raise ToolError(f"No saved patch {given.patch_id}: see list_patches.") from None
+            return Patch.model_validate(row.graph), row.id
+        if given.from_live:
+            live = await find_live_patch(session, call.access.user_id)
+            if live is None:
+                raise ToolError("The user has no live patch to copy.")
+            return Patch.model_validate(live.patch), live.document_id
+    return None
+
+
+async def _track(call: McpCall, given: TrackInput, existing: Track | None) -> Track:
+    """The track a track input makes, over the existing one with the same id if any."""
+    source = await _track_patch(call, given)
+    fields: dict[str, Any] = {
+        key: value
+        for key, value in {
+            "name": given.name,
+            "gain_db": given.gain_db,
+            "pan": given.pan,
+            "muted": given.muted,
+            "clips": given.clips,
+            "automation": given.automation,
+        }.items()
+        if value is not None
+    }
+    if source is not None:
+        fields["patch"], fields["source_patch_id"] = source
+    if existing is not None:
+        return existing.model_copy(update=fields)
+    if source is None:
+        raise ToolError(f'New track "{given.id}" needs a patch: patch, patch_id or from_live.')
+    try:
+        return Track.model_validate({"id": given.id, "name": given.name or given.id, **fields})
+    except ValidationError as error:
+        raise ToolError(f'Track "{given.id}": {error}') from None
+
+
+def _song(song: Song) -> Song:
+    """The song validated again as a whole: model_copy skips the validators."""
+    try:
+        return Song.model_validate(song.model_dump())
+    except ValidationError as error:
+        raise ToolError(f"Invalid song: {error}") from None
+
+
+def _summary(row: SavedSong, song: Song) -> dict[str, Any]:
+    catalog = get_catalog()
+    return {
+        "song_id": str(row.id),
+        "title": row.title,
+        "version": row.version,
+        "tempo_bpm": song.tempo_bpm,
+        "meter": f"{song.meter.beats}/{song.meter.unit}",
+        "length_beats": song.length_beats,
+        "duration_s": round(song.duration_s(), 3),
+        "tracks": [
+            {
+                "id": t.id,
+                "name": t.name,
+                "gain_db": t.gain_db,
+                "pan": t.pan,
+                "muted": t.muted,
+                "clips": len(t.clips),
+                "notes": sum(len(c.notes) for c in t.clips),
+                "automation": [f"{a.module}.{a.param}" for a in t.automation],
+                "from_saved_patch": str(t.source_patch_id) if t.source_patch_id else None,
+                "patch": patch_summary(t.patch, catalog),
+            }
+            for t in song.tracks
+        ],
+    }
+
+
+async def _change(
+    call: McpCall,
+    song_id: uuid.UUID,
+    edit: Any,
+    expected_version: int | None,
+    title: str | None = None,
+) -> str:
+    """Reads a song for update, applies `edit` (Song -> Song, may await), saves it."""
+    async with call.sessions() as session, session.begin():
+        try:
+            row = await get_song(session, call.access.user_id, song_id, for_update=True)
+        except SongNotFound:
+            raise ToolError("No song with this id: see list_songs.") from None
+        song = _song(await edit(document_of(row)))
+        try:
+            await change_song(
+                session, row, song, get_catalog(), title=title, expected_version=expected_version
+            )
+        except SongConflict as error:
+            raise ToolError(
+                f"The song is at version {error.actual}, not {error.expected}: read it again "
+                "with get_song."
+            ) from None
+        except InvalidSong as error:
+            raise ToolError(f"Invalid song, nothing changed: {error}.") from None
+        return as_text(_summary(row, song))
+
+
+async def create_song_tool(
+    title: Annotated[str, Field(max_length=480, description="The song's title.")],
+    tempo_bpm: Annotated[
+        float, Field(ge=TEMPO_RANGE_BPM[0], le=TEMPO_RANGE_BPM[1], description="Quarter notes.")
+    ] = 120.0,
+    meter: Annotated[Meter | None, Field(description="Default 4/4.")] = None,
+    length_beats: Annotated[
+        float | None,
+        Field(gt=0, description="The length; left out, until the last note ends plus 2 s."),
+    ] = None,
+    tracks: Annotated[
+        list[TrackInput] | None,
+        Field(max_length=MAX_TRACKS, description="The tracks, each with its patch source."),
+    ] = None,
+) -> str:
+    """Creates a song in the user's library: an arrangement of tracks over a beat grid, at one
+    tempo. Each track has its own copy of a patch (JSON, a saved patch or the live patch),
+    gain, pan, clips of notes and automation curves; the whole song in one call, if you like.
+    Songs never touch the live patch. Render it with render_song; change it with set_track,
+    remove_track and update_song. Up to 16 tracks and 5 minutes."""
+    call = current_call(scopes.WRITE)
+    try:
+        name = checked_name(title)
+    except InvalidName as error:
+        raise ToolError(f"Invalid title: {error}.") from None
+    built: list[Track] = []
+    for given in tracks or []:
+        if any(t.id == given.id for t in built):
+            raise ToolError(f'Two tracks with id "{given.id}".')
+        built.append(await _track(call, given, None))
+    song = _song(
+        Song(
+            tempo_bpm=tempo_bpm,
+            meter=meter or Meter(beats=4, unit=4),
+            length_beats=length_beats,
+            tracks=built,
+        )
+    )
+    async with call.sessions() as session, session.begin():
+        try:
+            row = await create_song(session, call.access.user_id, name, song, get_catalog())
+        except InvalidSong as error:
+            raise ToolError(f"Invalid song, nothing saved: {error}.") from None
+        except SongLimit:
+            raise ToolError(
+                f"The user has {MAX_SONGS_PER_USER} songs: ask them to delete some."
+            ) from None
+    return as_text(_summary(row, song))
+
+
+async def update_song_tool(
+    song_id: SongId,
+    title: Annotated[str | None, Field(max_length=480)] = None,
+    tempo_bpm: Annotated[float | None, Field(ge=TEMPO_RANGE_BPM[0], le=TEMPO_RANGE_BPM[1])] = None,
+    meter: Meter | None = None,
+    length_beats: Annotated[
+        float | None,
+        Field(ge=0, description="The length in beats; 0 to last until the last note ends."),
+    ] = None,
+    expected_version: ExpectedVersion = None,
+) -> str:
+    """Changes a song's title, tempo, meter or length; what you leave out stays. Clips and
+    curves are in beats, so a new tempo moves everything with it."""
+    call = current_call(scopes.WRITE)
+    name = None
+    if title is not None:
+        try:
+            name = checked_name(title)
+        except InvalidName as error:
+            raise ToolError(f"Invalid title: {error}.") from None
+
+    async def edit(song: Song) -> Song:
+        fields: dict[str, Any] = {}
+        if tempo_bpm is not None:
+            fields["tempo_bpm"] = tempo_bpm
+        if meter is not None:
+            fields["meter"] = meter
+        if length_beats is not None:
+            fields["length_beats"] = length_beats or None
+        return song.model_copy(update=fields)
+
+    return await _change(call, song_id, edit, expected_version, title=name)
+
+
+async def set_track_tool(
+    song_id: SongId,
+    track: Annotated[
+        TrackInput,
+        Field(
+            description="A new id adds a track (it needs a patch source); an existing id "
+            "changes only the fields you pass, a new patch source replaces its patch."
+        ),
+    ],
+    expected_version: ExpectedVersion = None,
+) -> str:
+    """Adds a track to a song or changes one: its patch, name, gain, pan, mute, clips or
+    automation. Clips and automation are replaced whole when given."""
+    call = current_call(scopes.WRITE)
+
+    async def edit(song: Song) -> Song:
+        existing = song.track(track.id)
+        made = await _track(call, track, existing)
+        if existing is None:
+            return song.model_copy(update={"tracks": [*song.tracks, made]})
+        tracks = [made if t.id == track.id else t for t in song.tracks]
+        return song.model_copy(update={"tracks": tracks})
+
+    return await _change(call, song_id, edit, expected_version)
+
+
+async def remove_track_tool(
+    song_id: SongId,
+    track_id: Annotated[str, Field(description="The id of one of the song's tracks.")],
+    expected_version: ExpectedVersion = None,
+) -> str:
+    """Removes a track from a song. To silence it and keep it, set_track with muted."""
+    call = current_call(scopes.WRITE)
+
+    async def edit(song: Song) -> Song:
+        if song.track(track_id) is None:
+            raise ToolError(f'The song has no track "{track_id}": see get_song.')
+        return song.model_copy(update={"tracks": [t for t in song.tracks if t.id != track_id]})
+
+    return await _change(call, song_id, edit, expected_version)
+
+
+async def delete_song_tool(song_id: SongId) -> str:
+    """Deletes a song from the user's library. Only when the user asks: the library is theirs."""
+    call = current_call(scopes.WRITE)
+    async with call.sessions() as session, session.begin():
+        try:
+            await delete_song(session, call.access.user_id, song_id)
+        except SongNotFound:
+            raise ToolError("No song with this id: see list_songs.") from None
+    return as_text({"deleted": True, "song_id": str(song_id)})
+
+
+async def list_songs_tool() -> str:
+    """The user's songs, last changed first: id, title, version, tempo, length and tracks."""
+    call = current_call(scopes.READ)
+    async with call.sessions() as session:
+        rows = await list_songs(session, call.access.user_id)
+    songs = []
+    for row in rows:
+        song = document_of(row)
+        songs.append(
+            {
+                "song_id": str(row.id),
+                "title": row.title,
+                "version": row.version,
+                "updated_at": row.updated_at.isoformat(),
+                "tempo_bpm": song.tempo_bpm,
+                "duration_s": round(song.duration_s(), 3),
+                "tracks": [t.id for t in song.tracks],
+            }
+        )
+    return as_text({"songs": songs})
+
+
+async def get_song_tool(
+    song_id: SongId,
+    include_patches: Annotated[
+        bool,
+        Field(description="The full document, each track's patch JSON included; it is long."),
+    ] = False,
+) -> str:
+    """One song: tempo, meter, length and each track with a readable summary of its patch,
+    its clips count, notes and curves. With include_patches, the whole document as JSON, to
+    edit clips and curves exactly."""
+    call = current_call(scopes.READ)
+    async with call.sessions() as session:
+        try:
+            row = await get_song(session, call.access.user_id, song_id)
+        except SongNotFound:
+            raise ToolError("No song with this id: see list_songs.") from None
+    song = document_of(row)
+    data = _summary(row, song)
+    if include_patches:
+        data["document"] = song.to_json()
+    else:
+        for track, summary in zip(song.tracks, data["tracks"], strict=True):
+            summary["clips_detail"] = [c.model_dump() for c in track.clips]
+            summary["automation_detail"] = [a.model_dump() for a in track.automation]
+    return as_text(data)
+
+
+async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "render_id": str(row.id),
+        "song_id": str(row.song_id),
+        "song_version": row.song_version,
+        "status": row.status,
+        "progress": row.progress,
+        "stems": row.stems,
+        "engine_version": row.engine_version,
+        "expires_at": row.expires_at.isoformat(),
+    }
+    if row.status == "failed":
+        data["error"] = row.error
+    if row.status in ("queued", "rendering"):
+        data["detail"] = "Still rendering: call get_song_render with this render_id."
+    if row.status != "done" or row.report is None:
+        return data
+    async with call.sessions() as session:
+        files = await render_files(session, row.id)
+    report = row.report
+    mix = report["mix"]
+    mix_link = files.get(None)
+    data["duration_s"] = report["duration_s"]
+    data["mix"] = {
+        "audio": mix_link.to_json() if mix_link else None,
+        "samples_sha256": mix["samples_sha256"],
+        "hearing": hearing(mix["features"]),
+        "features": mix["features"],
+    }
+    tracks = []
+    for track in report["tracks"]:
+        link = files.get(track["id"])
+        tracks.append(
+            {
+                "id": track["id"],
+                "name": track["name"],
+                "audio": link.to_json() if link else None,
+                "samples_sha256": track["samples_sha256"],
+                "hearing": hearing(track["features"]),
+                "measures": digest(track["features"]),
+            }
+        )
+    data["tracks"] = tracks
+    data["muted"] = report["muted"]
+    data["guide"] = FEATURE_GUIDE
+    return data
+
+
+async def render_song_tool(
+    song_id: SongId,
+    stems: Annotated[
+        bool, Field(description="Also a FLAC of each track, as heard in the mix but alone.")
+    ] = False,
+    wait_s: Wait = DEFAULT_WAIT_S,
+) -> str:
+    """Renders a song's current version with the engine the browser runs: every unmuted track
+    on its own, summed into a stereo mix with its gain and balance. When done: a FLAC link for
+    the mix (and each track with stems), downloadable without login for a day, the measures
+    of the mix (clipping included) and of each track. Polyphonic patches render at about real
+    time, so a long song takes minutes: this waits up to wait_s seconds, then answers with
+    the progress; follow it with get_song_render. The same version is rendered once: asking
+    again returns the same render."""
+    call = current_call(scopes.READ)
+    try:
+        row, _ = await request_render(
+            call.app, call.sessions, call.access.user_id, song_id, stems=stems
+        )
+    except SongNotFound:
+        raise ToolError("No song with this id: see list_songs.") from None
+    except TooManyRenders:
+        raise ToolError(
+            f"{MAX_PENDING_PER_USER} renders of this user are already running: wait for them "
+            "with get_song_render."
+        ) from None
+    return await _follow(call, row.id, wait_s)
+
+
+async def get_song_render_tool(
+    render_id: Annotated[uuid.UUID, Field(description="The render_id from render_song.")],
+    wait_s: Wait = DEFAULT_WAIT_S,
+) -> str:
+    """The state of a song render: its progress while it runs (waiting up to wait_s seconds
+    for it to end), its links and measures when done, why it failed otherwise."""
+    call = current_call(scopes.READ)
+    return await _follow(call, render_id, wait_s)
+
+
+async def _follow(call: McpCall, render_id: uuid.UUID, wait_s: int) -> str:
+    await wait_render(call.app, render_id, wait_s)
+    async with call.sessions() as session:
+        row = await session.get(SongRender, render_id)
+    if row is None or row.user_id != call.access.user_id:
+        raise ToolError("No render with this id, or it expired: render the song again.")
+    return as_text(await _render_state(call, row))

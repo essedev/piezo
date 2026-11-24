@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from app.audio.service import AudioLink, AudioQuota, store_audio
+from app.audio.service import MAX_FILENAME, AudioLink, AudioQuota, file_name, store_audio
 from app.clap.encoder import ClapUnavailable
 from app.clap.runtime import text_embedding
 from app.engine.catalog import get_catalog
@@ -46,7 +46,6 @@ from app.render.engine import AUDIO_MEDIA_TYPE, Rendered, RenderFailed, render_i
 # by itself for a few seconds.
 TEST_NOTE = Note(time_s=0.0, note=60, velocity=0.8, duration_s=1.0)
 SELF_PLAYING_S = 4.0
-MAX_FILENAME = 80
 
 GivenPatch = Annotated[
     dict[str, Any] | None,
@@ -273,13 +272,6 @@ async def render_audio_tool(
     if ignored:
         data["notes_ignored"] = NOTES_IGNORED
     return as_text(data)
-
-
-def file_name(name: str) -> str:
-    """A FLAC file name from a title: no path separators or control characters."""
-    printable = "".join(c for c in name if ord(c) >= 32)
-    cleaned = printable.replace("/", "-").replace("\\", "-").strip(" .")
-    return f"{cleaned[:MAX_FILENAME] or 'piezo'}.flac"
 
 
 async def _closeness(rendered: Rendered, intent: str) -> dict[str, Any]:

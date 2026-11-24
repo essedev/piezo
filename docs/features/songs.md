@@ -1,0 +1,51 @@
+# Brani
+
+Stato: M8a realizzato (vedi [ROADMAP](../ROADMAP.md)), senza UI: un brano si crea, si cambia e si renderizza dai tool MCP. Modello e validazione in `backend/app/songs/schema.py`, battiti in secondi in `timeline.py`, tabelle in `models.py`, render e mix in `render.py`, tool in `backend/app/mcp/song_tools.py`. Timeline e piano roll nella pagina arrivano con M8b, sullo stesso documento.
+
+## Il documento
+
+Un brano è un documento JSON con la sua `schema_version` (oggi 1), salvato in `song.document`:
+
+- `tempo_bpm` (da 20 a 400) e `meter` (`beats` e `unit`, come 3/4). Il battito è sempre una semiminima: il metro serve a contare le battute, non cambia la durata di un battito. Un tempo solo per tutto il brano.
+- `length_beats`, facoltativa: senza, il brano dura fino alla fine dell'ultima nota più 2 secondi di coda, come un momento.
+- `tracks`, al più 16. Ogni traccia ha un `id` in minuscole ASCII unico nel brano, un `name`, la propria copia della patch (`patch`, intera, con layout) e il legame facoltativo alla patch salvata da cui viene (`source_patch_id`, mai letto per suonare), `gain_db` (da -60 a 12), `pan` (da -1 a 1), `muted`, le clip e le curve di automazione.
+- Una clip (`start_beat`, `length_beats`, `notes`) tiene note con il battito relativo all'inizio della clip (`beat`, `note`, `velocity`, `length_beats`). Una nota che va oltre la fine della clip viene tagliata lì; una nota che inizia dopo la fine si rifiuta.
+- Una curva (`module`, `param`, `points` in ordine di battito) gira una manopola della patch della traccia: tiene il valore del primo punto dall'inizio del brano, va in linea retta fra due punti, tiene l'ultimo dopo l'ultimo punto; due punti sullo stesso battito sono un salto. Un parametro ha al più una curva.
+
+La traccia ha la sua copia della patch per lo stesso motivo del momento: la patch salvata si sovrascrive, e il brano deve continuare a suonare come è stato scritto.
+
+Limiti: 5 minuti, 20000 note, 256 clip e 32 curve per traccia, 2000 punti per curva, note di almeno 5 ms, 200 brani per utente. `song_errors` controlla tutto insieme (patch contro il catalogo, curve contro i parametri e i loro intervalli, id, durata) e restituisce ogni problema in una frase.
+
+## Dai battiti al motore
+
+Ogni traccia diventa un momento lungo quanto il brano (`timeline.py`), e da lì vale la regola dei momenti ([moments](moments.md) #Il render): un battito dura `60 / tempo_bpm` secondi, le note delle clip diventano note in secondi, le curve diventano cambi di parametro a gradini ogni 10 ms lungo le rampe (un solo gradino nei tratti piatti e nei salti), che i moduli ammorbidiscono come una manopola girata a mano. La pagina, quando suonerà i brani (M8b), deve usare la stessa conversione: oggi la tiene solo Python, e prima di suonare un brano nella pagina serve un caso condiviso come per le operazioni.
+
+## Il render
+
+`render_song` renderizza la versione corrente del brano: ogni traccia non muta su un motore suo, dall'inizio alla fine, poi la somma nel mix in float32, nell'ordine delle tracce, ognuna scalata per guadagno e bilanciamento:
+
+```
+sinistra = 10^(gain_db / 20) * min(1, 1 - pan)
+destra   = 10^(gain_db / 20) * min(1, 1 + pan)
+```
+
+È un bilanciamento, non una legge di panoramica: le tracce sono già stereo, e a pan 0 e 0 dB arrivano al mix intatte, così un brano di una traccia suona come quella traccia. Il mix non ha limitatore: se satura, le misure lo dicono (`clipped_ratio` e la frase di `hearing`) e il FLAC taglia a fondo scala.
+
+Il motore in wasmtime renderizza le patch polifoniche circa in tempo reale (un pad con riverbero: 16,7 s per 19,8 s di audio su un Mac), quindi un brano lungo chiede minuti. Il render è un lavoro del processo, in background:
+
+- `render_song` crea una riga `song_render` con una copia del documento (il brano può cambiare mentre si renderizza), avvia il lavoro e aspetta al più `wait_s` secondi (20 se manca, al più 50); se non ha finito risponde con lo stato e l'avanzamento, e `get_song_render` lo segue con la stessa attesa.
+- Stati: `queued`, `rendering` (con `progress` da 0 a 1, una traccia alla volta più il mix), `done`, `failed` (con il motivo in italiano: brano senza note e senza durata, tutte le tracce mute, motore cambiato a metà, riavvio del server).
+- Le tracce passano dal lucchetto dei render, una alla volta, come i momenti: fra una traccia e l'altra un render di un momento può passare avanti.
+- Un render per versione del brano, motore e tracce separate: chiederlo di nuovo restituisce lo stesso (anche mentre gira). Al più 3 render in attesa o in corso per utente.
+- Fatto: il link al FLAC del mix e, con `stems`, uno per traccia (`audio_file`, [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #audio_file), l'hash dei campioni di ognuno, tutte le misure del mix e le misure principali di ogni traccia. Render e file scadono dopo 24 ore e si cancellano davvero: sono rifacibili bit per bit dal documento con lo stesso motore.
+- Il backend è un processo solo: i lavori vivono in `app.state`, e all'avvio i render rimasti in attesa o in corso diventano `failed` (`fail_interrupted`).
+
+## Tool MCP
+
+Lettura (`patch:read`): `list_songs`, `get_song` (le clip e le curve per esteso, le patch riassunte; con `include_patches` il documento intero), `render_song`, `get_song_render`. Scrittura (`patch:write`): `create_song` (titolo, tempo, metro, durata e tutte le tracce in una chiamata), `update_song` (titolo, tempo, metro, durata; `length_beats` 0 torna alla durata automatica), `set_track` (un id nuovo aggiunge la traccia, uno esistente cambia solo i campi passati; clip e curve si sostituiscono intere), `remove_track`, `delete_song` (soft delete). La patch di una traccia arriva da una di tre fonti: `patch` in JSON (completata come in `render_patch`), `patch_id` (una patch salvata) o `from_live` (la patch dal vivo com'è ora). Ogni cambio rilegge il brano intero e lo rivalida: se non va, non cambia niente e l'errore elenca i problemi. `expected_version` rifiuta il cambio se il brano non è più alla versione letta.
+
+I cambi di un brano non hanno annulla né cronologia, a differenza della patch dal vivo: i tool che sostituiscono (`update_song`, `set_track`, `remove_track`, `delete_song`) sono dichiarati distruttivi, così un client può chiedere conferma. I brani non toccano mai la patch dal vivo.
+
+## Test
+
+`backend/tests/test_songs.py`: clip in secondi tagliate alla fine, gradini, salti e tenute delle curve, la legge del mix, gli errori del documento; con Postgres e token veri un agente crea un brano da una patch in JSON e una salvata, lo renderizza con le tracce separate (il mix è la somma delle tracce scaricate per guadagno e bilanciamento, entro i passi dei 16 bit), ritrova lo stesso render, cambia una traccia con e senza `expected_version`, la silenzia e rifà il render, cambia tempo e titolo, toglie una traccia e cancella il brano; un brano che non può suonare fallisce col motivo; leggere e renderizzare bastano con `patch:read`; un riavvio fa fallire i render interrotti.

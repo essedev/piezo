@@ -24,6 +24,13 @@ class AudioFile(Record):
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
+    # The song render it belongs to (its mix or a track), deleted with it; None for a file of
+    # render_audio.
+    song_render_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("song_render.id", ondelete="CASCADE"), index=True
+    )
+    # The track of the song render, None for its mix.
+    track_id: Mapped[str | None] = mapped_column(Text)
     # The secret part of the link. Kept in clear, unlike session tokens: it opens only the
     # content stored next to it, and a song render hands its links out again until it expires.
     token: Mapped[str] = mapped_column(Text, unique=True)

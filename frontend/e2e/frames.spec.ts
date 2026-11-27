@@ -62,10 +62,15 @@ test("dragging a frame carries the modules inside it, in one undo step", async (
   await page.mouse.move(title.x + 60, title.y + title.height / 2 + 120, { steps: 12 });
   await page.mouse.up();
 
-  // Snapped to the grid, both moved down by the same amount; the module outside stayed.
+  // Snapped to the grid, both moved down by the same amount; the module outside stayed. The
+  // carried module can land a render after the frame: wait until both have settled.
   await expect.poll(() => top(page, "frame:cornice-1")).toBeGreaterThan(frame + 50);
-  const moved = (await top(page, "frame:cornice-1")) - frame;
-  expect((await top(page, "cristallo-1")) - crystal).toBeCloseTo(moved, 0);
+  await expect
+    .poll(async () => {
+      const moved = (await top(page, "frame:cornice-1")) - frame;
+      return (await top(page, "cristallo-1")) - crystal - moved;
+    })
+    .toBeCloseTo(0, 0);
   expect(await top(page, "prisma-1")).toBeCloseTo(prism, 0);
 
   await page.keyboard.press("ControlOrMeta+z");

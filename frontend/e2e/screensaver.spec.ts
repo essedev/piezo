@@ -33,7 +33,9 @@ test("in the immersive view the screensaver starts after a minute still, the poi
   await expect(saver).toHaveCount(0);
   await page.clock.fastForward(31_000);
   await expect(saver).toBeVisible();
-  await page.clock.runFor(2000);
+  // A few frames of the scene, enough to compile its shaders and draw: on a runner without a
+  // GPU WebGL renders in software, and seconds of frames outlast the test's timeout.
+  await page.clock.runFor(300);
 
   // A note played on the computer keyboard does not end it.
   await page.keyboard.press("a");

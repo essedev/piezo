@@ -1,4 +1,5 @@
-"""The MCP tools on the user's library: list saved patches and demos, open one, save.
+"""The MCP tools on the user's library: list saved patches and demos, open one, save, group
+saved patches in folders.
 
 Opening goes through the same document service as the page (app/library/documents.py): one
 replace_patch change, undoable, under the hub lock, broadcast to the pages. Opening over unsaved
@@ -24,6 +25,15 @@ from app.library.documents import (
     save_as,
     save_document,
 )
+from app.library.folders import (
+    MAX_FOLDER_NAME,
+    MAX_FOLDERS_PER_USER,
+    InvalidFolderName,
+    TooManyFolders,
+    folder_named,
+    list_folders,
+    move_patches,
+)
 from app.library.given import given_patch
 from app.library.names import InvalidName, checked_name
 from app.library.service import (
@@ -45,14 +55,25 @@ from app.oauth import scopes
 from app.patch.document import document_state
 from app.patch.service import AlreadyApplied, Committed, find_live_patch
 
+Folder = Annotated[
+    str | None,
+    Field(
+        max_length=4 * MAX_FOLDER_NAME,
+        description="The name of a folder of the library (see list_patches), created if the "
+        "user has none by that name. Group the patches of one piece of work, such as the parts "
+        "of a song, in one folder.",
+    ),
+]
+
 
 async def list_patches_tool() -> str:
-    """The user's saved patches ("Le mie patch"), last saved first, with their id, name, when
-    they were saved and which one is open in the live patch; and the demos, with id, title and
-    description. Open either with open_patch."""
+    """The user's saved patches ("Le mie patch"), last saved first, with their id, name, folder,
+    when they were saved and which one is open in the live patch; the folders of the library;
+    and the demos, with id, title and description. Open a patch or a demo with open_patch."""
     call = current_call(scopes.READ)
     async with call.sessions() as session:
         rows = await list_patches(session, call.access.user_id)
+        folders = {f.id: f.name for f in await list_folders(session, call.access.user_id)}
         document = await document_state(
             session, await find_live_patch(session, call.access.user_id)
         )
@@ -62,12 +83,14 @@ async def list_patches_tool() -> str:
                 {
                     "id": str(row.id),
                     "name": row.name,
+                    "folder": folders.get(row.folder_id),
                     "updated_at": row.updated_at.isoformat(),
                     "open": row.id == document.id,
                     "modules": row.module_types,
                 }
                 for row in rows
             ],
+            "folders": list(folders.values()),
             "demos": [
                 {"id": d.id, "title": d.title, "description": d.description} for d in get_demos()
             ],
@@ -172,16 +195,18 @@ async def save_patch_tool(
             "left out take their default, the layout may be left out."
         ),
     ] = None,
+    folder: Folder = None,
 ) -> str:
     """Saves a patch in the user's library. Without `patch`, the live patch: over the open
     document, or as a new saved patch with `name` (which then becomes the open document); an
     untitled patch needs a name. With `patch` and `name`, that patch as a new saved patch,
-    without opening it. Save only when the user asks, or agrees: the library is theirs."""
+    without opening it. With `folder`, the saved patch goes in that folder. Save only when the
+    user asks, or agrees: the library is theirs."""
     call = current_call(scopes.WRITE)
     catalog = get_catalog()
     user_id = call.access.user_id
     if patch is not None:
-        return await _save_given(call, user_id, name, patch)
+        return await _save_given(call, user_id, name, patch, folder)
     async with call.hub.lock(user_id):
         async with call.sessions() as session, session.begin():
             try:
@@ -200,6 +225,8 @@ async def save_patch_tool(
                     f"The library is full ({MAX_PATCHES_PER_USER} patches): ask the user to "
                     "delete some."
                 ) from None
+            if folder is not None:
+                await _file(session, user_id, row.id, folder)
             live = await find_live_patch(session, user_id)
             assert live is not None
             document = await document_state(session, live)
@@ -210,7 +237,11 @@ async def save_patch_tool(
 
 
 async def _save_given(
-    call: McpCall, user_id: uuid.UUID, name: str | None, graph: dict[str, Any]
+    call: McpCall,
+    user_id: uuid.UUID,
+    name: str | None,
+    graph: dict[str, Any],
+    folder: str | None,
 ) -> str:
     if name is None:
         raise ToolError("A patch passed as JSON is saved as a new patch: pass its name too.")
@@ -237,11 +268,73 @@ async def _save_given(
                 f"The library is full ({MAX_PATCHES_PER_USER} patches): ask the user to "
                 "delete some."
             ) from None
-    return as_text(
-        {
-            "saved": True,
-            "patch_id": str(row.id),
-            "name": row.name,
-            "detail": "Saved as a new patch; the live patch was not touched.",
-        }
-    )
+        if folder is not None:
+            await _file(session, user_id, row.id, folder)
+    await _tell_pages(call, user_id)
+    data: dict[str, Any] = {"saved": True, "patch_id": str(row.id), "name": row.name}
+    if folder is not None:
+        data["folder"] = " ".join(folder.split())
+    return as_text({**data, "detail": "Saved as a new patch; the live patch was not touched."})
+
+
+async def move_patches_tool(
+    patch_ids: Annotated[
+        list[uuid.UUID],
+        Field(min_length=1, max_length=500, description="Ids of saved patches, from list_patches."),
+    ],
+    folder: Annotated[
+        str | None,
+        Field(
+            max_length=4 * MAX_FOLDER_NAME,
+            description="The folder to put them in, created if the user has none by that name; "
+            "null takes them out of every folder.",
+        ),
+    ],
+) -> str:
+    """Puts saved patches in a folder of the library, or out of every folder; all or none. Only
+    the grouping changes: name, content and order of the patches stay. Tidy what you saved for
+    a piece of work, or what the user asks to group."""
+    call = current_call(scopes.WRITE)
+    user_id = call.access.user_id
+    async with call.sessions() as session, session.begin():
+        try:
+            target = None if folder is None else await folder_named(session, user_id, folder)
+            await move_patches(session, user_id, patch_ids, None if target is None else target.id)
+        except InvalidFolderName as error:
+            raise ToolError(f"Invalid folder name: {error}.") from None
+        except TooManyFolders:
+            raise ToolError(
+                f"The user has {MAX_FOLDERS_PER_USER} folders already: use one of them."
+            ) from None
+        except PatchNotFound as error:
+            raise ToolError(f"No saved patch {error}: see list_patches. Nothing moved.") from None
+        name = None if target is None else target.name
+    await _tell_pages(call, user_id)
+    return as_text({"moved": len(set(patch_ids)), "folder": name})
+
+
+async def _file(
+    session: AsyncSession, user_id: uuid.UUID, patch_id: uuid.UUID, folder: str
+) -> None:
+    """Puts a just saved patch in the folder with this name, created if missing."""
+    try:
+        target = await folder_named(session, user_id, folder)
+    except InvalidFolderName as error:
+        raise ToolError(f"Invalid folder name: {error}. Nothing was saved.") from None
+    except TooManyFolders:
+        raise ToolError(
+            f"The user has {MAX_FOLDERS_PER_USER} folders already: use one of them. Nothing "
+            "was saved."
+        ) from None
+    await move_patches(session, user_id, [patch_id], target.id)
+
+
+async def _tell_pages(call: McpCall, user_id: uuid.UUID) -> None:
+    """The user's pages read the library again on a `document` message."""
+    async with call.sessions() as session:
+        live = await find_live_patch(session, user_id)
+        if live is None:
+            return
+        document = await document_state(session, live)
+        version = live.version
+    call.hub.broadcast(user_id, document_message(version, document))

@@ -52,6 +52,7 @@ class PatchSummary(BaseModel):
     name: str
     origin: Origin
     parent_id: uuid.UUID | None
+    folder_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
     # Enough to tell whether the patch plays on its own, without the whole graph.
@@ -65,6 +66,7 @@ class PatchDetail(BaseModel):
     name: str
     origin: Origin
     parent_id: uuid.UUID | None
+    folder_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
     schema_version: int

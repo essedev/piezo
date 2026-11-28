@@ -66,6 +66,7 @@ async def test_crud(client: AsyncClient, session: AsyncSession) -> None:
         "name",
         "origin",
         "parent_id",
+        "folder_id",
         "created_at",
         "updated_at",
         "module_types",

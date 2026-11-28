@@ -67,6 +67,7 @@ _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("arrange", "Arrange the modules", session_tools.arrange_tool),
     ("open_patch", "Open a saved patch or a demo", library_tools.open_patch_tool),
     ("save_patch", "Save a patch", library_tools.save_patch_tool),
+    ("move_patches", "Group saved patches in a folder", library_tools.move_patches_tool),
     ("create_song", "Create a song", song_tools.create_song_tool),
 ]
 # Changes of a song replace what was there, without undo: clients may ask the user first.

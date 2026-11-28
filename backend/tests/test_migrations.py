@@ -12,6 +12,7 @@ TABLES = {
     "user",
     "live_patch",
     "patch_change",
+    "patch_folder",
     "patch",
     "web_session",
     "login_attempt",

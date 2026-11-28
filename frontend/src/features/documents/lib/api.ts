@@ -12,6 +12,8 @@ export interface SavedPatchSummary {
   name: string;
   origin: "user" | "llm";
   parent_id: string | null;
+  // The folder that holds it, null outside every folder.
+  folder_id: string | null;
   created_at: string;
   updated_at: string;
   module_types: string[];
@@ -65,6 +67,40 @@ export function deleteSavedPatch(id: string): Promise<void> {
 /** A copy of a saved patch, child of the original; "<name> (copia)" without a name. */
 export function duplicateSavedPatch(id: string, name?: string): Promise<SavedPatchDetail> {
   return apiCall(`${path(id)}/duplicate`, post(name === undefined ? {} : { name }));
+}
+
+/** A folder of the library: one level, a name unique among the user's folders. */
+export interface Folder {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
+const folderPath = (id: string) => `/api/folders/${encodeURIComponent(id)}`;
+
+/** The user's folders, by name. */
+export function fetchFolders(): Promise<Folder[]> {
+  return apiCall("/api/folders");
+}
+
+/** A new folder; 409 when the name is taken. */
+export function createFolder(name: string): Promise<Folder> {
+  return apiCall("/api/folders", post({ name }));
+}
+
+/** Renames a folder; 409 when another folder has the name. */
+export function renameFolder(id: string, name: string): Promise<Folder> {
+  return apiCall(folderPath(id), { method: "PATCH", body: JSON.stringify({ name }) });
+}
+
+/** Deletes a folder (soft): its patches stay, out of any folder. */
+export function deleteFolder(id: string): Promise<void> {
+  return apiCall(folderPath(id), { method: "DELETE" });
+}
+
+/** Puts patches in a folder, or out of every folder with null; all or none. Not a save. */
+export function movePatches(patchIds: string[], folderId: string | null): Promise<void> {
+  return apiCall("/api/patches/move", post({ patch_ids: patchIds, folder_id: folderId }));
 }
 
 /** The demos, in the order of the manifest. */

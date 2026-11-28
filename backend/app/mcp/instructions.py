@@ -61,7 +61,9 @@ The live patch edits a document: a saved patch of the user's library, or an unti
 `get_patch` and `get_session` say which, and whether there are unsaved changes. \
 `list_patches` lists the saved patches and the demos; `open_patch` opens one (it refuses over \
 unsaved changes until the user agrees to drop them); `save_patch` saves, only when the user \
-asks or agrees.
+asks or agrees. The library has folders, one level: `save_patch` with `folder` saves into one \
+(created if missing), `move_patches` groups saved patches; keep what you save for one piece of \
+work, such as the parts of a song, in its own folder instead of loose in the library.
 
 Undo and redo share one stack with the user: `undo` removes the newest change, whoever made \
 it. `get_history` shows who changed what; pass `expected_version` to `undo` to undo only your \

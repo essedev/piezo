@@ -68,7 +68,7 @@ export function HomeScreen(props: Props) {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="flex min-w-0 flex-col gap-6">
             <LibrarySection
-              query={props.library.query}
+              library={props.library}
               catalog={props.catalog}
               actions={actions}
               onDuplicate={props.onDuplicate}

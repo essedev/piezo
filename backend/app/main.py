@@ -19,6 +19,7 @@ from app.core.body_limit import BodyLimit
 from app.core.config import get_settings
 from app.core.db import get_engine, get_session, get_sessionmaker
 from app.engine.catalog import get_catalog
+from app.library.folders_router import router as folders_router
 from app.library.live_api import router as live_api_router
 from app.library.router import router as library_router
 from app.live.hub import LiveHub
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
     app.add_middleware(PublicCors)
     app.include_router(audio_router)
     app.include_router(auth_router)
+    app.include_router(folders_router)
     app.include_router(library_router)
     app.include_router(live_api_router)
     app.include_router(live_router)

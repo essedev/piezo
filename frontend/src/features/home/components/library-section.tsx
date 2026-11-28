@@ -1,27 +1,81 @@
-import type { UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
 import type { Catalog } from "@engine/piezo_engine";
+import type { Position } from "@engine/patch";
 import { errorMessage } from "../../../lib/api-client";
 import { movesOnItsOwn } from "../../catalog/lib/characteristics";
-import { MovesTag } from "../../documents/components/moves-tag";
 import type { DocumentActions } from "../../documents/hooks/use-document-actions";
+import type { useLibrary } from "../../documents/hooks/use-library";
 import type { SavedPatchSummary } from "../../documents/lib/api";
-import { formatModified } from "../lib/dates";
+import { useOpenFolders } from "../hooks/use-open-folders";
+import { groupLibrary } from "../lib/library-groups";
+import { FolderDialogs, type FolderDialog } from "./folder-dialogs";
+import { FolderHeader } from "./folder-header";
+import { MoveMenu } from "./move-menu";
+import { PatchRow } from "./patch-row";
 import { Section, SectionNote } from "./section";
 
 interface Props {
-  query: UseQueryResult<SavedPatchSummary[]>;
+  library: ReturnType<typeof useLibrary>;
   catalog: Catalog;
   actions: DocumentActions;
   // A copy under a new name, with the original as parent.
   onDuplicate: (saved: SavedPatchSummary) => void;
 }
 
-/** "Le mie patch": every saved patch with open, rename, duplicate and delete. */
-export function LibrarySection({ query, catalog, actions, onDuplicate }: Props) {
+/**
+ * "Le mie patch": every saved patch with open, rename, duplicate, move and delete, grouped in
+ * folders once the user has some; the patches in none come last.
+ */
+export function LibrarySection({ library, catalog, actions, onDuplicate }: Props) {
+  const { query } = library;
   const { document } = actions;
   const list = query.data;
+  const folders = library.folders.data ?? [];
+  const [open, setOpen] = useOpenFolders();
+  const [moving, setMoving] = useState<{ saved: SavedPatchSummary; at: Position } | null>(null);
+  const [dialog, setDialog] = useState<FolderDialog | null>(null);
+
+  const row = (saved: SavedPatchSummary, nested: boolean) => (
+    <PatchRow
+      key={saved.id}
+      saved={saved}
+      nested={nested}
+      moves={movesOnItsOwn({ modules: saved.module_types.map((type) => ({ type })) }, catalog)}
+      open={saved.id === document.id}
+      dirty={saved.id === document.id && document.dirty}
+      onOpen={() => actions.openSaved(saved)}
+      onRename={() => actions.askRename(saved.id, saved.name)}
+      onDuplicate={() => onDuplicate(saved)}
+      onMove={(at) => setMoving({ saved, at })}
+      onDelete={() => actions.askDelete(saved)}
+    />
+  );
+  // The folder a patch goes into opens, so the patch does not vanish from sight.
+  const move = (saved: SavedPatchSummary, folderId: string | null) =>
+    library.move
+      .mutateAsync({ ids: [saved.id], folderId })
+      .then(() => folderId && setOpen(folderId, true))
+      .catch((error: unknown) =>
+        actions.report(`${saved.name} non spostata: ${errorMessage(error)}.`, true),
+      );
+
+  const groups = list && groupLibrary(list, folders);
   return (
-    <Section title="Le mie patch" count={list?.length}>
+    <Section
+      title="Le mie patch"
+      count={list?.length}
+      action={
+        list && (
+          <button
+            type="button"
+            onClick={() => setDialog({ kind: "new" })}
+            className="cursor-pointer rounded-block px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink focus-visible:outline-1 focus-visible:outline-accent"
+          >
+            + Nuova cartella
+          </button>
+        )
+      }
+    >
       {query.isPending && <SectionNote>Carico le tue patch…</SectionNote>}
       {query.isError && !list && (
         <SectionNote error>
@@ -35,106 +89,84 @@ export function LibrarySection({ query, catalog, actions, onDuplicate }: Props) 
           </button>
         </SectionNote>
       )}
-      {list?.length === 0 && (
+      {library.folders.isError && list && (
+        <SectionNote error>
+          Cartelle non disponibili: {errorMessage(library.folders.error)}.
+        </SectionNote>
+      )}
+      {list?.length === 0 && folders.length === 0 && (
         <SectionNote>
           Non hai ancora patch salvate. Apri una demo o parti da una patch vuota, poi salvala con
           File, Salva.
         </SectionNote>
       )}
-      {list && list.length > 0 && (
+      {groups && groups.folders.length === 0 && groups.loose.length > 0 && (
         <ul aria-label="Le mie patch" className="divide-y divide-line/60">
-          {list.map((saved) => (
-            <Row
-              key={saved.id}
-              saved={saved}
-              moves={movesOnItsOwn(
-                { modules: saved.module_types.map((type) => ({ type })) },
-                catalog,
-              )}
-              open={saved.id === document.id}
-              dirty={saved.id === document.id && document.dirty}
-              onOpen={() => actions.openSaved(saved)}
-              onRename={() => actions.askRename(saved.id, saved.name)}
-              onDuplicate={() => onDuplicate(saved)}
-              onDelete={() => actions.askDelete(saved)}
-            />
-          ))}
+          {groups.loose.map((saved) => row(saved, false))}
         </ul>
       )}
+      {groups && groups.folders.length > 0 && (
+        <ul aria-label="Le mie patch" className="divide-y divide-line/60">
+          {groups.folders.map(({ folder, patches }) => {
+            const isOpen = open.has(folder.id);
+            const holds = patches.find((p) => p.id === document.id);
+            return (
+              <li key={folder.id} aria-label={`Cartella ${folder.name}`}>
+                <FolderHeader
+                  name={folder.name}
+                  count={patches.length}
+                  open={isOpen}
+                  holdsOpen={holds !== undefined}
+                  dirty={holds !== undefined && document.dirty}
+                  onToggle={() => setOpen(folder.id, !isOpen)}
+                  onRename={() => setDialog({ kind: "rename", folder })}
+                  onDelete={() => setDialog({ kind: "delete", folder, count: patches.length })}
+                />
+                {isOpen && (
+                  <ul className="divide-y divide-line/60 border-t border-line/60">
+                    {patches.map((saved) => row(saved, true))}
+                    {patches.length === 0 && (
+                      <li className="py-2.5 pr-4 pl-10 text-[12px] text-ink-faint">
+                        Vuota: con Sposta, su una patch, la metti qui.
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+          {groups.loose.length > 0 && (
+            <li aria-label="Fuori dalle cartelle">
+              <p className="bg-panel-head/40 px-4 py-2 font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase">
+                Fuori dalle cartelle
+              </p>
+              <ul className="divide-y divide-line/60 border-t border-line/60">
+                {groups.loose.map((saved) => row(saved, false))}
+              </ul>
+            </li>
+          )}
+        </ul>
+      )}
+      {moving && (
+        <MoveMenu
+          at={moving.at}
+          name={moving.saved.name}
+          current={moving.saved.folder_id}
+          folders={folders}
+          onMove={(folderId) => void move(moving.saved, folderId)}
+          onNewFolder={() => setDialog({ kind: "new", patchId: moving.saved.id })}
+          onClose={() => setMoving(null)}
+        />
+      )}
+      {dialog && (
+        <FolderDialogs
+          dialog={dialog}
+          library={library}
+          onClose={() => setDialog(null)}
+          onFiled={(folderId) => setOpen(folderId, true)}
+          report={actions.report}
+        />
+      )}
     </Section>
-  );
-}
-
-function Row(props: {
-  saved: SavedPatchSummary;
-  moves: boolean;
-  open: boolean;
-  dirty: boolean;
-  onOpen: () => void;
-  onRename: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-}) {
-  const { saved } = props;
-  return (
-    <li className="group flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-panel-head/60">
-      <button
-        type="button"
-        onClick={props.onOpen}
-        aria-label={`Apri ${saved.name}`}
-        className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 text-left focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        <span className="flex max-w-full items-center gap-2">
-          <span className="truncate text-[13.5px] text-ink">{saved.name}</span>
-          {props.open && <OpenTag dirty={props.dirty} />}
-        </span>
-        <span className="flex items-center gap-3 text-[11.5px] text-ink-faint">
-          <span>Modificata {formatModified(saved.updated_at)}</span>
-          {saved.origin === "llm" && <span>dall'assistente</span>}
-          <MovesTag moves={props.moves} />
-        </span>
-      </button>
-      <span className="flex items-center gap-0.5">
-        <RowAction onClick={props.onRename} label={`Rinomina ${saved.name}`}>
-          Rinomina
-        </RowAction>
-        <RowAction onClick={props.onDuplicate} label={`Duplica ${saved.name}`}>
-          Duplica
-        </RowAction>
-        <RowAction onClick={props.onDelete} label={`Elimina ${saved.name}`} danger>
-          Elimina
-        </RowAction>
-      </span>
-    </li>
-  );
-}
-
-function OpenTag({ dirty }: { dirty: boolean }) {
-  return (
-    <span className="shrink-0 rounded-[2px] bg-accent/12 px-1.5 py-px font-mono text-[9.5px] tracking-[0.08em] text-accent uppercase">
-      {dirty ? "aperta · non salvata" : "aperta"}
-    </span>
-  );
-}
-
-function RowAction(props: {
-  onClick: () => void;
-  label: string;
-  danger?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={props.onClick}
-      aria-label={props.label}
-      className={`cursor-pointer rounded-block px-2 py-1 font-mono text-[10.5px] tracking-[0.06em] uppercase hover:bg-panel-head focus-visible:outline-1 focus-visible:outline-accent ${
-        props.danger
-          ? "text-ink-faint hover:text-danger group-hover:text-danger"
-          : "text-ink-faint hover:text-ink group-hover:text-ink-muted"
-      }`}
-    >
-      {props.children}
-    </button>
   );
 }

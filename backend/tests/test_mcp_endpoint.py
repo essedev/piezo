@@ -206,6 +206,7 @@ async def test_tool_schemas_refuse_unknown_arguments(
             "arrange",
             "open_patch",
             "save_patch",
+            "move_patches",
             "render_patch",
             "render_audio",
             "list_moments",

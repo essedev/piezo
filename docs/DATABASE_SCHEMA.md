@@ -196,8 +196,21 @@ Una patch salvata nella libreria dell'utente ("Le mie patch"): un documento, che
 | schema_version | INT | versione del formato di `graph`, oggi 3 |
 | parent_id | UUID | FK patch, nullable: la patch da cui deriva (albero genealogico): il documento aperto per "Salva come", l'originale per "Duplica" |
 | origin | TEXT | `user` o `llm`: chi l'ha salvata (`save_patch` di un client MCP è `llm`) |
+| folder_id | UUID | FK patch_folder, nullable, indicizzata: la cartella che la contiene, vuota fuori da ogni cartella. Spostarla non è un salvataggio: `updated_at` e l'ordine della lista non cambiano |
 
 Il grafo si controlla come la patch di un `replace_patch` (schema e catalogo) prima di salvarlo. "Salva" lo sostituisce con la patch dal vivo e aggiorna `updated_at`; rinominare aggiorna `updated_at` anche lui. Ogni lettura filtra su `user_id` e `deleted_at`, così la patch di un altro utente o una cancellata rispondono come una che non esiste (404). Al massimo 500 patch per utente, nomi fino a 120 caratteri. `created_at` e `updated_at` li scrive il backend con l'orologio e non con `now()`, che dentro una transazione è fermo: la lista è in ordine di ultimo salvataggio. Eliminare il documento aperto lascia la patch dal vivo senza nome (`document_id` e `saved_version` vuoti).
+
+### patch_folder
+
+Una cartella della libreria: un livello solo, per raggruppare le patch salvate (`backend/app/library/folders.py`). La pagina la usa con `/api/folders` e `POST /api/patches/move`, un client MCP con `save_patch` (`folder`) e `move_patches`, che la creano se manca.
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| user_id | UUID | FK user |
+| name | TEXT | al più 60 caratteri, unico fra le cartelle non cancellate dell'utente senza distinguere maiuscole (indice unico parziale su `user_id`, `lower(name)`) |
+
+Al più 100 cartelle per utente. Eliminarla (soft) toglie le sue patch dalla cartella e le lascia in libreria; il nome torna libero. Una cartella di un altro utente o cancellata risponde come una che non esiste (404).
 
 ### Versione della patch
 
@@ -372,6 +385,7 @@ Quello che succede in una sessione con l'LLM fuori dalla patch dal vivo, che ha 
 - `oauth_client` 1-N `oauth_request`, `oauth_client` 1-N `patch_change`
 - `user` 1-N `patch`, `user` 1-N `session`
 - `patch` 1-N `patch` (via `parent_id`): albero delle mutazioni
+- `user` 1-N `patch_folder`, `patch_folder` 1-N `patch` (via `folder_id`, facoltativo)
 - `user` 1-N `moment`, `patch` 1-N `moment` (via `patch_id`, facoltativo: il documento d'origine)
 - `moment` 1-N `render` (uno per versione del motore), `render` 1-1 `render_audio`
 - `moment` 1-N `annotation`, `render` 1-N `annotation` (il render ascoltato)

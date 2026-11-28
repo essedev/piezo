@@ -73,6 +73,7 @@ async def list_patches(session: AsyncSession, user_id: uuid.UUID) -> Sequence[Ro
             SavedPatch.name,
             SavedPatch.origin,
             SavedPatch.parent_id,
+            SavedPatch.folder_id,
             SavedPatch.created_at,
             SavedPatch.updated_at,
             module_types.label("module_types"),

@@ -113,6 +113,27 @@ class PatchChange(Entity):
     document_switch: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
+class PatchFolder(Entity):
+    """A folder of the user's library: one level, a name unique among the user's folders.
+
+    Deleting it (soft) leaves its patches in the library, out of any folder.
+    """
+
+    __tablename__ = "patch_folder"
+    __table_args__ = (
+        Index(
+            "uq_patch_folder_name_active",
+            "user_id",
+            text("lower(name)"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
+    name: Mapped[str] = mapped_column(Text)
+
+
 class SavedPatch(Entity):
     """A patch in the user's library ("Le mie patch"), with where it comes from.
 
@@ -131,3 +152,5 @@ class SavedPatch(Entity):
     schema_version: Mapped[int] = mapped_column(Integer)
     parent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("patch.id"))
     origin: Mapped[str] = mapped_column(Text)
+    # The folder that holds it, null outside every folder; moving it is not a save.
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("patch_folder.id"), index=True)

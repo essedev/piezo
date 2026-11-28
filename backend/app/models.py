@@ -5,7 +5,7 @@ from app.auth.models import LoginAttempt, WebSession
 from app.core.db import Base
 from app.moments.models import Annotation, Moment
 from app.oauth.models import OAuthAttempt, OAuthClient, OAuthGrant, OAuthRequest, OAuthToken
-from app.patch.models import LivePatch, PatchChange, SavedPatch
+from app.patch.models import LivePatch, PatchChange, PatchFolder, SavedPatch
 from app.render.models import Render, RenderAudio
 from app.songs.models import SavedSong, SongRender
 from app.users.models import User
@@ -23,6 +23,7 @@ __all__ = [
     "OAuthRequest",
     "OAuthToken",
     "PatchChange",
+    "PatchFolder",
     "Render",
     "RenderAudio",
     "SavedPatch",

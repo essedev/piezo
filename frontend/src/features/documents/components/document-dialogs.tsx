@@ -97,10 +97,12 @@ export function DocumentDialogs({ actions, onDelete }: Props) {
 
 const MAX_NAME = 120;
 
-function NameDialog(props: {
+/** A dialog that asks for a name; onSubmit says whether it worked, and only then it closes. */
+export function NameDialog(props: {
   title: string;
   action: string;
   initial: string;
+  maxLength?: number;
   onClose: () => void;
   onSubmit: (name: string) => Promise<boolean>;
 }) {
@@ -127,7 +129,7 @@ function NameDialog(props: {
           <input
             autoFocus
             value={name}
-            maxLength={MAX_NAME}
+            maxLength={props.maxLength ?? MAX_NAME}
             onChange={(event) => setName(event.target.value)}
             onFocus={(event) => event.target.select()}
             className="rounded-block border border-line-strong bg-surface px-2.5 py-1.5 text-[13px] text-ink outline-none focus:border-accent"

@@ -8,7 +8,7 @@ Quello che vedi sul canvas è la patch aperta. Come in un editor di testo, apri 
 Dopo il login arrivi al menu principale, che puoi riaprire dal menu File o con ⌘O. Ci trovi tre cose:
 
 - **Patch aperta**: quella su cui stai lavorando, con **Riprendi** per tornarci.
-- **Le mie patch**: le patch che hai salvato, da aprire, rinominare, duplicare o eliminare.
+- **Le mie patch**: le patch che hai salvato, da aprire, rinominare, duplicare o eliminare. Con **Nuova cartella** le raggruppi: **Sposta**, su una patch, la mette in una cartella o la tira fuori. Una cartella si apre e si chiude con un clic sul suo nome; eliminarla non cancella le patch, che tornano fuori dalle cartelle.
 - **Nuova patch**: una patch vuota oppure una delle demo, ognuna con una riga su cosa insegna.
 
 ## Salvare

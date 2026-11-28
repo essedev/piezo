@@ -7,7 +7,9 @@ export default defineConfig({
   testDir: "e2e",
   // Every test edits the one live patch of the E2E user on the server: one at a time.
   workers: 1,
-  use: { baseURL: BASE_URL, ...devices["Desktop Chrome"] },
+  // A failure keeps its trace (actions, DOM, console, network) in test-results/: the CI
+  // uploads it, since a runner leaves nothing else to look at.
+  use: { baseURL: BASE_URL, ...devices["Desktop Chrome"], trace: "retain-on-failure" },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
     {

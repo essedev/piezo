@@ -6,6 +6,9 @@ test.beforeEach(resetLivePatch);
 test("in the immersive view the screensaver starts after a minute still, the pointer ends it", async ({
   page,
 }) => {
+  // WebGL in software on a two-core runner: the scene alone can take most of the default 30 s,
+  // a cost of the runner, not of the page (on a machine with a GPU the test takes a second).
+  test.slow();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   // A minute of stillness without waiting for it.

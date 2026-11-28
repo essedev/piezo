@@ -132,7 +132,8 @@ async def delete_folder(session: AsyncSession, user_id: uuid.UUID, folder_id: uu
     result = await session.execute(
         update(SavedPatch)
         .where(SavedPatch.user_id == user_id, SavedPatch.folder_id == row.id)
-        .values(folder_id=None)
+        # Not a save: onupdate would set updated_at, and reorder the library.
+        .values(folder_id=None, updated_at=SavedPatch.updated_at)
     )
     row.deleted_at = now
     row.updated_at = now
@@ -164,6 +165,9 @@ async def move_patches(
     if missing:
         raise PatchNotFound(", ".join(sorted(str(m) for m in missing)))
     await session.execute(
-        update(SavedPatch).where(SavedPatch.id.in_(found)).values(folder_id=folder_id)
+        update(SavedPatch)
+        .where(SavedPatch.id.in_(found))
+        # Not a save: onupdate would set updated_at, and reorder the library.
+        .values(folder_id=folder_id, updated_at=SavedPatch.updated_at)
     )
     await session.flush()

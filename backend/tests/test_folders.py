@@ -50,7 +50,9 @@ async def test_folders_group_patches_and_leave_them_when_deleted(
     kick = await save(client, "Cassa")
     snare = await save(client, "Rullante")
     loose = await save(client, "Libera")
-    order = [p["id"] for p in (await client.get("/api/patches")).json()]
+    before = (await client.get("/api/patches")).json()
+    order = [p["id"] for p in before]
+    saved_at = {p["id"]: p["updated_at"] for p in before}
     teaser = await folder(client, "  motio   teaser ")
     assert teaser["name"] == "motio teaser"
     await folder(client, "Archivio")
@@ -62,8 +64,10 @@ async def test_folders_group_patches_and_leave_them_when_deleted(
     assert await move(client, [kick["id"], snare["id"]], teaser["id"]) == 204
     assert await folder_of(client, kick["id"]) == teaser["id"]
     assert await folder_of(client, loose["id"]) is None
-    # Moving is not a save: the library keeps its order.
-    assert [p["id"] for p in (await client.get("/api/patches")).json()] == order
+    # Moving is not a save: the library keeps its order and every patch its saving time.
+    after = (await client.get("/api/patches")).json()
+    assert [p["id"] for p in after] == order
+    assert {p["id"]: p["updated_at"] for p in after} == saved_at
 
     renamed = await client.patch(f"/api/folders/{teaser['id']}", json={"name": "Teaser"})
     assert renamed.json()["name"] == "Teaser"
@@ -71,7 +75,8 @@ async def test_folders_group_patches_and_leave_them_when_deleted(
     assert await delete(client, teaser["id"]) == 204
     assert [f["name"] for f in (await client.get("/api/folders")).json()] == ["Archivio"]
     assert await folder_of(client, kick["id"]) is None
-    assert len((await client.get("/api/patches")).json()) == 3
+    left = (await client.get("/api/patches")).json()
+    assert {p["id"]: p["updated_at"] for p in left} == saved_at
 
     assert await move(client, [snare["id"]], None) == 204
 

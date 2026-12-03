@@ -60,6 +60,9 @@ export interface Draft extends SongSummary {
   // 1 minus the likeness to the closest song already made, and that song's title.
   novelty: number | null;
   nearest_title: string | null;
+  // With the cues of a video: the worst accent's distance from a sound, and whether all land.
+  worst_accent_ms: number | null;
+  accents_within: boolean | null;
 }
 
 /** A round in the list. */

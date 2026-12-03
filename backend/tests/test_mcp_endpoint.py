@@ -217,6 +217,7 @@ async def test_tool_schemas_refuse_unknown_arguments(
             "search_songs",
             "list_rounds",
             "get_round",
+            "fit_tempo",
             "start_round",
             "discard_draft",
             "render_song",

@@ -33,6 +33,7 @@ from app.patch.service import find_live_patch
 from app.render.curve import InvalidWindow, window_features
 from app.render.engine import RENDER_SAMPLE_RATE, one_at_a_time
 from app.songs import drafts
+from app.songs.cues import CueSheet, onset_check
 from app.songs.models import SavedSong, SongRender
 from app.songs.render import (
     MAX_PENDING_PER_USER,
@@ -711,16 +712,27 @@ async def get_song_render_tool(
     render_id: Annotated[uuid.UUID, Field(description="The render_id from render_song.")],
     wait_s: Wait = DEFAULT_WAIT_S,
     window: SongWindow = None,
+    cues: Annotated[
+        CueSheet | None,
+        Field(
+            description="A video's cue sheet: once done, how the mix's onsets fall on each cue "
+            "(cue_check)."
+        ),
+    ] = None,
 ) -> str:
     """The state of a song render: its progress while it runs (waiting up to wait_s seconds
     for it to end), its links and measures when done (with a point per bar), why it failed
     otherwise."""
     call = current_call(scopes.READ)
-    return await _follow(call, render_id, wait_s, window)
+    return await _follow(call, render_id, wait_s, window, cues)
 
 
 async def _follow(
-    call: McpCall, render_id: uuid.UUID, wait_s: int, window: BeatWindow | None = None
+    call: McpCall,
+    render_id: uuid.UUID,
+    wait_s: int,
+    window: BeatWindow | None = None,
+    cues: CueSheet | None = None,
 ) -> str:
     await wait_render(call.app, render_id, wait_s)
     async with call.sessions() as session:
@@ -730,4 +742,7 @@ async def _follow(
     data = await _render_state(call, row)
     if window is not None and row.status == "done":
         data["window"] = await _window(call, row, window)
+    if cues is not None and row.status == "done" and row.report is not None:
+        onsets = row.report["mix"]["features"]["attack"].get("onset_times_s", [])
+        data["cue_check"] = onset_check(cues, onsets)
     return as_text(data)

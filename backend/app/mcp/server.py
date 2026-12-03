@@ -61,6 +61,7 @@ _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("get_song_render", "Follow a song render", song_tools.get_song_render_tool),
     ("list_rounds", "The user's rounds of drafts", draft_tools.list_rounds_tool),
     ("get_round", "One round of drafts", draft_tools.get_round_tool),
+    ("fit_tempo", "Tempos that put cues on the beat", draft_tools.fit_tempo_tool),
 ]
 _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("apply_operations", "Apply operations", write_tools.apply_operations_tool),

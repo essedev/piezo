@@ -16,7 +16,7 @@ from app.mcp.hearing import digest
 from app.mcp.read_tools import as_text
 from app.oauth import scopes
 from app.songs import drafts, taste
-from app.songs.cues import CueSheet
+from app.songs.cues import CueSheet, fit_tempo, onset_check
 from app.songs.models import MAX_INTENT, SavedSong, SongRound
 from app.songs.novelty import DEFAULT_THRESHOLD, threshold_of
 from app.songs.service import SongNotFound, document_of, get_song
@@ -37,10 +37,13 @@ def _round_head(row: SongRound) -> dict[str, Any]:
     }
 
 
-def _draft(song: SavedSong, renders: list[Any], judged: list[taste.Judged]) -> dict[str, Any]:
+def _draft(
+    song: SavedSong, renders: list[Any], judged: list[taste.Judged], sheet: CueSheet | None
+) -> dict[str, Any]:
     document = document_of(song)
     render = renders[0] if renders else None
     mix = (render.report or {}).get("mix", {}) if render else {}
+    onsets = mix.get("features", {}).get("attack", {}).get("onset_times_s")
     return {
         "song_id": str(song.id),
         "title": song.title,
@@ -60,6 +63,7 @@ def _draft(song: SavedSong, renders: list[Any], judged: list[taste.Judged]) -> d
             "song_version": render.song_version,
             "kept": render.expires_at is None,
             "measures": digest(mix["features"]) if "features" in mix else None,
+            "cue_check": None if sheet is None or onsets is None else onset_check(sheet, onsets),
         },
         "judgments": [
             {
@@ -152,8 +156,10 @@ async def get_round_tool(round_id: RoundId) -> str:
     """One round: its intent, what to avoid, its cues, and every draft with its commitments,
     status (proposed, discarded with the reason, chosen), its latest render's measures, its
     novelty (1 minus the likeness of its sound to the closest song already made; a draft below
-    the user's threshold is discarded by itself when its render is measured) and the user's
-    judgments. Read it after the user chose, to learn what they liked and why."""
+    the user's threshold is discarded by itself when its render is measured), how its onsets fall
+    on the round's cues (cue_check: each cue's nearest onset and the offset in ms, and whether
+    every accent lands within half a frame) and the user's judgments. Read it after the user
+    chose, to learn what they liked and why."""
     call = current_call(scopes.READ)
     async with call.sessions() as session:
         try:
@@ -166,11 +172,14 @@ async def get_round_tool(round_id: RoundId) -> str:
         judged = await taste.judgments_of(session, ids)
         user = await session.get(User, call.access.user_id)
         threshold = threshold_of(user) if user else DEFAULT_THRESHOLD
+    sheet = CueSheet.model_validate(row.cues) if row.cues else None
     return as_text(
         {
             **_round_head(row),
             "novelty_threshold": threshold,
-            "drafts": [_draft(s, renders.get(s.id, []), judged.get(s.id, [])) for s in songs],
+            "drafts": [
+                _draft(s, renders.get(s.id, []), judged.get(s.id, []), sheet) for s in songs
+            ],
         }
     )
 
@@ -199,3 +208,43 @@ async def discard_draft_tool(
         return as_text(
             {"song_id": str(song.id), "status": song.draft_status, "reason": song.discard_reason}
         )
+
+
+async def fit_tempo_tool(
+    cues: Annotated[
+        CueSheet | None, Field(description="A cue sheet: fps, frames, cues (frame, kind).")
+    ] = None,
+    round_id: Annotated[
+        uuid.UUID | None, Field(description="Instead of cues: the cues of this round.")
+    ] = None,
+    low_bpm: Annotated[float, Field(ge=20, le=400)] = 60.0,
+    high_bpm: Annotated[float, Field(ge=20, le=400)] = 180.0,
+    subdivision: Annotated[
+        int,
+        Field(ge=1, le=8, description="1 puts accents on beats, 2 on eighths, 4 on sixteenths."),
+    ] = 1,
+) -> str:
+    """The tempos that put a video's accent cues on the beat of a song (counted from 0, as a
+    song counts): the best five, with how far the worst accent falls from the grid (ms) and
+    each accent's position in beats. Pick one before writing drafts on cues, so the accents
+    are notes on the grid instead of fractions of a beat."""
+    call = current_call(scopes.READ)
+    if (cues is None) == (round_id is None):
+        raise ToolError("Pass either cues or round_id.")
+    if low_bpm >= high_bpm:
+        raise ToolError("low_bpm must be below high_bpm.")
+    sheet = cues
+    if round_id is not None:
+        async with call.sessions() as session:
+            try:
+                row = await drafts.get_round(session, call.access.user_id, round_id)
+            except drafts.RoundNotFound:
+                raise ToolError("No round with this id: see list_rounds.") from None
+        if row.cues is None:
+            raise ToolError("This round has no cues.")
+        sheet = CueSheet.model_validate(row.cues)
+    assert sheet is not None
+    fits = fit_tempo(sheet, low_bpm=low_bpm, high_bpm=high_bpm, subdivision=subdivision)
+    if not fits:
+        raise ToolError("No accent cue to fit: the cues need kind 'accent'.")
+    return as_text({"duration_s": round(sheet.duration_s(), 4), "tempos": fits})

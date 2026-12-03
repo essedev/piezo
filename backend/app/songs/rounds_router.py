@@ -17,7 +17,8 @@ from app.core.db import get_session
 from app.moments.text import clean_note, clean_words
 from app.moments.views import NewAnnotation
 from app.songs import drafts, taste
-from app.songs.models import SavedSong, SongRound
+from app.songs.cues import CueSheet, onset_check
+from app.songs.models import SavedSong, SongRender, SongRound
 from app.songs.novelty import threshold_of
 from app.songs.router import (
     JUDGMENT_EMPTY,
@@ -59,6 +60,9 @@ class DraftView(SongSummary):
     # 1 minus the likeness to the closest song already made, and that song's title.
     novelty: float | None
     nearest_title: str | None
+    # With cues: the worst distance of an accent from an onset of the mix, and the verdict.
+    worst_accent_ms: float | None
+    accents_within: bool | None
 
 
 class RoundDetail(RoundSummary):
@@ -93,6 +97,19 @@ def _summary(row: SongRound, made: list[Any]) -> dict[str, Any]:
     }
 
 
+def _accents(sheet: CueSheet | None, renders: list[SongRender]) -> dict[str, Any]:
+    """How the accents of the round's cues land on the latest render of a draft."""
+    report = renders[0].report if renders else None
+    if sheet is None or report is None:
+        return {"worst_accent_ms": None, "accents_within": None}
+    onsets = report["mix"]["features"]["attack"].get("onset_times_s", [])
+    checked = onset_check(sheet, onsets)
+    return {
+        "worst_accent_ms": checked["worst_accent_ms"],
+        "accents_within": checked["accents_within"],
+    }
+
+
 async def _round(session: AsyncSession, user: CurrentUser, round_id: uuid.UUID) -> SongRound:
     try:
         return await drafts.get_round(session, user.id, round_id, for_update=True)
@@ -121,6 +138,7 @@ async def get_one(round_id: uuid.UUID, user: CurrentUser, session: SessionDep) -
         song.id: song.title
         for song in await session.scalars(select(SavedSong).where(SavedSong.id.in_(nearest_ids)))
     }
+    sheet = CueSheet.model_validate(row.cues) if row.cues else None
     return RoundDetail(
         **_summary(row, songs),
         cues=row.cues,
@@ -133,6 +151,7 @@ async def get_one(round_id: uuid.UUID, user: CurrentUser, session: SessionDep) -
                 discard_reason=s.discard_reason,
                 novelty=s.novelty,
                 nearest_title=nearest.get(s.nearest_song_id) if s.nearest_song_id else None,
+                **_accents(sheet, renders.get(s.id, [])),
             )
             for s in songs
         ],

@@ -234,6 +234,15 @@ function DraftCard({
       {draft.discard_reason && (
         <p className="text-[12px] text-danger">Scartata: {draft.discard_reason}</p>
       )}
+      {draft.accents_within !== null && (
+        <p className={`text-[12px] ${draft.accents_within ? "text-ink-muted" : "text-danger"}`}>
+          {draft.worst_accent_ms === null
+            ? "Nessun suono sugli accenti del video."
+            : draft.accents_within
+              ? `Accenti del video presi, il più lontano a ${one.format(draft.worst_accent_ms)} ms.`
+              : `Un accento del video manca il suono di ${one.format(draft.worst_accent_ms)} ms.`}
+        </p>
+      )}
       {draft.novelty !== null && (
         <p className="text-[12px] text-ink-muted">
           Novità {two.format(draft.novelty)}

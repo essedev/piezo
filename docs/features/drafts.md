@@ -1,6 +1,6 @@
 # Bozze e gusto (M7 ridotto)
 
-Stato: in corso, ondata 1 della [ROADMAP](../ROADMAP.md): G3 (brani giudicabili), G4 (bozze con impegni) e G5 (vincolo di novità) fatti; M1 (ponte con Motio) da fare. Il perché nel [concept](../concepts/concept-d-musica.html) #Diagnosi e #Il ciclo che manca: il primo brano del teaser di Motio, giudicato "sounds like Claude", aveva campanelli e arpeggi con eco, una palette maggiore e brillante, un riser su ogni taglio, tutto sulla griglia. Si è sbloccato con tre bozze, ognuna impegnata in un genere, e con la scelta dell'utente. È questo il processo che piezo tiene.
+Stato: in corso, ondata 1 della [ROADMAP](../ROADMAP.md): G3 (brani giudicabili), G4 (bozze con impegni), G5 (vincolo di novità) e il lato piezo di M1 (ponte con Motio) fatti. Il perché nel [concept](../concepts/concept-d-musica.html) #Diagnosi e #Il ciclo che manca: il primo brano del teaser di Motio, giudicato "sounds like Claude", aveva campanelli e arpeggi con eco, una palette maggiore e brillante, un riser su ogni taglio, tutto sulla griglia. Si è sbloccato con tre bozze, ognuna impegnata in un genere, e con la scelta dell'utente. È questo il processo che piezo tiene.
 
 Compone un client MCP (Claude Code); piezo salva bozze, impegni, giudizi e misure, e scarta da solo quello che somiglia troppo al già fatto. Un LLM dentro piezo arriva solo quando la pagina dovrà proporre bozze senza un agente collegato ([BACKLOG](../BACKLOG.md) #Creazione con l'LLM).
 
@@ -40,3 +40,7 @@ La soglia è dell'utente: `novelty_threshold` nelle preferenze dell'account (`PU
 ## Ponte con Motio (M1)
 
 Motio esporta i cue di una composizione (fotogrammi, tipo, etichetta, fps, durata) in un formato suo e generico; piezo li prende come intento di un giro, sceglie un tempo che metta gli accenti sul battito, e dopo il render misura gli attacchi del mix contro i cue: per ogni cue di accento l'attacco più vicino e lo scarto in millisecondi. Motio usa il FLAC e ha un test che fallisce se un accento sfora la tolleranza.
+
+- **Il foglio dei cue** (`backend/app/songs/cues.py`): `{fps, frames, cues: [{frame, kind, label}]}`; un fotogramma può cadere a metà (l'accento di un taglio è spesso a metà di una transizione), `kind` è libero e solo `accent` si giudica: tagli e segnaposti si riportano. Al più 200 cue. `start_round` lo tiene con l'intento.
+- **Il tempo** (`fit_tempo`, lettura): i cinque tempi che mettono gli accenti più vicini a un battito (o a un ottavo, un sedicesimo con `subdivision`), contando dal battito 0 come un brano, con la distanza dell'accento peggiore e la posizione di ogni accento in battiti. Così l'agente scrive gli accenti come note sulla griglia.
+- **Il controllo** (`cue_check`): per ogni cue l'attacco del mix più vicino (`attack.onset_times_s`, [moments](moments.md) #Misure nel tempo) e lo scarto in ms, positivo se il suono arriva tardi; gli accenti passano se cadono entro mezzo fotogramma. Lo riportano `get_round` per ogni bozza di un giro con i cue e `get_song_render` con `cues` per qualunque brano; la pagina dice per ogni bozza se gli accenti sono presi e di quanto manca il peggiore.

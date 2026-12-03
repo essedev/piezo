@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, TypeAdapter
 
-from app.patch.schema import Definition, Frame, Patch, PortRef, Position, StrictModel
+from app.patch.schema import Definition, Frame, Macro, Patch, PortRef, Position, StrictModel
 
 type Actor = Literal["user", "llm"]
 
@@ -112,6 +112,23 @@ class SetLabel(StrictModel):
     definition: str | None = None
 
 
+class SetMacro(StrictModel):
+    """Creates an exposed knob, or replaces the one with its id; index restores its place."""
+
+    op: Literal["set_macro"] = "set_macro"
+    macro: Macro
+    index: int | None = None
+    definition: str | None = None
+
+
+class RemoveMacro(StrictModel):
+    """Removes an exposed knob."""
+
+    op: Literal["remove_macro"] = "remove_macro"
+    id: str
+    definition: str | None = None
+
+
 class SetDefinition(StrictModel):
     """Creates a sub-patch definition, or replaces one: the whole definition each time."""
 
@@ -145,6 +162,8 @@ type Operation = Annotated[
     | SetFrame
     | RemoveFrame
     | SetLabel
+    | SetMacro
+    | RemoveMacro
     | SetDefinition
     | RemoveDefinition
     | ReplacePatch,
@@ -172,4 +191,6 @@ type GraphOperation = (
     | SetFrame
     | RemoveFrame
     | SetLabel
+    | SetMacro
+    | RemoveMacro
 )

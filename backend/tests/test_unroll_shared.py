@@ -22,7 +22,7 @@ def cases(name: str) -> list[Any]:
 def test_unroll_patch(case: dict[str, Any], catalog: Catalog) -> None:
     patch = Patch.model_validate(case["patch"])
     assert patch_errors(patch, catalog) == []
-    unrolled = unroll_patch(patch)
+    unrolled = unroll_patch(patch, catalog)
     expect = case["expect"]
     assert unrolled.sound == {"modules": expect["modules"], "cables": expect["cables"]}
     assert unrolled.errors == expect["errors"]
@@ -30,8 +30,8 @@ def test_unroll_patch(case: dict[str, Any], catalog: Catalog) -> None:
 
 
 @pytest.mark.parametrize("case", cases("params.json"))
-def test_unrolled_params(case: dict[str, Any]) -> None:
+def test_unrolled_params(case: dict[str, Any], catalog: Catalog) -> None:
     change = case["change"]
     patch = Patch.model_validate(case["patch"])
-    found = unrolled_params(patch, change["module"], change["param"], change["value"])
+    found = unrolled_params(patch, catalog, change["module"], change["param"], change["value"])
     assert found == case["expect"]

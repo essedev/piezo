@@ -276,6 +276,7 @@ export function Workspace(props: Props) {
           onStudy={overlays.setStudying}
           onEnter={view.enter}
           onCreateSubPatch={inside ? null : setSubPatchOf}
+          inside={inside !== null}
           onClose={overlays.closeMenu}
           listen={available.layers && !inside ? listen : null}
         />

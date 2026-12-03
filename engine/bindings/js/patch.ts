@@ -82,9 +82,37 @@ export interface Layout {
   frames?: Record<string, Frame>;
 }
 
+// A parameter a macro moves: from min to max of the parameter as the macro goes from its min to
+// its max, in the travel of the parameter's knob.
+export interface MacroTarget {
+  module: string;
+  param: string;
+  min: number;
+  max: number;
+}
+
+// An exposed knob of a sub-patch (since v4): a parameter of its instances that moves one or more
+// parameters inside (docs/features/subpatch.md).
+export interface Macro {
+  id: string;
+  label: string;
+  min: number;
+  max: number;
+  default: number;
+  unit: string;
+  scale: "linear" | "log";
+  targets: MacroTarget[];
+}
+
+/** How many exposed knobs a definition has, and how many parameters each moves. */
+export const MAX_MACROS = 16;
+export const MAX_TARGETS = 16;
+
 // The inside of a definition: a patch without a version and without definitions of its own.
 export interface InnerPatch extends PatchSound {
   layout: Layout;
+  // Left out when there are none.
+  macros?: Macro[];
 }
 
 // A sub-patch (since v4): a group of modules that becomes one module, a copy inside the patch
@@ -100,6 +128,8 @@ export interface Patch extends PatchSound {
   layout: Layout;
   // Left out when there are none.
   definitions?: Record<string, Definition>;
+  // The patch's face when it is used as a sub-patch; nothing when it plays alone.
+  macros?: Macro[];
 }
 
 export function cableKey(cable: Cable): string {
@@ -232,6 +262,7 @@ export function patchErrors(patch: Patch, catalog: Catalog): string[] {
   for (const [id, definition] of definitions) {
     errors.push(...definitionErrors(id, definition, inner));
   }
+  errors.push(...macroErrors(patch, patchCatalog(catalog, patch)));
   return errors;
 }
 
@@ -276,6 +307,51 @@ export function definitionErrors(id: string, definition: Definition, inner: Cata
   }
   const inside = graphErrors(definition.patch, inner).filter((e) => !e.includes(SUB_PREFIX));
   errors.push(...inside.map((e) => `in definition "${id}": ${e}`));
+  errors.push(...macroErrors(definition.patch, inner).map((e) => `in definition "${id}": ${e}`));
+  return errors;
+}
+
+/** Every problem in the exposed knobs of a patch or a definition's inside. */
+export function macroErrors(inside: InnerPatch, inner: Catalog): string[] {
+  const errors: string[] = [];
+  const macros = inside.macros ?? [];
+  if (macros.length > MAX_MACROS) errors.push(`more than ${MAX_MACROS} exposed knobs`);
+  const jacks = new Set(inside.modules.filter((m) => m.type === INLET).map((m) => m.id));
+  const seen = new Set<string>();
+  for (const macro of macros) {
+    const at = `exposed knob "${macro.id}"`;
+    if (!MODULE_ID.test(macro.id)) errors.push(`invalid exposed knob id "${macro.id}"`);
+    if (seen.has(macro.id) || jacks.has(macro.id)) errors.push(`${at} repeats an id`);
+    seen.add(macro.id);
+    if (macro.label.trim() === "" || macro.label.length > LABEL_MAX) {
+      errors.push(`${at} needs a name of 1 to ${LABEL_MAX} characters`);
+    }
+    const numbers = [macro.min, macro.max, macro.default];
+    if (!numbers.every(Number.isFinite) || macro.min >= macro.max) {
+      errors.push(`${at} needs min below max`);
+    } else if (macro.default < macro.min || macro.default > macro.max) {
+      errors.push(`${at} has its default outside ${macro.min}..${macro.max}`);
+    } else if (macro.scale === "log" && macro.min <= 0) {
+      errors.push(`${at} is logarithmic: min must be above 0`);
+    }
+    if (macro.targets.length === 0 || macro.targets.length > MAX_TARGETS) {
+      errors.push(`${at} moves 1 to ${MAX_TARGETS} parameters`);
+    }
+    for (const t of macro.targets) {
+      const module = inside.modules.find((m) => m.id === t.module);
+      const spec = module && moduleSpec(inner, module.type);
+      const param = spec?.params.find((p) => p.id === t.param);
+      if (!param) {
+        errors.push(`${at} moves "${t.module}.${t.param}", which is not a parameter inside`);
+      } else if (
+        ![t.min, t.max].every(Number.isFinite) ||
+        Math.min(t.min, t.max) < param.min ||
+        Math.max(t.min, t.max) > param.max
+      ) {
+        errors.push(`${at} moves "${t.module}.${t.param}" outside ${param.min}..${param.max}`);
+      }
+    }
+  }
   return errors;
 }
 
@@ -377,7 +453,17 @@ export function definitionSpec(id: string, definition: Definition, inner: Catalo
     outputs: inside.modules
       .filter((m) => m.type === OUTLET)
       .map((m) => ({ id: m.id, label: jack(m), signal: outletSignal(inside, inner, m.id) })),
-    params: [],
+    params: (inside.macros ?? []).map((macro) => ({
+      id: macro.id,
+      label: macro.label,
+      unit: macro.unit,
+      min: macro.min,
+      max: macro.max,
+      default: macro.default,
+      step: 0,
+      scale: macro.scale,
+      options: [],
+    })),
   };
 }
 
@@ -513,6 +599,11 @@ function parseGraph(
     cables,
     layout: { modules: {} },
   };
+  if (data.macros !== undefined) {
+    const macros = parseMacros(data.macros);
+    if (!macros) return fail("macros must be a list of exposed knobs with their targets");
+    if (macros.length > 0) graph.macros = macros;
+  }
   if (Object.keys(frames).length > 0) graph.layout.frames = frames;
   modules.forEach((m, i) => {
     const p = layout[m.id];
@@ -529,6 +620,48 @@ export function withAllParams(module: PatchModule, catalog: Catalog): PatchModul
   const params: Record<string, number> = {};
   for (const p of spec?.params ?? []) params[p.id] = module.params[p.id] ?? p.default;
   return { ...module, params };
+}
+
+// The exposed knobs of untrusted JSON, their shape only: macroErrors judges the rest.
+function parseMacros(raw: unknown): Macro[] | null {
+  if (!Array.isArray(raw)) return null;
+  const macros: Macro[] = [];
+  for (const m of raw) {
+    if (
+      !isObject(m) ||
+      typeof m.id !== "string" ||
+      typeof m.label !== "string" ||
+      !["min", "max", "default"].every((k) => typeof m[k] === "number") ||
+      (m.scale !== "linear" && m.scale !== "log") ||
+      !Array.isArray(m.targets)
+    ) {
+      return null;
+    }
+    const targets: MacroTarget[] = [];
+    for (const t of m.targets) {
+      if (
+        !isObject(t) ||
+        typeof t.module !== "string" ||
+        typeof t.param !== "string" ||
+        typeof t.min !== "number" ||
+        typeof t.max !== "number"
+      ) {
+        return null;
+      }
+      targets.push({ module: t.module, param: t.param, min: t.min, max: t.max });
+    }
+    macros.push({
+      id: m.id,
+      label: m.label,
+      min: m.min as number,
+      max: m.max as number,
+      default: m.default as number,
+      unit: typeof m.unit === "string" ? m.unit : "",
+      scale: m.scale,
+      targets,
+    });
+  }
+  return macros;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

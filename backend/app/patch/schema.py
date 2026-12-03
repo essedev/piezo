@@ -10,7 +10,7 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.engine.catalog import Catalog, ModuleSpec, PortSpec, SignalKind
+from app.engine.catalog import Catalog, ModuleSpec, ParamSpec, PortSpec, SignalKind
 from app.patch.js_number import js_number
 
 PATCH_SCHEMA_VERSION = 4
@@ -110,12 +110,43 @@ class Layout(StrictModel):
     frames: dict[str, Frame] | None = None
 
 
+class MacroTarget(StrictModel):
+    """A parameter an exposed knob moves: from min to max of the parameter as the knob goes from
+    its min to its max, in the travel of the parameter's knob."""
+
+    module: str
+    param: str
+    min: float
+    max: float
+
+
+class Macro(StrictModel):
+    """An exposed knob of a sub-patch (since v4): a parameter of its instances that moves one or
+    more parameters inside (docs/features/subpatch.md)."""
+
+    id: str
+    label: str
+    min: float
+    max: float
+    default: float
+    unit: str = ""
+    scale: Literal["linear", "log"]
+    targets: list[MacroTarget]
+
+
+# How many exposed knobs a definition has, and how many parameters each moves.
+MAX_MACROS = 16
+MAX_TARGETS = 16
+
+
 class InnerPatch(StrictModel):
     """The inside of a definition: a patch without a version and without definitions."""
 
     modules: list[PatchModule]
     cables: list[Cable]
     layout: Layout
+    # Left out when there are none.
+    macros: list[Macro] | None = None
 
 
 class Definition(StrictModel):
@@ -182,6 +213,8 @@ class Patch(StrictModel):
     layout: Layout
     # Left out when there are none, as in TypeScript.
     definitions: dict[str, Definition] | None = None
+    # The patch's face when it is used as a sub-patch; nothing when it plays alone.
+    macros: list[Macro] | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -313,6 +346,7 @@ def patch_errors(patch: Patch, catalog: Catalog) -> list[str]:
     inner = inner_catalog(catalog)
     for definition_id, definition in definitions.items():
         errors += definition_errors(definition_id, definition, inner)
+    errors += macro_errors(patch, patch_catalog(catalog, patch))
     return errors
 
 
@@ -356,6 +390,53 @@ def definition_errors(definition_id: str, definition: Definition, inner: Catalog
             )
     found = _graph_errors(inside.modules, inside.cables, inside.layout, inner)
     errors += [f'in definition "{definition_id}": {e}' for e in found if SUB_PREFIX not in e]
+    errors += [f'in definition "{definition_id}": {e}' for e in macro_errors(inside, inner)]
+    return errors
+
+
+def macro_errors(inside: InnerPatch | Patch, inner: Catalog) -> list[str]:
+    """Every problem in the exposed knobs of a patch or a definition's inside."""
+    errors: list[str] = []
+    macros = inside.macros or []
+    if len(macros) > MAX_MACROS:
+        errors.append(f"more than {MAX_MACROS} exposed knobs")
+    jacks = {m.id for m in inside.modules if m.type == INLET}
+    seen: set[str] = set()
+    for macro in macros:
+        at = f'exposed knob "{macro.id}"'
+        if not MODULE_ID.fullmatch(macro.id):
+            errors.append(f'invalid exposed knob id "{macro.id}"')
+        if macro.id in seen or macro.id in jacks:
+            errors.append(f"{at} repeats an id")
+        seen.add(macro.id)
+        if not macro.label.strip() or len(macro.label) > LABEL_MAX:
+            errors.append(f"{at} needs a name of 1 to {LABEL_MAX} characters")
+        numbers = [macro.min, macro.max, macro.default]
+        if not all(math.isfinite(n) for n in numbers) or macro.min >= macro.max:
+            errors.append(f"{at} needs min below max")
+        elif not macro.min <= macro.default <= macro.max:
+            errors.append(
+                f"{at} has its default outside {js_number(macro.min)}..{js_number(macro.max)}"
+            )
+        elif macro.scale == "log" and macro.min <= 0:
+            errors.append(f"{at} is logarithmic: min must be above 0")
+        if not 1 <= len(macro.targets) <= MAX_TARGETS:
+            errors.append(f"{at} moves 1 to {MAX_TARGETS} parameters")
+        for t in macro.targets:
+            module = next((m for m in inside.modules if m.id == t.module), None)
+            spec = inner.module(module.type) if module else None
+            param = spec.param(t.param) if spec else None
+            if param is None:
+                errors.append(f'{at} moves "{t.module}.{t.param}", which is not a parameter inside')
+            elif (
+                not (math.isfinite(t.min) and math.isfinite(t.max))
+                or min(t.min, t.max) < param.min
+                or max(t.min, t.max) > param.max
+            ):
+                errors.append(
+                    f'{at} moves "{t.module}.{t.param}" outside '
+                    f"{js_number(param.min)}..{js_number(param.max)}"
+                )
     return errors
 
 
@@ -451,7 +532,19 @@ def definition_spec(definition_id: str, definition: Definition, inner: Catalog) 
             for m in inside.modules
             if m.type == OUTLET
         ],
-        params=[],
+        params=[
+            ParamSpec(
+                id=macro.id,
+                label=macro.label,
+                unit=macro.unit,
+                min=macro.min,
+                max=macro.max,
+                default=macro.default,
+                step=0,
+                scale=macro.scale,
+            )
+            for macro in inside.macros or []
+        ],
     )
 
 

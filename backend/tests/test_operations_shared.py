@@ -80,6 +80,8 @@ def test_every_operation_is_covered() -> None:
         "set_frame",
         "remove_frame",
         "set_label",
+        "set_macro",
+        "remove_macro",
         "set_definition",
         "remove_definition",
         "replace_patch",

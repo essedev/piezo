@@ -24,12 +24,14 @@ from app.patch.operation_models import (
     Operation,
     RemoveDefinition,
     RemoveFrame,
+    RemoveMacro,
     RemoveModule,
     ReplacePatch,
     SetAmount,
     SetDefinition,
     SetFrame,
     SetLabel,
+    SetMacro,
     SetParam,
 )
 from app.patch.schema import (
@@ -49,6 +51,7 @@ from app.patch.schema import (
     definition_errors,
     frame_errors,
     inner_catalog,
+    macro_errors,
     patch_catalog,
     patch_errors,
     with_all_params,
@@ -93,7 +96,7 @@ def apply_operation(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
     must still unroll into something the engine plays."""
     applied = _apply_one(patch, op, catalog)
     if applied.patch.definitions:
-        errors = unroll_patch(applied.patch).errors
+        errors = unroll_patch(applied.patch, catalog).errors
         if errors:
             raise OperationError(f"la patch non si può suonare: {'; '.join(errors)}")
     return applied
@@ -159,6 +162,23 @@ def _realigned(patch: Patch, definition_id: str, catalog: Catalog, inverse: list
     instances = {m.id for m in patch.modules if m.type == f"{SUB_PREFIX}{definition_id}"}
     if spec is None or not instances:
         return Applied(patch, inverse)
+    # The instances' values follow the exposed knobs: new ones at their default, gone ones away,
+    # the others kept inside their range. Undo sets back the values that changed.
+    restore: list[Operation] = []
+    modules = []
+    for m in patch.modules:
+        if m.id not in instances:
+            modules.append(m)
+            continue
+        params = {p.id: min(p.max, max(p.min, m.params.get(p.id, p.default))) for p in spec.params}
+        restore += [
+            SetParam(module=m.id, param=k, value=v)
+            for k, v in m.params.items()
+            if params.get(k) != v
+        ]
+        modules.append(m.model_copy(update={"params": params}))
+    patch = patch.model_copy(update={"modules": modules})
+    inverse = [*inverse, *restore]
 
     def fits(c: Cable) -> bool:
         source_ok = c.from_.module not in instances or any(
@@ -207,6 +227,14 @@ def _apply_to_graph[G: (Patch, InnerPatch)](
         case AddModule():
             return _add_module(patch, op, catalog)
         case RemoveModule():
+            knob = next(
+                (k for k in patch.macros or [] if any(t.module == op.id for t in k.targets)),
+                None,
+            )
+            if knob is not None:
+                raise OperationError(
+                    f'"{op.id}" è mosso dalla manopola esposta "{knob.id}": togli prima la manopola'
+                )
             return _remove_module(patch, op)
         case MoveModule():
             before = patch.layout.modules.get(op.id)
@@ -278,6 +306,32 @@ def _apply_to_graph[G: (Patch, InnerPatch)](
             return _GraphApplied(
                 patch.model_copy(update={"modules": modules}),
                 [SetLabel(module=op.module, label=module.label or "")],
+            )
+        case SetMacro():
+            macros = list(patch.macros or [])
+            at = next((i for i, m in enumerate(macros) if m.id == op.macro.id), -1)
+            previous = macros[at] if at >= 0 else None
+            if at >= 0:
+                macros[at] = op.macro
+            else:
+                _insert(macros, op.index, op.macro)
+            graph = patch.model_copy(update={"macros": macros})
+            problems = macro_errors(graph, catalog)
+            if problems:
+                raise OperationError(f"manopola esposta non valida: {'; '.join(problems)}")
+            back: Operation = (
+                SetMacro(macro=previous) if previous is not None else RemoveMacro(id=op.macro.id)
+            )
+            return _GraphApplied(graph, [back])
+        case RemoveMacro():
+            macros = list(patch.macros or [])
+            index = next((i for i, m in enumerate(macros) if m.id == op.id), -1)
+            if index < 0:
+                raise OperationError(f'la manopola esposta "{op.id}" non esiste')
+            rest = [m for m in macros if m.id != op.id]
+            return _GraphApplied(
+                patch.model_copy(update={"macros": rest or None}),
+                [SetMacro(macro=macros[index], index=index)],
             )
 
 

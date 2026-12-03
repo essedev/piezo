@@ -78,7 +78,7 @@ export class AudioEngine {
     this.master = master;
     this.catalog = catalog;
     this.patch = patch;
-    this.unrolled = unrollPatch(patch);
+    this.unrolled = unrollPatch(patch, catalog);
     this.writer = new EventRingWriter(events);
     ({ peaks: this.peaks, counters: this.counters } = telemetryViews(telemetry));
     this.displays = new Float32Array(displays);
@@ -148,7 +148,7 @@ export class AudioEngine {
       const analysis = createAnalysis();
       const processorOptions: ProcessorOptions = {
         wasm: engine.wasm,
-        patch: unrollPatch(patch).sound,
+        patch: unrollPatch(patch, engine.catalog).sound,
         generation: 0,
         events,
         telemetry,
@@ -186,7 +186,7 @@ export class AudioEngine {
   sync(patch: Patch): void {
     const previous = this.unrolled.sound;
     this.patch = patch;
-    this.unrolled = unrollPatch(patch);
+    this.unrolled = unrollPatch(patch, this.catalog);
     const sound = this.unrolled.sound;
     if (!sameStructure(previous, sound)) {
       this.placeDisplays();

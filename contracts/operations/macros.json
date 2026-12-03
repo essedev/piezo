@@ -1,0 +1,2582 @@
+{
+  "subject": "apply_operations",
+  "cases": [
+    {
+      "name": "exposes a knob inside a definition: its instances take its default; undo takes it away",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "marea-1",
+            "type": "lfo",
+            "params": {
+              "rate": 0.5,
+              "shape": 0.0,
+              "amount": 1.0,
+              "seed": 1.0
+            }
+          },
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {}
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          }
+        ],
+        "layout": {
+          "modules": {
+            "marea-1": {
+              "x": 0,
+              "y": 0
+            },
+            "tastiera-1": {
+              "x": 260,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 520,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 780,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {}
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "pentagramma-1",
+                  "type": "quantizer",
+                  "params": {
+                    "scale": 1.0,
+                    "root": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {}
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "pentagramma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "pentagramma-1": {
+                    "x": 780,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 1040,
+                    "y": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ops": [
+        {
+          "op": "set_macro",
+          "definition": "voce",
+          "macro": {
+            "id": "colore",
+            "label": "Colore",
+            "min": 100,
+            "max": 8000,
+            "default": 1000,
+            "unit": "Hz",
+            "scale": "log",
+            "targets": [
+              {
+                "module": "prisma-1",
+                "param": "cutoff",
+                "min": 200,
+                "max": 4000
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "marea-1",
+              "type": "lfo",
+              "params": {
+                "rate": 0.5,
+                "shape": 0.0,
+                "amount": 1.0,
+                "seed": 1.0
+              }
+            },
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {
+                "voices": 1.0
+              }
+            },
+            {
+              "id": "voce-1",
+              "type": "sub:voce",
+              "params": {
+                "colore": 1000.0
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.8
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "tastiera-1",
+                "port": "pitch"
+              },
+              "to": {
+                "module": "voce-1",
+                "port": "altezza"
+              }
+            },
+            {
+              "from": {
+                "module": "voce-1",
+                "port": "uscita"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "marea-1": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "tastiera-1": {
+                "x": 260.0,
+                "y": 0.0
+              },
+              "voce-1": {
+                "x": 520.0,
+                "y": 0.0
+              },
+              "altoparlante-1": {
+                "x": 780.0,
+                "y": 0.0
+              }
+            }
+          },
+          "definitions": {
+            "voce": {
+              "name": "Voce",
+              "patch": {
+                "modules": [
+                  {
+                    "id": "altezza",
+                    "type": "inlet",
+                    "params": {}
+                  },
+                  {
+                    "id": "cristallo-1",
+                    "type": "osc",
+                    "params": {
+                      "tune": 0.0,
+                      "shape": 0.0,
+                      "level": 0.8,
+                      "drift": 0.15
+                    }
+                  },
+                  {
+                    "id": "prisma-1",
+                    "type": "ladder",
+                    "params": {
+                      "cutoff": 1200.0,
+                      "resonance": 0.3,
+                      "cv_amount": 0.0
+                    }
+                  },
+                  {
+                    "id": "pentagramma-1",
+                    "type": "quantizer",
+                    "params": {
+                      "scale": 1.0,
+                      "root": 0.0
+                    }
+                  },
+                  {
+                    "id": "uscita",
+                    "type": "outlet",
+                    "params": {}
+                  }
+                ],
+                "cables": [
+                  {
+                    "from": {
+                      "module": "altezza",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "pentagramma-1",
+                      "port": "in"
+                    }
+                  },
+                  {
+                    "from": {
+                      "module": "cristallo-1",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "prisma-1",
+                      "port": "in"
+                    }
+                  },
+                  {
+                    "from": {
+                      "module": "prisma-1",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "uscita",
+                      "port": "in"
+                    }
+                  }
+                ],
+                "layout": {
+                  "modules": {
+                    "altezza": {
+                      "x": 0.0,
+                      "y": 0.0
+                    },
+                    "cristallo-1": {
+                      "x": 260.0,
+                      "y": 0.0
+                    },
+                    "prisma-1": {
+                      "x": 520.0,
+                      "y": 0.0
+                    },
+                    "pentagramma-1": {
+                      "x": 780.0,
+                      "y": 0.0
+                    },
+                    "uscita": {
+                      "x": 1040.0,
+                      "y": 0.0
+                    }
+                  }
+                },
+                "macros": [
+                  {
+                    "id": "colore",
+                    "label": "Colore",
+                    "min": 100.0,
+                    "max": 8000.0,
+                    "default": 1000.0,
+                    "unit": "Hz",
+                    "scale": "log",
+                    "targets": [
+                      {
+                        "module": "prisma-1",
+                        "param": "cutoff",
+                        "min": 200.0,
+                        "max": 4000.0
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "remove_macro",
+            "id": "colore",
+            "definition": "voce"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an instance's exposed knob is a parameter like any other",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "marea-1",
+            "type": "lfo",
+            "params": {
+              "rate": 0.5,
+              "shape": 0.0,
+              "amount": 1.0,
+              "seed": 1.0
+            }
+          },
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {
+              "colore": 2000,
+              "forma": 0.25,
+              "modo": 7.5
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          },
+          {
+            "from": {
+              "module": "marea-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "colore"
+            },
+            "amount": 0.5
+          },
+          {
+            "from": {
+              "module": "marea-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "forma"
+            },
+            "amount": -0.25
+          }
+        ],
+        "layout": {
+          "modules": {
+            "marea-1": {
+              "x": 0,
+              "y": 0
+            },
+            "tastiera-1": {
+              "x": 260,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 520,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 780,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {}
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "pentagramma-1",
+                  "type": "quantizer",
+                  "params": {
+                    "scale": 1.0,
+                    "root": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {}
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "pentagramma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "pentagramma-1": {
+                    "x": 780,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 1040,
+                    "y": 0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "colore",
+                  "label": "Colore",
+                  "min": 100,
+                  "max": 8000,
+                  "default": 1000,
+                  "unit": "Hz",
+                  "scale": "log",
+                  "targets": [
+                    {
+                      "module": "prisma-1",
+                      "param": "cutoff",
+                      "min": 200,
+                      "max": 4000
+                    }
+                  ]
+                },
+                {
+                  "id": "forma",
+                  "label": "Forma",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.5,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "shape",
+                      "min": 0,
+                      "max": 1
+                    },
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 12,
+                      "max": -12
+                    }
+                  ]
+                },
+                {
+                  "id": "modo",
+                  "label": "Modo",
+                  "min": 0,
+                  "max": 10,
+                  "default": 3,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "pentagramma-1",
+                      "param": "scale",
+                      "min": 0,
+                      "max": 9
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "ops": [
+        {
+          "op": "set_param",
+          "module": "voce-1",
+          "param": "colore",
+          "value": 500
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "marea-1",
+              "type": "lfo",
+              "params": {
+                "rate": 0.5,
+                "shape": 0.0,
+                "amount": 1.0,
+                "seed": 1.0
+              }
+            },
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {
+                "voices": 1.0
+              }
+            },
+            {
+              "id": "voce-1",
+              "type": "sub:voce",
+              "params": {
+                "colore": 500.0,
+                "forma": 0.25,
+                "modo": 7.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.8
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "tastiera-1",
+                "port": "pitch"
+              },
+              "to": {
+                "module": "voce-1",
+                "port": "altezza"
+              }
+            },
+            {
+              "from": {
+                "module": "voce-1",
+                "port": "uscita"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "marea-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "voce-1",
+                "port": "colore"
+              },
+              "amount": 0.5
+            },
+            {
+              "from": {
+                "module": "marea-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "voce-1",
+                "port": "forma"
+              },
+              "amount": -0.25
+            }
+          ],
+          "layout": {
+            "modules": {
+              "marea-1": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "tastiera-1": {
+                "x": 260.0,
+                "y": 0.0
+              },
+              "voce-1": {
+                "x": 520.0,
+                "y": 0.0
+              },
+              "altoparlante-1": {
+                "x": 780.0,
+                "y": 0.0
+              }
+            }
+          },
+          "definitions": {
+            "voce": {
+              "name": "Voce",
+              "patch": {
+                "modules": [
+                  {
+                    "id": "altezza",
+                    "type": "inlet",
+                    "params": {}
+                  },
+                  {
+                    "id": "cristallo-1",
+                    "type": "osc",
+                    "params": {
+                      "tune": 0.0,
+                      "shape": 0.0,
+                      "level": 0.8,
+                      "drift": 0.15
+                    }
+                  },
+                  {
+                    "id": "prisma-1",
+                    "type": "ladder",
+                    "params": {
+                      "cutoff": 1200.0,
+                      "resonance": 0.3,
+                      "cv_amount": 0.0
+                    }
+                  },
+                  {
+                    "id": "pentagramma-1",
+                    "type": "quantizer",
+                    "params": {
+                      "scale": 1.0,
+                      "root": 0.0
+                    }
+                  },
+                  {
+                    "id": "uscita",
+                    "type": "outlet",
+                    "params": {}
+                  }
+                ],
+                "cables": [
+                  {
+                    "from": {
+                      "module": "altezza",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "pentagramma-1",
+                      "port": "in"
+                    }
+                  },
+                  {
+                    "from": {
+                      "module": "cristallo-1",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "prisma-1",
+                      "port": "in"
+                    }
+                  },
+                  {
+                    "from": {
+                      "module": "prisma-1",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "uscita",
+                      "port": "in"
+                    }
+                  }
+                ],
+                "layout": {
+                  "modules": {
+                    "altezza": {
+                      "x": 0.0,
+                      "y": 0.0
+                    },
+                    "cristallo-1": {
+                      "x": 260.0,
+                      "y": 0.0
+                    },
+                    "prisma-1": {
+                      "x": 520.0,
+                      "y": 0.0
+                    },
+                    "pentagramma-1": {
+                      "x": 780.0,
+                      "y": 0.0
+                    },
+                    "uscita": {
+                      "x": 1040.0,
+                      "y": 0.0
+                    }
+                  }
+                },
+                "macros": [
+                  {
+                    "id": "colore",
+                    "label": "Colore",
+                    "min": 100.0,
+                    "max": 8000.0,
+                    "default": 1000.0,
+                    "unit": "Hz",
+                    "scale": "log",
+                    "targets": [
+                      {
+                        "module": "prisma-1",
+                        "param": "cutoff",
+                        "min": 200.0,
+                        "max": 4000.0
+                      }
+                    ]
+                  },
+                  {
+                    "id": "forma",
+                    "label": "Forma",
+                    "min": 0.0,
+                    "max": 1.0,
+                    "default": 0.5,
+                    "unit": "",
+                    "scale": "linear",
+                    "targets": [
+                      {
+                        "module": "cristallo-1",
+                        "param": "shape",
+                        "min": 0.0,
+                        "max": 1.0
+                      },
+                      {
+                        "module": "cristallo-1",
+                        "param": "tune",
+                        "min": 12.0,
+                        "max": -12.0
+                      }
+                    ]
+                  },
+                  {
+                    "id": "modo",
+                    "label": "Modo",
+                    "min": 0.0,
+                    "max": 10.0,
+                    "default": 3.0,
+                    "unit": "",
+                    "scale": "linear",
+                    "targets": [
+                      {
+                        "module": "pentagramma-1",
+                        "param": "scale",
+                        "min": 0.0,
+                        "max": 9.0
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "set_param",
+            "module": "voce-1",
+            "param": "colore",
+            "value": 2000.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "taking a knob away drops it from the instances and unplugs its cables; undo gives back value and cable",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "marea-1",
+            "type": "lfo",
+            "params": {
+              "rate": 0.5,
+              "shape": 0.0,
+              "amount": 1.0,
+              "seed": 1.0
+            }
+          },
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {
+              "colore": 2000,
+              "forma": 0.25,
+              "modo": 7.5
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          },
+          {
+            "from": {
+              "module": "marea-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "colore"
+            },
+            "amount": 0.5
+          },
+          {
+            "from": {
+              "module": "marea-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "forma"
+            },
+            "amount": -0.25
+          }
+        ],
+        "layout": {
+          "modules": {
+            "marea-1": {
+              "x": 0,
+              "y": 0
+            },
+            "tastiera-1": {
+              "x": 260,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 520,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 780,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {}
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "pentagramma-1",
+                  "type": "quantizer",
+                  "params": {
+                    "scale": 1.0,
+                    "root": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {}
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "pentagramma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "pentagramma-1": {
+                    "x": 780,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 1040,
+                    "y": 0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "colore",
+                  "label": "Colore",
+                  "min": 100,
+                  "max": 8000,
+                  "default": 1000,
+                  "unit": "Hz",
+                  "scale": "log",
+                  "targets": [
+                    {
+                      "module": "prisma-1",
+                      "param": "cutoff",
+                      "min": 200,
+                      "max": 4000
+                    }
+                  ]
+                },
+                {
+                  "id": "forma",
+                  "label": "Forma",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.5,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "shape",
+                      "min": 0,
+                      "max": 1
+                    },
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 12,
+                      "max": -12
+                    }
+                  ]
+                },
+                {
+                  "id": "modo",
+                  "label": "Modo",
+                  "min": 0,
+                  "max": 10,
+                  "default": 3,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "pentagramma-1",
+                      "param": "scale",
+                      "min": 0,
+                      "max": 9
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "ops": [
+        {
+          "op": "remove_macro",
+          "definition": "voce",
+          "id": "colore"
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "marea-1",
+              "type": "lfo",
+              "params": {
+                "rate": 0.5,
+                "shape": 0.0,
+                "amount": 1.0,
+                "seed": 1.0
+              }
+            },
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {
+                "voices": 1.0
+              }
+            },
+            {
+              "id": "voce-1",
+              "type": "sub:voce",
+              "params": {
+                "forma": 0.25,
+                "modo": 7.5
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.8
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "tastiera-1",
+                "port": "pitch"
+              },
+              "to": {
+                "module": "voce-1",
+                "port": "altezza"
+              }
+            },
+            {
+              "from": {
+                "module": "voce-1",
+                "port": "uscita"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "marea-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "voce-1",
+                "port": "forma"
+              },
+              "amount": -0.25
+            }
+          ],
+          "layout": {
+            "modules": {
+              "marea-1": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "tastiera-1": {
+                "x": 260.0,
+                "y": 0.0
+              },
+              "voce-1": {
+                "x": 520.0,
+                "y": 0.0
+              },
+              "altoparlante-1": {
+                "x": 780.0,
+                "y": 0.0
+              }
+            }
+          },
+          "definitions": {
+            "voce": {
+              "name": "Voce",
+              "patch": {
+                "modules": [
+                  {
+                    "id": "altezza",
+                    "type": "inlet",
+                    "params": {}
+                  },
+                  {
+                    "id": "cristallo-1",
+                    "type": "osc",
+                    "params": {
+                      "tune": 0.0,
+                      "shape": 0.0,
+                      "level": 0.8,
+                      "drift": 0.15
+                    }
+                  },
+                  {
+                    "id": "prisma-1",
+                    "type": "ladder",
+                    "params": {
+                      "cutoff": 1200.0,
+                      "resonance": 0.3,
+                      "cv_amount": 0.0
+                    }
+                  },
+                  {
+                    "id": "pentagramma-1",
+                    "type": "quantizer",
+                    "params": {
+                      "scale": 1.0,
+                      "root": 0.0
+                    }
+                  },
+                  {
+                    "id": "uscita",
+                    "type": "outlet",
+                    "params": {}
+                  }
+                ],
+                "cables": [
+                  {
+                    "from": {
+                      "module": "altezza",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "pentagramma-1",
+                      "port": "in"
+                    }
+                  },
+                  {
+                    "from": {
+                      "module": "cristallo-1",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "prisma-1",
+                      "port": "in"
+                    }
+                  },
+                  {
+                    "from": {
+                      "module": "prisma-1",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "uscita",
+                      "port": "in"
+                    }
+                  }
+                ],
+                "layout": {
+                  "modules": {
+                    "altezza": {
+                      "x": 0.0,
+                      "y": 0.0
+                    },
+                    "cristallo-1": {
+                      "x": 260.0,
+                      "y": 0.0
+                    },
+                    "prisma-1": {
+                      "x": 520.0,
+                      "y": 0.0
+                    },
+                    "pentagramma-1": {
+                      "x": 780.0,
+                      "y": 0.0
+                    },
+                    "uscita": {
+                      "x": 1040.0,
+                      "y": 0.0
+                    }
+                  }
+                },
+                "macros": [
+                  {
+                    "id": "forma",
+                    "label": "Forma",
+                    "min": 0.0,
+                    "max": 1.0,
+                    "default": 0.5,
+                    "unit": "",
+                    "scale": "linear",
+                    "targets": [
+                      {
+                        "module": "cristallo-1",
+                        "param": "shape",
+                        "min": 0.0,
+                        "max": 1.0
+                      },
+                      {
+                        "module": "cristallo-1",
+                        "param": "tune",
+                        "min": 12.0,
+                        "max": -12.0
+                      }
+                    ]
+                  },
+                  {
+                    "id": "modo",
+                    "label": "Modo",
+                    "min": 0.0,
+                    "max": 10.0,
+                    "default": 3.0,
+                    "unit": "",
+                    "scale": "linear",
+                    "targets": [
+                      {
+                        "module": "pentagramma-1",
+                        "param": "scale",
+                        "min": 0.0,
+                        "max": 9.0
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "set_macro",
+            "macro": {
+              "id": "colore",
+              "label": "Colore",
+              "min": 100.0,
+              "max": 8000.0,
+              "default": 1000.0,
+              "unit": "Hz",
+              "scale": "log",
+              "targets": [
+                {
+                  "module": "prisma-1",
+                  "param": "cutoff",
+                  "min": 200.0,
+                  "max": 4000.0
+                }
+              ]
+            },
+            "index": 0,
+            "definition": "voce"
+          },
+          {
+            "op": "set_param",
+            "module": "voce-1",
+            "param": "colore",
+            "value": 2000.0
+          },
+          {
+            "op": "connect",
+            "from": {
+              "module": "marea-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "colore"
+            },
+            "amount": 0.5,
+            "index": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "a narrower range brings the instances' values inside; undo sets them back",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "marea-1",
+            "type": "lfo",
+            "params": {
+              "rate": 0.5,
+              "shape": 0.0,
+              "amount": 1.0,
+              "seed": 1.0
+            }
+          },
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {
+              "colore": 2000,
+              "forma": 0.25,
+              "modo": 7.5
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          },
+          {
+            "from": {
+              "module": "marea-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "colore"
+            },
+            "amount": 0.5
+          },
+          {
+            "from": {
+              "module": "marea-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "forma"
+            },
+            "amount": -0.25
+          }
+        ],
+        "layout": {
+          "modules": {
+            "marea-1": {
+              "x": 0,
+              "y": 0
+            },
+            "tastiera-1": {
+              "x": 260,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 520,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 780,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {}
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "pentagramma-1",
+                  "type": "quantizer",
+                  "params": {
+                    "scale": 1.0,
+                    "root": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {}
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "pentagramma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "pentagramma-1": {
+                    "x": 780,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 1040,
+                    "y": 0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "colore",
+                  "label": "Colore",
+                  "min": 100,
+                  "max": 8000,
+                  "default": 1000,
+                  "unit": "Hz",
+                  "scale": "log",
+                  "targets": [
+                    {
+                      "module": "prisma-1",
+                      "param": "cutoff",
+                      "min": 200,
+                      "max": 4000
+                    }
+                  ]
+                },
+                {
+                  "id": "forma",
+                  "label": "Forma",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.5,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "shape",
+                      "min": 0,
+                      "max": 1
+                    },
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 12,
+                      "max": -12
+                    }
+                  ]
+                },
+                {
+                  "id": "modo",
+                  "label": "Modo",
+                  "min": 0,
+                  "max": 10,
+                  "default": 3,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "pentagramma-1",
+                      "param": "scale",
+                      "min": 0,
+                      "max": 9
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "ops": [
+        {
+          "op": "set_macro",
+          "definition": "voce",
+          "macro": {
+            "id": "modo",
+            "label": "Modo",
+            "min": 0,
+            "max": 5,
+            "default": 2,
+            "unit": "",
+            "scale": "linear",
+            "targets": [
+              {
+                "module": "pentagramma-1",
+                "param": "scale",
+                "min": 0,
+                "max": 9
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "marea-1",
+              "type": "lfo",
+              "params": {
+                "rate": 0.5,
+                "shape": 0.0,
+                "amount": 1.0,
+                "seed": 1.0
+              }
+            },
+            {
+              "id": "tastiera-1",
+              "type": "keyboard",
+              "params": {
+                "voices": 1.0
+              }
+            },
+            {
+              "id": "voce-1",
+              "type": "sub:voce",
+              "params": {
+                "colore": 2000.0,
+                "forma": 0.25,
+                "modo": 5.0
+              }
+            },
+            {
+              "id": "altoparlante-1",
+              "type": "output",
+              "params": {
+                "volume": 0.8
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "tastiera-1",
+                "port": "pitch"
+              },
+              "to": {
+                "module": "voce-1",
+                "port": "altezza"
+              }
+            },
+            {
+              "from": {
+                "module": "voce-1",
+                "port": "uscita"
+              },
+              "to": {
+                "module": "altoparlante-1",
+                "port": "left"
+              }
+            },
+            {
+              "from": {
+                "module": "marea-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "voce-1",
+                "port": "colore"
+              },
+              "amount": 0.5
+            },
+            {
+              "from": {
+                "module": "marea-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "voce-1",
+                "port": "forma"
+              },
+              "amount": -0.25
+            }
+          ],
+          "layout": {
+            "modules": {
+              "marea-1": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "tastiera-1": {
+                "x": 260.0,
+                "y": 0.0
+              },
+              "voce-1": {
+                "x": 520.0,
+                "y": 0.0
+              },
+              "altoparlante-1": {
+                "x": 780.0,
+                "y": 0.0
+              }
+            }
+          },
+          "definitions": {
+            "voce": {
+              "name": "Voce",
+              "patch": {
+                "modules": [
+                  {
+                    "id": "altezza",
+                    "type": "inlet",
+                    "params": {}
+                  },
+                  {
+                    "id": "cristallo-1",
+                    "type": "osc",
+                    "params": {
+                      "tune": 0.0,
+                      "shape": 0.0,
+                      "level": 0.8,
+                      "drift": 0.15
+                    }
+                  },
+                  {
+                    "id": "prisma-1",
+                    "type": "ladder",
+                    "params": {
+                      "cutoff": 1200.0,
+                      "resonance": 0.3,
+                      "cv_amount": 0.0
+                    }
+                  },
+                  {
+                    "id": "pentagramma-1",
+                    "type": "quantizer",
+                    "params": {
+                      "scale": 1.0,
+                      "root": 0.0
+                    }
+                  },
+                  {
+                    "id": "uscita",
+                    "type": "outlet",
+                    "params": {}
+                  }
+                ],
+                "cables": [
+                  {
+                    "from": {
+                      "module": "altezza",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "pentagramma-1",
+                      "port": "in"
+                    }
+                  },
+                  {
+                    "from": {
+                      "module": "cristallo-1",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "prisma-1",
+                      "port": "in"
+                    }
+                  },
+                  {
+                    "from": {
+                      "module": "prisma-1",
+                      "port": "out"
+                    },
+                    "to": {
+                      "module": "uscita",
+                      "port": "in"
+                    }
+                  }
+                ],
+                "layout": {
+                  "modules": {
+                    "altezza": {
+                      "x": 0.0,
+                      "y": 0.0
+                    },
+                    "cristallo-1": {
+                      "x": 260.0,
+                      "y": 0.0
+                    },
+                    "prisma-1": {
+                      "x": 520.0,
+                      "y": 0.0
+                    },
+                    "pentagramma-1": {
+                      "x": 780.0,
+                      "y": 0.0
+                    },
+                    "uscita": {
+                      "x": 1040.0,
+                      "y": 0.0
+                    }
+                  }
+                },
+                "macros": [
+                  {
+                    "id": "colore",
+                    "label": "Colore",
+                    "min": 100.0,
+                    "max": 8000.0,
+                    "default": 1000.0,
+                    "unit": "Hz",
+                    "scale": "log",
+                    "targets": [
+                      {
+                        "module": "prisma-1",
+                        "param": "cutoff",
+                        "min": 200.0,
+                        "max": 4000.0
+                      }
+                    ]
+                  },
+                  {
+                    "id": "forma",
+                    "label": "Forma",
+                    "min": 0.0,
+                    "max": 1.0,
+                    "default": 0.5,
+                    "unit": "",
+                    "scale": "linear",
+                    "targets": [
+                      {
+                        "module": "cristallo-1",
+                        "param": "shape",
+                        "min": 0.0,
+                        "max": 1.0
+                      },
+                      {
+                        "module": "cristallo-1",
+                        "param": "tune",
+                        "min": 12.0,
+                        "max": -12.0
+                      }
+                    ]
+                  },
+                  {
+                    "id": "modo",
+                    "label": "Modo",
+                    "min": 0.0,
+                    "max": 5.0,
+                    "default": 2.0,
+                    "unit": "",
+                    "scale": "linear",
+                    "targets": [
+                      {
+                        "module": "pentagramma-1",
+                        "param": "scale",
+                        "min": 0.0,
+                        "max": 9.0
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "inverse": [
+          {
+            "op": "set_macro",
+            "macro": {
+              "id": "modo",
+              "label": "Modo",
+              "min": 0.0,
+              "max": 10.0,
+              "default": 3.0,
+              "unit": "",
+              "scale": "linear",
+              "targets": [
+                {
+                  "module": "pentagramma-1",
+                  "param": "scale",
+                  "min": 0.0,
+                  "max": 9.0
+                }
+              ]
+            },
+            "definition": "voce"
+          },
+          {
+            "op": "set_param",
+            "module": "voce-1",
+            "param": "modo",
+            "value": 7.5
+          }
+        ]
+      }
+    },
+    {
+      "name": "a module an exposed knob moves cannot be removed",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "marea-1",
+            "type": "lfo",
+            "params": {
+              "rate": 0.5,
+              "shape": 0.0,
+              "amount": 1.0,
+              "seed": 1.0
+            }
+          },
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {
+              "colore": 2000,
+              "forma": 0.25,
+              "modo": 7.5
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          },
+          {
+            "from": {
+              "module": "marea-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "colore"
+            },
+            "amount": 0.5
+          },
+          {
+            "from": {
+              "module": "marea-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "forma"
+            },
+            "amount": -0.25
+          }
+        ],
+        "layout": {
+          "modules": {
+            "marea-1": {
+              "x": 0,
+              "y": 0
+            },
+            "tastiera-1": {
+              "x": 260,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 520,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 780,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {}
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "pentagramma-1",
+                  "type": "quantizer",
+                  "params": {
+                    "scale": 1.0,
+                    "root": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {}
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "pentagramma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "pentagramma-1": {
+                    "x": 780,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 1040,
+                    "y": 0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "colore",
+                  "label": "Colore",
+                  "min": 100,
+                  "max": 8000,
+                  "default": 1000,
+                  "unit": "Hz",
+                  "scale": "log",
+                  "targets": [
+                    {
+                      "module": "prisma-1",
+                      "param": "cutoff",
+                      "min": 200,
+                      "max": 4000
+                    }
+                  ]
+                },
+                {
+                  "id": "forma",
+                  "label": "Forma",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.5,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "shape",
+                      "min": 0,
+                      "max": 1
+                    },
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 12,
+                      "max": -12
+                    }
+                  ]
+                },
+                {
+                  "id": "modo",
+                  "label": "Modo",
+                  "min": 0,
+                  "max": 10,
+                  "default": 3,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "pentagramma-1",
+                      "param": "scale",
+                      "min": 0,
+                      "max": 9
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "ops": [
+        {
+          "op": "remove_module",
+          "definition": "voce",
+          "id": "prisma-1"
+        }
+      ],
+      "expect": {
+        "error": "\"prisma-1\" è mosso dalla manopola esposta \"colore\": togli prima la manopola"
+      }
+    },
+    {
+      "name": "an exposed knob moving a parameter past its range is refused",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "marea-1",
+            "type": "lfo",
+            "params": {
+              "rate": 0.5,
+              "shape": 0.0,
+              "amount": 1.0,
+              "seed": 1.0
+            }
+          },
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {}
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          }
+        ],
+        "layout": {
+          "modules": {
+            "marea-1": {
+              "x": 0,
+              "y": 0
+            },
+            "tastiera-1": {
+              "x": 260,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 520,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 780,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {}
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "pentagramma-1",
+                  "type": "quantizer",
+                  "params": {
+                    "scale": 1.0,
+                    "root": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {}
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "pentagramma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "pentagramma-1": {
+                    "x": 780,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 1040,
+                    "y": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ops": [
+        {
+          "op": "set_macro",
+          "definition": "voce",
+          "macro": {
+            "id": "colore",
+            "label": "Colore",
+            "min": 100,
+            "max": 8000,
+            "default": 1000,
+            "unit": "Hz",
+            "scale": "log",
+            "targets": [
+              {
+                "module": "prisma-1",
+                "param": "cutoff",
+                "min": 200,
+                "max": 40000
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "error": "manopola esposta non valida: exposed knob \"colore\" moves \"prisma-1.cutoff\" outside 20..18000"
+      }
+    }
+  ]
+}

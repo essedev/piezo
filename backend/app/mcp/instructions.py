@@ -95,7 +95,10 @@ alone, such as the counting of a song's time or a drum voice. A definition (in t
 `outlet`), which are the jacks of its instances. An instance is a module of type \
 `sub:<definition id>`; every instance shares the inside, so changing it changes them all. \
 `set_definition` creates or replaces a definition; operations with `definition` work inside \
-it, and `get_patch` with `definition` reads it. In renders and automation an inner module is \
+it, and `get_patch` with `definition` reads it. An exposed knob (`set_macro` inside a \
+definition) is a parameter of its instances that moves one or more parameters inside, each \
+over its own range: give a sub-patch the few knobs that matter, so a song or a scene turns \
+those instead of every module inside. In renders and automation an inner module is \
 `<instance>/<module>`.
 
 To deliver music, make a song: tracks over a beat grid at one tempo (a beat is a quarter \

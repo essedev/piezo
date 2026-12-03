@@ -57,6 +57,8 @@ const GRAPH_OPS = new Set<Operation["op"]>([
   "set_frame",
   "remove_frame",
   "set_label",
+  "set_macro",
+  "remove_macro",
 ]);
 
 /** The canvas's operations bound to a definition: they then apply inside it. */
@@ -78,6 +80,50 @@ export function freeDefinitionId(patch: Patch, name: string): string {
   for (let n = 2; ; n++) {
     if (!patch.definitions[`${base}-${n}`]) return `${base}-${n}`;
   }
+}
+
+/** The operation that exposes a parameter of an inner module as a knob of the sub-patch: the
+ * whole range, its current value as the default, its name. */
+export function exposeOp(
+  inside: Patch,
+  catalog: Catalog,
+  moduleId: string,
+  paramId: string,
+): Operation | null {
+  const module = inside.modules.find((m) => m.id === moduleId);
+  const param = module && moduleSpec(catalog, module.type)?.params.find((p) => p.id === paramId);
+  if (!module || !param) return null;
+  const taken = new Set([
+    ...(inside.macros ?? []).map((m) => m.id),
+    ...inside.modules.filter((m) => m.type === INLET).map((m) => m.id),
+  ]);
+  const base = `${moduleId}-${paramId}`.replace(/[^a-z0-9_-]+/g, "-").slice(0, 60);
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+  return {
+    op: "set_macro",
+    macro: {
+      id,
+      label:
+        `${module.label ?? moduleSpec(catalog, module.type)?.label ?? moduleId} ${param.label}`.slice(
+          0,
+          LABEL_MAX,
+        ),
+      min: param.min,
+      max: param.max,
+      default: module.params[paramId] ?? param.default,
+      unit: param.unit,
+      scale: param.scale,
+      targets: [{ module: moduleId, param: paramId, min: param.min, max: param.max }],
+    },
+  };
+}
+
+/** The exposed knob that moves a parameter inside, if one does. */
+export function knobMoving(inside: Patch, moduleId: string, paramId: string) {
+  return inside.macros?.find((m) =>
+    m.targets.some((t) => t.module === moduleId && t.param === paramId),
+  );
 }
 
 export class SelectionError extends Error {}

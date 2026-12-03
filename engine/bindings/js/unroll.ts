@@ -1,17 +1,104 @@
 // Unrolling: a patch with sub-patches becomes the modules and cables the engine knows
 // (docs/features/subpatch.md #Srotolamento). Erasable TypeScript only: Node runs this file.
 // Mirrors backend/app/patch/unroll.py; the shared cases in contracts/unroll keep the two aligned.
+import type { Catalog, ParamSpec } from "./piezo_engine.ts";
 import {
   INLET,
   MAX_AMOUNT,
   OUTLET,
   SUB_PREFIX,
   cableKey,
+  innerCatalog,
+  moduleSpec,
   type Cable,
+  type InnerPatch,
+  type Macro,
+  type MacroTarget,
   type Patch,
   type PatchModule,
   type PatchSound,
 } from "./patch.ts";
+
+// Exposed knobs map in the travel of a knob: linear, or in octaves on a logarithmic one. The
+// logarithm and its inverse are written with + - * / only, in the same order as in Python
+// (backend/app/patch/unroll.py): those are exact in both languages, the math libraries are not,
+// and the page and the backend must hand the engine the same numbers.
+const LN2 = 0.6931471805599453;
+
+function log2(value: number): number {
+  let n = 0;
+  let m = value;
+  while (m >= 2) {
+    m /= 2;
+    n += 1;
+  }
+  while (m < 1) {
+    m *= 2;
+    n -= 1;
+  }
+  // ln(m) = 2 atanh(z), z = (m - 1) / (m + 1), at most 1/3 here.
+  const z = (m - 1) / (m + 1);
+  const z2 = z * z;
+  let term = z;
+  let sum = 0;
+  for (let k = 1; k < 60; k += 2) {
+    sum += term / k;
+    term *= z2;
+  }
+  return n + (2 * sum) / LN2;
+}
+
+function exp2(x: number): number {
+  const n = Math.floor(x);
+  const f = (x - n) * LN2;
+  let term = 1;
+  let sum = 1;
+  for (let k = 1; k < 30; k++) {
+    term = (term * f) / k;
+    sum += term;
+  }
+  let scale = 1;
+  for (let i = 0; i < Math.abs(n); i++) scale *= 2;
+  return n >= 0 ? sum * scale : sum / scale;
+}
+
+function travel(scale: "linear" | "log", value: number): number {
+  return scale === "log" ? log2(value) : value;
+}
+
+function fromTravel(scale: "linear" | "log", x: number): number {
+  return scale === "log" ? exp2(x) : x;
+}
+
+/** Where a value of an exposed knob sits in its travel, from 0 (min) to 1 (max). */
+export function macroPosition(macro: Macro, value: number): number {
+  const v = Math.min(macro.max, Math.max(macro.min, value));
+  const low = travel(macro.scale, macro.min);
+  return (travel(macro.scale, v) - low) / (travel(macro.scale, macro.max) - low);
+}
+
+/** The value a target takes at a position of its exposed knob, on its parameter's steps. */
+export function targetValue(param: ParamSpec, target: MacroTarget, position: number): number {
+  const low = travel(param.scale, target.min);
+  const high = travel(param.scale, target.max);
+  let value = fromTravel(param.scale, low + position * (high - low));
+  if (param.step > 0)
+    value = param.min + Math.floor((value - param.min) / param.step + 0.5) * param.step;
+  return Math.min(param.max, Math.max(param.min, value));
+}
+
+/** The share of its parameter's travel a target covers: a cable into the knob moves it by this. */
+export function targetShare(param: ParamSpec, target: MacroTarget): number {
+  const whole = travel(param.scale, param.max) - travel(param.scale, param.min);
+  return (travel(param.scale, target.max) - travel(param.scale, target.min)) / whole;
+}
+
+// The parameter spec of a target inside a definition.
+function targetParam(inside: InnerPatch, catalog: Catalog, target: MacroTarget) {
+  const module = inside.modules.find((m) => m.id === target.module);
+  const spec = module && moduleSpec(innerCatalog(catalog), module.type);
+  return spec?.params.find((p) => p.id === target.param);
+}
 
 /**
  * A patch unrolled: what the engine plays, the problems that keep it from playing, and for each
@@ -36,6 +123,15 @@ interface Edge {
   key?: string;
 }
 
+// The exposed knob of an instance by its id, with the inside of its definition.
+function macroOf(patch: Patch, instance: string, id: string) {
+  const module = patch.modules.find((m) => m.id === instance);
+  const definition = module && definitionOf(module);
+  const inside = definition ? patch.definitions?.[definition]?.patch : undefined;
+  const macro = inside?.macros?.find((x) => x.id === id);
+  return inside && macro ? { inside, macro } : null;
+}
+
 /** The id an inner module of an instance takes in the unrolled patch. */
 export function unrolledId(instance: string, inner: string): string {
   return `${instance}/${inner}`;
@@ -52,7 +148,7 @@ export function definitionOf(module: Pick<PatchModule, "type">): string | null {
  * cable into an inlet and one out of it become one cable. Modules keep their place (an
  * instance's modules where the instance was); the engine orders them by id anyway.
  */
-export function unrollPatch(patch: Patch): Unrolled {
+export function unrollPatch(patch: Patch, catalog: Catalog): Unrolled {
   const definitions = patch.definitions ?? {};
   const instances = new Map<string, string>();
   const modules: PatchModule[] = [];
@@ -67,10 +163,25 @@ export function unrollPatch(patch: Patch): Unrolled {
     if (!inside) continue;
     instances.set(m.id, definition);
     const jacks = new Map(inside.modules.map((inner) => [inner.id, inner.type]));
+    // An exposed knob sets the parameters it moves; the others keep the definition's values.
+    const set = new Map<string, number>();
+    for (const macro of inside.macros ?? []) {
+      const position = macroPosition(macro, m.params[macro.id] ?? macro.default);
+      for (const target of macro.targets) {
+        const param = targetParam(inside, catalog, target);
+        if (param)
+          set.set(`${target.module}.${target.param}`, targetValue(param, target, position));
+      }
+    }
     for (const inner of inside.modules) {
       if (inner.type === INLET || inner.type === OUTLET) continue;
       const id = unrolledId(m.id, inner.id);
-      modules.push({ id, type: inner.type, params: { ...inner.params } });
+      const params = { ...inner.params };
+      for (const key of Object.keys(params)) {
+        const value = set.get(`${inner.id}.${key}`);
+        if (value !== undefined) params[key] = value;
+      }
+      modules.push({ id, type: inner.type, params });
     }
     for (const c of inside.cables) {
       const from: End =
@@ -85,6 +196,24 @@ export function unrollPatch(patch: Patch): Unrolled {
     }
   }
   for (const c of patch.cables) {
+    // A cable into an exposed knob reaches every parameter it moves, by the share it covers.
+    const knob = instances.has(c.to.module) ? macroOf(patch, c.to.module, c.to.port) : null;
+    if (knob && c.amount !== undefined) {
+      const from: End = instances.has(c.from.module)
+        ? { kind: "jack", key: `${c.from.module}<${c.from.port}` }
+        : { kind: "module", module: c.from.module, port: c.from.port };
+      for (const target of knob.macro.targets) {
+        const param = targetParam(knob.inside, catalog, target);
+        if (!param) continue;
+        const to: End = {
+          kind: "module",
+          module: unrolledId(c.to.module, target.module),
+          port: target.param,
+        };
+        edges.push({ from, to, amount: c.amount * targetShare(param, target), key: cableKey(c) });
+      }
+      continue;
+    }
     const from: End = instances.has(c.from.module)
       ? { kind: "jack", key: `${c.from.module}<${c.from.port}` }
       : { kind: "module", module: c.from.module, port: c.from.port };
@@ -160,11 +289,13 @@ export function unrollPatch(patch: Patch): Unrolled {
 
 /**
  * A parameter change of the patch as changes of the unrolled patch: a module outside sub-patches
- * and an unrolled inner module ("<instance>/<module>") are the same module; anything else is
- * not a parameter the engine has, and gives none.
+ * and an unrolled inner module ("<instance>/<module>") are the same module, an instance's
+ * exposed knob is every parameter it moves; anything else is not a parameter the engine has,
+ * and gives none.
  */
 export function unrolledParams(
   patch: Patch,
+  catalog: Catalog,
   module: string,
   param: string,
   value: number,
@@ -172,7 +303,24 @@ export function unrolledParams(
   const slash = module.indexOf("/");
   if (slash < 0) {
     const m = patch.modules.find((x) => x.id === module);
-    return m && definitionOf(m) === null ? [{ module, param, value }] : [];
+    if (!m) return [];
+    if (definitionOf(m) === null) return [{ module, param, value }];
+    // An exposed knob turned: each parameter it moves, at the value it maps to.
+    const knob = macroOf(patch, module, param);
+    if (!knob) return [];
+    const position = macroPosition(knob.macro, value);
+    return knob.macro.targets.flatMap((target) => {
+      const spec = targetParam(knob.inside, catalog, target);
+      return spec
+        ? [
+            {
+              module: unrolledId(module, target.module),
+              param: target.param,
+              value: targetValue(spec, target, position),
+            },
+          ]
+        : [];
+    });
   }
   const instance = patch.modules.find((x) => x.id === module.slice(0, slash));
   const definition = instance && definitionOf(instance);

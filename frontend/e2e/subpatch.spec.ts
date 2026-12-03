@@ -35,7 +35,9 @@ async function picture(page: Page, name: string): Promise<void> {
 
 const node = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
 
-test("a selection becomes a sub-patch, opened, edited inside and undone", async ({ page }) => {
+test("a selection becomes a sub-patch, opened, edited inside, given a knob and undone", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await putLivePatch(completePatch(voice));
@@ -74,6 +76,10 @@ test("a selection becomes a sub-patch, opened, edited inside and undone", async 
   await expect(node(page, "uscita-1").getByRole("heading", { name: "Uscita" })).toBeVisible();
   await picture(page, "subpatch-dentro");
 
+  // A knob inside becomes a knob of the sub-patch.
+  await node(page, "prisma-1").locator(".device-name").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Esponi Taglio" }).click();
+
   // An edit inside: the module moved, in the definition.
   const before = (await node(page, "prisma-1").boundingBox())!;
   await page.mouse.move(before.x + 40, before.y + 12);
@@ -87,10 +93,13 @@ test("a selection becomes a sub-patch, opened, edited inside and undone", async 
   await page.keyboard.press("Escape");
   await expect(path).toHaveCount(0);
   await expect(node(page, "voce-1")).toBeVisible();
+  await expect(node(page, "voce-1")).toContainText("Prisma Taglio");
 
-  // Undo the move, then the creation: the voice is back as it was.
+  // Undo the move, the knob, then the creation: the voice is back as it was.
   await page.locator(".react-flow__pane").click({ position: { x: 20, y: 400 } });
   await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(node(page, "voce-1")).not.toContainText("Prisma Taglio");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(node(page, "cristallo-1")).toBeVisible();
   await expect(node(page, "voce-1")).toHaveCount(0);

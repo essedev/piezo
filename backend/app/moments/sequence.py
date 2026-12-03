@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.engine.catalog import Catalog
+from app.engine.catalog import Catalog, get_catalog
 from app.moments.models import MAX_DURATION_S
 from app.patch.schema import Patch, patch_catalog
 from app.patch.unroll import module_type_at, unroll_patch
@@ -90,7 +90,7 @@ def notes_sound(patch: dict[str, Any]) -> bool:
     keyboard inside a sub-patch counts once the patch is unrolled.
     """
     if patch.get("definitions"):
-        patch = unroll_patch(Patch.model_validate(patch)).sound
+        patch = unroll_patch(Patch.model_validate(patch), get_catalog()).sound
     keyboards = {m["id"] for m in patch.get("modules", []) if m.get("type") == "keyboard"}
     return any(c["from"]["module"] in keyboards for c in patch.get("cables", []))
 

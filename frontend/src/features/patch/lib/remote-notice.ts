@@ -71,6 +71,10 @@ export function describeOperation(op: Operation, before: Patch, base: Catalog): 
       return `ha tolto la cornice ${before.layout.frames?.[op.id]?.title ?? op.id}`;
     case "set_label":
       return op.label ? `ha chiamato ${label(op.module)} «${op.label}»` : `ha tolto un nome`;
+    case "set_macro":
+      return `ha esposto la manopola ${op.macro.label}`;
+    case "remove_macro":
+      return "ha tolto una manopola esposta";
     case "set_definition":
       return before.definitions?.[op.id]
         ? `ha cambiato la sub-patch ${op.definition.name}`

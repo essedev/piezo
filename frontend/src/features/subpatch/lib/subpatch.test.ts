@@ -31,10 +31,10 @@ describe("subPatchFromSelection", () => {
     // The engine plays the same cables, the inner modules now under the instance's id.
     const rename = (id: string) =>
       ["cristallo-1", "prisma-1"].includes(id) ? `voce-di-prova-1/${id}` : id;
-    const flat = unrollPatch(patch).sound.cables.map(
+    const flat = unrollPatch(patch, catalog).sound.cables.map(
       (c) => `${rename(c.from.module)}.${c.from.port}>${rename(c.to.module)}.${c.to.port}`,
     );
-    const unrolled = unrollPatch(after).sound.cables.map(
+    const unrolled = unrollPatch(after, catalog).sound.cables.map(
       (c) => `${c.from.module}.${c.from.port}>${c.to.module}.${c.to.port}`,
     );
     expect(unrolled.sort()).toEqual(flat.sort());
@@ -75,12 +75,14 @@ describe("scopes", () => {
     const ops = scopedOps(
       [
         { op: "move_module", id: "cristallo-1", position: { x: 1, y: 1 } },
+        { op: "remove_macro", id: "k" },
         { op: "remove_definition", id: "x" },
       ],
       "uno",
     );
     expect(ops).toEqual([
       { op: "move_module", id: "cristallo-1", position: { x: 1, y: 1 }, definition: "uno" },
+      { op: "remove_macro", id: "k", definition: "uno" },
       { op: "remove_definition", id: "x" },
     ]);
   });

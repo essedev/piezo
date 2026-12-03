@@ -34,7 +34,7 @@ describe("unroll_patch", () => {
   for (const c of read<UnrollCase>("unroll.json").cases) {
     it(c.name, () => {
       expect(patchErrors(c.patch, catalog)).toEqual([]);
-      const unrolled = unrollPatch(c.patch);
+      const unrolled = unrollPatch(c.patch, catalog);
       expect(unrolled.sound).toEqual({ modules: c.expect.modules, cables: c.expect.cables });
       expect(unrolled.errors).toEqual(c.expect.errors);
       expect(Object.fromEntries(unrolled.cablesOf)).toEqual(c.expect.cables_of);
@@ -46,7 +46,7 @@ describe("unrolled_params", () => {
   for (const c of read<ParamsCase>("params.json").cases) {
     it(c.name, () => {
       const { module, param, value } = c.change;
-      expect(unrolledParams(c.patch, module, param, value)).toEqual(c.expect);
+      expect(unrolledParams(c.patch, catalog, module, param, value)).toEqual(c.expect);
     });
   }
 });

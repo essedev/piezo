@@ -18,6 +18,7 @@ import soundfile
 from numpy.typing import NDArray
 
 from app.engine import host
+from app.engine.catalog import get_catalog
 from app.patch.schema import Patch
 from app.patch.unroll import unroll_patch, unrolled_params
 from app.render.features import measure
@@ -87,11 +88,11 @@ def render(
     engine = host.configured_engine(RENDER_SAMPLE_RATE)
     # The engine plays the patch with its sub-patches unrolled, as in the page.
     parsed = Patch.model_validate(patch)
-    sound = unroll_patch(parsed).sound
+    sound = unroll_patch(parsed, get_catalog()).sound
     changes = [
         {"time_s": p["time_s"], **change}
         for p in params or []
-        for change in unrolled_params(parsed, p["module"], p["param"], p["value"])
+        for change in unrolled_params(parsed, get_catalog(), p["module"], p["param"], p["value"])
     ]
     try:
         left_array, right_array = engine.render_moment(sound, notes, duration_s, changes)

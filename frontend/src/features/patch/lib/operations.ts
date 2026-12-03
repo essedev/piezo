@@ -12,6 +12,7 @@ import {
   definitionErrors,
   frameErrors,
   innerCatalog,
+  macroErrors,
   moduleSpec,
   patchCatalog,
   patchErrors,
@@ -20,6 +21,7 @@ import {
   type Definition,
   type Frame,
   type InnerPatch,
+  type Macro,
   type Patch,
   type PatchModule,
   type PortRef,
@@ -56,6 +58,9 @@ export type Operation =
   | ({ op: "remove_frame"; id: string } & Scoped)
   // A module's name; "" takes it away
   | ({ op: "set_label"; module: string; label: string } & Scoped)
+  // Creates an exposed knob, or replaces the one with its id; index restores its place on undo
+  | ({ op: "set_macro"; macro: Macro; index?: number } & Scoped)
+  | ({ op: "remove_macro"; id: string } & Scoped)
   // Creates a sub-patch definition, or replaces one: the whole definition each time
   | { op: "set_definition"; id: string; definition: Definition }
   | { op: "remove_definition"; id: string }
@@ -75,7 +80,9 @@ type GraphOperation = Extract<
       | "set_param"
       | "set_frame"
       | "remove_frame"
-      | "set_label";
+      | "set_label"
+      | "set_macro"
+      | "remove_macro";
   }
 >;
 
@@ -101,7 +108,7 @@ export function applyOperations(patch: Patch, ops: Operation[], catalog: Catalog
 export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): Applied {
   const applied = applyOne(patch, op, catalog);
   if (applied.patch.definitions) {
-    const errors = unrollPatch(applied.patch).errors;
+    const errors = unrollPatch(applied.patch, catalog).errors;
     if (errors.length > 0) {
       throw new OperationError(`la patch non si può suonare: ${errors.join("; ")}`);
     }
@@ -171,6 +178,22 @@ function realigned(patch: Patch, id: string, catalog: Catalog, inverse: Operatio
     patch.modules.filter((m) => m.type === `${SUB_PREFIX}${id}`).map((m) => m.id),
   );
   if (!spec || instances.size === 0) return { patch, inverse };
+  // The instances' values follow the exposed knobs: new ones at their default, gone ones away,
+  // the others kept inside their range. Undo sets back the values that changed.
+  const restore: Operation[] = [];
+  const modules = patch.modules.map((m) => {
+    if (!instances.has(m.id)) return m;
+    const params: Record<string, number> = {};
+    for (const p of spec.params) {
+      params[p.id] = Math.min(p.max, Math.max(p.min, m.params[p.id] ?? p.default));
+    }
+    for (const [param, value] of Object.entries(m.params)) {
+      if (params[param] !== value) restore.push({ op: "set_param", module: m.id, param, value });
+    }
+    return { ...m, params };
+  });
+  patch = { ...patch, modules };
+  inverse = [...inverse, ...restore];
   const fits = (c: Cable) =>
     (!instances.has(c.from.module) || spec.outputs.some((p) => p.id === c.from.port)) &&
     (!instances.has(c.to.module) ||
@@ -239,6 +262,12 @@ function applyGraphOperation(
     case "remove_module": {
       const index = patch.modules.findIndex((m) => m.id === op.id);
       if (index < 0) throw new OperationError(`il modulo "${op.id}" non esiste`);
+      const knob = patch.macros?.find((k) => k.targets.some((t) => t.module === op.id));
+      if (knob) {
+        throw new OperationError(
+          `"${op.id}" è mosso dalla manopola esposta "${knob.id}": togli prima la manopola`,
+        );
+      }
       const module = patch.modules[index];
       const touches = (c: Cable) => c.from.module === op.id || c.to.module === op.id;
       const reconnect: Operation[] = [];
@@ -381,6 +410,35 @@ function applyGraphOperation(
       return {
         patch: { ...patch, modules: patch.modules.map((m) => (m.id === op.module ? named : m)) },
         inverse: [{ op: "set_label", module: op.module, label: before ?? "" }],
+      };
+    }
+    case "set_macro": {
+      const macros = [...(patch.macros ?? [])];
+      const at = macros.findIndex((m) => m.id === op.macro.id);
+      const before = at >= 0 ? macros[at] : undefined;
+      if (at >= 0) macros[at] = op.macro;
+      else macros.splice(op.index ?? macros.length, 0, op.macro);
+      const graph = { ...patch, macros };
+      const errors = macroErrors(graph, catalog);
+      if (errors.length > 0) {
+        throw new OperationError(`manopola esposta non valida: ${errors.join("; ")}`);
+      }
+      return {
+        patch: graph,
+        inverse: [
+          before ? { op: "set_macro", macro: before } : { op: "remove_macro", id: op.macro.id },
+        ],
+      };
+    }
+    case "remove_macro": {
+      const macros = patch.macros ?? [];
+      const index = macros.findIndex((m) => m.id === op.id);
+      if (index < 0) throw new OperationError(`la manopola esposta "${op.id}" non esiste`);
+      const rest = macros.filter((m) => m.id !== op.id);
+      const { macros: _old, ...graph } = patch;
+      return {
+        patch: rest.length > 0 ? { ...graph, macros: rest } : graph,
+        inverse: [{ op: "set_macro", macro: macros[index], index }],
       };
     }
   }

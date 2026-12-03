@@ -5,6 +5,7 @@ import { NEW_FRAME, freeFrame } from "../../canvas/lib/frames";
 import type { CanvasTarget } from "../../canvas/components/patch-canvas";
 import type { LayerListening } from "../../layers/hooks/use-layers";
 import { flatten } from "../../layers/lib/layers";
+import { exposeOp, knobMoving } from "../../subpatch/lib/subpatch";
 import { Menu, MenuItem } from "./menu";
 
 interface Props {
@@ -24,6 +25,8 @@ interface Props {
   onEnter: (moduleId: string) => void;
   // Null inside a sub-patch: a sub-patch holds no other.
   onCreateSubPatch: ((ids: string[]) => void) | null;
+  // Inside a sub-patch: its parameters can become the sub-patch's knobs.
+  inside: boolean;
 }
 
 // What a right click (or a double click on the empty canvas) offers, by target.
@@ -169,6 +172,22 @@ export function CanvasMenu(props: Props) {
         >
           Ripristina valori
         </MenuItem>
+        {props.inside &&
+          spec.params.map((p) => {
+            const knob = knobMoving(patch, module.id, p.id);
+            const expose = exposeOp(patch, catalog, module.id, p.id);
+            return knob ? (
+              <MenuItem key={p.id} onSelect={() => run([{ op: "remove_macro", id: knob.id }])}>
+                Togli la manopola esposta {knob.label}
+              </MenuItem>
+            ) : (
+              expose && (
+                <MenuItem key={p.id} onSelect={() => run([expose])}>
+                  Esponi {p.label}
+                </MenuItem>
+              )
+            );
+          })}
         <MenuItem danger hint="Canc" onSelect={() => run([{ op: "remove_module", id: module.id }])}>
           Elimina
         </MenuItem>

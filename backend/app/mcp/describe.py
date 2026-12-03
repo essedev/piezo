@@ -17,12 +17,14 @@ from app.patch.operation_models import (
     Operation,
     RemoveDefinition,
     RemoveFrame,
+    RemoveMacro,
     RemoveModule,
     ReplacePatch,
     SetAmount,
     SetDefinition,
     SetFrame,
     SetLabel,
+    SetMacro,
     SetParam,
 )
 from app.patch.schema import SUB_PREFIX, Patch, Position, cable_key, patch_catalog
@@ -141,7 +143,7 @@ def patch_summary(patch: Patch, catalog: Catalog) -> list[str]:
         f"cable {c.from_.module}.{c.from_.port} -> {c.to.module}.{c.to.port}" for c in patch.cables
     ]
     # What plays is the unrolled patch: an output or a clock inside a sub-patch counts.
-    sound = unroll_patch(patch).sound["modules"]
+    sound = unroll_patch(patch, catalog).sound["modules"]
     specs = [catalog.module(m["type"]) for m in sound]
     if not patch.modules:
         lines.append("The patch is empty.")
@@ -190,6 +192,10 @@ def _summary(op: Operation) -> str:
             return f"replace_patch with {len(op.patch.modules)} modules"
         case SetLabel():
             return f"set_label {op.module} = {op.label!r}"
+        case SetMacro():
+            return f'set_macro {op.macro.id} "{op.macro.label}"'
+        case RemoveMacro():
+            return f"remove_macro {op.id}"
         case SetDefinition():
             return f"set_definition {op.id} ({op.definition.name})"
         case RemoveDefinition():

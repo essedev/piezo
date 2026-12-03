@@ -1,0 +1,1630 @@
+<!doctype html>
+<!--
+  concept-d-musica: lo stato di piezo come strumento per fare musica, e la direzione proposta.
+
+  Non è un concept a varianti: è una pagina che spiega, con mock di interfacce che ancora non
+  esistono. Una decisione sola la attraversa: su cosa puntare dopo M8a, sulla produzione
+  (M8b, comodità di scrittura) o sul gusto (M7, bozze divergenti, libreria dei giudizi,
+  vincolo di novità), e come si aggancia Motio.
+
+  Dati veri (letti il 3/12/2026 da produzione via MCP e dal repo):
+  - il brano "Patch Test, Berlin minimal": tracce, clip, note, curve (la timeline lo disegna
+    dal documento, compresse a regole dove le note si ripetono);
+  - la patch "Patch Test": 76 moduli, di cui 16 Bivio, 8 Soglia, 6 Abaco;
+  - 17 patch salvate, 12 delle quali "motio teaser - ...", 0 momenti, 1 brano;
+  - circa 48 tipi di modulo (8 nativi, 40 in Faust), le feature di features.py;
+  - il teaser Motio: scene e tagli da promo/src/teaser/Teaser.tsx, 121,2 BPM, accenti su
+    mark, speed ed end da promo/music/generate.ts, lo scarto di 47 ms da DECISIONS di Motio.
+  Inventati, e dichiarati nella pagina: i valori di novità e di vicinanza all'intento delle
+  bozze, le posizioni sulle mappe del gusto, il formato del cue sheet, le stime in ore.
+
+  Tema scuro di default come piezo; giro 2 ha aggiunto il chiaro e il sistema (tasto t), una
+  proposta: piezo oggi ha solo lo scuro. Pensato per desktop; sotto i 900 px la sidebar
+  diventa una barra in alto.
+
+  Giro 3: integrate le sub-patch (con manopole esposte) e le scene della patch, emerse il 20/11
+  e mai scritte; il piano è diventato l'elenco delle modifiche a piezo in tre ondate.
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>piezo, stato e direzione</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --surface: #0b0c0e;
+    --grid: #15161a;
+    --panel: #121316;
+    --panel-head: #1a1b1f;
+    --line: #26282d;
+    --line-strong: #383b42;
+    --ink: #e8e9ec;
+    --ink-muted: #8b9099;
+    --ink-faint: #555a63;
+    --accent: #ff6a1f;
+    --danger: #ff4d4d;
+    --ok: #4ade80;
+    --warn: #f5a524;
+    --device: #1d1f23;
+    --device-edge: #31343a;
+    --device-print: #8d939c;
+    --plate: #d9dce1;
+    --jack: #070708;
+    --fam-time: oklch(0.82 0.1 84);
+    --fam-chance: oklch(0.78 0.1 295);
+    --fam-mod: oklch(0.8 0.09 128);
+    --fam-sound: oklch(0.78 0.1 30);
+    --fam-timbre: oklch(0.78 0.09 245);
+    --fam-dyn: oklch(0.8 0.09 168);
+    --fam-space: oklch(0.79 0.08 205);
+    --sig-audio: #ffd23f;
+    --sig-control: #4cc9f0;
+    --sig-gate: #ff5d8f;
+    --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, monospace;
+    --r-block: 3px;
+    --r-device: 5px;
+    --side: 272px;
+    /* Derivati: testo di lettura, superfici rialzate, tinte delle timeline e degli aloni. */
+    --text: #c9ccd2;
+    --raised: #15161a;
+    --stripe: #101114;
+    --row-hover: #0f1013;
+    --dev-top: #23252a;
+    --dev-bot: #191b1f;
+    --jack-ring: #2a2d33;
+    --warm-ink: #ffb28a;
+    --cool-ink: #9fdcf2;
+    --code-str: #c6e48b;
+    --sel-bg: #22160f;
+    --bad-bg: #2a1212;
+    --tint-1: rgba(255, 255, 255, 0.018);
+    --tint-2: rgba(255, 255, 255, 0.035);
+    --tint-3: rgba(255, 255, 255, 0.04);
+    --gen-fill: rgba(255, 210, 63, 0.07);
+    --gen-stroke: rgba(255, 210, 63, 0.28);
+    --halo-fill: rgba(139, 144, 153, 0.06);
+    --halo-stroke: rgba(139, 144, 153, 0.22);
+    --card-light: rgb(255 255 255 / 0.03);
+    color-scheme: dark;
+  }
+  /* Tema chiaro: piezo non ce l'ha, è una proposta per leggere la pagina di giorno. Le tinte
+     dei segnali si scuriscono quanto basta per reggere sul bianco. */
+  :root[data-theme="light"] {
+    --surface: #f3f3f1;
+    --grid: #e6e6e3;
+    --panel: #ffffff;
+    --panel-head: #eeeeeb;
+    --line: #dddcd8;
+    --line-strong: #c3c4c0;
+    --ink: #16171a;
+    --ink-muted: #5b5f67;
+    --ink-faint: #8c9098;
+    --accent: #e2570f;
+    --danger: #cf2c2c;
+    --ok: #1c8f4d;
+    --warn: #b77300;
+    --device: #e6e6e2;
+    --device-edge: #c6c7c3;
+    --device-print: #6b7079;
+    --jack: #2b2d31;
+    --fam-time: oklch(0.55 0.12 84);
+    --fam-chance: oklch(0.5 0.13 295);
+    --fam-mod: oklch(0.52 0.12 128);
+    --fam-sound: oklch(0.52 0.14 30);
+    --fam-timbre: oklch(0.5 0.12 245);
+    --fam-dyn: oklch(0.52 0.1 168);
+    --fam-space: oklch(0.52 0.1 205);
+    --sig-audio: #c48a00;
+    --sig-control: #0a86b8;
+    --sig-gate: #d6336c;
+    --text: #383b41;
+    --raised: #fafaf8;
+    --stripe: #f0f0ed;
+    --row-hover: #f6f6f3;
+    --dev-top: #f2f2ef;
+    --dev-bot: #dcdcd8;
+    --jack-ring: #b9bab6;
+    --warm-ink: #b5470c;
+    --cool-ink: #0b6f97;
+    --code-str: #4d7a12;
+    --sel-bg: #fff1e8;
+    --bad-bg: #fdeaea;
+    --tint-1: rgba(0, 0, 0, 0.02);
+    --tint-2: rgba(0, 0, 0, 0.03);
+    --tint-3: rgba(0, 0, 0, 0.045);
+    --gen-fill: rgba(196, 138, 0, 0.1);
+    --gen-stroke: rgba(196, 138, 0, 0.45);
+    --halo-fill: rgba(91, 95, 103, 0.06);
+    --halo-stroke: rgba(91, 95, 103, 0.25);
+    --card-light: rgb(255 255 255 / 0.6);
+    color-scheme: light;
+  }
+  .theme { display: flex; align-items: center; gap: 8px; padding: 14px 10px 0; font: 11.5px var(--mono); color: var(--ink-faint); }
+  .theme .toggle { flex: 1; }
+  .theme .toggle button { flex: 1; text-align: center; }
+  .theme .toggle { display: flex; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font: 15px/1.55 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  code, .mono { font-family: var(--mono); font-size: 0.92em; }
+  code { color: var(--ink); background: var(--panel-head); padding: 1px 5px; border-radius: var(--r-block); }
+
+  /* Layout: sidebar fissa, contenuto senza limite di larghezza; solo la prosa ha una misura. */
+  .shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 100vh; }
+  aside {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    background: var(--panel); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; padding: 22px 14px 18px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; padding: 0 10px 18px; border-bottom: 1px solid var(--line); }
+  .brand b { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .brand span { color: var(--ink-faint); font: 12px var(--mono); }
+  .brand-sub { padding: 12px 10px 14px; color: var(--ink-muted); font-size: 13px; line-height: 1.45; }
+  nav ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  nav li { counter-increment: s; }
+  nav a {
+    display: grid; grid-template-columns: 26px 1fr; align-items: baseline;
+    padding: 7px 10px; border-radius: var(--r-device); text-decoration: none;
+    color: var(--ink-muted); font-size: 14px;
+  }
+  nav a::before { content: counter(s, decimal-leading-zero); font: 11px var(--mono); color: var(--ink-faint); }
+  nav a:hover { background: var(--panel-head); color: var(--ink); }
+  nav a.on { background: var(--panel-head); color: var(--ink); font-weight: 500; }
+  nav a.on::before { color: var(--accent); }
+  .side-foot { margin-top: auto; padding: 14px 10px 0; border-top: 1px solid var(--line); display: grid; gap: 7px; font-size: 12px; color: var(--ink-muted); }
+  .side-foot .row { display: flex; align-items: center; gap: 8px; }
+
+  main { padding: 40px clamp(20px, 4vw, 64px) 120px; min-width: 0; }
+  section { padding: 56px 0 8px; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
+  section:first-of-type { border-top: 0; padding-top: 8px; }
+  .eyebrow { font: 12px var(--mono); color: var(--ink-faint); letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: clamp(30px, 3.2vw, 46px); line-height: 1.08; letter-spacing: -0.03em; font-weight: 600; margin: 10px 0 14px; max-width: 22ch; }
+  h2 { font-size: 26px; letter-spacing: -0.02em; font-weight: 600; margin: 6px 0 12px; }
+  h3 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+  p, .prose { max-width: 74ch; color: var(--text); }
+  p.lede { font-size: 17px; color: var(--ink); max-width: 70ch; }
+  .muted { color: var(--ink-muted); }
+  .faint { color: var(--ink-faint); }
+  .note { font-size: 13px; color: var(--ink-muted); max-width: 90ch; }
+  .invented { display: inline-flex; gap: 6px; align-items: center; font: 11px var(--mono); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); padding: 1px 7px; border-radius: 99px; }
+
+  /* Pill di stato: lo dice il colore del pallino, il testo lo ripete. */
+  .pill { display: inline-flex; align-items: center; gap: 6px; font: 11.5px var(--mono); padding: 2px 8px; border-radius: 99px; background: var(--panel-head); color: var(--ink-muted); white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); flex: none; }
+  .dot.ok { background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.no { background: transparent; border: 1px solid var(--ink-faint); }
+  .dot.acc { background: var(--accent); }
+
+  /* Superfici */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: inset 0 1px 0 var(--card-light); }
+  .grid { display: grid; gap: 14px; }
+
+  /* Hero */
+  .verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 26px; }
+  .verdict .card { padding: 18px 20px; }
+  .verdict .card h3 { display: flex; align-items: center; gap: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 14px; }
+  .stat { background: var(--panel); padding: 16px 18px; }
+  .stat b { display: block; font: 600 30px/1 var(--sans); letter-spacing: -0.02em; }
+  .stat span { display: block; margin-top: 6px; font-size: 13px; color: var(--ink-muted); }
+  .stat.zero b { color: var(--accent); }
+
+  /* Milestone */
+  .miles { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; margin-top: 18px; }
+  .mile { padding: 10px 10px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); min-height: 96px; display: flex; flex-direction: column; gap: 6px; }
+  .mile .k { font: 600 13px var(--mono); display: flex; justify-content: space-between; align-items: center; }
+  .mile .t { font-size: 12.5px; color: var(--ink-muted); line-height: 1.35; }
+  .mile.done { background: color-mix(in srgb, var(--panel) 85%, var(--ok) 4%); }
+  .mile.todo { background: transparent; border-style: dashed; }
+  .mile.focus { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: color-mix(in srgb, var(--panel) 88%, var(--accent) 6%); }
+  @media (max-width: 1300px) { .miles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+  /* Stack */
+  .stack { display: grid; gap: 6px; margin-top: 22px; }
+  .layer { display: grid; grid-template-columns: 210px minmax(0, 1fr) 190px; align-items: center; gap: 18px; padding: 14px 18px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+  .layer .name { font-weight: 600; }
+  .layer .name small { display: block; font: 11.5px var(--mono); color: var(--ink-faint); font-weight: 400; margin-top: 2px; }
+  .layer .what { font-size: 13.5px; color: var(--text); }
+  .layer .state { justify-self: end; display: grid; gap: 5px; justify-items: end; }
+  .layer.empty { background: repeating-linear-gradient(135deg, var(--panel) 0 10px, var(--stripe) 10px 20px); }
+  .meter { width: 160px; height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--ink-muted); }
+  .meter i.ok { background: var(--ok); }
+  .meter i.acc { background: var(--accent); }
+
+  /* Timeline del brano */
+  .daw { margin-top: 20px; overflow: hidden; }
+  .daw-head { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel-head); border-radius: 8px 8px 0 0; flex-wrap: wrap; }
+  .daw-head .title { font-weight: 600; }
+  .daw-head .meta { font: 12px var(--mono); color: var(--ink-muted); display: flex; gap: 14px; flex-wrap: wrap; }
+  .daw-head .sp { flex: 1; }
+  .toggle { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
+  .toggle button { all: unset; cursor: pointer; padding: 4px 10px; font: 12px var(--mono); color: var(--ink-muted); }
+  .toggle button[aria-pressed="true"] { background: var(--line-strong); color: var(--ink); }
+  .toggle button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+  #song { display: block; width: 100%; }
+  .daw-foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1px; background: var(--line); border-top: 1px solid var(--line); }
+  .daw-foot div { background: var(--panel); padding: 12px 14px; font-size: 13px; color: var(--text); }
+  .daw-foot b { color: var(--ink); font-weight: 600; }
+  .hoverline { font: 12px var(--mono); color: var(--ink-muted); padding: 8px 14px; border-top: 1px solid var(--line); min-height: 34px; }
+
+  /* Patch Test: il rack di porte logiche */
+  .rack { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; margin-top: 14px; }
+  .mod { height: 46px; border-radius: 4px; background: linear-gradient(180deg, var(--dev-top), var(--device) 30%, var(--dev-bot)); border: 1px solid var(--device-edge); position: relative; }
+  .mod::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--jack); box-shadow: 0 0 0 1.5px var(--jack-ring); }
+  .mod.logic { border-color: color-mix(in srgb, var(--fam-mod) 55%, var(--device-edge)); }
+  .mod.logic::before, .mod.cmp::before, .mod.math::before { position: absolute; top: 5px; left: 0; right: 0; text-align: center; font: 600 8px var(--mono); }
+  .mod.logic::before { content: "BIV"; color: var(--fam-mod); }
+  .mod.cmp { border-color: color-mix(in srgb, var(--fam-mod) 35%, var(--device-edge)); }
+  .mod.cmp::before { content: "SOG"; color: var(--fam-mod); opacity: 0.8; }
+  .mod.math::before { content: "ABA"; color: var(--fam-mod); opacity: 0.65; }
+  .two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; margin-top: 20px; }
+  @media (max-width: 1100px) { .two { grid-template-columns: 1fr; } }
+  .story { padding: 18px 20px; }
+  .story .when { font: 12px var(--mono); color: var(--ink-faint); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink-muted); margin-top: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  /* Tabella delle lacune */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 16px; }
+  th { text-align: left; font: 500 11.5px var(--mono); color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 12px; border-bottom: 1px solid var(--line-strong); }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--text); }
+  td:first-child { color: var(--ink); font-weight: 500; }
+  tr:hover td { background: var(--row-hover); }
+  .tag { display: inline-block; font: 11px var(--mono); padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+  .tag.cause { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--warm-ink); }
+  .tag.sym { background: var(--panel-head); color: var(--ink-muted); }
+  .tag.both { background: color-mix(in srgb, var(--sig-control) 14%, transparent); color: var(--cool-ink); }
+
+  /* Diagnosi: assi */
+  .axes-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 0.8fr); gap: 18px; margin-top: 20px; align-items: stretch; }
+  @media (max-width: 1100px) { .axes-wrap { grid-template-columns: 1fr; } }
+  .slop { padding: 18px 20px; display: grid; gap: 12px; align-content: start; }
+  .slop ul { margin: 0; padding-left: 18px; color: var(--text); font-size: 14px; }
+  .slop li { margin: 4px 0; }
+
+  /* Il ciclo */
+  .loop-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 0.75fr); gap: 18px; margin-top: 20px; }
+  @media (max-width: 1100px) { .loop-wrap { grid-template-columns: 1fr; } }
+  #loop { width: 100%; height: auto; display: block; }
+  #loop .node { cursor: pointer; }
+  #loop .node:focus { outline: none; }
+  #loop .node:focus-visible rect { stroke: var(--accent); }
+  .loop-detail { padding: 20px 22px; display: grid; gap: 10px; align-content: start; }
+  .loop-detail .lstep { font: 12px var(--mono); color: var(--accent); }
+  .loop-detail .status { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Mock della pagina di piezo */
+  .app { margin-top: 20px; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .app-bar { height: 44px; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 13px; }
+  .app-bar b { font-weight: 600; letter-spacing: -0.02em; font-size: 16px; }
+  .app-bar .doc { color: var(--ink-muted); }
+  .app-bar .sp { flex: 1; }
+  .app-bar .menu { color: var(--ink-muted); display: flex; gap: 16px; }
+  .app-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(560px, 1.5fr); min-height: 620px; }
+  @media (max-width: 1250px) { .app-body { grid-template-columns: 1fr; } .canvas { min-height: 220px; } }
+  .canvas { position: relative; background-color: var(--surface); background-image: radial-gradient(var(--grid) 1.2px, transparent 1.2px); background-size: 22px 22px; overflow: hidden; }
+  .canvas .ghost { position: absolute; border-radius: var(--r-device); background: linear-gradient(180deg, var(--dev-top), var(--device) 30%, var(--dev-bot)); border: 1px solid var(--device-edge); opacity: 0.55; }
+  .canvas .ghost i { position: absolute; top: 8px; left: 10px; font: 600 11px var(--sans); font-style: normal; }
+  .canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.5; }
+  .canvas .hint { position: absolute; left: 16px; bottom: 14px; font: 12px var(--mono); color: var(--ink-faint); }
+  .drawer { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+  .drawer-head { padding: 16px 18px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+  .drawer-head .lbl { font: 11.5px var(--mono); color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.04em; }
+  .intent { font-size: 15px; color: var(--ink); }
+  .intent q { quotes: "«" "»"; }
+  .constraints { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font: 11.5px var(--mono); padding: 3px 8px; border-radius: 4px; background: var(--panel-head); color: var(--ink-muted); border: 1px solid var(--line); }
+  .chip.not { color: var(--warm-ink); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+  .drafts { padding: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 1500px) { .drafts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .draft { border: 1px solid var(--line); border-radius: 8px; background: var(--raised); padding: 12px; display: grid; gap: 10px; align-content: start; cursor: pointer; transition: border-color 120ms, background 120ms; }
+  .draft:hover { border-color: var(--line-strong); }
+  .draft:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+  .draft.sel { border-color: var(--accent); background: color-mix(in srgb, var(--raised) 90%, var(--accent) 7%); }
+  .draft.rej { cursor: default; opacity: 0.55; background: repeating-linear-gradient(135deg, var(--raised) 0 8px, var(--stripe) 8px 16px); }
+  .draft-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .draft-top b { font-size: 15px; }
+  .draft-top span { font: 12px var(--mono); color: var(--ink-faint); }
+  .wave { height: 46px; width: 100%; display: block; }
+  .wave rect { fill: var(--ink-faint); }
+  .wave rect.p { fill: var(--ink); }
+  .commit { display: grid; gap: 4px; font-size: 12.5px; color: var(--text); }
+  .commit div { display: grid; grid-template-columns: 74px 1fr; gap: 8px; }
+  .commit dt, .commit .k { color: var(--ink-faint); font: 11.5px var(--mono); }
+  .measures { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .measure { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
+  .measure .k { font: 10.5px var(--mono); color: var(--ink-faint); text-transform: uppercase; }
+  .measure .v { font: 600 14px var(--mono); }
+  .measure .bar { height: 3px; background: var(--grid); border-radius: 2px; margin-top: 5px; overflow: hidden; }
+  .measure .bar i { display: block; height: 100%; background: var(--ink-muted); }
+  .measure.good .bar i { background: var(--ok); }
+  .measure.bad .v { color: var(--danger); }
+  .measure.bad .bar i { background: var(--danger); }
+  .draft-actions { display: flex; gap: 6px; }
+  .btn { all: unset; cursor: pointer; font: 12px var(--sans); padding: 5px 10px; border-radius: 5px; border: 1px solid var(--line-strong); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { background: var(--panel-head); }
+  .btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #140a04; font-weight: 600; }
+  .btn.primary:hover { background: #ff7d3a; }
+  .btn[disabled] { opacity: 0.4; cursor: default; }
+  .why-rej { font-size: 12.5px; color: var(--warm-ink); }
+  .judge { border-top: 1px solid var(--line); padding: 14px 18px 18px; display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .plane {
+    width: 170px; height: 170px; position: relative; cursor: crosshair; border: 1px solid var(--line-strong); border-radius: 4px;
+    background:
+      linear-gradient(var(--line-strong), var(--line-strong)) center / 1px 100% no-repeat,
+      linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 1px no-repeat,
+      repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--grid) 0 10%),
+      repeating-linear-gradient(0deg, transparent 0 calc(10% - 1px), var(--grid) 0 10%),
+      var(--surface);
+  }
+  .plane .pt { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgb(255 106 31 / 0.25); pointer-events: none; }
+  .plane .past { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--ink-faint); pointer-events: none; }
+  .plane .ax { position: absolute; font: 9.5px var(--mono); color: var(--ink-faint); pointer-events: none; }
+  .judge-form { display: grid; gap: 10px; }
+  .judge-form label { font: 11.5px var(--mono); color: var(--ink-faint); }
+  .judge-form input[type="text"] { all: unset; display: block; width: 100%; box-sizing: border-box; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 5px; padding: 7px 9px; font: 13px var(--sans); color: var(--ink); }
+  .judge-form input[type="text"]:focus { border-color: var(--accent); }
+  .judge-out { font: 12px var(--mono); color: var(--ink-muted); }
+
+  /* Mappe del gusto */
+  .maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
+  @media (max-width: 1100px) { .maps { grid-template-columns: 1fr; } }
+  .map { padding: 16px 18px; display: grid; gap: 10px; }
+  .map-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .map svg { width: 100%; height: auto; display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  .slider { display: flex; align-items: center; gap: 12px; font: 12px var(--mono); color: var(--ink-muted); }
+  input[type="range"] { accent-color: var(--accent); width: 200px; }
+  .map-out { font-size: 13px; color: var(--text); min-height: 40px; }
+
+  /* Ponte con Motio */
+  #bridge { width: 100%; display: block; }
+  .bridge-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 14px; margin-top: 14px; }
+  @media (max-width: 1200px) { .bridge-grid { grid-template-columns: 1fr; } }
+  pre { margin: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; font: 12.5px/1.55 var(--mono); color: var(--text); overflow: auto; }
+  pre .k { color: var(--sig-control); }
+  pre .s { color: var(--code-str); }
+  pre .n { color: var(--sig-audio); }
+  pre .c { color: var(--ink-faint); }
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+  @media (max-width: 1100px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .flow .card { padding: 14px 16px; position: relative; }
+  .flow .who { font: 11.5px var(--mono); color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.04em; }
+  .flow .card h3 { margin-top: 6px; }
+  .flow .card p { font-size: 13.5px; margin: 6px 0 0; }
+
+  /* Piano */
+  .plan { display: grid; gap: 8px; margin-top: 20px; counter-reset: p; }
+  .step { display: grid; grid-template-columns: 44px minmax(0, 1fr) 170px 120px; gap: 18px; align-items: start; padding: 16px 18px; }
+  .step::before { counter-increment: p; content: counter(p); font: 600 22px/1 var(--mono); color: var(--ink-faint); }
+  .step.hot::before { color: var(--accent); }
+  .step h3 { margin-bottom: 4px; }
+  .step p { margin: 0; font-size: 13.5px; }
+  .step .eff { font: 13px var(--mono); color: var(--ink); text-align: right; }
+  .step .eff small { display: block; color: var(--ink-faint); font-size: 11px; }
+  @media (max-width: 1000px) { .step { grid-template-columns: 34px 1fr; } .step .eff, .step .kind { grid-column: 2; text-align: left; } }
+  .qs { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 20px; }
+  .qs .card { padding: 18px 20px; }
+  .qs .card p { font-size: 14px; margin: 6px 0 0; }
+  .qs .rec { margin-top: 10px; font-size: 13px; color: var(--ink); }
+  .qs .rec b { color: var(--accent); font-weight: 600; }
+
+  /* Moduli disegnati come sul canvas di piezo: piastra di grafite, nome nell'inchiostro della
+     famiglia, prese colorate dal segnale, uscite sulla targa chiara. */
+  .board-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 14px; }
+  .board { position: relative; min-width: 1000px; min-height: 470px; background-color: var(--surface); background-image: radial-gradient(var(--grid) 1.2px, transparent 1.2px); background-size: 22px 22px; }
+  .board svg.cables { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+  .crumb { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; color: var(--ink-muted); position: relative; z-index: 3; }
+  .crumb b { color: var(--ink); font-weight: 600; }
+  .crumb .sp { flex: 1; }
+  .dev { position: absolute; width: 214px; padding: 10px 12px 0; border-radius: var(--r-device); isolation: isolate; z-index: 1;
+    background: linear-gradient(180deg, var(--dev-top), var(--device) 30%, var(--dev-bot)); border: 1px solid var(--device-edge);
+    box-shadow: inset 0 1px 0 var(--card-light), 0 2px 0 rgb(0 0 0 / 0.25), 0 10px 22px rgb(0 0 0 / 0.22); }
+  .dev.inline { position: relative; }
+  .dev.sub::before, .dev.sub::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid var(--device-edge); background: var(--device); z-index: -1; }
+  .dev.sub::before { transform: translate(5px, 5px); opacity: 0.75; }
+  .dev.sub::after { transform: translate(10px, 10px); opacity: 0.4; }
+  .dev-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .dev-name { font-weight: 650; font-size: 14px; }
+  .dev-kind { font: 10.5px var(--mono); color: var(--device-print); }
+  .dev-open { all: unset; cursor: pointer; font: 10.5px var(--mono); color: var(--device-print); border: 1px solid var(--device-edge); border-radius: 4px; padding: 1px 6px; }
+  .dev-open:hover, .dev-open:focus-visible { color: var(--ink); border-color: var(--accent); }
+  .knobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 6px; margin: 10px 0 8px; }
+  .knob { display: grid; justify-items: center; gap: 1px; }
+  .knob svg { width: 38px; height: 38px; }
+  .knob .kl { font: 9.5px var(--mono); color: var(--device-print); text-align: center; line-height: 1.2; }
+  .knob .kv { font: 600 10.5px var(--mono); color: var(--ink); }
+  .jacks { display: flex; justify-content: space-between; align-items: stretch; margin: 0 -12px; border-top: 1px solid var(--device-edge); }
+  .jacks .side { display: flex; gap: 10px; padding: 7px 10px 8px; }
+  .jacks .side.out { background: var(--plate); border-radius: 0 0 var(--r-device) 0; }
+  .jacks .side.out .jl { color: #17181c; }
+  .jk { display: grid; justify-items: center; gap: 3px; }
+  .jk i { width: 15px; height: 15px; border-radius: 50%; background: var(--jack); box-shadow: 0 0 0 2px var(--sigc, var(--jack-ring)); display: block; }
+  .jl { font: 9.5px var(--mono); color: var(--device-print); }
+  .inner { display: grid; grid-template-columns: 240px minmax(0, 1fr) 240px; gap: 22px; padding: 22px; align-items: start; }
+  .inner .col { display: grid; gap: 14px; align-content: start; }
+  .inner h4 { margin: 0; font: 11.5px var(--mono); color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.04em; }
+  .macro-row { display: grid; grid-template-columns: 70px 1fr; gap: 8px; font-size: 12.5px; color: var(--text); padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .macro-row b { font: 600 12px var(--mono); color: var(--ink); }
+  .port { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-device); background: var(--plate); color: #17181c; font: 12px var(--mono); }
+  .port i { width: 13px; height: 13px; border-radius: 50%; background: var(--jack); box-shadow: 0 0 0 2px var(--sigc); }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+  @media (max-width: 1150px) { .split { grid-template-columns: 1fr; } }
+  .flat { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr; align-items: center; gap: 6px; margin-top: 6px; }
+  .flat .box { border: 1px solid var(--line-strong); border-radius: 6px; padding: 10px; font: 11.5px/1.5 var(--mono); color: var(--text); background: var(--surface); min-height: 112px; }
+  .flat .box b { display: block; font: 600 12.5px var(--sans); color: var(--ink); margin-bottom: 4px; }
+  .flat .arrow { text-align: center; color: var(--ink-faint); font: 18px var(--mono); }
+  @media (max-width: 900px) { .flat { grid-template-columns: 1fr; } .flat .arrow { transform: rotate(90deg); } }
+
+  /* Scene */
+  .scene-panel { padding: 16px 18px; display: grid; gap: 14px; }
+  .scene-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .scene-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .scene-chip { all: unset; cursor: pointer; font: 13px var(--sans); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line-strong); color: var(--ink-muted); }
+  .scene-chip:hover { color: var(--ink); background: var(--panel-head); }
+  .scene-chip:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+  .scene-chip[aria-pressed="true"] { background: var(--sel-bg); border-color: var(--accent); color: var(--ink); }
+  .scene-knobs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 1100px) { .scene-knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .sk { border: 1px solid var(--line); border-radius: 8px; padding: 12px 10px 10px; display: grid; justify-items: center; gap: 4px; background: var(--raised); }
+  .sk svg { width: 62px; height: 62px; }
+  .sk .kl { font: 11px var(--mono); color: var(--ink-faint); text-align: center; }
+  .sk .kv { font: 600 13px var(--mono); }
+  .sk.moving { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .sk.waiting { border-style: dashed; border-color: var(--warn); }
+  .scene-status { font: 12px var(--mono); color: var(--ink-muted); min-height: 18px; }
+  #sceneLane { width: 100%; display: block; }
+
+  /* Le modifiche */
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 18px; }
+  .wave-h { display: flex; align-items: baseline; gap: 14px; margin: 26px 0 8px; flex-wrap: wrap; }
+  .wave-h h3 { font-size: 18px; margin: 0; }
+  .wave-h span { font: 12px var(--mono); color: var(--ink-faint); }
+  .chg { display: grid; grid-template-columns: 54px minmax(0, 1fr) 210px 150px 96px; gap: 16px; align-items: start; padding: 14px 18px; margin-bottom: 6px; }
+  .chg .code { font: 600 13px var(--mono); color: var(--ink-faint); padding-top: 2px; }
+  .chg h3 { margin: 0 0 4px; font-size: 15px; }
+  .chg p { margin: 0; font-size: 13.5px; }
+  .chg .touch { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chg .touch span { font: 10.5px var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--ink-muted); }
+  .chg .touch span.engine { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); color: var(--warm-ink); }
+  .chg .dep { font: 11.5px var(--mono); color: var(--ink-faint); margin-top: 6px; }
+  .chg .eff { font: 13px var(--mono); text-align: right; }
+  .chg .eff small { display: block; color: var(--ink-faint); font-size: 11px; }
+  .chg.hl { border-color: var(--accent); }
+  @media (max-width: 1100px) { .chg { grid-template-columns: 44px 1fr; } .chg > :nth-child(n+3) { grid-column: 2; } .chg .eff { text-align: left; } }
+
+  .tip { position: fixed; pointer-events: none; z-index: 10; background: var(--panel-head); border: 1px solid var(--line-strong); border-radius: 5px; padding: 6px 9px; font: 12px var(--mono); color: var(--ink); opacity: 0; transition: opacity 80ms; max-width: 320px; }
+
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: 1fr; }
+    aside { position: sticky; height: auto; z-index: 5; padding: 10px 12px; flex-direction: row; align-items: center; gap: 10px; overflow-x: auto; }
+    .brand { border: 0; padding: 0 6px 0 0; }
+    .brand-sub, .side-foot { display: none; }
+    .theme { padding: 0; flex: none; }
+    .theme > span { display: none; }
+    nav ol { display: flex; gap: 2px; }
+    nav a { white-space: nowrap; grid-template-columns: auto auto; gap: 6px; }
+    .layer { grid-template-columns: 1fr; }
+    .layer .state { justify-self: start; justify-items: start; }
+    .judge { grid-template-columns: 1fr; }
+    .drafts { grid-template-columns: 1fr; }
+    table { display: block; overflow-x: auto; }
+    .stats[style] { grid-template-columns: 1fr !important; }
+    .app-body { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand"><b>piezo</b><span>synth.esse.dev</span></div>
+    <div class="brand-sub">Stato come strumento per fare musica, e dove portarlo. Dati letti da produzione il 3 dicembre 2026.</div>
+    <nav>
+      <ol>
+        <li><a href="#breve">In breve</a></li>
+        <li><a href="#oggi">Cosa c'è oggi</a></li>
+        <li><a href="#brano">Il brano che esiste</a></li>
+        <li><a href="#prove">Le due prove</a></li>
+        <li><a href="#diagnosi">Diagnosi</a></li>
+        <li><a href="#ciclo">Il ciclo che manca</a></li>
+        <li><a href="#bozze">Mock: tre bozze</a></li>
+        <li><a href="#gusto">Mock: il gusto</a></li>
+        <li><a href="#subpatch">Sub-patch</a></li>
+        <li><a href="#scene">Scene della patch</a></li>
+        <li><a href="#motio">Il ponte con Motio</a></li>
+        <li><a href="#piano">Le modifiche</a></li>
+        <li><a href="#domande">Domande aperte</a></li>
+      </ol>
+    </nav>
+    <div class="theme">
+      <span>tema</span>
+      <div class="toggle" role="group" aria-label="Tema">
+        <button type="button" data-theme-set="dark" aria-pressed="true">scuro</button>
+        <button type="button" data-theme-set="light" aria-pressed="false">chiaro</button>
+        <button type="button" data-theme-set="system" aria-pressed="false">sistema</button>
+      </div>
+    </div>
+    <div class="side-foot">
+      <div class="row"><span class="dot ok"></span>fatto e usato</div>
+      <div class="row"><span class="dot warn"></span>fatto, poco o mai usato</div>
+      <div class="row"><span class="dot no"></span>non esiste ancora</div>
+      <div class="row"><span class="invented">inventato</span>valori di esempio</div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- 01 -->
+    <section id="breve">
+      <div class="eyebrow">01 · In breve</div>
+      <h1>piezo sa produrre un brano. Non sa ancora cosa ti piace.</h1>
+      <p class="lede">Dopo il teaser di Motio, piezo ha imparato in quattro giorni a renderizzare, arrangiare e automatizzare (M8a). La parte che evita la musica generica, cioè giudizi, confronto con l'intento e novità, ha l'infrastruttura pronta da M5 ma nessun dato, e il ciclo che la userebbe (M7) non è iniziato. Il prossimo lavoro che conta è lì, non nella timeline. Subito dopo, la struttura delle patch: sub-patch e scene, perché brani veri non stiano in 76 moduli cablati a mano. In fondo, <a href="#piano">l'elenco delle modifiche</a> in tre ondate.</p>
+
+      <div class="stats">
+        <div class="stat"><b>48</b><span>tipi di modulo, 8 nativi e 40 in Faust</span></div>
+        <div class="stat"><b>41</b><span>tool MCP, 9 dei quali per i brani</span></div>
+        <div class="stat"><b>17</b><span>patch salvate, 12 sono il kit del teaser</span></div>
+        <div class="stat"><b>1</b><span>brano: «Berlin minimal», 58 s</span></div>
+        <div class="stat zero"><b>0</b><span>momenti giudicati: la libreria del gusto è vuota</span></div>
+      </div>
+
+      <div class="miles" aria-label="Milestone">
+        <div class="mile done"><div class="k">M1 <span class="dot ok"></span></div><div class="t">Motore minimo suonabile</div></div>
+        <div class="mile done"><div class="k">M2 <span class="dot ok"></span></div><div class="t">Canvas e operazioni</div></div>
+        <div class="mile done"><div class="k">M3 <span class="dot ok"></span></div><div class="t">Backend e sessione dal vivo</div></div>
+        <div class="mile done"><div class="k">M4 <span class="dot ok"></span></div><div class="t">Online, MCP con OAuth</div></div>
+        <div class="mile done"><div class="k">M5 <span class="dot warn"></span></div><div class="t">Momenti, render, CLAP: fatto, mai riempito</div></div>
+        <div class="mile done"><div class="k">M6 <span class="dot ok"></span></div><div class="t">Rack completo, polifonia, modulazione</div></div>
+        <div class="mile done"><div class="k">M8a <span class="dot ok"></span></div><div class="t">Il brano senza UI, render in background</div></div>
+        <div class="mile todo"><div class="k">M8b <span class="dot no"></span></div><div class="t">Timeline e piano roll nella pagina</div></div>
+        <div class="mile todo focus"><div class="k">M7 <span class="dot acc"></span></div><div class="t">Ciclo creativo con l'LLM. Proposta: prima di M8b</div></div>
+        <div class="mile todo"><div class="k">M9 <span class="dot no"></span></div><div class="t">Proposta: sub-patch, manopole esposte, scene</div></div>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section id="oggi">
+      <div class="eyebrow">02 · Cosa c'è oggi</div>
+      <h2>Cinque strati, uno vuoto</h2>
+      <p>Dal basso: lo stesso <code>engine.wasm</code> suona nella pagina e nel backend, quindi un render è il suono che sentiresti. Sopra, la patch dal vivo con operazioni e cronologia, i render misurati, i brani. Lo strato del gusto ha tabelle, embedding e ricerca, ma nessun giudizio dentro: chi compone oggi decide da solo cosa è bello.</p>
+      <div class="stack">
+        <div class="layer">
+          <div class="name">Agenti via MCP<small>backend/app/mcp</small></div>
+          <div class="what">41 tool: patch dal vivo con nota per ogni modifica, catalogo, Studio, render di patch non aperte, brani. Usati davvero da due composizioni intere.</div>
+          <div class="state"><span class="pill"><span class="dot ok"></span>fatto e usato</span><div class="meter"><i class="ok" style="width:85%"></i></div></div>
+        </div>
+        <div class="layer empty">
+          <div class="name">Gusto<small>momenti, giudizi, CLAP</small></div>
+          <div class="what">Giudizi su valenza e attivazione, parole libere, embedding CLAP in ONNX, ricerca per descrizione e per somiglianza. Solo sui momenti, non sui brani. La pagina non la usa ancora.</div>
+          <div class="state"><span class="pill"><span class="dot warn"></span>0 momenti</span><div class="meter"><i class="acc" style="width:3%"></i></div></div>
+        </div>
+        <div class="layer">
+          <div class="name">Brani (M8a)<small>backend/app/songs</small></div>
+          <div class="what">Tracce in battiti, una copia della patch per traccia, clip, curve, guadagno e pan. Render in background, mix e tracce separate in FLAC. Senza UI.</div>
+          <div class="state"><span class="pill"><span class="dot ok"></span>1 brano</span><div class="meter"><i class="ok" style="width:60%"></i></div></div>
+        </div>
+        <div class="layer">
+          <div class="name">Render e misure<small>backend/app/render</small></div>
+          <div class="what">Lo stesso motore in wasmtime, circa in tempo reale. Misure: livello, brillantezza, ruvidità, ritmo. Un numero solo per tutto il render, senza finestra né curva nel tempo.</div>
+          <div class="state"><span class="pill"><span class="dot ok"></span>fatto e usato</span><div class="meter"><i class="ok" style="width:70%"></i></div></div>
+        </div>
+        <div class="layer">
+          <div class="name">Motore e patch<small>engine, contracts</small></div>
+          <div class="what">C++ e Faust in un solo WebAssembly. 48 moduli, ogni parametro modulabile con un cavo, fino a 16 voci per cavo, stereo, cornici. Patch dal vivo condivisa fra pagina e agenti.</div>
+          <div class="state"><span class="pill"><span class="dot ok"></span>maturo</span><div class="meter"><i class="ok" style="width:92%"></i></div></div>
+        </div>
+      </div>
+      <p class="note" style="margin-top:12px">Le barre sono una stima a occhio della maturità di ogni strato, non una misura.</p>
+    </section>
+
+    <!-- 03 -->
+    <section id="brano">
+      <div class="eyebrow">03 · Il brano che esiste</div>
+      <h2>«Patch Test, Berlin minimal», dal documento</h2>
+      <p>L'unico brano in produzione, disegnato dai suoi dati: sei tracce, 124 battiti a 128 BPM. È anche un primo mock di come potrebbe apparire la timeline di M8b, che oggi non esiste: il brano si sente solo come FLAC. Passa sopra le tracce per leggerle.</p>
+
+      <div class="card daw">
+        <div class="daw-head">
+          <span class="title">Patch Test, Berlin minimal</span>
+          <span class="meta"><span>128 BPM</span><span>4/4</span><span>124 battiti</span><span>58,1 s</span><span>versione 9</span></span>
+          <span class="sp"></span>
+          <div class="toggle" role="group" aria-label="Vista">
+            <button type="button" data-view="notes" aria-pressed="true">note e curve</button>
+            <button type="button" data-view="sections" aria-pressed="false">sezioni</button>
+          </div>
+        </div>
+        <svg id="song" role="img" aria-label="Timeline del brano Berlin minimal"></svg>
+        <div class="hoverline" id="songHover">Passa su una traccia.</div>
+        <div class="daw-foot">
+          <div><b>Kick: 96 note scritte una a una.</b> Una per battito dal 24 al 119, con la dinamica a gradini (1, 0,75, 0,5, 1). Una clip ripetuta sarebbe stata una riga.</div>
+          <div><b>Lead: nessuna nota.</b> Suona da sola col suo Pendolo; per farla entrare e uscire serve una Valvola aperta da un Abaco fermo a 1, più una curva sul guadagno.</div>
+          <div><b>Struttura in secondi, non in idee.</b> Le sezioni si leggono solo dal documento: piezo non sa che 24 è un drop e 80 una salita.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 -->
+    <section id="prove">
+      <div class="eyebrow">04 · Le due prove</div>
+      <h2>Ogni prova ha aperto lavoro, e il lavoro è arrivato</h2>
+      <div class="two">
+        <div class="card story">
+          <div class="when">24 novembre · teaser di Motio</div>
+          <h3>12 patch, un kit da suonare a mano</h3>
+          <p>Un agente compone via MCP la musica del teaser: kick, clap, snare, hat, basso, keys, pad, pluck, campana, whoosh, riser, impatto. Mancano l'audio in uscita dall'MCP, le prove fuori dalla patch dal vivo, l'arrangiamento e l'automazione. <b>Stesso giorno</b>: <code>render_audio</code>, <code>render_patch</code> su patch non aperte, M8a.</p>
+          <p class="muted">La versione scelta per il teaser alla fine non è quella di piezo ma il generatore in <code>promo/music</code> di Motio, dopo che il primo brano era stato giudicato «sounds like Claude».</p>
+          <div class="constraints" style="margin-top:14px">
+            <span class="chip">kick</span><span class="chip">clap</span><span class="chip">snare</span><span class="chip">hat</span><span class="chip">bass</span><span class="chip">keys</span><span class="chip">pad</span><span class="chip">pluck</span><span class="chip">bell</span><span class="chip">whoosh</span><span class="chip">riser</span><span class="chip">impact</span>
+          </div>
+          <p class="note" style="margin-top:12px">Le 12 patch «motio teaser - …» sono ancora nella libreria: un suono per patch, ognuna con la sua Tastiera, perché manca l'instradamento per nota. Il kit si suona solo traccia per traccia.</p>
+          <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+            <div class="stat"><b>12</b><span>patch, una per suono</span></div>
+            <div class="stat"><b>4</b><span>lacune chiuse in M8a</span></div>
+            <div class="stat"><b>0 giorni</b><span>fra la prova e il fix</span></div>
+          </div>
+        </div>
+        <div class="card story">
+          <div class="when">27 novembre · techno in una patch sola</div>
+          <h3>76 moduli, di cui 30 solo per contare il tempo</h3>
+          <p>I tool dei brani non erano ancora in produzione, così la struttura è stata simulata dentro la patch: una rampa (Miele), soglie (Soglia), porte logiche (Bivio), operazioni (Abaco). Poi convertita nel brano a sei tracce che vedi sopra. Le lacune sono finite in backlog.</p>
+          <div class="rack" id="rack" aria-label="I 76 moduli della patch Patch Test"></div>
+          <div class="legend">
+            <span><i class="sw" style="background:var(--fam-mod)"></i>16 Bivio, porte logiche</span>
+            <span><i class="sw" style="background:color-mix(in srgb,var(--fam-mod) 70%,var(--device))"></i>8 Soglia</span>
+            <span><i class="sw" style="background:color-mix(in srgb,var(--fam-mod) 45%,var(--device))"></i>6 Abaco</span>
+            <span><i class="sw" style="background:var(--device-edge)"></i>il resto: 46 moduli che fanno suono</span>
+          </div>
+        </div>
+      </div>
+
+      <table>
+        <thead><tr><th>Lacuna ancora aperta</th><th>Cosa costa oggi</th><th>Tipo</th><th>Dove è scritta</th></tr></thead>
+        <tbody>
+          <tr><td>Misure nel tempo</td><td>Un numero solo per tutto il pezzo: non si vede dove la struttura cede, né se un attacco cade sul cue del video.</td><td><span class="tag both">abilita M7 e Motio</span></td><td class="mono faint">BACKLOG · MCP per agenti</td></tr>
+          <tr><td>Giudizi ed embedding dei brani</td><td>Il gusto si registra solo sui momenti; un brano non si può giudicare né confrontare coi precedenti.</td><td><span class="tag cause">causa</span></td><td class="mono faint">non scritta</td></tr>
+          <tr><td>Clip ripetute</td><td>96 note di kick in una chiamata; pattern illeggibili nel futuro piano roll.</td><td><span class="tag sym">comodità</span></td><td class="mono faint">BACKLOG</td></tr>
+          <tr><td>Instradamento per nota</td><td>Una traccia con la sua patch per ogni suono del kit di batteria.</td><td><span class="tag sym">comodità</span></td><td class="mono faint">BACKLOG</td></tr>
+          <tr><td>Sequencer da 16 passi con accento</td><td>Il Carillon ha 8 passi, nota e acceso: la dinamica si simula con porte logiche.</td><td><span class="tag sym">comodità</span></td><td class="mono faint">ROADMAP · M8</td></tr>
+          <tr><td>Livello della traccia automatizzabile</td><td>Valvola più Abaco più curva per far entrare una traccia generativa.</td><td><span class="tag sym">comodità</span></td><td class="mono faint">BACKLOG</td></tr>
+          <tr><td>Limitatore sul mix</td><td>Se il mix satura il FLAC taglia; lo dicono solo le misure.</td><td><span class="tag sym">qualità del suono</span></td><td class="mono faint">features/songs.md</td></tr>
+          <tr><td>Suonare il brano nella pagina (M8b)</td><td>Ogni giro di ascolto passa da un FLAC renderizzato in background.</td><td><span class="tag sym">ascolto</span></td><td class="mono faint">ROADMAP · M8b</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 05 -->
+    <section id="diagnosi">
+      <div class="eyebrow">05 · Diagnosi</div>
+      <h2>piezo si è mosso a destra, non verso l'alto</h2>
+      <p>Due assi diversi. Saper <em>produrre</em> un brano (scriverlo, arrangiarlo, renderizzarlo) è cresciuto molto. Saper <em>scegliere</em> cosa produrre, con un gusto che non sia quello medio del modello, è rimasto fermo: nessun giudizio registrato, nessuna bozza alternativa, nessuna memoria di cosa è già stato fatto.</p>
+      <div class="axes-wrap">
+        <div class="card" style="padding:14px">
+          <svg id="axes" viewBox="0 0 640 380" role="img" aria-label="Produrre contro scegliere"></svg>
+        </div>
+        <div class="card slop">
+          <h3>Com'era lo slop del teaser</h3>
+          <p style="margin:0;font-size:14px">Il primo brano, giudicato «sounds like Claude», aveva:</p>
+          <ul>
+            <li>campanelli e arpeggi pizzicati con eco</li>
+            <li>una palette maggiore e brillante</li>
+            <li>un riser e un colpo su ogni taglio</li>
+            <li>tutto sulla griglia, niente swing</li>
+          </ul>
+          <p style="margin:0;font-size:14px">Si è sbloccato con <b>tre bozze</b>, ognuna impegnata in un genere (filter house, 2-step, minimal), e con la <b>tua scelta</b>. Né il motore né i tool c'entravano. È questo il processo da mettere dentro piezo.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 -->
+    <section id="ciclo">
+      <div class="eyebrow">06 · Il ciclo che manca</div>
+      <h2>M7, rivisto per i brani</h2>
+      <p>Il ciclo di <code>ARCHITECTURE.md</code> pensava a una patch alla volta. Per i brani propongo due cose in più: bozze che <em>divergono per costruzione</em>, perché ognuna dichiara impegni diversi, e un <em>vincolo di novità</em> che scarta ciò che somiglia troppo al già fatto. Clicca un passo.</p>
+      <div class="loop-wrap">
+        <div class="card" style="padding:12px"><svg id="loop" viewBox="0 0 760 520" role="group" aria-label="Il ciclo di creazione"></svg></div>
+        <div class="card loop-detail" id="loopDetail" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- 07 -->
+    <section id="bozze">
+      <div class="eyebrow">07 · Mock: tre bozze</div>
+      <h2>Il pannello Bozze nella pagina</h2>
+      <p>Come apparirebbe M7 dentro piezo, sull'esempio del teaser. L'agente propone tre brani che si impegnano su premesse diverse, e una quarta bozza viene scartata da sola perché somiglia troppo a brani già fatti. Scegli una bozza e mettila sul piano del giudizio: il giudizio entra nella libreria del gusto. <span class="invented">misure di novità e intento inventate</span></p>
+
+      <div class="app">
+        <div class="app-bar">
+          <b>piezo</b><span class="doc">Brano · motio teaser, bozze</span>
+          <span class="sp"></span>
+          <span class="menu"><span>Patch</span><span>Brani</span><span>Visualizza</span></span>
+          <span class="pill"><span class="dot ok"></span>audio 48 kHz · 11 ms</span>
+        </div>
+        <div class="app-body">
+          <div class="canvas" aria-hidden="true">
+            <svg viewBox="0 0 600 600" preserveAspectRatio="none">
+              <path d="M150 120 C 230 120, 230 230, 310 230" style="stroke:var(--sig-control)" stroke-width="2.5" fill="none"/>
+              <path d="M150 300 C 240 300, 220 250, 310 250" style="stroke:var(--sig-gate)" stroke-width="2.5" fill="none"/>
+              <path d="M420 250 C 470 250, 450 380, 500 380" style="stroke:var(--sig-audio)" stroke-width="2.5" fill="none"/>
+            </svg>
+            <div class="ghost" style="left:8%;top:12%;width:120px;height:120px"><i style="color:var(--fam-time)">Pendolo</i></div>
+            <div class="ghost" style="left:8%;top:44%;width:120px;height:100px"><i style="color:var(--fam-chance)">Telaio</i></div>
+            <div class="ghost" style="left:50%;top:32%;width:130px;height:140px"><i style="color:var(--fam-sound)">Cristallo</i></div>
+            <div class="ghost" style="left:62%;top:62%;width:110px;height:110px"><i style="color:var(--fam-timbre)">Prisma</i></div>
+            <div class="hint">patch della traccia «accordi» della bozza scelta</div>
+          </div>
+          <div class="drawer">
+            <div class="drawer-head">
+              <span class="lbl">Intento</span>
+              <div class="intent"><q>Musica per il teaser di Motio, 21,8 s, accenti sul marchio, sul taglio della velocità e sulla chiusura.</q></div>
+              <div class="constraints">
+                <span class="chip">21,8 s · 654 fotogrammi</span>
+                <span class="chip">3 cue di accento</span>
+                <span class="chip">solo strumentale</span>
+                <span class="chip not">niente campanelli</span>
+                <span class="chip not">niente riser su ogni taglio</span>
+                <span class="chip not">non tutto sulla griglia</span>
+              </div>
+            </div>
+            <div class="drafts" id="drafts"></div>
+            <div class="judge">
+              <div>
+                <div class="plane" id="plane" role="slider" tabindex="0" aria-label="Giudizio: valenza e attivazione">
+                  <span class="ax" style="top:4px;left:50%;transform:translateX(4px)">agitato</span>
+                  <span class="ax" style="bottom:4px;left:50%;transform:translateX(4px)">calmo</span>
+                  <span class="ax" style="left:4px;top:50%;transform:translateY(3px)">triste</span>
+                  <span class="ax" style="right:4px;top:50%;transform:translateY(3px)">piacevole</span>
+                </div>
+              </div>
+              <div class="judge-form">
+                <div><b id="judgeTitle">Scegli una bozza</b> <span class="muted" id="judgeSub"></span></div>
+                <div><label for="words">parole libere</label><input type="text" id="words" placeholder="es. pompa bene, troppo pulito, il basso ruba la scena" /></div>
+                <div class="judge-out" id="judgeOut">Il punto si mette cliccando sul piano. I punti grigi sono i giudizi passati.</div>
+                <div><button class="btn primary" id="save" type="button" disabled>Salva il giudizio e usa questa bozza</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note" style="margin-top:12px">Fattibilità: il FLAC di ogni bozza esiste già con <code>render_song</code>; il piano del giudizio esiste già per i momenti (<code>.judgment-plane</code> nel CSS della pagina). Nuovi: le bozze come oggetto con i loro impegni, il giudizio sui brani, la misura di novità e la vicinanza all'intento calcolata su CLAP.</p>
+    </section>
+
+    <!-- 08 -->
+    <section id="gusto">
+      <div class="eyebrow">08 · Mock: il gusto</div>
+      <h2>Due mappe: cosa senti, e cosa hai già fatto</h2>
+      <p>Il piano del giudizio dice cosa trasmette un suono per te. La mappa della somiglianza, una proiezione degli embedding CLAP, dice quanto un brano nuovo è vicino a quelli già fatti. La prima orienta le bozze verso quello che ti piace, la seconda impedisce che siano sempre le stesse. <span class="invented">posizioni inventate</span></p>
+      <div class="maps">
+        <div class="card map">
+          <div class="map-head">
+            <h3>Giudizi: valenza e attivazione</h3>
+            <div class="toggle" role="group" aria-label="Periodo">
+              <button type="button" data-taste="now" aria-pressed="true">oggi</button>
+              <button type="button" data-taste="later" aria-pressed="false">dopo 30 giudizi</button>
+            </div>
+          </div>
+          <svg id="tasteMap" viewBox="0 0 520 380" role="img" aria-label="Mappa dei giudizi"></svg>
+          <div class="map-out" id="tasteOut"></div>
+        </div>
+        <div class="card map">
+          <div class="map-head">
+            <h3>Somiglianza: brani già fatti e bozze</h3>
+            <label class="slider">soglia di novità <input type="range" id="nov" min="4" max="30" value="12" /> <span id="novV">0,12</span></label>
+          </div>
+          <svg id="simMap" viewBox="0 0 520 380" role="img" aria-label="Mappa della somiglianza"></svg>
+          <div class="map-out" id="simOut"></div>
+        </div>
+      </div>
+      <p class="note" style="margin-top:12px">Un limite già misurato: la somiglianza CLAP con un testo dipende molto da come lo scrivi (lo stesso suono misura 0,13 come «cinematic impact hit» e 0,31 come «crash cymbal and bass drum hit»). Per questo propongo di misurare la novità fra audio e audio, che non passa dal testo, e di usare la vicinanza all'intento solo come indizio.</p>
+    </section>
+
+    <!-- 09 -->
+    <section id="subpatch">
+      <div class="eyebrow">09 · Sub-patch</div>
+      <h2>Un gruppo di moduli che diventa un modulo</h2>
+      <p>Oggi ogni patch si costruisce dai 48 moduli base. Patch Test ha 30 moduli solo per contare il tempo, il kit del teaser è fatto di 12 documenti separati, e un agente ricabla oscillatore, inviluppo e filtro a ogni voce. Una sub-patch chiude un gruppo di moduli in un modulo solo, con le sue prese e poche manopole esposte, e si salva in libreria come una voce da riusare. Sotto, Patch Test rifatta con tre sub-patch. <span class="invented">manopole e nomi delle prese inventati</span></p>
+
+      <div class="board-wrap">
+        <div class="crumb">
+          <span id="crumbPath"><b>Patch Test</b></span>
+          <span class="sp"></span>
+          <div class="toggle" role="group" aria-label="Vista della sub-patch">
+            <button type="button" data-sub="closed" aria-pressed="true">chiusa</button>
+            <button type="button" data-sub="open" aria-pressed="false">aperta: Struttura</button>
+          </div>
+        </div>
+        <div class="board" id="subBoard"></div>
+      </div>
+
+      <div class="split">
+        <div class="card" style="padding:16px 18px;display:grid;gap:10px;align-content:start">
+          <h3>Il motore non cambia</h3>
+          <p style="margin:0;font-size:14px">La pagina e il backend <em>srotolano</em> le sub-patch prima di passare la patch al motore. I moduli interni prendono un id col prefisso dell'istanza, le prese Ingresso e Uscita spariscono e i cavi che le attraversano si uniscono. Al motore arriva un elenco di moduli e cavi come quello di oggi.</p>
+          <div class="flat">
+            <div class="box"><b>Patch</b>struttura-1<br>cassa-1<br>lead-1<br>fiume-1 → altoparlante-1</div>
+            <div class="arrow">→</div>
+            <div class="box"><b>Srotolata</b>struttura-1/pendolo-1<br>struttura-1/soglia-3<br>cassa-1/respiro-2<br>… gli stessi moduli di oggi</div>
+            <div class="arrow">→</div>
+            <div class="box"><b>Motore</b><code>syncPatch</code> come oggi: gli id restano stabili, quindi i moduli che non cambiano tengono il loro stato e il suono non riparte</div>
+          </div>
+          <p class="note" style="margin:0">La polifonia viene gratis: dopo lo srotolamento ogni modulo interno prende le voci dal suo cavo, come succede già. Il render nel backend e i brani usano lo stesso srotolamento, scritto in TypeScript e in Python con casi condivisi in <code>contracts/</code>, come le operazioni.</p>
+        </div>
+        <div class="card" style="padding:16px 18px;display:grid;gap:10px;align-content:start">
+          <h3>Nel documento <span class="invented">modello proposto</span></h3>
+<pre>{
+  <span class="k">"schema_version"</span>: <span class="n">4</span>,
+  <span class="k">"modules"</span>: [
+    { <span class="k">"id"</span>: <span class="s">"struttura-1"</span>, <span class="k">"type"</span>: <span class="s">"subpatch"</span>,
+      <span class="k">"definition"</span>: <span class="s">"struttura"</span>,
+      <span class="k">"params"</span>: { <span class="k">"bpm"</span>: <span class="n">128</span>, <span class="k">"swing"</span>: <span class="n">0</span>, <span class="k">"battute"</span>: <span class="n">31</span> } },
+    …
+  ],
+  <span class="k">"definitions"</span>: {
+    <span class="k">"struttura"</span>: {
+      <span class="k">"name"</span>: <span class="s">"Struttura"</span>,
+      <span class="k">"source_patch_id"</span>: <span class="s">"…"</span>,  <span class="c">// legame, mai letto per suonare</span>
+      <span class="k">"macros"</span>: [
+        { <span class="k">"id"</span>: <span class="s">"bpm"</span>, <span class="k">"range"</span>: [<span class="n">60</span>, <span class="n">180</span>],
+          <span class="k">"targets"</span>: [[<span class="s">"pendolo-1"</span>, <span class="s">"bpm"</span>]] }
+      ],
+      <span class="k">"patch"</span>: { <span class="k">"modules"</span>: [ <span class="c">/* 30 */</span> ], <span class="k">"cables"</span>: [ … ] }
+    }
+  }
+}</pre>
+          <p class="note" style="margin:0">La definizione è una copia dentro la patch, con il legame alla patch salvata da cui viene: è la stessa regola delle tracce dei brani, e la patch suona sempre come è stata scritta. "Aggiorna dalla libreria" è un'operazione esplicita.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 -->
+    <section id="scene">
+      <div class="eyebrow">10 · Scene della patch</div>
+      <h2>La stessa patch in più umori</h2>
+      <p>Dalla discussione del 20 novembre, rimasta senza documento: patch diverse servono per mondi sonori diversi, ma dentro lo stesso mondo si usa una patch sola con delle <em>scene</em>. Una scena è un insieme di valori di manopole con un nome; richiamarla fa scivolare le manopole nel tempo scelto, mentre quelle a scatti, come la scala, cambiano alla battuta successiva. Prova sull'esempio di Nebbia di vetro. <span class="invented">valori delle scene inventati</span></p>
+
+      <div class="card scene-panel" style="margin-top:14px">
+        <div class="scene-bar">
+          <b>Nebbia di vetro</b>
+          <div class="scene-chips" id="sceneChips" role="group" aria-label="Scene"></div>
+          <span class="sp" style="flex:1"></span>
+          <label class="slider">scivola in <input type="range" id="morph" min="0" max="20" step="0.5" value="4" /> <span id="morphV">4 s</span></label>
+        </div>
+        <div class="scene-knobs" id="sceneKnobs"></div>
+        <div class="scene-status" id="sceneStatus" aria-live="polite"></div>
+      </div>
+
+      <div class="split">
+        <div class="card" style="padding:16px 18px;display:grid;gap:10px;align-content:start">
+          <h3>Nei brani e nei video</h3>
+          <p style="margin:0;font-size:14px">Con le scene, un brano non ha più bisogno di una curva per ogni manopola: una traccia dice "notte al battito 56". E un cue di Motio può diventare un cambio di scena. Sotto, il teaser con una scena per parte.</p>
+          <svg id="sceneLane" role="img" aria-label="Scene di piezo sulle parti del teaser"></svg>
+        </div>
+        <div class="card" style="padding:16px 18px;display:grid;gap:10px;align-content:start">
+          <h3>Nel documento <span class="invented">modello proposto</span></h3>
+<pre>{
+  <span class="k">"scenes"</span>: [
+    { <span class="k">"id"</span>: <span class="s">"alba"</span>, <span class="k">"values"</span>: {
+        <span class="k">"lente-1.cutoff"</span>: <span class="n">730</span>, <span class="k">"grotta-1.size"</span>: <span class="n">0.8</span>,
+        <span class="k">"memoria-1.scale"</span>: <span class="s">"pentatonica"</span> } },
+    { <span class="k">"id"</span>: <span class="s">"notte"</span>, <span class="k">"values"</span>: { … } }
+  ]
+}
+<span class="c">// operazioni: save_scene, recall_scene { id, morph_s }</span>
+<span class="c">// nel brano: { "beat": 56, "scene": "notte", "morph_beats": 4 }</span></pre>
+          <p class="note" style="margin:0">Con le sub-patch le scene diventano piccole: tengono i valori delle manopole esposte, non quelli di ogni modulo interno.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 -->
+    <section id="motio">
+      <div class="eyebrow">11 · Il ponte con Motio</div>
+      <h2>Il video dà i tempi, piezo la musica</h2>
+      <p>Niente musica dentro Motio, niente progetto nuovo: un contratto stretto. Motio esporta i suoi cue, piezo compone tenendone conto, Motio usa il FLAC e controlla che gli attacchi cadano dove devono. Sotto, il teaser vero: le scene di <code>Teaser.tsx</code>, la griglia a 121,2 BPM che fa cadere sul battito sia il taglio della velocità sia la chiusura.</p>
+
+      <div class="flow">
+        <div class="card"><div class="who">Motio</div><h3>Esporta i cue</h3><p>Tagli, accenti, durata, fps. Formato generico, suo, senza riferimenti a piezo: Motio è pubblico.</p></div>
+        <div class="card"><div class="who">piezo</div><h3>Compone sui cue</h3><p>Sceglie un tempo che metta gli accenti sul battito, mette le sezioni fra i tagli, passa dalle bozze di M7.</p></div>
+        <div class="card"><div class="who">piezo</div><h3>Misura gli attacchi</h3><p>Con le misure nel tempo: istante di ogni attacco, scarto dal cue più vicino.</p></div>
+        <div class="card"><div class="who">Motio</div><h3>Usa e verifica</h3><p><code>&lt;Audio&gt;</code> col FLAC, e un test che fallisce se un accento sfora la tolleranza.</p></div>
+      </div>
+
+      <div class="card" style="padding:16px 18px;margin-top:14px">
+        <div class="map-head" style="margin-bottom:10px">
+          <h3>Teaser, 654 fotogrammi a 30 fps</h3>
+          <div class="toggle" role="group" aria-label="Scenario">
+            <button type="button" data-bridge="ok" aria-pressed="true">timing giusto</button>
+            <button type="button" data-bridge="bug" aria-pressed="false">lo spring copiato male</button>
+          </div>
+        </div>
+        <svg id="bridge" role="img" aria-label="Scene del teaser e griglia della musica"></svg>
+        <div class="map-out" id="bridgeOut" style="margin-top:8px"></div>
+      </div>
+      <div class="bridge-grid">
+        <div class="card" style="padding:16px 18px;display:grid;gap:12px;align-content:start">
+          <h3>Cosa resta di Motio e cosa passa a piezo</h3>
+          <table style="margin-top:0">
+            <thead><tr><th>Oggi in Motio</th><th>Con il ponte</th></tr></thead>
+            <tbody>
+              <tr><td><code>promo/music/generate.ts</code>, 325 righe, e <code>dsp.ts</code>, 468: un sintetizzatore scritto apposta</td><td>Un brano di piezo, con le sue tracce e patch, rifacibile bit per bit dal documento</td></tr>
+              <tr><td>MARK, SPEED, END calcolati a mano dai fotogrammi dei tagli</td><td>Il cue sheet, esportato dalla composizione</td></tr>
+              <tr><td>Uno spring copiato e un test che lo confronta col vero</td><td>Gli istanti degli attacchi misurati sul FLAC, contro i cue</td></tr>
+              <tr><td>La scelta fra tre sketch fatta fuori da ogni strumento</td><td>Le bozze di M7, con giudizio salvato</td></tr>
+            </tbody>
+          </table>
+          <p class="note" style="margin:0">Il generatore di <code>promo/music</code> resta finché il brano di piezo non lo batte al tuo orecchio: è il termine di paragone della prova.</p>
+        </div>
+        <div class="card" style="padding:16px 18px;display:grid;gap:10px;align-content:start">
+          <h3>Cue sheet <span class="invented">formato proposto</span></h3>
+<pre><span class="c">// motio cues Teaser --out cues.json</span>
+{
+  <span class="k">"fps"</span>: <span class="n">30</span>, <span class="k">"frames"</span>: <span class="n">654</span>,
+  <span class="k">"cues"</span>: [
+    { <span class="k">"frame"</span>: <span class="n">7</span>,   <span class="k">"kind"</span>: <span class="s">"accent"</span>, <span class="k">"label"</span>: <span class="s">"mark"</span> },
+    { <span class="k">"frame"</span>: <span class="n">44</span>,  <span class="k">"kind"</span>: <span class="s">"cut"</span>,    <span class="k">"label"</span>: <span class="s">"pitch"</span> },
+    { <span class="k">"frame"</span>: <span class="n">103</span>, <span class="k">"kind"</span>: <span class="s">"cut"</span>,    <span class="k">"label"</span>: <span class="s">"code"</span> },
+    { <span class="k">"frame"</span>: <span class="n">237</span>, <span class="k">"kind"</span>: <span class="s">"cut"</span>,    <span class="k">"label"</span>: <span class="s">"reasons"</span> },
+    { <span class="k">"frame"</span>: <span class="n">356</span>, <span class="k">"kind"</span>: <span class="s">"accent"</span>, <span class="k">"label"</span>: <span class="s">"speed"</span> },
+    { <span class="k">"frame"</span>: <span class="n">445</span>, <span class="k">"kind"</span>: <span class="s">"cut"</span>,    <span class="k">"label"</span>: <span class="s">"install"</span> },
+    { <span class="k">"frame"</span>: <span class="n">564</span>, <span class="k">"kind"</span>: <span class="s">"accent"</span>, <span class="k">"label"</span>: <span class="s">"end"</span> }
+  ]
+}</pre>
+          <p class="note" style="margin:0">Oggi questi numeri vivono a mano in <code>promo/music/dsp.ts</code> e in un port dello spring verificato da un test. Con il cue sheet escono dalla composizione stessa, e un cambio di durata di una scena non rompe più la musica in silenzio.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 -->
+    <section id="piano">
+      <div class="eyebrow">12 · Le modifiche a piezo</div>
+      <h2>Tre ondate, in quest'ordine</h2>
+      <p>Tutto quello che la pagina propone, come elenco di modifiche. Ogni ondata si chiude con una prova vera: la prima sul teaser di Motio, la seconda rifacendo Patch Test, la terza scrivendo un brano a mano nella pagina. Le ore sono ore-ingegnere con l'agente, una congettura senza aver letto il codice di ogni punto. Passa su una modifica per vedere da cosa dipende.</p>
+      <div class="filters toggle" role="group" aria-label="Filone" id="chgFilters" style="display:inline-flex"></div>
+      <div id="changes"></div>
+    </section>
+
+    <!-- 11 -->
+    <section id="domande">
+      <div class="eyebrow">13 · Domande aperte</div>
+      <h2>Cinque decisioni tue</h2>
+      <div class="qs">
+        <div class="card"><h3>Che musica?</h3><p>piezo è un synth modulare: elettronica strumentale, colonne sonore, techno, ambient. Brani con voce e strumenti acustici sono un altro prodotto (campioni, modelli generativi esterni, mix e master).</p><div class="rec"><b>Proposta:</b> solo strumentale elettronica, e dirlo nella ROADMAP.</div></div>
+        <div class="card"><h3>Chi compone in M7?</h3><p>Un client MCP come Claude Code, che c'è già e lavora coi tool di oggi, oppure piezo stesso con un LLM via OpenRouter, che serve se la pagina deve proporre bozze senza un agente collegato.</p><div class="rec"><b>Proposta:</b> prima il client MCP, piezo salva bozze e giudizi; OpenRouter quando la pagina deve fare da sola.</div></div>
+        <div class="card"><h3>M7 prima di M8b?</h3><p>La ROADMAP oggi mette M8b (timeline e piano roll) prima. È lavoro grosso che migliora l'ascolto e la scrittura a mano, ma non la varietà di quello che l'agente propone.</p><div class="rec"><b>Proposta:</b> M7 ridotto (l'ondata 1) prima di M8b, che scende nell'ondata 3.</div></div>
+        <div class="card"><h3>Sub-patch: copia o riferimento?</h3><p>Con un riferimento, cambiare la voce «Cassa» in libreria cambia ogni patch che la usa, anche i brani già finiti. Con una copia la patch suona sempre come è stata scritta, ma gli aggiornamenti vanno richiesti.</p><div class="rec"><b>Proposta:</b> copia con il legame alla patch d'origine, come le tracce dei brani, e un comando «aggiorna dalla libreria».</div></div>
+        <div class="card"><h3>Sub-patch prima delle scene?</h3><p>Le scene funzionano anche senza sub-patch, ma tengono i valori di ogni modulo. Con le manopole esposte delle sub-patch diventano piccole e leggibili, anche per l'agente.</p><div class="rec"><b>Proposta:</b> sub-patch e manopole esposte prima, poi le scene, nella stessa ondata.</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const el = (tag, attrs = {}, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const tip = document.getElementById("tip");
+  const showTip = (ev, text) => { tip.textContent = text; tip.style.opacity = 1; tip.style.left = ev.clientX + 14 + "px"; tip.style.top = ev.clientY + 14 + "px"; };
+  const hideTip = () => { tip.style.opacity = 0; };
+  const it = (n, d = 2) => n.toFixed(d).replace(".", ",");
+
+  // Sidebar: la voce della sezione visibile.
+  const links = [...document.querySelectorAll("nav a")];
+  const spy = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) {
+      links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
+    }
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  document.querySelectorAll("section").forEach((s) => spy.observe(s));
+
+  // 03: il brano, dai dati del documento.
+  const BEATS = 124;
+  const range = (a, b, step = 1) => { const r = []; for (let x = a; x < b - 1e-9; x += step) r.push(x); return r; };
+  const pianoRel = [[0,51],[1.5,54],[3,58],[3.5,56],[4,51],[5.5,54],[7,58],[7.5,56]];
+  for (let b = 8; b < 32; b += 4) pianoRel.push([b,48],[b+1.5,51],[b+3,55],[b+3.5,53]);
+  const TRACKS = [
+    { id: "lead", name: "Lead", kind: "generativa: Pendolo, 2 Carillon, Cristallo, Prisma, Valle, Grotta", gen: [[0,16],[24,40],[88,124]],
+      curves: [{ name: "valvola-7.gain", pts: [[0,1],[16,1],[16,0],[24,0],[24,1],[40,1],[40,0],[88,0],[88,1],[120,1],[124,0]], min: 0, max: 1 },
+               { name: "prisma-1.cutoff (Hz)", pts: [[0,180],[6,300],[10,500],[14,850],[16,1200]], min: 100, max: 1300 }] },
+    { id: "riser", name: "Riser", kind: "Vento nella Lente passa-banda, nessuna nota", gen: [[0,16],[80,88]],
+      curves: [{ name: "lente-2.cutoff (Hz)", pts: [[0,500],[8,1000],[12,2200],[16,6500],[16,500],[80,500],[84,1200],[86,2600],[88,6500],[88,500]], min: 300, max: 7000 },
+               { name: "valvola-4.gain", pts: [[0,0],[16,0.3],[16,0],[80,0],[88,0.3],[88,0]], min: 0, max: 0.35 }] },
+    { id: "crash", name: "Crash", kind: "Vento passa-alto con un Respiro: 2 note", clip: [24, 92], notes: [[24,1],[88,1]] },
+    { id: "piano", name: "Piano", kind: "Orbita FM, eco e riverbero: 32 note", clip: [56, 88], notes: pianoRel.map(([b, n]) => [56 + b, 0.8, n]) },
+    { id: "kick", name: "Kick", kind: "Cristallo con caduta d'altezza: 96 note", clip: [24, 120],
+      notes: range(24, 120).map((b) => [b, b < 40 ? 1 : b < 56 ? 0.75 : b < 88 ? 0.5 : 1]) },
+    { id: "hat", name: "Piatto", kind: "Tamburo filtrato, Dado sul taglio: 56 note", clip: [8, 120],
+      notes: [...range(8, 16), ...range(24.5, 40), ...range(88.5, 120)].map((b) => [b, 0.8]) },
+  ];
+  const SECTIONS = [[0,16,"intro"],[16,24,"respiro"],[24,40,"drop"],[40,56,"groove"],[56,80,"piano"],[80,88,"salita"],[88,120,"drop 2"],[120,124,"coda"]];
+  let songView = "notes";
+  const svgSong = document.getElementById("song");
+  const hover = document.getElementById("songHover");
+  function drawSong() {
+    const W = svgSong.clientWidth || 1200, LABEL = 150, TOP = 34, LANE = 58, H = TOP + LANE * TRACKS.length + 8;
+    svgSong.setAttribute("viewBox", `0 0 ${W} ${H}`); svgSong.setAttribute("height", H);
+    svgSong.innerHTML = "";
+    const x = (b) => LABEL + (b / BEATS) * (W - LABEL - 16);
+    // Righello: una tacca per battuta, numero ogni 4 battute.
+    for (let b = 0; b <= BEATS; b += 4) {
+      const bar = b / 4 + 1;
+      el("line", { x1: x(b), x2: x(b), y1: TOP - 6, y2: H, stroke: bar % 4 === 1 ? css("--line") : css("--grid") }, svgSong);
+      if (bar % 4 === 1 && b < BEATS) el("text", { x: x(b) + 4, y: 14, fill: css("--ink-faint"), "font-size": 11, "font-family": "Geist Mono" }, svgSong).textContent = bar;
+    }
+    if (songView === "sections") {
+      SECTIONS.forEach(([a, b, name], i) => {
+        el("rect", { x: x(a), y: 20, width: x(b) - x(a) - 2, height: H - 24, fill: i % 2 ? css("--tint-1") : css("--tint-3"), rx: 3 }, svgSong);
+        el("text", { x: x(a) + 6, y: 31, fill: css("--ink-muted"), "font-size": 11, "font-family": "Geist Mono" }, svgSong).textContent = name;
+      });
+    }
+    TRACKS.forEach((t, i) => {
+      const y0 = TOP + i * LANE;
+      const g = el("g", {}, svgSong);
+      el("rect", { x: 0, y: y0, width: W, height: LANE, fill: "transparent" }, g);
+      el("line", { x1: 0, x2: W, y1: y0 + LANE, y2: y0 + LANE, stroke: css("--line") }, g);
+      el("text", { x: 14, y: y0 + 24, fill: css("--ink"), "font-size": 13, "font-weight": 600, "font-family": "Geist" }, g).textContent = t.name;
+      el("text", { x: 14, y: y0 + 40, fill: css("--ink-faint"), "font-size": 10.5, "font-family": "Geist Mono" }, g).textContent = t.id;
+      const top = y0 + 8, bot = y0 + LANE - 8;
+      if (t.gen) for (const [a, b] of t.gen) {
+        el("rect", { x: x(a), y: top, width: x(b) - x(a), height: bot - top, rx: 3, fill: css("--gen-fill"), stroke: css("--gen-stroke") }, g);
+      }
+      if (t.clip) el("rect", { x: x(t.clip[0]), y: top, width: x(t.clip[1]) - x(t.clip[0]), height: bot - top, rx: 3, fill: css("--tint-2"), stroke: css("--line-strong") }, g);
+      if (t.notes) {
+        const pitches = t.notes.map((n) => n[2]).filter(Boolean);
+        const pmin = Math.min(...pitches), pmax = Math.max(...pitches);
+        for (const [b, v, p] of t.notes) {
+          if (p) { const yy = bot - 4 - ((p - pmin) / (pmax - pmin || 1)) * (bot - top - 10); el("rect", { x: x(b), y: yy, width: Math.max(2, x(b + 0.5) - x(b)), height: 3, fill: css("--sig-audio"), rx: 1 }, g); }
+          else { const hh = (bot - top - 6) * v; el("rect", { x: x(b), y: bot - 2 - hh, width: Math.max(1.5, (W - LABEL) / BEATS * 0.28), height: hh, fill: css("--sig-audio"), opacity: 0.85, rx: 0.5 }, g); }
+        }
+      }
+      if (t.curves && songView === "notes") t.curves.forEach((c, ci) => {
+        const pts = [...c.pts]; if (pts[pts.length - 1][0] < BEATS) pts.push([BEATS, pts[pts.length - 1][1]]);
+        const d = pts.map(([b, v], k) => `${k ? "L" : "M"}${x(b)},${bot - 2 - ((v - c.min) / (c.max - c.min)) * (bot - top - 6)}`).join(" ");
+        el("path", { d, fill: "none", stroke: css("--sig-control"), "stroke-width": 1.5, opacity: ci ? 0.55 : 0.95, "stroke-dasharray": ci ? "3 3" : "" }, g);
+      });
+      g.addEventListener("mousemove", (ev) => {
+        const rect = svgSong.getBoundingClientRect();
+        const beat = Math.max(0, Math.min(BEATS, ((ev.clientX - rect.left) * (W / rect.width) - LABEL) / (W - LABEL - 16) * BEATS));
+        const sec = SECTIONS.find(([a, b]) => beat >= a && beat < b);
+        hover.textContent = `${t.name} · ${t.kind}${t.curves ? " · curve: " + t.curves.map((c) => c.name).join(", ") : ""} · battito ${it(beat, 1)}, battuta ${Math.floor(beat / 4) + 1}${sec ? ", sezione «" + sec[2] + "»" : ""}`;
+      });
+    });
+  }
+  document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
+    songView = b.dataset.view;
+    document.querySelectorAll("[data-view]").forEach((o) => o.setAttribute("aria-pressed", o === b));
+    drawSong();
+  }));
+
+  // 04: il rack della Patch Test, in ordine.
+  const MODS = "sequencer osc ladder env vca output osc ladder env vca clock clock env attenuverter attenuverter lfo divider lfo random divider sequencer math slew comparator logic drum svf ladder env vca divider random comparator comparator comparator math math math logic logic logic logic logic logic logic vca noise svf vca svf env vca comparator logic slew vca comparator sequencer logic fm env vca reverb logic delay divider comparator comparator logic logic logic logic logic math math slew".split(" ");
+  const rack = document.getElementById("rack");
+  MODS.forEach((m) => { const d = document.createElement("div"); d.className = "mod " + ({ logic: "logic", comparator: "cmp", math: "math" }[m] || ""); d.title = m; rack.appendChild(d); });
+
+  // 05: i due assi.
+  function drawAxes() {
+    const s = document.getElementById("axes"); s.innerHTML = "";
+    const L = 70, B = 320, R = 610, T = 24;
+    for (let i = 1; i < 5; i++) { el("line", { x1: L + (R - L) * i / 5, x2: L + (R - L) * i / 5, y1: T, y2: B, stroke: css("--grid") }, s); el("line", { x1: L, x2: R, y1: T + (B - T) * i / 5, y2: T + (B - T) * i / 5, stroke: css("--grid") }, s); }
+    el("line", { x1: L, x2: R, y1: B, y2: B, stroke: css("--line-strong") }, s);
+    el("line", { x1: L, x2: L, y1: T, y2: B, stroke: css("--line-strong") }, s);
+    const t = (x, y, txt, o = {}) => { const e = el("text", { x, y, fill: css("--ink-muted"), "font-size": 12, "font-family": "Geist Mono", ...o }, s); e.textContent = txt; return e; };
+    t(R, B + 28, "produrre: scrivere, arrangiare, renderizzare", { "text-anchor": "end" });
+    t(20, T + 10, "scegliere", { transform: `rotate(-90 20 ${T + 10})`, "text-anchor": "end" });
+    t(34, T + 70, "gusto, varietà", { transform: `rotate(-90 34 ${T + 70})`, "text-anchor": "end", fill: css("--ink-faint"), "font-size": 10.5 });
+    const p = (x, y) => [L + (R - L) * x, B - (B - T) * y];
+    const pts = { a: p(0.18, 0.1), b: p(0.7, 0.12), c: p(0.82, 0.8) };
+    const defs = el("defs", {}, s);
+    const mk = el("marker", { id: "ar", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: css("--ink-muted") }, mk);
+    const mk2 = el("marker", { id: "ar2", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: css("--accent") }, mk2);
+    el("line", { x1: pts.a[0] + 10, y1: pts.a[1], x2: pts.b[0] - 12, y2: pts.b[1], stroke: css("--ink-muted"), "stroke-width": 1.5, "marker-end": "url(#ar)" }, s);
+    el("line", { x1: pts.b[0] + 4, y1: pts.b[1] - 12, x2: pts.c[0] - 4, y2: pts.c[1] + 14, stroke: css("--accent"), "stroke-width": 1.5, "stroke-dasharray": "5 4", "marker-end": "url(#ar2)" }, s);
+    el("circle", { cx: pts.a[0], cy: pts.a[1], r: 6, fill: css("--ink-faint") }, s);
+    el("circle", { cx: pts.b[0], cy: pts.b[1], r: 7, fill: css("--ink") }, s);
+    el("circle", { cx: pts.c[0], cy: pts.c[1], r: 7, fill: "none", stroke: css("--accent"), "stroke-width": 2 }, s);
+    t(pts.a[0] - 8, pts.a[1] - 14, "24 nov, teaser", { fill: css("--ink-faint") });
+    t(pts.b[0] - 30, pts.b[1] - 16, "oggi, dopo M8a", { fill: css("--ink") });
+    t(pts.c[0] - 150, pts.c[1] + 4, "dopo M7 ridotto", { fill: css("--accent") });
+    t((pts.a[0] + pts.b[0]) / 2 - 60, pts.a[1] + 26, "render, tracce, curve", { fill: css("--ink-faint"), "font-size": 11 });
+    t((pts.b[0] + pts.c[0]) / 2 + 16, (pts.b[1] + pts.c[1]) / 2 + 4, "bozze, giudizi, novità", { fill: css("--accent"), "font-size": 11 });
+  }
+
+  // 06: il ciclo.
+  const STEPS = [
+    { k: "Intento", s: "esiste", d: "Tu descrivi cosa serve, a parole o suonando. Per un video arriva col cue sheet: durata, accenti, tagli.", status: [["ok", "MCP e pagina"]] },
+    { k: "Impegni", s: "nuovo", d: "Prima di scrivere una nota, l'agente dichiara per ogni bozza un genere, una scala, un groove, una palette di timbri e cosa non farà. Gli impegni devono essere diversi fra le bozze: è questo che le fa divergere, non la temperatura del modello.", status: [["no", "da fare"]] },
+    { k: "Tre bozze", s: "parziale", d: "Tre brani interi, uno per gruppo di impegni, renderizzati in background. Gli strumenti ci sono già (create_song, render_song); manca la bozza come oggetto, con gli impegni e il legame alle sorelle.", status: [["warn", "tool pronti"], ["no", "bozza come oggetto"]] },
+    { k: "Misure", s: "parziale", d: "Livello, brillantezza, ritmo, più quello che manca: curva per battuta, istanti degli attacchi, vicinanza all'intento e distanza dai brani già fatti.", status: [["ok", "misure globali"], ["no", "nel tempo"], ["no", "novità"]] },
+    { k: "Filtro di novità", s: "nuovo", d: "Una bozza troppo vicina a brani già fatti si scarta da sola e si rifà, con il motivo scritto. Così non senti dieci volte lo stesso arpeggio in maggiore.", status: [["no", "da fare"]] },
+    { k: "Scelta e giudizio", s: "parziale", d: "Ascolti, scegli, metti un punto su valenza e attivazione e qualche parola. Il piano del giudizio esiste per i momenti; va esteso ai brani.", status: [["ok", "piano del giudizio"], ["no", "sui brani"]] },
+    { k: "Libreria del gusto", s: "vuota", d: "I giudizi tornano come esempi al giro dopo: «ti è piaciuto questo, scartato quello». Le tabelle e la ricerca per somiglianza esistono da M5, la libreria ha 0 voci.", status: [["warn", "infrastruttura pronta"], ["no", "0 giudizi"]] },
+  ];
+  let curStep = 1;
+  const loop = document.getElementById("loop"), det = document.getElementById("loopDetail");
+  function drawLoop() {
+    loop.innerHTML = "";
+    const cx = 380, cy = 262, R = 200;
+    el("circle", { cx, cy, r: R, fill: "none", stroke: css("--line"), "stroke-width": 1.5, "stroke-dasharray": "2 6" }, loop);
+    const t = el("text", { x: cx, y: cy - 6, "text-anchor": "middle", fill: css("--ink-muted"), "font-size": 13, "font-family": "Geist" }, loop); t.textContent = "un giro per brano";
+    const t2 = el("text", { x: cx, y: cy + 14, "text-anchor": "middle", fill: css("--ink-faint"), "font-size": 11, "font-family": "Geist Mono" }, loop); t2.textContent = "la libreria cresce a ogni giro";
+    STEPS.forEach((st, i) => {
+      const a = -Math.PI / 2 + (i / STEPS.length) * Math.PI * 2;
+      const x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+      const g = el("g", { class: "node", tabindex: 0, role: "button", "aria-label": st.k }, loop);
+      const sel = i === curStep;
+      const col = st.s === "esiste" ? css("--ok") : st.s === "parziale" || st.s === "vuota" ? css("--warn") : css("--ink-faint");
+      el("rect", { x: x - 78, y: y - 24, width: 156, height: 48, rx: 6, fill: sel ? css("--sel-bg") : css("--panel-head"), stroke: sel ? css("--accent") : css("--line-strong"), "stroke-width": sel ? 1.5 : 1 }, g);
+      el("circle", { cx: x - 62, cy: y - 6, r: 4, fill: st.s === "nuovo" ? "none" : col, stroke: col }, g);
+      const n = el("text", { x: x - 52, y: y - 2, fill: css("--ink"), "font-size": 13.5, "font-weight": 600, "font-family": "Geist" }, g); n.textContent = st.k;
+      const m = el("text", { x: x - 66, y: y + 15, fill: css("--ink-faint"), "font-size": 10.5, "font-family": "Geist Mono" }, g); m.textContent = `${i + 1} · ${st.s}`;
+      const pick = () => { curStep = i; drawLoop(); };
+      g.addEventListener("click", pick);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    });
+    const st = STEPS[curStep];
+    det.innerHTML = `<div class="lstep">passo ${curStep + 1} di ${STEPS.length}</div><h3 style="font-size:20px">${st.k}</h3><p style="margin:0">${st.d}</p><div class="status">${st.status.map(([c, l]) => `<span class="pill"><span class="dot ${c}"></span>${l}</span>`).join("")}</div>`;
+  }
+
+  // 07: le bozze.
+  const DRAFTS = [
+    { id: "a", name: "Filter house", bpm: "121,2", key: "Re dorico", groove: "swing 54%", timbre: "accordi saw scordati, un filtro solo che pompa col kick", not: "niente melodia in primo piano", nov: 0.41, intent: 0.62, seed: 3 },
+    { id: "b", name: "2-step", bpm: "132", key: "Fa minore", groove: "cassa spezzata, rullante sul 2 e sul 4 spostati", timbre: "sub, stab di organo, voce tagliata sintetica", not: "niente cassa in quarti", nov: 0.36, intent: 0.55, seed: 7 },
+    { id: "c", name: "Minimal", bpm: "124", key: "La frigio", groove: "dritto, micro ritardi sugli hat", timbre: "un solo suono FM che muta per 21 s", not: "niente accordi", nov: 0.52, intent: 0.48, seed: 11 },
+    { id: "d", name: "Arpeggio luminoso", bpm: "120", key: "Do maggiore", groove: "tutto sulla griglia", timbre: "campanelli, pluck con eco, riser su ogni taglio", not: "", nov: 0.07, intent: 0.71, seed: 5, rejected: "Troppo vicina a 3 brani già fatti (0,07, soglia 0,12). È lo slop del primo teaser: rifatta con altri impegni." },
+  ];
+  let selDraft = null, judgePt = null, playing = null;
+  const draftsEl = document.getElementById("drafts");
+  function wave(seed) {
+    let s = seed * 9301 + 49297; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    const n = 90, bars = [];
+    for (let i = 0; i < n; i++) { const env = 0.35 + 0.65 * Math.sin((i / n) * Math.PI * (0.6 + seed % 3 * 0.2)) ** 2; bars.push(Math.max(0.08, env * (0.45 + rnd() * 0.55))); }
+    return bars;
+  }
+  function renderDrafts() {
+    draftsEl.innerHTML = "";
+    DRAFTS.forEach((d) => {
+      const card = document.createElement("div");
+      card.className = "draft" + (selDraft === d.id ? " sel" : "") + (d.rejected ? " rej" : "");
+      if (!d.rejected) { card.tabIndex = 0; card.setAttribute("role", "button"); card.setAttribute("aria-pressed", selDraft === d.id); }
+      const bars = wave(d.seed);
+      const prog = playing === d.id ? 1 : 0;
+      const svgW = bars.map((v, i) => `<rect class="${playing === d.id && i < 34 ? "p" : ""}" x="${i * (100 / bars.length)}%" y="${(1 - v) * 23}" width="${100 / bars.length * 0.6}%" height="${v * 46}" rx="0.5"/>`).join("");
+      const novGood = d.nov >= 0.12;
+      card.innerHTML = `
+        <div class="draft-top"><b>${d.name}</b><span>${d.id.toUpperCase()} · ${d.bpm} BPM</span></div>
+        <svg class="wave" preserveAspectRatio="none">${svgW}</svg>
+        <dl class="commit" style="margin:0">
+          <div><dt>scala</dt><dd style="margin:0">${d.key}</dd></div>
+          <div><dt>groove</dt><dd style="margin:0">${d.groove}</dd></div>
+          <div><dt>timbro</dt><dd style="margin:0">${d.timbre}</dd></div>
+          ${d.not ? `<div><dt>non fa</dt><dd style="margin:0">${d.not}</dd></div>` : ""}
+        </dl>
+        <div class="measures">
+          <div class="measure ${novGood ? "good" : "bad"}"><div class="k">novità</div><div class="v">${it(d.nov)}</div><div class="bar"><i style="width:${Math.min(100, d.nov * 160)}%"></i></div></div>
+          <div class="measure"><div class="k">vicino all'intento</div><div class="v">${it(d.intent)}</div><div class="bar"><i style="width:${d.intent * 100}%"></i></div></div>
+        </div>
+        ${d.rejected ? `<div class="why-rej">${d.rejected}</div>` : `<div class="draft-actions"><button class="btn play" type="button">${playing === d.id ? "■ Ferma" : "▶ Ascolta"}</button><span class="muted" style="font:11.5px var(--mono);align-self:center">${playing === d.id ? "0:08 / 0:21" : "21,8 s · FLAC"}</span></div>`}`;
+      if (!d.rejected) {
+        const pick = () => { selDraft = d.id; renderDrafts(); updateJudge(); };
+        card.addEventListener("click", (e) => { if (e.target.closest(".play")) return; pick(); });
+        card.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === card) { e.preventDefault(); pick(); } });
+        card.querySelector(".play").addEventListener("click", () => { playing = playing === d.id ? null : d.id; renderDrafts(); });
+      }
+      draftsEl.appendChild(card);
+    });
+  }
+  const plane = document.getElementById("plane");
+  const PAST = [[0.4, 0.5], [0.55, 0.35], [-0.2, 0.7], [0.65, 0.6], [0.1, -0.3]];
+  PAST.forEach(([v, a]) => { const p = document.createElement("span"); p.className = "past"; p.style.left = (v + 1) * 50 + "%"; p.style.top = (1 - a) * 50 + "%"; plane.appendChild(p); });
+  const ptEl = document.createElement("span"); ptEl.className = "pt"; ptEl.style.display = "none"; plane.appendChild(ptEl);
+  const setPt = (v, a) => { judgePt = [Math.max(-1, Math.min(1, v)), Math.max(-1, Math.min(1, a))]; ptEl.style.display = "block"; ptEl.style.left = (judgePt[0] + 1) * 50 + "%"; ptEl.style.top = (1 - judgePt[1]) * 50 + "%"; updateJudge(); };
+  plane.addEventListener("click", (e) => { const r = plane.getBoundingClientRect(); setPt(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); });
+  plane.addEventListener("keydown", (e) => {
+    const [v, a] = judgePt || [0, 0], st = 0.1;
+    const m = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, st], ArrowDown: [0, -st] }[e.key];
+    if (m) { e.preventDefault(); setPt(v + m[0], a + m[1]); }
+  });
+  const saveBtn = document.getElementById("save");
+  function updateJudge() {
+    const d = DRAFTS.find((x) => x.id === selDraft);
+    document.getElementById("judgeTitle").textContent = d ? `Bozza ${d.id.toUpperCase()}, ${d.name}` : "Scegli una bozza";
+    document.getElementById("judgeSub").textContent = d ? `${d.bpm} BPM · ${d.key}` : "";
+    saveBtn.disabled = !(d && judgePt);
+    const out = document.getElementById("judgeOut");
+    if (d && judgePt) out.textContent = `valenza ${it(judgePt[0])} · attivazione ${it(judgePt[1])}`;
+    else if (d) out.textContent = "Metti il punto sul piano: cosa ti trasmette questa bozza?";
+  }
+  saveBtn.addEventListener("click", () => {
+    const d = DRAFTS.find((x) => x.id === selDraft);
+    const words = document.getElementById("words").value.trim();
+    document.getElementById("judgeOut").textContent = `Salvato: «${d.name}» diventa il brano del teaser, il giudizio entra nella libreria${words ? " con «" + words + "»" : ""}. Le altre due bozze restano come esempi scartati.`;
+    saveBtn.disabled = true;
+    const p = document.createElement("span"); p.className = "past"; p.style.left = ptEl.style.left; p.style.top = ptEl.style.top; plane.appendChild(p);
+  });
+
+  // 08: le mappe.
+  let tasteMode = "now";
+  const LATER = (() => { let s = 42; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280); const out = [];
+    for (let i = 0; i < 30; i++) { const liked = r() > 0.35; const cxv = liked ? 0.45 : -0.3, cya = liked ? 0.35 : -0.1; out.push([cxv + (r() - 0.5) * 0.9, cya + (r() - 0.5) * 1.1, liked]); } return out; })();
+  function drawTaste() {
+    const s = document.getElementById("tasteMap"); s.innerHTML = "";
+    const W = 520, H = 380, P = 30;
+    const X = (v) => P + ((v + 1) / 2) * (W - 2 * P), Y = (a) => P + ((1 - a) / 2) * (H - 2 * P);
+    for (let i = 1; i < 10; i++) { el("line", { x1: P + (W - 2 * P) * i / 10, x2: P + (W - 2 * P) * i / 10, y1: P, y2: H - P, stroke: css("--grid") }, s); el("line", { x1: P, x2: W - P, y1: P + (H - 2 * P) * i / 10, y2: P + (H - 2 * P) * i / 10, stroke: css("--grid") }, s); }
+    el("line", { x1: W / 2, x2: W / 2, y1: P, y2: H - P, stroke: css("--line-strong") }, s);
+    el("line", { x1: P, x2: W - P, y1: H / 2, y2: H / 2, stroke: css("--line-strong") }, s);
+    const lab = (x, y, t, a = "start") => { const e = el("text", { x, y, fill: css("--ink-faint"), "font-size": 11, "font-family": "Geist Mono", "text-anchor": a }, s); e.textContent = t; };
+    lab(W / 2 + 6, P - 10, "agitato"); lab(W / 2 + 6, H - 10, "calmo"); lab(P, H / 2 - 6, "triste"); lab(W - P, H / 2 - 6, "piacevole", "end");
+    const out = document.getElementById("tasteOut");
+    if (tasteMode === "now") {
+      const t = el("text", { x: W / 2, y: H / 2 + 40, fill: css("--accent"), "font-size": 14, "font-family": "Geist", "text-anchor": "middle" }, s); t.textContent = "0 giudizi";
+      out.textContent = "Oggi il piano è vuoto: quando un agente compone, l'unico gusto in gioco è il suo. Ogni bozza parte dalla media.";
+    } else {
+      el("ellipse", { cx: X(0.45), cy: Y(0.35), rx: 120, ry: 80, fill: "rgba(255,106,31,0.07)", stroke: "rgba(255,106,31,0.35)", "stroke-dasharray": "4 4" }, s);
+      LATER.forEach(([v, a, liked]) => el("circle", { cx: X(v), cy: Y(a), r: liked ? 5 : 4, fill: liked ? css("--accent") : "none", stroke: liked ? "none" : css("--ink-muted") }, s));
+      lab(X(0.45), Y(0.35) - 88, "la zona che scegli", "middle");
+      out.innerHTML = "Pieni: bozze scelte. Vuoti: scartate. La zona arancione diventa l'esempio per il giro dopo: «queste ti sono piaciute, perché lo dicono le tue parole».";
+    }
+  }
+  document.querySelectorAll("[data-taste]").forEach((b) => b.addEventListener("click", () => {
+    tasteMode = b.dataset.taste; document.querySelectorAll("[data-taste]").forEach((o) => o.setAttribute("aria-pressed", o === b)); drawTaste();
+  }));
+  const PASTSONGS = [
+    { x: 0.18, y: 0.22, l: "teaser v1, campanelli" }, { x: 0.31, y: 0.34, l: "kit teaser, keys e pluck" }, { x: 0.14, y: 0.46, l: "Carillon nel giardino" },
+    { x: 0.7, y: 0.66, l: "Berlin minimal" }, { x: 0.45, y: 0.78, l: "Brace notturna" }, { x: 0.36, y: 0.62, l: "Vetri sommersi" },
+  ];
+  const DRAFTPOS = { a: [0.6, 0.2], b: [0.84, 0.4], c: [0.88, 0.84], d: [0.24, 0.29] };
+  function drawSim() {
+    const s = document.getElementById("simMap"); s.innerHTML = "";
+    const W = 520, H = 380, thr = +document.getElementById("nov").value / 100;
+    document.getElementById("novV").textContent = it(thr);
+    const X = (v) => 20 + v * (W - 40), Y = (v) => 20 + v * (H - 40), RAD = thr * (W - 40);
+    PASTSONGS.forEach((p) => el("circle", { cx: X(p.x), cy: Y(p.y), r: RAD, fill: css("--halo-fill"), stroke: css("--halo-stroke") }, s));
+    PASTSONGS.forEach((p) => {
+      el("circle", { cx: X(p.x), cy: Y(p.y), r: 4.5, fill: css("--ink-muted") }, s);
+      const t = el("text", { x: X(p.x) + 8, y: Y(p.y) + 4, fill: css("--ink-faint"), "font-size": 10.5, "font-family": "Geist Mono" }, s); t.textContent = p.l;
+    });
+    const rej = [];
+    Object.entries(DRAFTPOS).forEach(([id, [x, y]]) => {
+      const dmin = Math.min(...PASTSONGS.map((p) => Math.hypot(p.x - x, p.y - y)));
+      const bad = dmin < thr; if (bad) rej.push(id.toUpperCase());
+      const g = el("g", {}, s);
+      el("rect", { x: X(x) - 11, y: Y(y) - 11, width: 22, height: 22, rx: 4, fill: bad ? css("--bad-bg") : css("--sel-bg"), stroke: bad ? css("--danger") : css("--accent"), "stroke-width": 1.5 }, g);
+      const t = el("text", { x: X(x), y: Y(y) + 4, fill: bad ? css("--danger") : css("--accent"), "font-size": 12, "font-weight": 600, "font-family": "Geist Mono", "text-anchor": "middle" }, g); t.textContent = id.toUpperCase();
+      g.addEventListener("mousemove", (ev) => showTip(ev, `bozza ${id.toUpperCase()}: distanza minima ${it(dmin)} ${bad ? "< soglia, scartata" : "≥ soglia, tenuta"}`));
+      g.addEventListener("mouseleave", hideTip);
+    });
+    document.getElementById("simOut").textContent = rej.length
+      ? `Con soglia ${it(thr)} si scartano: ${rej.join(", ")}. Gli aloni grigi sono la zona «già fatto» attorno a ogni brano.`
+      : `Con soglia ${it(thr)} non si scarta niente: anche l'arpeggio in maggiore (D) passa. Troppo permissiva.`;
+  }
+  document.getElementById("nov").addEventListener("input", drawSim);
+
+  // 09: il teaser e la griglia.
+  const FPS = 30, FRAMES = 654;
+  const SC = [["intro", 0, 60], ["pitch", 44, 119], ["code", 103, 253], ["reasons", 237, 372], ["speed", 356, 461], ["install", 445, 580], ["end", 564, 654]];
+  const CUES = [[7, "accent", "mark"], [44, "cut"], [103, "cut"], [237, "cut"], [356, "accent", "speed"], [445, "cut"], [564, "accent", "end"]];
+  const BEAT_S = (564 - 356) / FPS / 14; // 14 battiti fra speed ed end: 121,2 BPM
+  let bridgeMode = "ok";
+  function drawBridge() {
+    const s = document.getElementById("bridge"); s.innerHTML = "";
+    const VW = Math.max(700, s.clientWidth || 1200);
+    s.setAttribute("viewBox", `0 0 ${VW} 250`); s.setAttribute("height", 250); s.style.width = "100%"; s.style.display = "block";
+    const L = 80, R = VW - 12, x = (f) => L + (f / FRAMES) * (R - L), xs = (t) => x(t * FPS);
+    const lab = (xx, y, t, o = {}) => { const e = el("text", { x: xx, y, fill: css("--ink-faint"), "font-size": 11, "font-family": "Geist Mono", ...o }, s); e.textContent = t; return e; };
+    lab(0, 46, "Motio"); lab(0, 150, "musica"); lab(0, 205, "attacchi");
+    SC.forEach(([n, a, b], i) => {
+      el("rect", { x: x(a), y: i % 2 ? 40 : 22, width: x(b) - x(a), height: 26, rx: 3, fill: css("--panel-head"), stroke: css("--line-strong") }, s);
+      lab(x(a) + 5, (i % 2 ? 40 : 22) + 17, n, { fill: css("--ink-muted") });
+    });
+    // Griglia dei battiti, con il battito 0 sulla chiusura.
+    const endT = 564 / FPS;
+    for (let k = -Math.ceil(endT / BEAT_S); k * BEAT_S + endT <= FRAMES / FPS; k++) {
+      const t = endT + k * BEAT_S; if (t < 0) continue;
+      const bar = (k % 4 + 4) % 4 === 0;
+      el("line", { x1: xs(t), x2: xs(t), y1: 128, y2: bar ? 170 : 160, stroke: bar ? css("--line-strong") : css("--line") }, s);
+    }
+    lab(R, 182, "griglia a 121,2 BPM, ancorata alla chiusura", { "text-anchor": "end" });
+    const shift = bridgeMode === "bug" ? -0.047 : 0;
+    let worst = 0;
+    CUES.forEach(([f, kind, name]) => {
+      const acc = kind === "accent";
+      el("line", { x1: x(f), x2: x(f), y1: 18, y2: 232, stroke: acc ? css("--accent") : css("--line-strong"), "stroke-width": acc ? 1.5 : 1, "stroke-dasharray": acc ? "" : "3 4" }, s);
+      if (name) lab(x(f) + 4, 108, name, { fill: css("--accent") });
+      if (acc) {
+        const t = f / FPS + (name === "mark" ? 0 : shift);
+        const dev = Math.round((t - f / FPS) * 1000); worst = Math.max(worst, Math.abs(dev));
+        const bad = Math.abs(dev) > 10;
+        el("path", { d: `M${xs(t)},196 l6,14 h-12 z`, fill: bad ? css("--danger") : css("--ok") }, s);
+        lab(xs(t) + (name === "end" ? -8 : 8), 236, `${dev > 0 ? "+" : ""}${dev} ms`, { fill: bad ? css("--danger") : css("--ok"), "text-anchor": name === "end" ? "end" : "start" });
+      }
+    });
+    document.getElementById("bridgeOut").textContent = bridgeMode === "bug"
+      ? `Il caso vero di Motio: un port sbagliato dello spring metteva gli accenti 47 ms prima del taglio. Con le misure degli attacchi e la tolleranza di 10 ms, il test lo dice al primo render invece che all'orecchio.`
+      : `Scarto massimo sugli accenti: ${worst} ms. Il taglio della velocità e la chiusura cadono sul battito per costruzione: il tempo nasce dai cue.`;
+  }
+  document.querySelectorAll("[data-bridge]").forEach((b) => b.addEventListener("click", () => {
+    bridgeMode = b.dataset.bridge; document.querySelectorAll("[data-bridge]").forEach((o) => o.setAttribute("aria-pressed", o === b)); drawBridge();
+  }));
+
+  // Disegno di una manopola: arco di 270 gradi, valore da 0 a 1.
+  const knobSVG = (v, size = 38) => {
+    const c = size / 2, r = size / 2 - 4, a0 = -225, a1 = 45, av = a0 + (a1 - a0) * Math.max(0, Math.min(1, v));
+    const pt = (a) => [c + r * Math.cos((a * Math.PI) / 180), c + r * Math.sin((a * Math.PI) / 180)];
+    const arc = (from, to) => { const [x0, y0] = pt(from), [x1, y1] = pt(to); return `M${x0},${y0} A${r},${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x1},${y1}`; };
+    const [px, py] = pt(av);
+    return `<svg viewBox="0 0 ${size} ${size}"><circle cx="${c}" cy="${c}" r="${r - 5}" fill="var(--jack)" stroke="var(--device-edge)"/><path d="${arc(a0, a1)}" fill="none" stroke="var(--line-strong)" stroke-width="3" stroke-linecap="round"/><path d="${arc(a0, av + 0.01)}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><line x1="${c}" y1="${c}" x2="${c + (px - c) * 0.6}" y2="${c + (py - c) * 0.6}" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/></svg>`;
+  };
+  const SIG = { audio: "--sig-audio", control: "--sig-control", gate: "--sig-gate" };
+
+  // 09: la sub-patch, chiusa sul canvas o aperta.
+  const SUBDEVS = [
+    { id: "struttura", name: "Struttura", fam: "--fam-time", kind: "sub-patch · 30 moduli", sub: true, x: 0.03, y: 150,
+      knobs: [["tempo", 0.57, "128"], ["swing", 0, "0%"], ["battute", 0.5, "31"]], ins: [], outs: [["battito", "gate"], ["sezione", "control"], ["apertura", "control"]] },
+    { id: "cassa", name: "Cassa", fam: "--fam-sound", kind: "sub-patch · 11 moduli", sub: true, x: 0.33, y: 40,
+      knobs: [["tono", 0.3, "C1"], ["caduta", 0.45, "180 ms"], ["colpo", 0.7, "70%"]], ins: [["colpo", "gate"]], outs: [["out", "audio"]] },
+    { id: "lead", name: "Lead", fam: "--fam-timbre", kind: "sub-patch · 17 moduli", sub: true, x: 0.33, y: 270,
+      knobs: [["apertura", 0.4, "520 Hz"], ["spazio", 0.6, "60%"], ["eco", 0.35, "35%"]], ins: [["apertura", "control"]], outs: [["out", "audio"]] },
+    { id: "fiume", name: "Fiume", fam: "--fam-dyn", kind: "mixer", x: 0.62, y: 150,
+      knobs: [["1", 0.75, "0 dB"], ["2", 0.6, "-4 dB"], ["tot", 0.7, "0 dB"]], ins: [["1", "audio"], ["2", "audio"]], outs: [["out", "audio"]] },
+    { id: "altoparlante", name: "Altoparlante", fam: "--ink", kind: "uscita", x: 0.82, y: 165,
+      knobs: [["volume", 0.65, "-6 dB"]], ins: [["sx", "audio"], ["dx", "audio"]], outs: [] },
+  ];
+  const SUBCABLES = [["struttura", "battito", "cassa", "colpo"], ["struttura", "apertura", "lead", "apertura"], ["cassa", "out", "fiume", "1"], ["lead", "out", "fiume", "2"], ["fiume", "out", "altoparlante", "sx"]];
+  let subMode = "closed";
+  const devHTML = (d, inline = false) => `
+    <div class="dev ${d.sub ? "sub" : ""} ${inline ? "inline" : ""}" data-dev="${d.id}" ${inline ? "" : `style="left:${d.x * 100}%;top:${d.y}px"`}>
+      <div class="dev-head"><span class="dev-name" style="color:var(${d.fam})">${d.name}</span>${d.sub ? `<button class="dev-open" type="button" data-open="${d.id}">apri</button>` : ""}</div>
+      <div class="dev-kind">${d.kind}</div>
+      <div class="knobs">${d.knobs.map(([l, v, t]) => `<div class="knob">${knobSVG(v)}<span class="kl">${l}</span><span class="kv">${t}</span></div>`).join("")}</div>
+      <div class="jacks">
+        <div class="side in">${d.ins.map(([l, s]) => `<div class="jk" data-jack="${d.id}.${l}" style="--sigc:var(${SIG[s]})"><i></i><span class="jl">${l}</span></div>`).join("")}</div>
+        <div class="side ${d.outs.length ? "out" : ""}">${d.outs.map(([l, s]) => `<div class="jk" data-jack="${d.id}.${l}" style="--sigc:var(${SIG[s]})"><i></i><span class="jl">${l}</span></div>`).join("")}</div>
+      </div>
+    </div>`;
+  function drawSubBoard() {
+    const board = document.getElementById("subBoard");
+    const crumb = document.getElementById("crumbPath");
+    if (subMode === "closed") {
+      crumb.innerHTML = "<b>Patch Test</b> <span class='faint'>· 5 moduli sul canvas, 3 sono sub-patch</span>";
+      board.innerHTML = SUBDEVS.map((d) => devHTML(d)).join("") + `<svg class="cables"></svg>`;
+      const svg = board.querySelector("svg.cables"), br = board.getBoundingClientRect();
+      const center = (key) => { const r = board.querySelector(`[data-jack="${key}"] i`).getBoundingClientRect(); return [r.left - br.left + r.width / 2, r.top - br.top + r.height / 2]; };
+      for (const [a, ap, b, bp] of SUBCABLES) {
+        const [x0, y0] = center(`${a}.${ap}`), [x1, y1] = center(`${b}.${bp}`);
+        const sig = SUBDEVS.find((d) => d.id === a).outs.find((o) => o[0] === ap)[1];
+        const sag = Math.min(90, Math.abs(x1 - x0) * 0.25) + 30;
+        el("path", { d: `M${x0},${y0} C${x0 + 40},${y0 + sag} ${x1 - 40},${y1 + sag} ${x1},${y1}`, fill: "none", stroke: css(SIG[sig]), "stroke-width": 3.5, "stroke-linecap": "round", opacity: 0.9 }, svg);
+      }
+      board.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => setSub("open")));
+    } else {
+      crumb.innerHTML = "<a href='#subpatch' id='crumbBack' style='text-decoration:none;color:var(--ink-muted)'>Patch Test</a> › <b>Struttura</b> <span class='faint'>· sub-patch, 30 moduli</span>";
+      const tiles = (n, cls) => Array.from({ length: n }, () => `<div class="mod ${cls}"></div>`).join("");
+      board.innerHTML = `<div class="inner">
+        <div class="col">
+          <h4>Il tempo</h4>
+          ${devHTML({ id: "pendolo", name: "Pendolo", fam: "--fam-time", kind: "orologio", knobs: [["bpm", 0.57, "128"], ["swing", 0, "0%"], ["div", 0.5, "1/16"]], ins: [], outs: [["tick", "gate"]] }, true)}
+          ${devHTML({ id: "miele", name: "Miele", fam: "--fam-mod", kind: "rampa lenta", knobs: [["durata", 0.5, "58 s"], ["forma", 0.3, "lin"], ["ciclo", 0, "no"]], ins: [["reset", "gate"]], outs: [["out", "control"]] }, true)}
+        </div>
+        <div class="col">
+          <h4>Le sezioni: 8 Soglia, 16 Bivio, 6 Abaco</h4>
+          <div class="rack" style="margin:0">${tiles(8, "cmp")}${tiles(16, "logic")}${tiles(6, "math")}</div>
+          <h4 style="margin-top:6px">Manopole esposte</h4>
+          <div>
+            <div class="macro-row"><b>tempo</b><span>pendolo-1.bpm, da 60 a 180</span></div>
+            <div class="macro-row"><b>swing</b><span>pendolo-1.swing</span></div>
+            <div class="macro-row"><b>battute</b><span>miele-1.durata, convertita in battute dal tempo</span></div>
+          </div>
+        </div>
+        <div class="col">
+          <h4>Prese d'uscita</h4>
+          <div class="port" style="--sigc:var(--sig-gate)"><i></i>battito</div>
+          <div class="port" style="--sigc:var(--sig-control)"><i></i>sezione: 0 intro … 7 coda</div>
+          <div class="port" style="--sigc:var(--sig-control)"><i></i>apertura del filtro</div>
+          <p class="note" style="margin:4px 0 0">Fuori si vedono solo queste tre prese e le tre manopole. Dentro è la patch di oggi, che si modifica come sempre: le operazioni portano il percorso della sub-patch.</p>
+        </div>
+      </div>`;
+      const back = document.getElementById("crumbBack");
+      if (back) back.addEventListener("click", (e) => { e.preventDefault(); setSub("closed"); });
+    }
+  }
+  function setSub(mode) {
+    subMode = mode;
+    document.querySelectorAll("[data-sub]").forEach((o) => o.setAttribute("aria-pressed", o.dataset.sub === mode));
+    drawSubBoard();
+  }
+  document.querySelectorAll("[data-sub]").forEach((b) => b.addEventListener("click", () => setSub(b.dataset.sub)));
+
+  // 10: le scene.
+  const SPARAMS = [
+    { id: "pendolo-1.bpm", label: "Pendolo · tempo", fmt: (v) => Math.round(60 + v * 80) + " BPM" },
+    { id: "telaio-1.fill", label: "Telaio · colpi", fmt: (v) => Math.round(1 + v * 7) + " su 8" },
+    { id: "memoria-1.scale", label: "Memoria · scala", discrete: ["minore", "dorico", "pentatonica", "frigio"] },
+    { id: "lente-1.cutoff", label: "Lente · taglio", fmt: (v) => Math.round(200 * Math.pow(40, v)) + " Hz" },
+    { id: "stormo-1.mix", label: "Stormo · quantità", fmt: (v) => Math.round(v * 100) + "%" },
+    { id: "grotta-1.size", label: "Grotta · ampiezza", fmt: (v) => Math.round(v * 100) + "%" },
+  ];
+  const SCENES = {
+    alba: [0.2, 0.25, 2, 0.35, 0.5, 0.8],
+    giorno: [0.45, 0.5, 1, 0.6, 0.3, 0.5],
+    notte: [0.1, 0.15, 0, 0.2, 0.7, 0.95],
+    tensione: [0.7, 0.85, 3, 0.8, 0.2, 0.3],
+  };
+  let sceneCur = "alba", sceneVals = [...SCENES.alba], morphAnim = null;
+  const chipsEl = document.getElementById("sceneChips"), knobsEl = document.getElementById("sceneKnobs"), statusEl = document.getElementById("sceneStatus");
+  chipsEl.innerHTML = Object.keys(SCENES).map((k) => `<button type="button" class="scene-chip" data-scene="${k}" aria-pressed="${k === sceneCur}">${k}</button>`).join("");
+  function drawSceneKnobs(moving = new Set(), waiting = -1) {
+    knobsEl.innerHTML = SPARAMS.map((p, i) => {
+      const v = sceneVals[i];
+      const shown = p.discrete ? p.discrete[v] : p.fmt(v);
+      const v01 = p.discrete ? v / (p.discrete.length - 1) : v;
+      return `<div class="sk ${moving.has(i) ? "moving" : ""} ${waiting === i ? "waiting" : ""}">${knobSVG(v01, 62)}<span class="kl">${p.label}</span><span class="kv">${shown}</span></div>`;
+    }).join("");
+  }
+  function recallScene(name) {
+    if (morphAnim) cancelAnimationFrame(morphAnim);
+    const from = [...sceneVals], to = SCENES[name], dur = +document.getElementById("morph").value * 1000;
+    sceneCur = name;
+    chipsEl.querySelectorAll("[data-scene]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.scene === name));
+    const di = SPARAMS.findIndex((p) => p.discrete);
+    const bpm = 60 + from[0] * 80, bar = (4 * 60 / bpm) * 1000;
+    const snapAt = bar * (0.35 + Math.random() * 0.6); // dove cade la prossima battuta, da qui
+    const t0 = performance.now();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = (now) => {
+      const t = now - t0, k = dur === 0 || reduce ? 1 : Math.min(1, t / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const moving = new Set();
+      SPARAMS.forEach((p, i) => { if (p.discrete) return; sceneVals[i] = from[i] + (to[i] - from[i]) * e; if (k < 1 && from[i] !== to[i]) moving.add(i); });
+      const snapped = t >= snapAt || from[di] === to[di];
+      if (snapped) sceneVals[di] = to[di];
+      const waiting = snapped ? -1 : di;
+      drawSceneKnobs(moving, waiting);
+      statusEl.textContent = !snapped
+        ? `verso «${name}»: le manopole scivolano in ${it(dur / 1000, 1)} s; la scala passa a ${SPARAMS[di].discrete[to[di]]} alla prossima battuta, fra ${it((snapAt - t) / 1000, 1)} s`
+        : k < 1 ? `verso «${name}»: ${Math.round(k * 100)}%` : `scena «${name}». Girare una manopola a mano la lascia modificata: «salva scena» la sovrascrive.`;
+      if (k < 1 || !snapped) morphAnim = requestAnimationFrame(step);
+    };
+    morphAnim = requestAnimationFrame(step);
+  }
+  chipsEl.querySelectorAll("[data-scene]").forEach((b) => b.addEventListener("click", () => recallScene(b.dataset.scene)));
+  document.getElementById("morph").addEventListener("input", (e) => { document.getElementById("morphV").textContent = it(+e.target.value, e.target.value % 1 ? 1 : 0) + " s"; });
+  drawSceneKnobs();
+  statusEl.textContent = "scena «alba». Scegli un'altra scena.";
+
+  const SCENECOL = { alba: "--fam-time", giorno: "--fam-space", tensione: "--accent", notte: "--fam-chance" };
+  function drawSceneLane() {
+    const s = document.getElementById("sceneLane"); s.innerHTML = "";
+    const W = Math.max(420, s.clientWidth || 600), H = 150, L = 64, R = W - 8, F = 654;
+    s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.setAttribute("height", H);
+    const x = (f) => L + (f / F) * (R - L);
+    const lab = (xx, y, t, o = {}) => { const e = el("text", { x: xx, y, fill: css("--ink-faint"), "font-size": 10.5, "font-family": "Geist Mono", ...o }, s); e.textContent = t; };
+    lab(0, 30, "Motio"); lab(0, 92, "scena");
+    [["intro", 0, 60], ["pitch", 44, 119], ["code", 103, 253], ["reasons", 237, 372], ["speed", 356, 461], ["install", 445, 580], ["end", 564, 654]].forEach(([n, a, b], i) => {
+      el("rect", { x: x(a), y: i % 2 ? 26 : 12, width: x(b) - x(a), height: 20, rx: 3, fill: css("--panel-head"), stroke: css("--line-strong") }, s);
+      if (x(b) - x(a) > 40) lab(x(a) + 4, (i % 2 ? 26 : 12) + 14, n, { fill: css("--ink-muted") });
+    });
+    const parts = [["alba", 0, 103], ["giorno", 103, 356], ["tensione", 356, 564], ["notte", 564, 654]];
+    const defs = el("defs", {}, s);
+    parts.forEach(([n, a, b], i) => {
+      const col = css(SCENECOL[n]);
+      if (i > 0) {
+        const prev = css(SCENECOL[parts[i - 1][0]]);
+        const g = el("linearGradient", { id: "sg" + i, x1: 0, x2: 1 }, defs);
+        el("stop", { offset: 0, "stop-color": prev, "stop-opacity": 0.35 }, g); el("stop", { offset: 1, "stop-color": col, "stop-opacity": 0.35 }, g);
+        el("rect", { x: x(a) - 16, y: 74, width: 16, height: 30, fill: `url(#sg${i})` }, s);
+      }
+      el("rect", { x: x(a), y: 74, width: x(b) - x(a) - (i < parts.length - 1 ? 16 : 0), height: 30, rx: 3, fill: col, "fill-opacity": 0.22, stroke: col, "stroke-opacity": 0.6 }, s);
+      lab(x(a) + 6, 93, n, { fill: css("--ink") });
+      if (i > 0) { el("line", { x1: x(a), x2: x(a), y1: 8, y2: 112, stroke: css("--line-strong"), "stroke-dasharray": "3 3" }, s); lab(x(a) + 3, 126, `cue ${a}`, {}); }
+    });
+    lab(L, 146, "ogni cambio scivola per una battuta prima del cue, e arriva sul taglio");
+  }
+
+  // 12: le modifiche a piezo.
+  const CHANGES = [
+    { c: "G1", w: 1, f: "gusto", t: "Riempire la libreria del gusto", d: "Trenta momenti giudicati, dalle demo, dalle patch generative e dal kit del teaser. Lavoro tuo, all'orecchio.", touch: [], dep: [], tag: "cause", h: [1, 1], who: "tuo tempo" },
+    { c: "G2", w: 1, f: "gusto", t: "Misure nel tempo", d: "Finestra e curva per battuta in render_patch e render_song, istanti degli attacchi. Cambia il calcolo: sale FEATURES_VERSION.", touch: ["backend", "MCP"], dep: [], tag: "both", h: [4, 6] },
+    { c: "G3", w: 1, f: "gusto", t: "Brani giudicabili", d: "Giudizio ed embedding CLAP anche per il render di un brano, e somiglianza fra brani.", touch: ["DB", "backend", "MCP"], dep: [], tag: "cause", h: [3, 4] },
+    { c: "G4", w: 1, f: "gusto", t: "M7: bozze con impegni", d: "La bozza come oggetto: un brano, i suoi impegni dichiarati, le sorelle dello stesso giro. Pannello Bozze con ascolto, scelta e giudizio.", touch: ["DB", "backend", "MCP", "pagina"], dep: ["G2", "G3"], tag: "cause", h: [10, 14] },
+    { c: "G5", w: 1, f: "gusto", t: "Vincolo di novità", d: "Distanza audio fra la bozza e i brani già fatti; sotto la soglia la bozza si scarta con il motivo. La soglia la tari tu.", touch: ["backend", "MCP", "pagina"], dep: ["G3"], tag: "cause", h: [3, 5] },
+    { c: "M1", w: 1, f: "motio", t: "Ponte con Motio, prova sul teaser", d: "In Motio un comando che esporta i cue, generico; in piezo un brano creato dai cue; in Motio un test sugli attacchi. Si confronta con il generatore di promo/music.", touch: ["Motio", "backend", "MCP"], dep: ["G2", "G4"], tag: "both", h: [6, 9] },
+    { c: "S1", w: 2, f: "struttura", t: "Sub-patch", d: "Modulo subpatch e definizioni nella patch (copia con legame), prese Ingresso e Uscita, srotolamento con id stabili in TypeScript e in Python, patch v4. Canvas: entrare e uscire, creare da una selezione.", touch: ["contratti", "backend", "pagina", "MCP", "DB"], dep: [], tag: "sym", h: [20, 30] },
+    { c: "S2", w: 2, f: "struttura", t: "Manopole esposte", d: "Parametri di una sub-patch che muovono uno o più parametri interni, ciascuno con il suo intervallo; un cavo verso una manopola esposta arriva a tutti i suoi parametri.", touch: ["contratti", "backend", "pagina"], dep: ["S1"], tag: "sym", h: [6, 9] },
+    { c: "S3", w: 2, f: "struttura", t: "Scene della patch", d: "Scene con nome, save_scene e recall_scene con il tempo di scivolamento; i parametri a scatti cambiano alla battuta. Nella pagina la barra delle scene.", touch: ["contratti", "backend", "pagina", "MCP"], dep: ["S2"], tag: "both", h: [10, 15] },
+    { c: "S4", w: 2, f: "struttura", t: "Scene nei brani", d: "Un evento «scena» su una traccia, al battito, al posto delle curve scritte a mano; un cue di Motio diventa un cambio di scena.", touch: ["backend", "MCP"], dep: ["S3", "M1"], tag: "sym", h: [4, 6] },
+    { c: "S5", w: 2, f: "struttura", t: "Libreria delle voci", d: "Le sub-patch salvate e giudicate come voci: l'agente compone con blocchi che ti sono già piaciuti invece di ricablare da zero.", touch: ["backend", "MCP", "pagina"], dep: ["S1", "G3"], tag: "cause", h: [4, 6] },
+    { c: "P1", w: 3, f: "produzione", t: "Clip ripetute", d: "Un pattern di una battuta ripetuto, invece di 96 note di cassa in una chiamata.", touch: ["backend", "MCP"], dep: [], tag: "sym", h: [2, 3] },
+    { c: "P2", w: 3, f: "produzione", t: "Instradamento per nota", d: "Note diverse a voci diverse, per un kit di batteria su una traccia sola; con le sub-patch, una voce per nota.", touch: ["motore", "contratti", "backend"], dep: ["S1"], tag: "sym", h: [4, 6] },
+    { c: "P3", w: 3, f: "produzione", t: "Livello della traccia e limitatore", d: "Curva su gain_db e muted della traccia; un limitatore sul mix del brano.", touch: ["backend"], dep: [], tag: "sym", h: [3, 5] },
+    { c: "P4", w: 3, f: "produzione", t: "Sequencer da 16 passi", d: "Accento, durata e probabilità per passo: la dinamica senza porte logiche.", touch: ["motore", "pagina"], dep: [], tag: "sym", h: [4, 6] },
+    { c: "P5", w: 3, f: "produzione", t: "M8b: il brano nella pagina", d: "Play del documento nel worklet, conversione da battiti a secondi condivisa, timeline e piano roll con le curve e le scene.", touch: ["motore", "contratti", "pagina"], dep: ["S4"], tag: "sym", h: [25, 40] },
+  ];
+  const WAVES = { 1: ["Ondata 1 · il gusto", "chiude con il teaser di Motio rifatto con piezo"], 2: ["Ondata 2 · la struttura delle patch", "chiude con Patch Test rifatta da 76 moduli a una manciata"], 3: ["Ondata 3 · la comodità di produzione", "chiude con un brano scritto a mano nella pagina"] };
+  const TAGS = { cause: ["cause", "causa"], both: ["both", "abilita"], sym: ["sym", "comodità"] };
+  let chgFilter = "tutte";
+  const filtersEl = document.getElementById("chgFilters");
+  filtersEl.innerHTML = ["tutte", "gusto", "struttura", "motio", "produzione"].map((k) => `<button type="button" data-chg="${k}" aria-pressed="${k === chgFilter}">${k}</button>`).join("");
+  function drawChanges() {
+    const out = [];
+    for (const w of [1, 2, 3]) {
+      const items = CHANGES.filter((c) => c.w === w && (chgFilter === "tutte" || c.f === chgFilter));
+      if (!items.length) continue;
+      const all = CHANGES.filter((c) => c.w === w && c.who !== "tuo tempo");
+      const lo = all.reduce((s, c) => s + c.h[0], 0), hi = all.reduce((s, c) => s + c.h[1], 0);
+      out.push(`<div class="wave-h"><h3>${WAVES[w][0]}</h3><span>${lo}–${hi} h · ${WAVES[w][1]}</span></div>`);
+      for (const c of items) {
+        out.push(`<div class="card chg" data-c="${c.c}" data-dep="${c.dep.join(" ")}">
+          <div class="code">${c.c}</div>
+          <div><h3>${c.t}</h3><p>${c.d}</p>${c.dep.length ? `<div class="dep">dopo ${c.dep.join(", ")}</div>` : ""}</div>
+          <div class="touch">${c.touch.length ? c.touch.map((t) => `<span class="${t === "motore" ? "engine" : ""}">${t}</span>`).join("") : `<span>nessun codice</span>`}</div>
+          <div><span class="tag ${TAGS[c.tag][0]}">${TAGS[c.tag][1]}</span></div>
+          <div class="eff">${c.h[0] === c.h[1] ? c.h[0] + " h" : c.h[0] + "–" + c.h[1] + " h"}<small>${c.who || "congettura"}</small></div>
+        </div>`);
+      }
+    }
+    const box = document.getElementById("changes");
+    box.innerHTML = out.join("");
+    box.querySelectorAll(".chg").forEach((card) => {
+      const deps = card.dataset.dep ? card.dataset.dep.split(" ") : [];
+      card.addEventListener("mouseenter", () => deps.forEach((d) => box.querySelector(`[data-c="${d}"]`)?.classList.add("hl")));
+      card.addEventListener("mouseleave", () => box.querySelectorAll(".hl").forEach((n) => n.classList.remove("hl")));
+    });
+  }
+  filtersEl.querySelectorAll("[data-chg]").forEach((b) => b.addEventListener("click", () => {
+    chgFilter = b.dataset.chg; filtersEl.querySelectorAll("[data-chg]").forEach((o) => o.setAttribute("aria-pressed", o === b)); drawChanges();
+  }));
+  drawChanges();
+
+  const drawAll = () => { drawSong(); drawBridge(); drawSubBoard(); drawSceneLane(); };
+  window.addEventListener("resize", () => { clearTimeout(window.__r); window.__r = setTimeout(drawAll, 80); });
+  document.fonts.ready.then(drawAll);
+
+  // Tema: scuro (come piezo), chiaro o quello del sistema; la scelta resta fra un'apertura e l'altra.
+  // I grafici leggono i colori dai token quando disegnano, quindi a ogni cambio si ridisegnano.
+  const redrawAll = () => { drawSong(); drawAxes(); drawLoop(); drawTaste(); drawSim(); drawBridge(); drawSubBoard(); drawSceneLane(); };
+  const media = matchMedia("(prefers-color-scheme: light)");
+  let themePref = "dark";
+  try { themePref = localStorage.getItem("piezo-concept-theme") || "dark"; } catch (e) { themePref = "dark"; }
+  function applyTheme(pref, redraw = true) {
+    themePref = pref;
+    const light = pref === "light" || (pref === "system" && media.matches);
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.themeSet === pref));
+    try { localStorage.setItem("piezo-concept-theme", pref); } catch (e) { /* senza storage la scelta vale per questa apertura */ }
+    if (redraw) redrawAll();
+  }
+  document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.themeSet)));
+  media.addEventListener("change", () => { if (themePref === "system") applyTheme("system"); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "t" || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, textarea, [contenteditable]")) return;
+    const order = ["dark", "light", "system"];
+    applyTheme(order[(order.indexOf(themePref) + 1) % order.length]);
+  });
+  applyTheme(themePref, false);
+
+  drawSong(); drawAxes(); drawLoop(); renderDrafts(); drawTaste(); drawSim(); drawBridge(); drawSubBoard(); drawSceneLane();
+})();
+</script>
+</body>
+</html>

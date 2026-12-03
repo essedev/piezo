@@ -227,6 +227,11 @@ async def test_tool_schemas_refuse_unknown_arguments(
             "set_track",
             "remove_track",
             "delete_song",
+            "list_voices",
+            "get_voice",
+            "add_voice",
+            "refresh_voice",
+            "save_voice",
         }
         for tool in listed:
             schema = tool["inputSchema"]

@@ -1,0 +1,2111 @@
+{
+  "subject": "voices",
+  "description": "Saved patches entering a patch as sub-patches: insertVoiceOps and refreshVoiceOps (TypeScript), insert_voice_ops and refresh_voice_ops (Python).",
+  "cases": [
+    {
+      "name": "a voice comes in as a definition with the link and an instance; scenes stay behind",
+      "kind": "insert",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 600,
+              "y": 0
+            }
+          }
+        }
+      },
+      "voice": {
+        "id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+        "name": "Basso profondo",
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "altezza",
+              "type": "inlet",
+              "params": {},
+              "label": "Altezza"
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "tune": 0.0,
+                "shape": 0.3,
+                "level": 0.8,
+                "drift": 0.1
+              }
+            },
+            {
+              "id": "uscita",
+              "type": "outlet",
+              "params": {},
+              "label": "Uscita"
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "altezza",
+                "port": "out"
+              },
+              "to": {
+                "module": "cristallo-1",
+                "port": "pitch"
+              }
+            },
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "uscita",
+                "port": "in"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "altezza": {
+                "x": 0,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 260,
+                "y": 0
+              },
+              "uscita": {
+                "x": 520,
+                "y": 0
+              }
+            }
+          },
+          "macros": [
+            {
+              "id": "intonazione",
+              "label": "Intonazione",
+              "min": 0,
+              "max": 1,
+              "default": 0,
+              "unit": "",
+              "scale": "linear",
+              "targets": [
+                {
+                  "module": "cristallo-1",
+                  "param": "tune",
+                  "min": 0,
+                  "max": 12.0
+                }
+              ]
+            }
+          ],
+          "scenes": {
+            "alta": {
+              "name": "Alta",
+              "values": {
+                "cristallo-1.tune": 12
+              }
+            }
+          }
+        }
+      },
+      "position": {
+        "x": 300,
+        "y": 200
+      },
+      "expect": [
+        {
+          "op": "set_definition",
+          "id": "basso-profondo",
+          "definition": {
+            "name": "Basso profondo",
+            "source_patch_id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.3,
+                    "level": 0.8,
+                    "drift": 0.1
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0.0,
+                    "y": 0.0
+                  },
+                  "cristallo-1": {
+                    "x": 260.0,
+                    "y": 0.0
+                  },
+                  "uscita": {
+                    "x": 520.0,
+                    "y": 0.0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "intonazione",
+                  "label": "Intonazione",
+                  "min": 0.0,
+                  "max": 1.0,
+                  "default": 0.0,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 0.0,
+                      "max": 12.0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "add_module",
+          "id": "basso-profondo-1",
+          "type": "sub:basso-profondo",
+          "position": {
+            "x": 300.0,
+            "y": 200.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "another instance shares the copy the patch already holds",
+      "kind": "insert",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          },
+          {
+            "id": "basso-profondo-1",
+            "type": "sub:basso-profondo",
+            "params": {
+              "intonazione": 0
+            }
+          }
+        ],
+        "cables": [],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 600,
+              "y": 0
+            },
+            "basso-profondo-1": {
+              "x": 300,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "basso-profondo": {
+            "name": "Basso profondo",
+            "source_patch_id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.3,
+                    "level": 0.8,
+                    "drift": 0.1
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 520,
+                    "y": 0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "intonazione",
+                  "label": "Intonazione",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 0,
+                      "max": 12.0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "voice": {
+        "id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+        "name": "Basso profondo",
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "altezza",
+              "type": "inlet",
+              "params": {},
+              "label": "Altezza"
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "tune": 0.0,
+                "shape": 0.3,
+                "level": 0.8,
+                "drift": 0.1
+              }
+            },
+            {
+              "id": "uscita",
+              "type": "outlet",
+              "params": {},
+              "label": "Uscita"
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "altezza",
+                "port": "out"
+              },
+              "to": {
+                "module": "cristallo-1",
+                "port": "pitch"
+              }
+            },
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "uscita",
+                "port": "in"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "altezza": {
+                "x": 0,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 260,
+                "y": 0
+              },
+              "uscita": {
+                "x": 520,
+                "y": 0
+              }
+            }
+          },
+          "macros": [
+            {
+              "id": "intonazione",
+              "label": "Intonazione",
+              "min": 0,
+              "max": 1,
+              "default": 0,
+              "unit": "",
+              "scale": "linear",
+              "targets": [
+                {
+                  "module": "cristallo-1",
+                  "param": "tune",
+                  "min": 0,
+                  "max": 24.0
+                }
+              ]
+            }
+          ],
+          "scenes": {
+            "alta": {
+              "name": "Alta",
+              "values": {
+                "cristallo-1.tune": 12
+              }
+            }
+          }
+        }
+      },
+      "position": {
+        "x": 300,
+        "y": 200
+      },
+      "expect": [
+        {
+          "op": "add_module",
+          "id": "basso-profondo-2",
+          "type": "sub:basso-profondo",
+          "position": {
+            "x": 300.0,
+            "y": 200.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "a definition id already taken gets a number",
+      "kind": "insert",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 600,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "basso-profondo": {
+            "name": "Basso profondo",
+            "source_patch_id": "0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.3,
+                    "level": 0.8,
+                    "drift": 0.1
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 520,
+                    "y": 0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "intonazione",
+                  "label": "Intonazione",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 0,
+                      "max": 12.0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "voice": {
+        "id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+        "name": "Basso profondo",
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "altezza",
+              "type": "inlet",
+              "params": {},
+              "label": "Altezza"
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "tune": 0.0,
+                "shape": 0.3,
+                "level": 0.8,
+                "drift": 0.1
+              }
+            },
+            {
+              "id": "uscita",
+              "type": "outlet",
+              "params": {},
+              "label": "Uscita"
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "altezza",
+                "port": "out"
+              },
+              "to": {
+                "module": "cristallo-1",
+                "port": "pitch"
+              }
+            },
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "uscita",
+                "port": "in"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "altezza": {
+                "x": 0,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 260,
+                "y": 0
+              },
+              "uscita": {
+                "x": 520,
+                "y": 0
+              }
+            }
+          },
+          "macros": [
+            {
+              "id": "intonazione",
+              "label": "Intonazione",
+              "min": 0,
+              "max": 1,
+              "default": 0,
+              "unit": "",
+              "scale": "linear",
+              "targets": [
+                {
+                  "module": "cristallo-1",
+                  "param": "tune",
+                  "min": 0,
+                  "max": 12.0
+                }
+              ]
+            }
+          ],
+          "scenes": {
+            "alta": {
+              "name": "Alta",
+              "values": {
+                "cristallo-1.tune": 12
+              }
+            }
+          }
+        }
+      },
+      "position": {
+        "x": 300,
+        "y": 200
+      },
+      "expect": [
+        {
+          "op": "set_definition",
+          "id": "basso-profondo-2",
+          "definition": {
+            "name": "Basso profondo",
+            "source_patch_id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.3,
+                    "level": 0.8,
+                    "drift": 0.1
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0.0,
+                    "y": 0.0
+                  },
+                  "cristallo-1": {
+                    "x": 260.0,
+                    "y": 0.0
+                  },
+                  "uscita": {
+                    "x": 520.0,
+                    "y": 0.0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "intonazione",
+                  "label": "Intonazione",
+                  "min": 0.0,
+                  "max": 1.0,
+                  "default": 0.0,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 0.0,
+                      "max": 12.0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "add_module",
+          "id": "basso-profondo-1",
+          "type": "sub:basso-profondo-2",
+          "position": {
+            "x": 300.0,
+            "y": 200.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "accents and symbols leave the id",
+      "kind": "insert",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 600,
+              "y": 0
+            }
+          }
+        }
+      },
+      "voice": {
+        "id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+        "name": "Città · Ritmo 2",
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "altezza",
+              "type": "inlet",
+              "params": {},
+              "label": "Altezza"
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "tune": 0.0,
+                "shape": 0.3,
+                "level": 0.8,
+                "drift": 0.1
+              }
+            },
+            {
+              "id": "uscita",
+              "type": "outlet",
+              "params": {},
+              "label": "Uscita"
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "altezza",
+                "port": "out"
+              },
+              "to": {
+                "module": "cristallo-1",
+                "port": "pitch"
+              }
+            },
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "uscita",
+                "port": "in"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "altezza": {
+                "x": 0,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 260,
+                "y": 0
+              },
+              "uscita": {
+                "x": 520,
+                "y": 0
+              }
+            }
+          },
+          "macros": [
+            {
+              "id": "intonazione",
+              "label": "Intonazione",
+              "min": 0,
+              "max": 1,
+              "default": 0,
+              "unit": "",
+              "scale": "linear",
+              "targets": [
+                {
+                  "module": "cristallo-1",
+                  "param": "tune",
+                  "min": 0,
+                  "max": 12.0
+                }
+              ]
+            }
+          ],
+          "scenes": {
+            "alta": {
+              "name": "Alta",
+              "values": {
+                "cristallo-1.tune": 12
+              }
+            }
+          }
+        }
+      },
+      "position": {
+        "x": 300,
+        "y": 200
+      },
+      "expect": [
+        {
+          "op": "set_definition",
+          "id": "citta-ritmo-2",
+          "definition": {
+            "name": "Città · Ritmo 2",
+            "source_patch_id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.3,
+                    "level": 0.8,
+                    "drift": 0.1
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0.0,
+                    "y": 0.0
+                  },
+                  "cristallo-1": {
+                    "x": 260.0,
+                    "y": 0.0
+                  },
+                  "uscita": {
+                    "x": 520.0,
+                    "y": 0.0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "intonazione",
+                  "label": "Intonazione",
+                  "min": 0.0,
+                  "max": 1.0,
+                  "default": 0.0,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 0.0,
+                      "max": 12.0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "add_module",
+          "id": "citta-ritmo-2-1",
+          "type": "sub:citta-ritmo-2",
+          "position": {
+            "x": 300.0,
+            "y": 200.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "a blank name becomes Voce",
+      "kind": "insert",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 600,
+              "y": 0
+            }
+          }
+        }
+      },
+      "voice": {
+        "id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+        "name": "   ",
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "altezza",
+              "type": "inlet",
+              "params": {},
+              "label": "Altezza"
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "tune": 0.0,
+                "shape": 0.3,
+                "level": 0.8,
+                "drift": 0.1
+              }
+            },
+            {
+              "id": "uscita",
+              "type": "outlet",
+              "params": {},
+              "label": "Uscita"
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "altezza",
+                "port": "out"
+              },
+              "to": {
+                "module": "cristallo-1",
+                "port": "pitch"
+              }
+            },
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "uscita",
+                "port": "in"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "altezza": {
+                "x": 0,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 260,
+                "y": 0
+              },
+              "uscita": {
+                "x": 520,
+                "y": 0
+              }
+            }
+          },
+          "macros": [
+            {
+              "id": "intonazione",
+              "label": "Intonazione",
+              "min": 0,
+              "max": 1,
+              "default": 0,
+              "unit": "",
+              "scale": "linear",
+              "targets": [
+                {
+                  "module": "cristallo-1",
+                  "param": "tune",
+                  "min": 0,
+                  "max": 12.0
+                }
+              ]
+            }
+          ],
+          "scenes": {
+            "alta": {
+              "name": "Alta",
+              "values": {
+                "cristallo-1.tune": 12
+              }
+            }
+          }
+        }
+      },
+      "position": {
+        "x": 300,
+        "y": 200
+      },
+      "expect": [
+        {
+          "op": "set_definition",
+          "id": "voce",
+          "definition": {
+            "name": "Voce",
+            "source_patch_id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.3,
+                    "level": 0.8,
+                    "drift": 0.1
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0.0,
+                    "y": 0.0
+                  },
+                  "cristallo-1": {
+                    "x": 260.0,
+                    "y": 0.0
+                  },
+                  "uscita": {
+                    "x": 520.0,
+                    "y": 0.0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "intonazione",
+                  "label": "Intonazione",
+                  "min": 0.0,
+                  "max": 1.0,
+                  "default": 0.0,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 0.0,
+                      "max": 12.0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "add_module",
+          "id": "voce-1",
+          "type": "sub:voce",
+          "position": {
+            "x": 300.0,
+            "y": 200.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "a patch without Uscite is not a voice",
+      "kind": "insert",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 600,
+              "y": 0
+            }
+          }
+        }
+      },
+      "voice": {
+        "id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+        "name": "Muta",
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "altezza",
+              "type": "inlet",
+              "params": {},
+              "label": "Altezza"
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "tune": 0.0,
+                "shape": 0.3,
+                "level": 0.8,
+                "drift": 0.1
+              }
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "altezza",
+                "port": "out"
+              },
+              "to": {
+                "module": "cristallo-1",
+                "port": "pitch"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "altezza": {
+                "x": 0,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 260,
+                "y": 0
+              }
+            }
+          },
+          "macros": [
+            {
+              "id": "intonazione",
+              "label": "Intonazione",
+              "min": 0,
+              "max": 1,
+              "default": 0,
+              "unit": "",
+              "scale": "linear",
+              "targets": [
+                {
+                  "module": "cristallo-1",
+                  "param": "tune",
+                  "min": 0,
+                  "max": 12.0
+                }
+              ]
+            }
+          ],
+          "scenes": {
+            "alta": {
+              "name": "Alta",
+              "values": {
+                "cristallo-1.tune": 12
+              }
+            }
+          }
+        }
+      },
+      "position": {
+        "x": 300,
+        "y": 200
+      },
+      "error": true
+    },
+    {
+      "name": "a patch with sub-patches is not a voice",
+      "kind": "insert",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 600,
+              "y": 0
+            }
+          }
+        }
+      },
+      "voice": {
+        "id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+        "name": "Annidata",
+        "patch": {
+          "schema_version": 4,
+          "modules": [
+            {
+              "id": "altezza",
+              "type": "inlet",
+              "params": {},
+              "label": "Altezza"
+            },
+            {
+              "id": "cristallo-1",
+              "type": "osc",
+              "params": {
+                "tune": 0.0,
+                "shape": 0.3,
+                "level": 0.8,
+                "drift": 0.1
+              }
+            },
+            {
+              "id": "uscita",
+              "type": "outlet",
+              "params": {},
+              "label": "Uscita"
+            }
+          ],
+          "cables": [
+            {
+              "from": {
+                "module": "altezza",
+                "port": "out"
+              },
+              "to": {
+                "module": "cristallo-1",
+                "port": "pitch"
+              }
+            },
+            {
+              "from": {
+                "module": "cristallo-1",
+                "port": "out"
+              },
+              "to": {
+                "module": "uscita",
+                "port": "in"
+              }
+            }
+          ],
+          "layout": {
+            "modules": {
+              "altezza": {
+                "x": 0,
+                "y": 0
+              },
+              "cristallo-1": {
+                "x": 260,
+                "y": 0
+              },
+              "uscita": {
+                "x": 520,
+                "y": 0
+              }
+            }
+          },
+          "macros": [
+            {
+              "id": "intonazione",
+              "label": "Intonazione",
+              "min": 0,
+              "max": 1,
+              "default": 0,
+              "unit": "",
+              "scale": "linear",
+              "targets": [
+                {
+                  "module": "cristallo-1",
+                  "param": "tune",
+                  "min": 0,
+                  "max": 12.0
+                }
+              ]
+            }
+          ],
+          "scenes": {
+            "alta": {
+              "name": "Alta",
+              "values": {
+                "cristallo-1.tune": 12
+              }
+            }
+          },
+          "definitions": {
+            "dentro": {
+              "name": "Dentro",
+              "patch": {
+                "modules": [],
+                "cables": [],
+                "layout": {
+                  "modules": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "position": {
+        "x": 300,
+        "y": 200
+      },
+      "error": true
+    },
+    {
+      "name": "refreshing reads the saved patch again and keeps the definition's name",
+      "kind": "refresh",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          },
+          {
+            "id": "basso-1",
+            "type": "sub:basso",
+            "params": {
+              "intonazione": 0
+            }
+          }
+        ],
+        "cables": [],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 600,
+              "y": 0
+            },
+            "basso-1": {
+              "x": 300,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "basso": {
+            "name": "Il mio basso",
+            "source_patch_id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.3,
+                    "level": 0.8,
+                    "drift": 0.1
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 520,
+                    "y": 0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "intonazione",
+                  "label": "Intonazione",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 0,
+                      "max": 12.0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "definition": "basso",
+      "voice": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "altezza",
+            "type": "inlet",
+            "params": {},
+            "label": "Altezza"
+          },
+          {
+            "id": "cristallo-1",
+            "type": "osc",
+            "params": {
+              "tune": 0.0,
+              "shape": 0.3,
+              "level": 0.8,
+              "drift": 0.1
+            }
+          },
+          {
+            "id": "uscita",
+            "type": "outlet",
+            "params": {},
+            "label": "Uscita"
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "altezza",
+              "port": "out"
+            },
+            "to": {
+              "module": "cristallo-1",
+              "port": "pitch"
+            }
+          },
+          {
+            "from": {
+              "module": "cristallo-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "uscita",
+              "port": "in"
+            }
+          }
+        ],
+        "layout": {
+          "modules": {
+            "altezza": {
+              "x": 0,
+              "y": 0
+            },
+            "cristallo-1": {
+              "x": 260,
+              "y": 0
+            },
+            "uscita": {
+              "x": 520,
+              "y": 0
+            }
+          }
+        },
+        "macros": [
+          {
+            "id": "intonazione",
+            "label": "Intonazione",
+            "min": 0,
+            "max": 1,
+            "default": 0,
+            "unit": "",
+            "scale": "linear",
+            "targets": [
+              {
+                "module": "cristallo-1",
+                "param": "tune",
+                "min": 0,
+                "max": 24.0
+              }
+            ]
+          }
+        ],
+        "scenes": {
+          "alta": {
+            "name": "Alta",
+            "values": {
+              "cristallo-1.tune": 12
+            }
+          }
+        }
+      },
+      "expect": [
+        {
+          "op": "set_definition",
+          "id": "basso",
+          "definition": {
+            "name": "Il mio basso",
+            "source_patch_id": "6f1c2a9e-0b7d-4c55-9a0e-3d2b8f4e1a70",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.3,
+                    "level": 0.8,
+                    "drift": 0.1
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0.0,
+                    "y": 0.0
+                  },
+                  "cristallo-1": {
+                    "x": 260.0,
+                    "y": 0.0
+                  },
+                  "uscita": {
+                    "x": 520.0,
+                    "y": 0.0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "intonazione",
+                  "label": "Intonazione",
+                  "min": 0.0,
+                  "max": 1.0,
+                  "default": 0.0,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 0.0,
+                      "max": 24.0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a definition made in the patch has nothing to refresh from",
+      "kind": "refresh",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1
+            }
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          },
+          {
+            "id": "basso-1",
+            "type": "sub:basso",
+            "params": {
+              "intonazione": 0
+            }
+          }
+        ],
+        "cables": [],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 600,
+              "y": 0
+            },
+            "basso-1": {
+              "x": 300,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "basso": {
+            "name": "Basso profondo",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.3,
+                    "level": 0.8,
+                    "drift": 0.1
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 520,
+                    "y": 0
+                  }
+                }
+              },
+              "macros": [
+                {
+                  "id": "intonazione",
+                  "label": "Intonazione",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0,
+                  "unit": "",
+                  "scale": "linear",
+                  "targets": [
+                    {
+                      "module": "cristallo-1",
+                      "param": "tune",
+                      "min": 0,
+                      "max": 12.0
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "definition": "basso",
+      "voice": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "altezza",
+            "type": "inlet",
+            "params": {},
+            "label": "Altezza"
+          },
+          {
+            "id": "cristallo-1",
+            "type": "osc",
+            "params": {
+              "tune": 0.0,
+              "shape": 0.3,
+              "level": 0.8,
+              "drift": 0.1
+            }
+          },
+          {
+            "id": "uscita",
+            "type": "outlet",
+            "params": {},
+            "label": "Uscita"
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "altezza",
+              "port": "out"
+            },
+            "to": {
+              "module": "cristallo-1",
+              "port": "pitch"
+            }
+          },
+          {
+            "from": {
+              "module": "cristallo-1",
+              "port": "out"
+            },
+            "to": {
+              "module": "uscita",
+              "port": "in"
+            }
+          }
+        ],
+        "layout": {
+          "modules": {
+            "altezza": {
+              "x": 0,
+              "y": 0
+            },
+            "cristallo-1": {
+              "x": 260,
+              "y": 0
+            },
+            "uscita": {
+              "x": 520,
+              "y": 0
+            }
+          }
+        },
+        "macros": [
+          {
+            "id": "intonazione",
+            "label": "Intonazione",
+            "min": 0,
+            "max": 1,
+            "default": 0,
+            "unit": "",
+            "scale": "linear",
+            "targets": [
+              {
+                "module": "cristallo-1",
+                "param": "tune",
+                "min": 0,
+                "max": 12.0
+              }
+            ]
+          }
+        ],
+        "scenes": {
+          "alta": {
+            "name": "Alta",
+            "values": {
+              "cristallo-1.tune": 12
+            }
+          }
+        }
+      },
+      "error": true
+    }
+  ]
+}

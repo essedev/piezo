@@ -12,7 +12,13 @@ from typing import Any
 from app.engine.catalog import Catalog
 from app.library.service import InvalidPatch, parse_graph
 from app.patch.arrange import arrange
-from app.patch.schema import PATCH_SCHEMA_VERSION, Patch, inner_catalog, patch_catalog
+from app.patch.schema import (
+    PATCH_SCHEMA_VERSION,
+    SUB_PREFIX,
+    Patch,
+    inner_catalog,
+    patch_catalog,
+)
 
 
 def given_patch(graph: Any, catalog: Catalog) -> Patch:
@@ -30,7 +36,8 @@ def given_patch(graph: Any, catalog: Catalog) -> Patch:
         }
     modules = data.get("modules")
     if isinstance(modules, list):
-        data["modules"] = [_with_defaults(m, catalog) for m in modules]
+        knobs = _knob_defaults(data.get("definitions"))
+        data["modules"] = [_with_defaults(m, catalog, knobs) for m in modules]
     layout = data.get("layout")
     if layout is None:
         layout = {"modules": {}}
@@ -64,13 +71,38 @@ def _whole_definition(definition: Any, inner: Catalog) -> Any:
     return {**definition, "patch": inside}
 
 
-def _with_defaults(module: Any, catalog: Catalog) -> Any:
+def _knob_defaults(definitions: Any) -> dict[str, dict[str, Any]]:
+    """The default of each exposed knob, by instance type (sub:<definition id>): an instance's
+    parameters are its definition's knobs."""
+    if not isinstance(definitions, dict):
+        return {}
+    knobs: dict[str, dict[str, Any]] = {}
+    for key, definition in definitions.items():
+        inside = definition.get("patch") if isinstance(definition, dict) else None
+        macros = inside.get("macros") if isinstance(inside, dict) else None
+        if isinstance(macros, list):
+            knobs[f"{SUB_PREFIX}{key}"] = {
+                m["id"]: m["default"]
+                for m in macros
+                if isinstance(m, dict) and isinstance(m.get("id"), str) and "default" in m
+            }
+    return knobs
+
+
+def _with_defaults(
+    module: Any, catalog: Catalog, knobs: dict[str, dict[str, Any]] | None = None
+) -> Any:
     if not isinstance(module, dict):
         return module
     module_type = module.get("type")
-    spec = catalog.module(module_type) if isinstance(module_type, str) else None
     params = module.get("params", {})
-    if spec is None or not isinstance(params, dict):
+    if not isinstance(module_type, str) or not isinstance(params, dict):
         return module
-    defaults = {p.id: p.default for p in spec.params}
+    spec = catalog.module(module_type)
+    if spec is not None:
+        defaults = {p.id: p.default for p in spec.params}
+    elif knobs and module_type in knobs:
+        defaults = knobs[module_type]
+    else:
+        return module
     return {**module, "params": {**defaults, **params}}

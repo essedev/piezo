@@ -22,6 +22,7 @@ from app.engine.catalog import get_catalog
 from app.library.folders_router import router as folders_router
 from app.library.live_api import router as live_api_router
 from app.library.router import router as library_router
+from app.library.voices_router import router as voices_router
 from app.live.hub import LiveHub
 from app.live.router import router as live_router
 from app.mcp.endpoint import McpEndpoint, McpSlashRedirect
@@ -82,6 +83,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(folders_router)
     app.include_router(library_router)
+    app.include_router(voices_router)
     app.include_router(live_api_router)
     app.include_router(live_router)
     # Before the moments' own routes: /api/moments/search is not a moment id.

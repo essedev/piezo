@@ -101,6 +101,14 @@ over its own range: give a sub-patch the few knobs that matter, so a song or a s
 those instead of every module inside. In renders and automation an inner module is \
 `<instance>/<module>`.
 
+Voices are the user's saved patches that can be sub-patches (an outlet, no sub-patches inside): \
+`list_voices` gives each with its jacks, knobs and taste, the judgments of the moments and \
+songs that used it. Compose with voices the user liked before wiring the same oscillator, \
+envelope and filter again: `add_voice` puts one in the live patch, `get_voice` gives its \
+definition for a track's patch. A copy stays as it was when the saved voice changes; \
+`refresh_voice` brings it up to date. `save_voice` keeps a sub-patch of the live patch as a \
+voice, when the user wants it.
+
 Scenes are named sets of knob values of the patch (`scenes`, keys "<module>.<param>"; a \
 sub-patch's exposed knob is "<instance>.<knob>"): one patch, several moods. `set_scene` saves \
 one, `recall_scene` sets its knobs, and the page glides there over `morph_s` seconds, with \

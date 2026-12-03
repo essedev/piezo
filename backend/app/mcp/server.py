@@ -28,6 +28,7 @@ from app.mcp import (
     render_tools,
     session_tools,
     song_tools,
+    voice_tools,
     write_tools,
 )
 from app.mcp.instructions import INSTRUCTIONS
@@ -62,6 +63,8 @@ _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("list_rounds", "The user's rounds of drafts", draft_tools.list_rounds_tool),
     ("get_round", "One round of drafts", draft_tools.get_round_tool),
     ("fit_tempo", "Tempos that put cues on the beat", draft_tools.fit_tempo_tool),
+    ("list_voices", "Voices: saved sub-patches and their taste", voice_tools.list_voices_tool),
+    ("get_voice", "One voice, ready to copy", voice_tools.get_voice_tool),
 ]
 _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("apply_operations", "Apply operations", write_tools.apply_operations_tool),
@@ -76,6 +79,9 @@ _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("create_song", "Create a song", song_tools.create_song_tool),
     ("start_round", "Open a round of drafts", draft_tools.start_round_tool),
     ("discard_draft", "Discard a draft", draft_tools.discard_draft_tool),
+    ("add_voice", "Put a voice in the patch", voice_tools.add_voice_tool),
+    ("refresh_voice", "Update a sub-patch from the library", voice_tools.refresh_voice_tool),
+    ("save_voice", "Save a sub-patch as a voice", voice_tools.save_voice_tool),
 ]
 # Changes of a song replace what was there, without undo: clients may ask the user first.
 _REPLACE: list[tuple[str, str, Callable[..., Any]]] = [

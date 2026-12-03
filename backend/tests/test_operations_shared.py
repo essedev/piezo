@@ -79,5 +79,8 @@ def test_every_operation_is_covered() -> None:
         "set_param",
         "set_frame",
         "remove_frame",
+        "set_label",
+        "set_definition",
+        "remove_definition",
         "replace_patch",
     }

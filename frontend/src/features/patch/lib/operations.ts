@@ -1,43 +1,83 @@
 // Every change to a patch is an operation: plain data with an inverse. The canvas and the
-// MCP tools (M3) produce the same operations, so undo, history and sync work for both.
+// MCP tools (M3) produce the same operations, so undo, history and sync work for both. Since
+// v4 most operations take `definition`: they then apply inside that sub-patch definition
+// (docs/features/subpatch.md #Operazioni).
 import type { Catalog } from "@engine/piezo_engine";
 import {
+  LABEL_MAX,
   MAX_AMOUNT,
   MODULE_ID,
+  SUB_PREFIX,
   cableKey,
+  definitionErrors,
   frameErrors,
+  innerCatalog,
   moduleSpec,
+  patchCatalog,
   patchErrors,
   withAllParams,
   type Cable,
+  type Definition,
   type Frame,
+  type InnerPatch,
   type Patch,
+  type PatchModule,
   type PortRef,
   type Position,
 } from "@engine/patch";
+import { unrollPatch } from "@engine/unroll";
 
 export type Actor = "user" | "llm";
 
+// Where an operation applies: the patch, or the inside of one of its definitions.
+interface Scoped {
+  definition?: string;
+}
+
 export type Operation =
-  | {
+  | ({
       op: "add_module";
       id: string;
       type: string;
       position: Position;
       params?: Record<string, number>;
+      label?: string; // the module's name, to restore it on undo
       index?: number; // position in the module list, to restore it on undo
-    }
-  | { op: "remove_module"; id: string }
-  | { op: "move_module"; id: string; position: Position }
+    } & Scoped)
+  | ({ op: "remove_module"; id: string } & Scoped)
+  | ({ op: "move_module"; id: string; position: Position } & Scoped)
   // amount only for a cable into a parameter, where it is required
-  | { op: "connect"; from: PortRef; to: PortRef; amount?: number; index?: number }
-  | { op: "disconnect"; from: PortRef; to: PortRef }
-  | { op: "set_amount"; from: PortRef; to: PortRef; amount: number }
-  | { op: "set_param"; module: string; param: string; value: number }
+  | ({ op: "connect"; from: PortRef; to: PortRef; amount?: number; index?: number } & Scoped)
+  | ({ op: "disconnect"; from: PortRef; to: PortRef } & Scoped)
+  | ({ op: "set_amount"; from: PortRef; to: PortRef; amount: number } & Scoped)
+  | ({ op: "set_param"; module: string; param: string; value: number } & Scoped)
   // Creates a frame, or moves, resizes or renames one: the whole frame each time
-  | { op: "set_frame"; id: string; frame: Frame }
-  | { op: "remove_frame"; id: string }
+  | ({ op: "set_frame"; id: string; frame: Frame } & Scoped)
+  | ({ op: "remove_frame"; id: string } & Scoped)
+  // A module's name; "" takes it away
+  | ({ op: "set_label"; module: string; label: string } & Scoped)
+  // Creates a sub-patch definition, or replaces one: the whole definition each time
+  | { op: "set_definition"; id: string; definition: Definition }
+  | { op: "remove_definition"; id: string }
   | { op: "replace_patch"; patch: Patch };
+
+// The operations that change a graph: the patch's own, or a definition's inside.
+type GraphOperation = Extract<
+  Operation,
+  {
+    op:
+      | "add_module"
+      | "remove_module"
+      | "move_module"
+      | "connect"
+      | "disconnect"
+      | "set_amount"
+      | "set_param"
+      | "set_frame"
+      | "remove_frame"
+      | "set_label";
+  }
+>;
 
 export class OperationError extends Error {}
 
@@ -59,6 +99,116 @@ export function applyOperations(patch: Patch, ops: Operation[], catalog: Catalog
 }
 
 export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): Applied {
+  const applied = applyOne(patch, op, catalog);
+  if (applied.patch.definitions) {
+    const errors = unrollPatch(applied.patch).errors;
+    if (errors.length > 0) {
+      throw new OperationError(`la patch non si può suonare: ${errors.join("; ")}`);
+    }
+  }
+  return applied;
+}
+
+function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
+  switch (op.op) {
+    case "replace_patch": {
+      const errors = patchErrors(op.patch, catalog);
+      if (errors.length > 0) throw new OperationError(`patch non valida: ${errors.join("; ")}`);
+      return { patch: op.patch, inverse: [{ op: "replace_patch", patch }] };
+    }
+    case "set_definition": {
+      const inner = innerCatalog(catalog);
+      const errors = definitionErrors(op.id, op.definition, inner);
+      if (errors.length > 0) {
+        throw new OperationError(`definizione non valida: ${errors.join("; ")}`);
+      }
+      const before = patch.definitions?.[op.id];
+      const changed = withDefinitions(patch, { ...patch.definitions, [op.id]: op.definition });
+      const undo: Operation = before
+        ? { op: "set_definition", id: op.id, definition: before }
+        : { op: "remove_definition", id: op.id };
+      return realigned(changed, op.id, catalog, [undo]);
+    }
+    case "remove_definition": {
+      const before = patch.definitions?.[op.id];
+      if (!before) throw new OperationError(`la definizione "${op.id}" non esiste`);
+      const user = patch.modules.find((m) => m.type === `${SUB_PREFIX}${op.id}`);
+      if (user) {
+        throw new OperationError(`la definizione "${op.id}" è usata da "${user.id}"`);
+      }
+      const { [op.id]: _removed, ...rest } = patch.definitions ?? {};
+      return {
+        patch: withDefinitions(patch, rest),
+        inverse: [{ op: "set_definition", id: op.id, definition: before }],
+      };
+    }
+    default: {
+      if (op.definition === undefined) {
+        const changed = applyToGraph(patch, op, patchCatalog(catalog, patch));
+        return { patch: { ...patch, ...changed.graph }, inverse: changed.inverse };
+      }
+      const id = op.definition;
+      const definition = patch.definitions?.[id];
+      if (!definition) throw new OperationError(`la definizione "${id}" non esiste`);
+      const { definition: _scope, ...inside } = op;
+      const changed = applyToGraph(definition.patch, inside, innerCatalog(catalog));
+      const patched = withDefinitions(patch, {
+        ...patch.definitions,
+        [id]: { ...definition, patch: changed.graph },
+      });
+      const inverse = changed.inverse.map((o) => ({ ...o, definition: id }) as Operation);
+      return realigned(patched, id, catalog, inverse);
+    }
+  }
+}
+
+// After the face of a definition changed (a jack gone): the cables of its instances that end on
+// a jack no longer there are unplugged, in the same operation. The inverse puts the definition
+// back first, then the cables, so undoing gives back the patch as it was.
+function realigned(patch: Patch, id: string, catalog: Catalog, inverse: Operation[]): Applied {
+  const spec = moduleSpec(patchCatalog(catalog, patch), `${SUB_PREFIX}${id}`);
+  const instances = new Set(
+    patch.modules.filter((m) => m.type === `${SUB_PREFIX}${id}`).map((m) => m.id),
+  );
+  if (!spec || instances.size === 0) return { patch, inverse };
+  const fits = (c: Cable) =>
+    (!instances.has(c.from.module) || spec.outputs.some((p) => p.id === c.from.port)) &&
+    (!instances.has(c.to.module) ||
+      spec.inputs.some((p) => p.id === c.to.port) ||
+      spec.params.some((p) => p.id === c.to.port));
+  const reconnect: Operation[] = [];
+  patch.cables.forEach((c, i) => {
+    if (!fits(c)) reconnect.push(connectOp(c, i));
+  });
+  if (reconnect.length === 0) return { patch, inverse };
+  return {
+    patch: { ...patch, cables: patch.cables.filter(fits) },
+    inverse: [...inverse, ...reconnect],
+  };
+}
+
+// The patch with these definitions; the key goes away with the last one.
+function withDefinitions(patch: Patch, definitions: Record<string, Definition>): Patch {
+  const { definitions: _old, ...rest } = patch;
+  return Object.keys(definitions).length > 0 ? { ...rest, definitions } : rest;
+}
+
+// One operation on a graph (the patch's own modules, cables and layout, or a definition's
+// inside), with the catalog that names its modules.
+function applyToGraph(
+  patch: InnerPatch,
+  op: GraphOperation,
+  catalog: Catalog,
+): { graph: InnerPatch; inverse: Operation[] } {
+  const result = applyGraphOperation(patch, op, catalog);
+  return { graph: result.patch, inverse: result.inverse };
+}
+
+function applyGraphOperation(
+  patch: InnerPatch,
+  op: GraphOperation,
+  catalog: Catalog,
+): { patch: InnerPatch; inverse: Operation[] } {
   switch (op.op) {
     case "add_module": {
       if (!MODULE_ID.test(op.id)) throw new OperationError(`id di modulo non valido: "${op.id}"`);
@@ -66,7 +216,8 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
       if (!moduleSpec(catalog, op.type)) {
         throw new OperationError(`tipo di modulo sconosciuto: "${op.type}"`);
       }
-      const module = withAllParams({ id: op.id, type: op.type, params: {} }, catalog);
+      const module: PatchModule = withAllParams({ id: op.id, type: op.type, params: {} }, catalog);
+      if (op.label) module.label = checkLabel(op.label);
       for (const [param, value] of Object.entries(op.params ?? {})) {
         checkParam(catalog, module.type, op.id, param, value);
         module.params[param] = value;
@@ -108,6 +259,7 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
             id: module.id,
             type: module.type,
             params: { ...module.params },
+            ...(module.label ? { label: module.label } : {}),
             position: { ...position },
             index,
           },
@@ -220,10 +372,16 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
         inverse: [{ op: "set_frame", id: op.id, frame: { ...before } }],
       };
     }
-    case "replace_patch": {
-      const errors = patchErrors(op.patch, catalog);
-      if (errors.length > 0) throw new OperationError(`patch non valida: ${errors.join("; ")}`);
-      return { patch: op.patch, inverse: [{ op: "replace_patch", patch }] };
+    case "set_label": {
+      const module = findModule(patch, op.module);
+      if (!module) throw new OperationError(`il modulo "${op.module}" non esiste`);
+      const label = op.label === "" ? "" : checkLabel(op.label);
+      const { label: before, ...rest } = module;
+      const named: PatchModule = label ? { ...rest, label } : rest;
+      return {
+        patch: { ...patch, modules: patch.modules.map((m) => (m.id === op.module ? named : m)) },
+        inverse: [{ op: "set_label", module: op.module, label: before ?? "" }],
+      };
     }
   }
 }
@@ -231,8 +389,12 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
 // The first free id named after the module's character, always numbered: "cristallo-1",
 // "cristallo-2"... It reads well in Italian, never repeats the technical kind, and tells
 // which instance it is. Lowercase ASCII, as the engine's ranks need.
-export function freeModuleId(patch: Patch, catalog: Catalog, type: string): string {
-  const label = moduleSpec(catalog, type)?.label ?? type;
+export function freeModuleId(
+  patch: Pick<Patch, "modules" | "definitions">,
+  catalog: Catalog,
+  type: string,
+): string {
+  const label = moduleSpec(patchCatalog(catalog, patch), type)?.label ?? type;
   const base =
     label
       .normalize("NFD")
@@ -248,7 +410,7 @@ export function freeModuleId(patch: Patch, catalog: Catalog, type: string): stri
 
 // The patch with these frames; the key goes away with the last one, as a patch without frames
 // has none.
-function withFrames(patch: Patch, frames: Record<string, Frame>): Patch {
+function withFrames<P extends InnerPatch>(patch: P, frames: Record<string, Frame>): P {
   const { frames: _old, ...layout } = patch.layout;
   return {
     ...patch,
@@ -272,13 +434,13 @@ function checkAmount(amount: number): number {
   return amount;
 }
 
-function findModule(patch: Patch, id: string) {
+function findModule(patch: Pick<InnerPatch, "modules">, id: string) {
   return patch.modules.find((m) => m.id === id);
 }
 
 // Where a cable end lands: a port, or a parameter for the input side (patch v3).
 function checkPort(
-  patch: Patch,
+  patch: InnerPatch,
   catalog: Catalog,
   ref: PortRef,
   side: "inputs" | "outputs",
@@ -300,4 +462,12 @@ function checkParam(catalog: Catalog, type: string, id: string, param: string, v
       `"${id}.${param}" vale ${value}, fuori dall'intervallo ${spec.min}..${spec.max}`,
     );
   }
+}
+
+function checkLabel(label: string): string {
+  const trimmed = label.trim();
+  if (trimmed === "" || trimmed.length > LABEL_MAX) {
+    throw new OperationError(`un nome va da 1 a ${LABEL_MAX} caratteri`);
+  }
+  return trimmed;
 }

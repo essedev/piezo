@@ -89,6 +89,15 @@ knobs while it plays. `render_audio` renders the same way and hands over the aud
 behind a link that expires in a day; `save_patch` with a `patch` and a `name` keeps a patch \
 in the library without opening it.
 
+A sub-patch closes a group of modules in one module: a block that repeats or makes sense \
+alone, such as the counting of a song's time or a drum voice. A definition (in the patch's \
+`definitions`) holds the inside: modules, cables, and inlets and outlets (types `inlet`, \
+`outlet`), which are the jacks of its instances. An instance is a module of type \
+`sub:<definition id>`; every instance shares the inside, so changing it changes them all. \
+`set_definition` creates or replaces a definition; operations with `definition` work inside \
+it, and `get_patch` with `definition` reads it. In renders and automation an inner module is \
+`<instance>/<module>`.
+
 To deliver music, make a song: tracks over a beat grid at one tempo (a beat is a quarter \
 note), each with its own copy of a patch, gain, pan, clips of notes and automation curves. \
 `create_song` takes the whole arrangement in one call; `set_track`, `remove_track` and \

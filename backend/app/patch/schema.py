@@ -196,6 +196,14 @@ class Patch(StrictModel):
         return self.model_dump(mode="json", exclude_none=True)
 
 
+def inside_as_patch(inside: InnerPatch) -> Patch:
+    """The inside of a definition as a patch of its own: what places, measures and describes
+    modules works on it the same way."""
+    return Patch.model_validate(
+        {"schema_version": PATCH_SCHEMA_VERSION, **inside.model_dump(by_alias=True)}
+    )
+
+
 def empty_patch() -> Patch:
     """A patch with nothing in it: where a new patch starts."""
     return Patch.model_validate(

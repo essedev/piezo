@@ -15,14 +15,18 @@ from app.patch.operation_models import (
     Disconnect,
     MoveModule,
     Operation,
+    RemoveDefinition,
     RemoveFrame,
     RemoveModule,
     ReplacePatch,
     SetAmount,
+    SetDefinition,
     SetFrame,
+    SetLabel,
     SetParam,
 )
 from app.patch.schema import SUB_PREFIX, Patch, Position, cable_key, patch_catalog
+from app.patch.unroll import unroll_patch
 
 GAP = 48
 # How far a new module moves down when its spot is taken.
@@ -136,7 +140,9 @@ def patch_summary(patch: Patch, catalog: Catalog) -> list[str]:
     lines += [
         f"cable {c.from_.module}.{c.from_.port} -> {c.to.module}.{c.to.port}" for c in patch.cables
     ]
-    specs = [catalog.module(m.type) for m in patch.modules]
+    # What plays is the unrolled patch: an output or a clock inside a sub-patch counts.
+    sound = unroll_patch(patch).sound["modules"]
+    specs = [catalog.module(m["type"]) for m in sound]
     if not patch.modules:
         lines.append("The patch is empty.")
     elif not any(s and s.type == "output" for s in specs):
@@ -153,7 +159,13 @@ def _ends(op: Connect | Disconnect | SetAmount) -> str:
 
 
 def operation_summary(op: Operation) -> str:
-    """One operation in a few words."""
+    """One operation in a few words; inside a definition, it says which."""
+    text = _summary(op)
+    scope = getattr(op, "definition", None)
+    return f"{text} inside definition {scope}" if isinstance(scope, str) else text
+
+
+def _summary(op: Operation) -> str:
     match op:
         case AddModule():
             return f"add_module {op.type} as {op.id}"
@@ -176,6 +188,12 @@ def operation_summary(op: Operation) -> str:
             return f"remove_frame {op.id}"
         case ReplacePatch():
             return f"replace_patch with {len(op.patch.modules)} modules"
+        case SetLabel():
+            return f"set_label {op.module} = {op.label!r}"
+        case SetDefinition():
+            return f"set_definition {op.id} ({op.definition.name})"
+        case RemoveDefinition():
+            return f"remove_definition {op.id}"
 
 
 def footprint_note() -> str:

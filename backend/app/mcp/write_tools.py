@@ -22,7 +22,7 @@ from app.oauth import scopes
 from app.patch.models import MAX_NOTE, PatchChange
 from app.patch.operation_models import OPERATIONS, AddModule, Operation
 from app.patch.operations import OperationError, free_module_id
-from app.patch.schema import Patch, empty_patch
+from app.patch.schema import SUB_PREFIX, Patch, empty_patch, inside_as_patch, patch_catalog
 from app.patch.service import (
     AlreadyApplied,
     Committed,
@@ -184,30 +184,51 @@ async def add_module_tool(
         str | None,
         Field(description="The id of a module to place it beside, usually the one it connects to."),
     ] = None,
+    definition: Annotated[
+        str | None,
+        Field(
+            description="Add it inside this sub-patch definition instead of the patch: an "
+            "inner module, or an inlet or an outlet (types inlet and outlet), the jacks of "
+            "its instances."
+        ),
+    ] = None,
     idempotency_key: IdempotencyKey = None,
     expected_version: ExpectedVersion = None,
     note: Note = None,
 ) -> str:
     """Adds one module, picking its id (the next free `<label>-<n>`) and a free spot on the
     canvas: beside `near`, or to the right of the patch. Returns the new id, to use in connect
-    and set_param with apply_operations. Same step, history and undo as apply_operations."""
+    and set_param with apply_operations. Same step, history and undo as apply_operations. A
+    sub-patch instance is a module of type sub:<definition id>; with `definition` the module
+    goes inside that definition."""
     call = current_call(scopes.WRITE)
     if idempotency_key is not None and (earlier := await earlier_change(call, idempotency_key)):
         return already(earlier, module_id=_added_id(earlier))
     catalog = get_catalog()
-    if catalog.module(module_type) is None:
-        known = ", ".join(spec.type for spec in catalog.modules)
-        raise ToolError(f'Unknown module type "{module_type}". The types are: {known}.')
     async with call.sessions() as session:
         live = await find_live_patch(session, call.access.user_id)
     patch = Patch.model_validate(live.patch) if live else empty_patch()
-    if near is not None and all(m.id != near for m in patch.modules):
+    target = patch
+    if definition is not None:
+        found = (patch.definitions or {}).get(definition)
+        if found is None:
+            raise ToolError(f'There is no definition "{definition}": see get_patch.')
+        target = inside_as_patch(found.patch)
+    scope = patch_catalog(catalog, target)
+    spec = scope.module(module_type)
+    if spec is None or (definition is not None and module_type.startswith(SUB_PREFIX)):
+        known = ", ".join(
+            s.type for s in scope.modules if not (definition and s.type.startswith(SUB_PREFIX))
+        )
+        raise ToolError(f'Unknown module type "{module_type}" here. The types are: {known}.')
+    if near is not None and all(m.id != near for m in target.modules):
         raise ToolError(f'There is no module "{near}" to place it near: see get_patch.')
     op = AddModule(
-        id=free_module_id(patch, catalog, module_type),
+        id=free_module_id(target, catalog, module_type),
         type=module_type,
-        position=free_position(patch, catalog, module_type, near),
+        position=free_position(target, catalog, module_type, near),
         params=params,
+        definition=definition,
     )
     try:
         outcome = await write(call, [op], idempotency_key, expected_version, note)
@@ -215,8 +236,6 @@ async def add_module_tool(
         earlier = await earlier_change(call, idempotency_key or "")
         assert earlier is not None
         return already(earlier, module_id=_added_id(earlier))
-    spec = catalog.module(module_type)
-    assert spec is not None
     return result(outcome, module_id=op.id, label=spec.label, kind=spec.kind)
 
 

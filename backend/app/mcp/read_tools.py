@@ -29,7 +29,7 @@ from app.patch.document import document_state
 from app.patch.history import history_of
 from app.patch.models import LivePatch, PatchChange
 from app.patch.operation_models import OPERATIONS
-from app.patch.schema import Patch
+from app.patch.schema import SUB_PREFIX, Patch, inside_as_patch, patch_catalog
 from app.patch.service import find_live_patch
 
 NO_LIVE_PATCH = (
@@ -87,12 +87,21 @@ async def get_catalog_tool() -> str:
     )
 
 
-async def get_patch_tool() -> str:
+async def get_patch_tool(
+    definition: Annotated[
+        str | None,
+        Field(
+            description="Read the inside of this sub-patch definition instead: its modules, "
+            "cables, boxes, summary and the jacks its instances show."
+        ),
+    ] = None,
+) -> str:
     """The user's live patch as it is now: its version, the document it edits (the saved
     patch's name, or untitled, and whether there are unsaved changes), the whole patch JSON
-    (modules with every parameter, cables, layout), each module's box on the canvas and a short
-    readable summary. Read it before changing things, and again when an operation fails: the
-    user may have changed it meanwhile."""
+    (modules with every parameter, cables, layout, sub-patch definitions), each module's box on
+    the canvas and a short readable summary. Read it before changing things, and again when an
+    operation fails: the user may have changed it meanwhile. With `definition`, the inside of
+    a sub-patch, to change it with operations that carry the same `definition`."""
     call = current_call(scopes.READ)
     async with call.sessions() as session:
         live = await find_live_patch(session, call.access.user_id)
@@ -102,6 +111,27 @@ async def get_patch_tool() -> str:
         document = await document_state(session, live)
     patch = Patch.model_validate(live.patch)
     catalog = get_catalog()
+    if definition is not None:
+        found = (patch.definitions or {}).get(definition)
+        if found is None:
+            known = ", ".join(patch.definitions or {}) or "none"
+            raise ToolError(f'No definition "{definition}". The definitions are: {known}.')
+        inside = inside_as_patch(found.patch)
+        face = patch_catalog(catalog, patch).module(f"{SUB_PREFIX}{definition}")
+        return as_text(
+            {
+                "version": live.version,
+                "definition": definition,
+                "name": found.name,
+                "source_patch_id": found.source_patch_id,
+                "inputs": [p.model_dump() for p in face.inputs] if face else [],
+                "outputs": [p.model_dump() for p in face.outputs] if face else [],
+                "instances": [m.id for m in patch.modules if m.type == f"{SUB_PREFIX}{definition}"],
+                "summary": patch_summary(inside, catalog),
+                "patch": found.patch.model_dump(mode="json", by_alias=True, exclude_none=True),
+                "boxes": module_boxes(inside, catalog),
+            }
+        )
     return as_text(
         {
             "version": live.version,

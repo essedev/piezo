@@ -1,10 +1,14 @@
-"""The operations as data: one Pydantic model per kind, mirroring Operation in operations.ts."""
+"""The operations as data: one Pydantic model per kind, mirroring Operation in operations.ts.
+
+Since patch v4 the operations on modules, cables, frames and names take `definition`: they then
+apply inside that sub-patch definition (docs/features/subpatch.md#Operazioni).
+"""
 
 from typing import Annotated, Any, Literal
 
 from pydantic import Field, TypeAdapter
 
-from app.patch.schema import Frame, Patch, PortRef, Position, StrictModel
+from app.patch.schema import Definition, Frame, Patch, PortRef, Position, StrictModel
 
 type Actor = Literal["user", "llm"]
 
@@ -17,7 +21,9 @@ class AddModule(StrictModel):
     type: str
     position: Position
     params: dict[str, float] | None = None
+    label: str | None = None
     index: int | None = None
+    definition: str | None = None
 
 
 class RemoveModule(StrictModel):
@@ -25,6 +31,7 @@ class RemoveModule(StrictModel):
 
     op: Literal["remove_module"] = "remove_module"
     id: str
+    definition: str | None = None
 
 
 class MoveModule(StrictModel):
@@ -33,6 +40,7 @@ class MoveModule(StrictModel):
     op: Literal["move_module"] = "move_module"
     id: str
     position: Position
+    definition: str | None = None
 
 
 class Connect(StrictModel):
@@ -46,6 +54,7 @@ class Connect(StrictModel):
     to: PortRef
     amount: float | None = None
     index: int | None = None
+    definition: str | None = None
 
 
 class Disconnect(StrictModel):
@@ -54,6 +63,7 @@ class Disconnect(StrictModel):
     op: Literal["disconnect"] = "disconnect"
     from_: PortRef = Field(alias="from")
     to: PortRef
+    definition: str | None = None
 
 
 class SetAmount(StrictModel):
@@ -63,6 +73,7 @@ class SetAmount(StrictModel):
     from_: PortRef = Field(alias="from")
     to: PortRef
     amount: float
+    definition: str | None = None
 
 
 class SetParam(StrictModel):
@@ -72,6 +83,7 @@ class SetParam(StrictModel):
     module: str
     param: str
     value: float
+    definition: str | None = None
 
 
 class SetFrame(StrictModel):
@@ -80,12 +92,38 @@ class SetFrame(StrictModel):
     op: Literal["set_frame"] = "set_frame"
     id: str
     frame: Frame
+    definition: str | None = None
 
 
 class RemoveFrame(StrictModel):
     """Removes a frame; the modules inside stay where they are."""
 
     op: Literal["remove_frame"] = "remove_frame"
+    id: str
+    definition: str | None = None
+
+
+class SetLabel(StrictModel):
+    """Gives a module a name; an empty label takes it away."""
+
+    op: Literal["set_label"] = "set_label"
+    module: str
+    label: str
+    definition: str | None = None
+
+
+class SetDefinition(StrictModel):
+    """Creates a sub-patch definition, or replaces one: the whole definition each time."""
+
+    op: Literal["set_definition"] = "set_definition"
+    id: str
+    definition: Definition
+
+
+class RemoveDefinition(StrictModel):
+    """Removes a sub-patch definition that no instance uses."""
+
+    op: Literal["remove_definition"] = "remove_definition"
     id: str
 
 
@@ -106,6 +144,9 @@ type Operation = Annotated[
     | SetParam
     | SetFrame
     | RemoveFrame
+    | SetLabel
+    | SetDefinition
+    | RemoveDefinition
     | ReplacePatch,
     Field(discriminator="op"),
 ]
@@ -117,3 +158,18 @@ def operations_json(ops: list[Operation]) -> list[dict[str, Any]]:
     """Operations as plain JSON data; optional fields that are not set are left out."""
     data: list[dict[str, Any]] = OPERATIONS.dump_python(ops, mode="json", exclude_none=True)
     return data
+
+
+# The operations that change a graph: the patch's own, or a definition's inside.
+type GraphOperation = (
+    AddModule
+    | RemoveModule
+    | MoveModule
+    | Connect
+    | Disconnect
+    | SetAmount
+    | SetParam
+    | SetFrame
+    | RemoveFrame
+    | SetLabel
+)

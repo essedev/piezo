@@ -2,7 +2,7 @@
 // sentence naming the client and what it did, with the modules' character names
 // (docs/features/mcp.md). Pure functions over the patch the change applied to.
 import type { Catalog } from "@engine/piezo_engine";
-import { moduleSpec, type Patch } from "@engine/patch";
+import { moduleSpec, patchCatalog, type Patch } from "@engine/patch";
 import type { Operation } from "./operations";
 
 /** A notice about a change or a note from an MCP client. */
@@ -19,7 +19,7 @@ export interface RemoteNotice {
 
 function moduleLabel(patch: Patch, catalog: Catalog, id: string): string {
   const module = patch.modules.find((m) => m.id === id);
-  return (module && moduleSpec(catalog, module.type)?.label) ?? id;
+  return module?.label ?? (module && moduleSpec(catalog, module.type)?.label) ?? id;
 }
 
 // The label of a parameter, or undefined when the id is not a parameter of the module.
@@ -34,8 +34,12 @@ function joinItalian(items: string[]): string {
 }
 
 /** One operation in a few Italian words, read against the patch before it. */
-export function describeOperation(op: Operation, before: Patch, catalog: Catalog): string {
+export function describeOperation(op: Operation, before: Patch, base: Catalog): string {
+  const catalog = patchCatalog(base, before);
   const label = (id: string) => moduleLabel(before, catalog, id);
+  if (op.op !== "set_definition" && "definition" in op && typeof op.definition === "string") {
+    return `ha cambiato la sub-patch ${before.definitions?.[op.definition]?.name ?? op.definition}`;
+  }
   switch (op.op) {
     case "add_module":
       return `ha aggiunto ${moduleSpec(catalog, op.type)?.label ?? op.type}`;
@@ -65,6 +69,14 @@ export function describeOperation(op: Operation, before: Patch, catalog: Catalog
         : `ha aggiunto la cornice ${op.frame.title}`;
     case "remove_frame":
       return `ha tolto la cornice ${before.layout.frames?.[op.id]?.title ?? op.id}`;
+    case "set_label":
+      return op.label ? `ha chiamato ${label(op.module)} «${op.label}»` : `ha tolto un nome`;
+    case "set_definition":
+      return before.definitions?.[op.id]
+        ? `ha cambiato la sub-patch ${op.definition.name}`
+        : `ha creato la sub-patch ${op.definition.name}`;
+    case "remove_definition":
+      return `ha tolto la sub-patch ${before.definitions?.[op.id]?.name ?? op.id}`;
     case "replace_patch":
       return "ha sostituito la patch";
   }
@@ -80,8 +92,11 @@ export function changeText(
 ): string {
   if (kind === "undo") return `${client} ha annullato l'ultima modifica`;
   if (kind === "redo") return `${client} ha ripetuto una modifica`;
-  if (ops.length > 0 && ops.every((op) => op.op === "add_module")) {
-    const labels = ops.map((op) => moduleSpec(catalog, op.type)?.label ?? op.type);
+  if (ops.length > 0 && ops.every((op) => op.op === "add_module" && !op.definition)) {
+    const scope = patchCatalog(catalog, before);
+    const labels = ops.map((op) =>
+      op.op === "add_module" ? (moduleSpec(scope, op.type)?.label ?? op.type) : "",
+    );
     return `${client} ha aggiunto ${joinItalian(labels)}`;
   }
   const first = ops[0] ? describeOperation(ops[0], before, catalog) : "ha modificato la patch";

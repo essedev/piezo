@@ -1,6 +1,6 @@
 # Sub-patch e manopole esposte
 
-Stato: in corso in M9 (S1 sub-patch, S2 manopole esposte, vedi [ROADMAP](../ROADMAP.md)). Fatti: patch v4 con definizioni e nomi dei moduli, catalogo della patch, srotolamento in TypeScript e Python con i casi condivisi, motore della pagina e render del backend sulla patch srotolata. Da fare: operazioni, canvas, MCP, manopole esposte. Il perché nel [concept](../concepts/concept-d-musica.html) #Sub-patch: Patch Test ha 76 moduli, 30 solo per contare il tempo; il kit del teaser è fatto di dodici documenti separati; un agente ricabla oscillatore, inviluppo e filtro a ogni voce.
+Stato: in corso in M9 (S1 sub-patch, S2 manopole esposte, vedi [ROADMAP](../ROADMAP.md)). Fatti: patch v4 con definizioni e nomi dei moduli, catalogo della patch, srotolamento in TypeScript e Python con i casi condivisi, motore della pagina e render del backend sulla patch srotolata, operazioni con `definition` e riallineamento delle istanze, MCP. Da fare: canvas, manopole esposte. Il perché nel [concept](../concepts/concept-d-musica.html) #Sub-patch: Patch Test ha 76 moduli, 30 solo per contare il tempo; il kit del teaser è fatto di dodici documenti separati; un agente ricabla oscillatore, inviluppo e filtro a ogni voce.
 
 Una sub-patch chiude un gruppo di moduli in un modulo solo, con le sue prese e poche manopole esposte. Il motore non cambia: pagina e backend srotolano le sub-patch in moduli e cavi prima di passare la patch al motore.
 
@@ -39,8 +39,9 @@ Ogni modifica passa da un'operazione con il suo inverso, in TypeScript e in Pyth
 
 - `set_definition {id, definition}` crea o sostituisce una definizione; `remove_definition {id}` la toglie, rifiutata se un'istanza la usa. Come `set_frame` e `remove_frame`.
 - Le operazioni su moduli, cavi, parametri, cornici e nomi (`add_module`, `remove_module`, `move_module`, `connect`, `disconnect`, `set_amount`, `set_param`, `set_frame`, `remove_frame`, `set_label`) accettano un campo facoltativo `definition`: si applicano alla patch interna di quella definizione, con le stesse regole. È così che si lavora dentro una sub-patch.
-- `set_label {module, label}` dà o toglie (`null`) il nome di un modulo.
+- `set_label {module, label}` dà il nome a un modulo, `""` lo toglie (una stringa e mai `null`, così l'operazione resta uguale nelle due lingue anche dove i campi vuoti si omettono).
 - `set_macro {macro}` e `remove_macro {id}`, quasi sempre con `definition`, creano, cambiano e tolgono una manopola esposta.
+- Dopo ogni operazione, una patch con sub-patch deve ancora srotolarsi in qualcosa che il motore suona: un cavo doppio verso un ingresso, o profondità sommate oltre 1, fanno rifiutare l'operazione ("la patch non si può suonare").
 - Dopo ogni operazione che cambia la faccia di una definizione (una presa o una manopola tolta o cambiata), le istanze si riallineano nella stessa operazione: le manopole nuove prendono il default, quelle tolte spariscono, un valore fuori dal nuovo intervallo si porta dentro, e i cavi verso prese o manopole che non ci sono più si staccano. L'inverso rimette definizione, valori e cavi, in quest'ordine, così annullare torna esattamente a prima.
 - `add_module` con `type` `sub:<id>` aggiunge un'istanza; la definizione deve esistere.
 - Creare una sub-patch da una selezione è un gruppo di operazioni, un passo di annulla: `set_definition` (i moduli scelti con i loro cavi interni, un Ingresso per ogni presa che riceve da fuori, un'Uscita per ogni uscita che va fuori, le posizioni portate all'angolo in alto a sinistra), `remove_module` dei moduli scelti, `add_module` dell'istanza dove stavano, `connect` dei cavi esterni alle prese nuove. Le prese che ricevono lo stesso cavo esterno condividono un Ingresso.

@@ -2,6 +2,35 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 12: ondata 3, la comodità di produzione (P1-P5, M8b)
+
+**Obiettivo**: scrivere un brano senza i giri della patch unica: ritmi che si ripetono, un kit di batteria su una traccia, entrate e uscite delle tracce, un sequencer con la dinamica, e il brano scritto e suonato nella pagina; da provare con un brano scritto a mano nella pagina.
+
+**Fatto**:
+
+- P1, clip ripetute ([features/songs.md](features/songs.md) #Il documento): `loop_beats` su una clip ripete le sue note fino alla fine della clip, ogni giro taglia le note tenute oltre il suo bordo e l'ultimo lo taglia la fine della clip; le ripetizioni contano nel limite delle note. I brani senza giri suonano campione per campione come prima.
+- P2, Crocevia (`router`, smistatore di note, famiglia ingressi e uscite): lascia passare solo le note fra Da nota e A nota, ogni voce di un cavo polifonico per conto suo; un kit di batteria è una traccia con un Crocevia per tamburo.
+- P3, mix ([features/songs.md](features/songs.md) #Mix (P3)): `level`, una curva in dB sopra `gain_db` con il fondo come silenzio, a gradini ogni 10 ms come le curve delle manopole; `limiter_db` sul brano, con 5 ms di anticipo, e sotto il tetto nessun campione cambia. Misure, FLAC ed embedding del mix sono dopo il limitatore; le tracce separate restano come le ha suonate il motore.
+- P4, Rosario (`pattern`, sequenziatore a 16 passi, famiglia tempo), in C++: per ogni passo nota, acceso, accento, durata come parte del periodo del Clock e probabilità tirata con un seme, uguale nella pagina e nei render; la Velocità vale 1 sugli accenti e Senza accento sugli altri.
+- P5 (M8b), il brano nella pagina ([features/songs.md](features/songs.md) #La pagina):
+  - La conversione da battiti a secondi anche in TypeScript (`engine/bindings/js/song.ts`), con i casi condivisi in `contracts/songs/` che girano in Vitest e in pytest.
+  - La misura (`experiments/song-load/measure.ts`): la traccia più pesante di Berlin minimal costa l'1,2% del tempo reale in blocchi da 128 campioni, sedici tracce il 19,5%; un motore per traccia regge il massimo di 16 tracce.
+  - Correzione: le patch delle tracce si scrivono come ogni patch, senza `amount: null` sui cavi verso gli ingressi, che il binding TypeScript rifiutava (la pagina non caricava le patch di un brano).
+  - API della pagina: `POST /api/songs`, `GET` e `PUT /api/songs/{id}/document`, il documento intero salvato sopra la versione letta (409 se è cambiato, 422 con ogni problema).
+  - Un worklet a parte suona il brano con un motore per traccia, alimentato blocco per blocco come `renderMoment`: un test verifica che ogni caso di `contracts/songs/` suoni identico a `renderMoment`. Somma le tracce per guadagno, bilanciamento e livello, senza limitatore; la patch dal vivo sfuma mentre il brano suona.
+  - La schermata del brano, funzione "Brani": sezione nella home, `/brani/<id>` con timeline (clip con le note dei giri, curve, eventi scena) e piano roll su una griglia di sedicesimi; ogni modifica è una funzione pura sul documento, salvata in ordine sulla versione della precedente.
+- Prova: l'E2E `frontend/e2e/songs.spec.ts`, eseguito: un brano nuovo, una traccia da una patch salvata, una clip con quattro note, suonato e fermato, ritrovato dopo il ricarico. L'ascolto vero di un brano scritto a mano resta all'utente.
+
+**Decisioni** (tutte in [ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave):
+
+- Il Crocevia è un modulo, scartati due parametri nuovi della Tastiera, che avrebbero chiesto una patch v5.
+- Il Rosario è un modulo nativo in C++, come gli altri moduli a passi; scartato Faust.
+- Livello e limitatore agiscono dopo il motore e solo sul mix; le tracce separate restano invariate.
+- La pagina suona un brano con un motore per traccia in un worklet a parte e somma le tracce come il backend, senza limitatore: per i picchi fa fede il render.
+- La pagina salva il documento intero sopra la versione letta (`expected_version`), scartate le operazioni con inverso sul brano.
+
+**Prossimo passo**: gli ascolti dell'utente: un brano scritto a mano nella pagina (ondata 3), i due mix della prova dell'ondata 2, le tre bozze del teaser con G1 e la taratura della soglia di novità (ondata 1). Poi scegliere dal BACKLOG la prossima milestone di codice: i candidati più vicini sono in #Brani nella pagina (suonare da una battuta, trascinare clip e note, scrivere a mano curve, livello e scene, il render del backend chiesto dalla pagina) e la lettura di una patch salvata senza aprirla.
+
 ## Ciclo 11: ondata 2, la struttura delle patch (M9)
 
 **Obiettivo**: smettere di cablare a mano patch enormi: chiudere un gruppo di moduli in una sub-patch con poche manopole esposte, cambiare carattere a una patch con le scene invece che con una curva per manopola, e comporre da una libreria di voci già giudicate; da provare rifacendo un brano vero.

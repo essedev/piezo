@@ -36,7 +36,7 @@ sinistra = 10^(gain_db / 20) * min(1, 1 - pan)
 destra   = 10^(gain_db / 20) * min(1, 1 + pan)
 ```
 
-È un bilanciamento, non una legge di panoramica: le tracce sono già stereo, e a pan 0 e 0 dB arrivano al mix intatte, così un brano di una traccia suona come quella traccia. Il mix non ha limitatore: se satura, le misure lo dicono (`clipped_ratio` e la frase di `hearing`) e il FLAC taglia a fondo scala.
+È un bilanciamento, non una legge di panoramica: le tracce sono già stereo, e a pan 0 e 0 dB arrivano al mix intatte, così un brano di una traccia suona come quella traccia. Senza `limiter_db` il mix non ha limitatore (#Mix (P3)): se satura, le misure lo dicono (`clipped_ratio` e la frase di `hearing`) e il FLAC taglia a fondo scala.
 
 Il motore in wasmtime renderizza le patch polifoniche circa in tempo reale (un pad con riverbero: 16,7 s per 19,8 s di audio su un Mac), quindi un brano lungo chiede minuti. Il render è un lavoro del processo, in background:
 

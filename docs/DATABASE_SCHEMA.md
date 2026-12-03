@@ -308,7 +308,7 @@ Un file FLAC dietro un link temporaneo, per i client MCP: il render di `render_a
 
 ### song
 
-Un brano dell'utente: il documento con le tracce, ognuna con la sua patch dentro ([features/songs.md](features/songs.md)). Si crea e si cambia dai tool MCP; ogni cambio sostituisce il documento intero.
+Un brano dell'utente: il documento con le tracce, ognuna con la sua patch dentro ([features/songs.md](features/songs.md)). Si crea e si cambia dai tool MCP e dalla pagina; ogni cambio sostituisce il documento intero.
 
 | Campo | Tipo | Note |
 |-------|------|------|

@@ -21,7 +21,7 @@ set(PIEZO_FAUST_MODULES
     svf sallenkey folder drive comb crusher
     noise pluck modal fm drum
     samplehold slew math crossfade comparator logic function
-    burst gatelength)
+    burst gatelength router)
 
 set(GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/gen)
 file(MAKE_DIRECTORY ${GEN_DIR})

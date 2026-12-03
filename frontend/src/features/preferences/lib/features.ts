@@ -28,6 +28,12 @@ export const FEATURES = [
     description: "Valori delle manopole con un nome, da richiamare facendo scivolare le manopole.",
   },
   {
+    id: "voices",
+    label: "Voci",
+    description:
+      "Le sub-patch salvate in libreria, da inserire in una patch, aggiornare e giudicare con la musica in cui suonano.",
+  },
+  {
     id: "drafts",
     label: "Bozze",
     description:

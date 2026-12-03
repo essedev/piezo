@@ -1,5 +1,5 @@
 import type { Catalog } from "@engine/piezo_engine";
-import { SUB_PREFIX, cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
+import { OUTLET, SUB_PREFIX, cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
 import { freeModuleId, type Operation } from "../../patch/lib/operations";
 import { NEW_FRAME, freeFrame } from "../../canvas/lib/frames";
 import type { CanvasTarget } from "../../canvas/components/patch-canvas";
@@ -27,6 +27,15 @@ interface Props {
   onCreateSubPatch: ((ids: string[]) => void) | null;
   // Inside a sub-patch: its parameters can become the sub-patch's knobs.
   inside: boolean;
+  // The library of voices; null when the user turned it off, and inside a sub-patch.
+  voices: VoiceMenu | null;
+}
+
+/** What the canvas menu asks of the library of voices. */
+export interface VoiceMenu {
+  onInsert: (at: Position) => void;
+  onRefresh: (definition: string) => void;
+  onSave: (definition: string) => void;
 }
 
 // What a right click (or a double click on the empty canvas) offers, by target.
@@ -65,6 +74,19 @@ export function CanvasMenu(props: Props) {
         >
           Cornice
         </MenuItem>
+        {props.voices && (
+          <MenuItem
+            hint="◇"
+            onSelect={then(() =>
+              props.voices?.onInsert({
+                x: Math.round(target.flow.x - 90),
+                y: Math.round(target.flow.y - 60),
+              }),
+            )}
+          >
+            Voce dalla libreria…
+          </MenuItem>
+        )}
         {addable.modules.map((spec) => (
           <MenuItem
             key={spec.type}
@@ -131,6 +153,7 @@ export function CanvasMenu(props: Props) {
             Crea sub-patch
           </MenuItem>
         )}
+        {voiceItems(props.voices, patch, module.type, then)}
         {sounds.map((port) => {
           const here = probe?.module === module.id && probe.port === port.id;
           const where = sounds.length > 1 ? ` · ${port.label}` : "";
@@ -242,5 +265,29 @@ export function CanvasMenu(props: Props) {
         Scollega
       </MenuItem>
     </Menu>
+  );
+}
+
+// On a sub-patch instance: bring its copy up to date from the voice it came from, or save it
+// as a voice when it has an Uscita to be heard through.
+function voiceItems(
+  voices: VoiceMenu | null,
+  patch: Patch,
+  type: string,
+  then: (action: () => void) => () => void,
+) {
+  if (!voices || !type.startsWith(SUB_PREFIX)) return null;
+  const id = type.slice(SUB_PREFIX.length);
+  const definition = patch.definitions?.[id];
+  if (!definition) return null;
+  return (
+    <>
+      {definition.source_patch_id && (
+        <MenuItem onSelect={then(() => voices.onRefresh(id))}>Aggiorna dalla libreria</MenuItem>
+      )}
+      {definition.patch.modules.some((m) => m.type === OUTLET) && (
+        <MenuItem onSelect={then(() => voices.onSave(id))}>Salva come voce</MenuItem>
+      )}
+    </>
   );
 }

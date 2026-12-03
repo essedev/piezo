@@ -1,6 +1,6 @@
 # Sub-patch e manopole esposte
 
-Stato: in corso in M9 (S1 sub-patch, S2 manopole esposte, vedi [ROADMAP](../ROADMAP.md)). Fatti: patch v4 con definizioni e nomi dei moduli, catalogo della patch, srotolamento in TypeScript e Python con i casi condivisi, motore della pagina e render del backend sulla patch srotolata, operazioni con `definition` e riallineamento delle istanze, MCP, canvas (entrare, uscire, creare da una selezione), manopole esposte (S2). Da fare: "aggiorna dalla libreria" e la libreria delle voci (S5). Il perché nel [concept](../concepts/concept-d-musica.html) #Sub-patch: Patch Test ha 76 moduli, 30 solo per contare il tempo; il kit del teaser è fatto di dodici documenti separati; un agente ricabla oscillatore, inviluppo e filtro a ogni voce.
+Stato: fatto in M9 (S1 sub-patch, S2 manopole esposte, S5 libreria delle voci, vedi [ROADMAP](../ROADMAP.md)). Fatti: patch v4 con definizioni e nomi dei moduli, catalogo della patch, srotolamento in TypeScript e Python con i casi condivisi, motore della pagina e render del backend sulla patch srotolata, operazioni con `definition` e riallineamento delle istanze, MCP, canvas (entrare, uscire, creare da una selezione), manopole esposte (S2), libreria delle voci con "aggiorna dalla libreria" (S5). Il perché nel [concept](../concepts/concept-d-musica.html) #Sub-patch: Patch Test ha 76 moduli, 30 solo per contare il tempo; il kit del teaser è fatto di dodici documenti separati; un agente ricabla oscillatore, inviluppo e filtro a ogni voce.
 
 Una sub-patch chiude un gruppo di moduli in un modulo solo, con le sue prese e poche manopole esposte. Il motore non cambia: pagina e backend srotolano le sub-patch in moduli e cavi prima di passare la patch al motore.
 
@@ -61,6 +61,19 @@ Ogni modifica passa da un'operazione con il suo inverso, in TypeScript e in Pyth
 - `apply_operations` accetta le operazioni nuove e `definition` sulle altre; `add_module` accetta `sub:<id>` e `definition`.
 - Le istruzioni del server spiegano quando usare una sub-patch (un blocco che si ripete o che ha senso da solo, come il conteggio del tempo o una voce di batteria), le prese, le manopole esposte e che l'interno è condiviso fra le istanze.
 
+## Libreria delle voci (S5)
+
+Una voce è una patch salvata che può entrare in un'altra come sub-patch: almeno un'Uscita (senza, dentro un'altra patch non si sentirebbe) e nessuna sub-patch dentro, perché non si annidano. Non c'è un tipo o un campo a parte: lo dice la forma della patch (`is_voice`).
+
+- **Inserire.** `insertVoiceOps` (`frontend/src/features/subpatch/lib/voice.ts`) e `insert_voice_ops` (`backend/app/patch/voice.py`), con i casi in `contracts/voices/`: un `set_definition` con la copia della voce (moduli, cavi, layout e manopole esposte; scene e `tempo` restano nella voce, sono di una patch che suona), il nome della voce e `source_patch_id`, poi l'`add_module` dell'istanza. L'id della definizione viene dal nome come in "Crea sub-patch". Se la patch ha già una copia della stessa voce, l'istanza nuova la condivide: una patch tiene una copia sola di ogni voce, e una versione più nuova entra solo aggiornando.
+- **Aggiornare dalla libreria.** `refreshVoiceOps` / `refresh_voice_ops`: un `set_definition` con la voce riletta, il nome che la definizione ha nella patch e lo stesso legame; il riallineamento delle istanze fa il resto, in un passo di annulla.
+- **Salvare come voce.** La patch interna di una definizione diventa una patch salvata (con le sue prese e manopole al primo livello, che da sola suona come è scritta), e la definizione prende il legame alla voce appena salvata.
+
+**Il gusto di una voce.** Una voce da sola non si giudica: non ha note, e un Ingresso da solo non suona. I suoi giudizi sono quelli dei momenti e dei render dei brani che l'hanno usata, attraverso una definizione copiata da lei (`source_patch_id` nella patch del momento o nelle tracce del brano) o un momento suonato sulla voce stessa (`moment.patch_id`). Non c'è una tabella a parte: il legame sta già nelle patch giudicate, e una tabella di giudizi delle voci avrebbe chiesto all'utente un gesto in più per un ascolto che ha già giudicato (`backend/app/library/voices.py`). `liked` conta i giudizi con valenza positiva; l'elenco mette prima le voci più piaciute.
+
+- **Pagina.** Una funzione spegnibile in `FEATURES` ("Voci"). Nel menu del canvas "Voce dalla libreria…" apre l'elenco (`GET /api/voices`: nome, gusto, prese e manopole) e inserisce la voce dove si è cliccato; sul menu di un'istanza "Aggiorna dalla libreria" (se la definizione viene da una voce) e "Salva come voce" (se ha un'Uscita). Dentro una sub-patch non ci sono (`frontend/src/features/subpatch/components/voice-dialogs.tsx`).
+- **MCP.** `list_voices` (prese, manopole, gusto, e la definizione della patch dal vivo che ne tiene già una copia), `get_voice` (la definizione pronta da mettere nella patch di una traccia), `add_voice`, `refresh_voice`, `save_voice`. Le istruzioni chiedono di comporre con le voci già piaciute prima di ricablare da zero. Una patch data in JSON (`create_song`, `set_track`, `render_patch`) prende il default delle manopole esposte che lascia fuori, come per i parametri.
+
 ## Limiti
 
 - Un livello solo: una definizione non contiene istanze di altre definizioni e non ha `definitions` sue (in [BACKLOG](../BACKLOG.md)). Lo srotolamento e gli id a due segmenti restano semplici, e le patch reali (Patch Test, il kit del teaser) chiedono blocchi affiancati, non annidati.
@@ -77,3 +90,6 @@ La v4 aggiunge `definitions`, `label` sui moduli e `macros`; una patch v3 è una
 - Identità: una patch con sub-patch srotolata suona bit per bit come la stessa patch scritta a mano senza sub-patch.
 - Backend: render di una patch con sub-patch, automazione su una manopola esposta, le operazioni dal vivo e dall'MCP su Postgres vero, la migrazione v3 a v4.
 - E2E: creare una sub-patch da una selezione, entrarci, cambiare un modulo, uscire, girare una manopola esposta, annullare tutto.
+- `contracts/voices/`: inserire una voce (copia con il legame, istanza che condivide una copia già presente, id già preso, accenti, nome vuoto), aggiornarla tenendo il nome, le patch che non sono voci; in Vitest e in pytest, e in pytest le operazioni si applicano alla patch.
+- Backend (`backend/tests/test_voices.py`): quali patch salvate sono voci, il gusto preso da un brano giudicato e da un momento che le usano, `GET /api/voices`; con token veri un agente inserisce una voce due volte, la aggiorna dopo che la voce salvata è cambiata e salva una sub-patch come voce.
+- E2E (`frontend/e2e/voices.spec.ts`): inserire una voce dal menu del canvas due volte, cambiarne l'interno e riportarla alla libreria con "Aggiorna dalla libreria", salvarla come voce nuova.

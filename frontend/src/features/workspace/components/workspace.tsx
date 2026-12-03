@@ -17,6 +17,7 @@ import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { StudyPanel } from "../../study/components/study-panel";
 import { CreateSubPatchDialog } from "../../subpatch/components/create-subpatch-dialog";
 import { ScopeBar } from "../../subpatch/components/scope-bar";
+import { VoiceDialog, type VoiceRequest } from "../../subpatch/components/voice-dialogs";
 import { SceneBar } from "../../scenes/components/scene-bar";
 import { useCanvasScope } from "../../subpatch/hooks/use-scope";
 import { useAddModule } from "../hooks/use-add-module";
@@ -81,6 +82,7 @@ export function Workspace(props: Props) {
     moments: features.on("moments"),
     screensaver: features.on("screensaver"),
     scenes: features.on("scenes"),
+    voices: features.on("voices"),
   };
   const [layersOpen, setLayersOpen] = useStoredFlag("piezo.layers", false);
   // Layers read the patch's own modules, sub-patch instances included.
@@ -91,6 +93,16 @@ export function Workspace(props: Props) {
   const view = useCanvasScope(patch, catalog, apply);
   const inside = view.scope;
   const [subPatchOf, setSubPatchOf] = useState<string[] | null>(null);
+  const [voiceRequest, setVoiceRequest] = useState<VoiceRequest | null>(null);
+  // Voices go in the patch, never inside a sub-patch: sub-patches do not nest.
+  const voiceMenu =
+    available.voices && !inside
+      ? {
+          onInsert: (at: { x: number; y: number }) => setVoiceRequest({ kind: "insert", at }),
+          onRefresh: (definition: string) => setVoiceRequest({ kind: "refresh", definition }),
+          onSave: (definition: string) => setVoiceRequest({ kind: "save", definition }),
+        }
+      : null;
   const { canvasRef, addModule } = useAddModule(view.patch, view.apply, view.catalog);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -284,6 +296,16 @@ export function Workspace(props: Props) {
           inside={inside !== null}
           onClose={overlays.closeMenu}
           listen={available.layers && !inside ? listen : null}
+          voices={voiceMenu}
+        />
+      )}
+      {voiceRequest && (
+        <VoiceDialog
+          request={voiceRequest}
+          patch={patch}
+          catalog={catalog}
+          apply={apply}
+          onClose={() => setVoiceRequest(null)}
         />
       )}
       {subPatchOf && (

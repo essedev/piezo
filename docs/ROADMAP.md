@@ -22,7 +22,7 @@ Restano da fare a mano la prova di M5 in produzione ([features/moments.md](featu
   - [x] S2: manopole esposte: parametri di una sub-patch che muovono uno o più parametri interni, ciascuno con il suo intervallo
   - [x] S3: scene della patch: valori di manopole con un nome, richiamo con scivolamento, i parametri a scatti alla battuta successiva; barra delle scene nella pagina
   - [x] S4: scene nei brani: un evento scena al battito su una traccia, al posto delle curve scritte a mano
-  - [ ] S5: libreria delle voci: sub-patch salvate e giudicate, da cui l'agente compone
+  - [x] S5: libreria delle voci: sub-patch salvate e giudicate, da cui l'agente compone
 - [ ] **Ondata 3, la comodità di produzione**. Si chiude con un brano scritto a mano nella pagina. In ordine:
   - [ ] P1: clip ripetute nei brani
   - [ ] P2: instradamento per nota, per un kit di batteria su una traccia sola

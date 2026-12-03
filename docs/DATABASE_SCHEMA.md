@@ -316,6 +316,26 @@ Un brano dell'utente: il documento con le tracce, ognuna con la sua patch dentro
 | audio_embedding | VECTOR(512) | nullable: l'embedding CLAP del mix del suo render più recente, il suono del brano anche dopo che il render è scaduto ([features/drafts.md](features/drafts.md) #Brani giudicabili (G3)) |
 | embedding_model | TEXT | nullable: il modello che l'ha calcolato |
 | embedding_version | INT | nullable: la versione del brano da cui viene. Un vincolo `CHECK` vuole i tre nulli o pieni insieme |
+| round_id | UUID | nullable, FK song_round, indice: il giro di cui il brano è una bozza |
+| commitments | TEXT[] | su cosa si impegna la bozza, una frase per voce, al più 8; vuoto per un brano fuori dai giri |
+| draft_status | TEXT | nullable: `proposed`, `discarded` o `chosen` (vincolo `CHECK`); pieno se e solo se c'è `round_id` (vincolo `CHECK`) |
+| discard_reason | TEXT | nullable, al più 300 caratteri (vincolo `CHECK`): perché la bozza è stata scartata |
+
+### song_round
+
+Un giro di bozze: i brani proposti insieme per un intento, e quello che l'utente ha scelto ([features/drafts.md](features/drafts.md) #Bozze (G4)). Lo apre un client MCP (`start_round`); la scelta la fa la pagina.
+
+| Campo | Tipo | Note |
+|-------|------|------|
+| id | UUID | PK |
+| user_id | UUID | FK user; indice parziale con `created_at` sui giri non cancellati |
+| title | TEXT | al più 120 caratteri (vincolo `CHECK`) |
+| intent | TEXT | a cosa serve la musica, con le parole dell'utente; al più 2000 caratteri (vincolo `CHECK`) |
+| avoid | TEXT[] | cosa nessuna bozza deve fare, una frase per voce, al più 12 |
+| cues | JSONB | nullable: il foglio dei cue di un video (fps, fotogrammi, cue), dal ponte con Motio |
+| chosen_song_id | UUID | nullable, FK song: la bozza scelta |
+
+Al più 200 giri per utente. Eliminare un giro (soft) elimina anche le sue bozze, tranne quella scelta.
 
 ### song_render
 

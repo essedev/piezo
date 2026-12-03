@@ -5,6 +5,7 @@ import { DocumentDialogs } from "../../documents/components/document-dialogs";
 import { useDemos } from "../../documents/hooks/use-demos";
 import { useDocumentActions } from "../../documents/hooks/use-document-actions";
 import { useLegacyMigration, useLibrary } from "../../documents/hooks/use-library";
+import { RoundScreen } from "../../drafts/components/round-screen";
 import { HomeScreen } from "../../home/components/home-screen";
 import { MomentScreen } from "../../moments/components/moment-screen";
 import { ListeningProvider } from "../../moments/components/listening-provider";
@@ -50,7 +51,7 @@ export function SessionShell({ engine, account }: Props) {
 
 function Session({ engine, account, session }: Props & { session: PatchSession }) {
   const { catalog } = engine;
-  const { view, moment, go, openMoment } = useView();
+  const { view, item, go, openMoment, openRound } = useView();
   const playback = usePlayback(engine, session.patch, session.version);
   const { recorder } = playback;
   const remote = useRemoteNotices(session, playback.player, playback.running !== null);
@@ -99,13 +100,25 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
     go("home");
     requestAnimationFrame(() => document.getElementById("momenti")?.scrollIntoView());
   };
+  const showDrafts = () => {
+    go("home");
+    requestAnimationFrame(() => document.getElementById("bozze")?.scrollIntoView());
+  };
 
   return (
     <ListeningProvider ensureEngine={ensureEngine}>
-      {view === "moment" && moment ? (
+      {view === "round" && item ? (
+        <RoundScreen
+          key={item}
+          id={item}
+          audio={<AudioControls {...audioProps} toggle={false} />}
+          message={message}
+          onHome={showDrafts}
+        />
+      ) : view === "moment" && item ? (
         <MomentScreen
-          key={moment}
-          id={moment}
+          key={item}
+          id={item}
           audio={<AudioControls {...audioProps} toggle={false} />}
           message={message}
           onHome={showMoments}
@@ -125,6 +138,7 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           toast={toast}
           onResume={() => go("patch")}
           onOpenMoment={openMoment}
+          onOpenRound={openRound}
           onDuplicate={(saved) =>
             library.duplicate.mutate(saved.id, {
               onSuccess: (copy) => actions.report(`Creata ${copy.name}.`),

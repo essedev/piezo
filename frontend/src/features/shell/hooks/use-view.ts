@@ -1,28 +1,36 @@
 import { useCallback, useEffect, useState } from "react";
 
-/** The screens after login: the main menu, the workspace on the live patch, a saved moment. */
-export type View = "home" | "patch" | "moment";
+/**
+ * The screens after login: the main menu, the workspace on the live patch, a saved moment, a
+ * round of drafts.
+ */
+export type View = "home" | "patch" | "moment" | "round";
 
-const PATHS: Record<Exclude<View, "moment">, string> = { home: "/", patch: "/patch" };
-const MOMENT = /^\/momenti\/([0-9a-f-]{36})$/;
+type Page = Exclude<View, "moment" | "round">;
+
+const PATHS: Record<Page, string> = { home: "/", patch: "/patch" };
+// The screens of one item: their address names the item.
+const ITEMS = { moment: "momenti", round: "bozze" } as const;
+const ITEM = /^\/(momenti|bozze)\/([0-9a-f-]{36})$/;
 
 interface Location {
   view: View;
-  moment: string | null;
+  // The moment or the round the view shows.
+  item: string | null;
 }
 
 function fromPath(path: string): Location {
-  const moment = MOMENT.exec(path)?.[1] ?? null;
-  if (moment) return { view: "moment", moment };
-  return { view: path === PATHS.patch ? "patch" : "home", moment: null };
+  const match = ITEM.exec(path);
+  if (match) return { view: match[1] === ITEMS.moment ? "moment" : "round", item: match[2] };
+  return { view: path === PATHS.patch ? "patch" : "home", item: null };
 }
 
-function pathOf({ view, moment }: Location): string {
-  return view === "moment" ? `/momenti/${moment}` : PATHS[view];
+function pathOf({ view, item }: Location): string {
+  return view === "moment" || view === "round" ? `/${ITEMS[view]}/${item}` : PATHS[view];
 }
 
 // The screen follows the address, so a reload keeps it and the browser's back button goes
-// from the workspace or a moment to the main menu. Production serves the page for any
+// from the workspace, a moment or a round to the main menu. Production serves the page for any
 // unknown path.
 export function useView() {
   const [location, setLocation] = useState<Location>(() => fromPath(window.location.pathname));
@@ -39,14 +47,12 @@ export function useView() {
     setLocation(next);
   }, []);
 
-  const go = useCallback(
-    (view: Exclude<View, "moment">) => navigate({ view, moment: null }),
-    [navigate],
-  );
+  const go = useCallback((view: Page) => navigate({ view, item: null }), [navigate]);
   const openMoment = useCallback(
-    (id: string) => navigate({ view: "moment", moment: id }),
+    (id: string) => navigate({ view: "moment", item: id }),
     [navigate],
   );
+  const openRound = useCallback((id: string) => navigate({ view: "round", item: id }), [navigate]);
 
-  return { view: location.view, moment: location.moment, go, openMoment };
+  return { view: location.view, item: location.item, go, openMoment, openRound };
 }

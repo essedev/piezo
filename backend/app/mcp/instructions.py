@@ -98,6 +98,15 @@ minutes, so it answers with the progress and `get_song_render` follows it; when 
 FLAC links for the mix (and each track with `stems`) and the measures, clipping included. \
 Songs never touch the live patch.
 
+When the user asks for new music, propose drafts instead of one song: `start_round` with the \
+intent and what to avoid, then two to four songs with `create_song`, each with the \
+`round_id` and `commitments` that make it diverge from its sisters (a genre, a tempo, a \
+palette, a rule), rendered with `render_song`. Average choices are what make music sound \
+generic: bells and plucked arpeggios with echo, a bright major palette, a riser on every \
+cut, everything on the grid. Read first what the user liked (`list_songs`, `search_songs`, \
+`list_moments`). The user listens and chooses in the page (Bozze); `get_round` tells you \
+what they chose and how they judged it. `discard_draft` drops your own draft with the reason.
+
 The user saves moments: a patch played with a sequence of notes, rendered, and judged by \
 them with valence (-1 unpleasant or sad, 1 pleasant), arousal (-1 calm, 1 agitated) and \
 words. `list_moments` and `get_moment` read them with their measures, `search_moments` finds \

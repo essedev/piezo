@@ -55,6 +55,7 @@ Sotto `/api/songs`, con il cookie di sessione e il controllo dell'Origin (`backe
 - `GET /api/songs/{id}`: lo stesso, con le tracce (senza patch), i render ascoltabili (al più 10) e tutti i giudizi.
 - `GET /api/songs/{id}/renders/{render_id}/audio`: il FLAC del mix; 404 se il render è scaduto, 409 se non è finito.
 - `POST /api/songs/{id}/renders/{render_id}/annotations`: un giudizio come quello dei momenti; conserva il render. 422 per un giudizio vuoto, 409 oltre i 400 render conservati.
+- `DELETE /api/songs/{id}`: cancellazione soft, come `delete_song`.
 - `DELETE /api/songs/{id}/annotations/{annotation_id}`: cancellazione soft; il render resta conservato.
 - `GET /api/songs/{id}/similar?limit=`: gli altri brani che suonano più come questo; 409 se il brano non ha ancora un embedding.
 

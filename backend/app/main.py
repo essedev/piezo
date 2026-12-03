@@ -33,6 +33,7 @@ from app.oauth.cors import PublicCors
 from app.oauth.router import router as oauth_router
 from app.oauth.urls import MCP_PATH
 from app.songs.render import fail_interrupted
+from app.songs.rounds_router import router as rounds_router
 from app.songs.router import router as songs_router
 from app.users.preferences import router as preferences_router
 
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
     app.include_router(oauth_api_router)
     app.include_router(preferences_router)
     app.include_router(songs_router)
+    app.include_router(rounds_router)
     app.get("/health")(health)
     # Exact path, any method: the SDK's transport decides what each method means.
     app.router.routes.append(Route(MCP_PATH, McpEndpoint(), include_in_schema=False))

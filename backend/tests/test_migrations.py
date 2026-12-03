@@ -28,6 +28,7 @@ TABLES = {
     "audio_file",
     "song",
     "song_render",
+    "song_round",
 }
 
 

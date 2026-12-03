@@ -23,6 +23,12 @@ export const FEATURES = [
     description: "Registrare quello che suoni, riascoltarlo e giudicarlo in I miei momenti.",
   },
   {
+    id: "drafts",
+    label: "Bozze",
+    description:
+      "Le versioni di un brano proposte da un agente, da ascoltare, scegliere e giudicare.",
+  },
+  {
     id: "screensaver",
     label: "Salvaschermo",
     description: "Nella vista immersiva, una scena che segue la musica quando il mouse è fermo.",

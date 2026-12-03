@@ -21,6 +21,7 @@ from starlette.applications import Starlette
 
 from app.core.config import get_settings
 from app.mcp import (
+    draft_tools,
     library_tools,
     moment_tools,
     read_tools,
@@ -58,6 +59,8 @@ _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("search_songs", "Search songs by sound", song_tools.search_songs_tool),
     ("render_song", "Render a song: mix and tracks", song_tools.render_song_tool),
     ("get_song_render", "Follow a song render", song_tools.get_song_render_tool),
+    ("list_rounds", "The user's rounds of drafts", draft_tools.list_rounds_tool),
+    ("get_round", "One round of drafts", draft_tools.get_round_tool),
 ]
 _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("apply_operations", "Apply operations", write_tools.apply_operations_tool),
@@ -70,6 +73,8 @@ _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
     ("save_patch", "Save a patch", library_tools.save_patch_tool),
     ("move_patches", "Group saved patches in a folder", library_tools.move_patches_tool),
     ("create_song", "Create a song", song_tools.create_song_tool),
+    ("start_round", "Open a round of drafts", draft_tools.start_round_tool),
+    ("discard_draft", "Discard a draft", draft_tools.discard_draft_tool),
 ]
 # Changes of a song replace what was there, without undo: clients may ask the user first.
 _REPLACE: list[tuple[str, str, Callable[..., Any]]] = [

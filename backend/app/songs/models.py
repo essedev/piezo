@@ -20,7 +20,7 @@ from sqlalchemy import (
     Text,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.clap import DIMENSIONS
@@ -28,6 +28,36 @@ from app.core.db import Entity, Record
 
 MAX_TITLE = 120
 RENDER_STATUSES = ("queued", "rendering", "done", "failed")
+DRAFT_STATUSES = ("proposed", "discarded", "chosen")
+MAX_INTENT = 2000
+MAX_REASON = 300
+
+
+class SongRound(Entity):
+    """A round of drafts: songs proposed together for one intent, the one the user chose."""
+
+    __tablename__ = "song_round"
+    __table_args__ = (
+        Index(
+            "ix_song_round_user_id_active",
+            "user_id",
+            "created_at",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        CheckConstraint(f"char_length(title) <= {MAX_TITLE}", name="title_length"),
+        CheckConstraint(f"char_length(intent) <= {MAX_INTENT}", name="intent_length"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
+    title: Mapped[str] = mapped_column(Text)
+    # What the music is for, in the user's words: duration, use, character.
+    intent: Mapped[str] = mapped_column(Text)
+    # What the drafts must not do ("no bells", "not everything on the grid").
+    avoid: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # The cue sheet of a video, for the bridge with Motio (docs/features/drafts.md).
+    cues: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # The draft the user chose; the round stays open to more drafts.
+    chosen_song_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("song.id", use_alter=True))
 
 
 class SavedSong(Entity):
@@ -47,6 +77,15 @@ class SavedSong(Entity):
             "AND (audio_embedding IS NULL) = (embedding_version IS NULL)",
             name="embedding_with_its_model",
         ),
+        # A draft belongs to a round and has a status; a song outside rounds has neither.
+        CheckConstraint("(round_id IS NULL) = (draft_status IS NULL)", name="draft_in_round"),
+        CheckConstraint(
+            "draft_status IN (" + ", ".join(f"'{s}'" for s in DRAFT_STATUSES) + ")",
+            name="draft_status",
+        ),
+        CheckConstraint(
+            f"char_length(discard_reason) <= {MAX_REASON}", name="discard_reason_length"
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
@@ -60,7 +99,15 @@ class SavedSong(Entity):
     # what the song sounds like, kept after the render expires (docs/features/drafts.md).
     audio_embedding: Mapped[Any | None] = mapped_column(Vector(DIMENSIONS), nullable=True)
     embedding_model: Mapped[str | None] = mapped_column(Text)
-    embedding_version: Mapped[int | None] = mapped_column(Integer)
+    embedding_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The round it is a draft of (docs/features/drafts.md), what it commits to, its status and,
+    # when discarded, why.
+    round_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("song_round.id"), index=True, nullable=True
+    )
+    commitments: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    draft_status: Mapped[str | None] = mapped_column(Text)
+    discard_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class SongRender(Record):

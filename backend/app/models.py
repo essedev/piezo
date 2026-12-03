@@ -7,7 +7,7 @@ from app.moments.models import Annotation, Moment
 from app.oauth.models import OAuthAttempt, OAuthClient, OAuthGrant, OAuthRequest, OAuthToken
 from app.patch.models import LivePatch, PatchChange, PatchFolder, SavedPatch
 from app.render.models import Render, RenderAudio
-from app.songs.models import SavedSong, SongRender
+from app.songs.models import SavedSong, SongRender, SongRound
 from app.users.models import User
 
 __all__ = [
@@ -29,6 +29,7 @@ __all__ = [
     "SavedPatch",
     "SavedSong",
     "SongRender",
+    "SongRound",
     "User",
     "WebSession",
 ]

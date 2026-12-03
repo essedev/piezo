@@ -47,10 +47,18 @@ def document_of(row: SavedSong) -> Song:
 
 
 async def create_song(
-    session: AsyncSession, user_id: uuid.UUID, title: str, song: Song, catalog: Catalog
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    title: str,
+    song: Song,
+    catalog: Catalog,
+    *,
+    round_id: uuid.UUID | None = None,
+    commitments: list[str] | None = None,
 ) -> SavedSong:
     """A new song of the user, flushed; InvalidSong when it is not valid, SongLimit when the
-    library is full."""
+    library is full. With `round_id` it is a proposed draft of that round (checked by the
+    caller, app/songs/drafts.py), with its commitments."""
     checked_song(song, catalog)
     count = await session.scalar(
         select(func.count()).select_from(SavedSong).where(*_active(user_id))
@@ -64,6 +72,9 @@ async def create_song(
         document=song.to_json(),
         schema_version=SONG_SCHEMA_VERSION,
         version=1,
+        round_id=round_id,
+        commitments=commitments or [],
+        draft_status=None if round_id is None else "proposed",
         created_at=now,
         updated_at=now,
     )

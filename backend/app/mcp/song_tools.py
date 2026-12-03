@@ -32,6 +32,7 @@ from app.patch.schema import Patch
 from app.patch.service import find_live_patch
 from app.render.curve import InvalidWindow, window_features
 from app.render.engine import RENDER_SAMPLE_RATE, one_at_a_time
+from app.songs import drafts
 from app.songs.models import SavedSong, SongRender
 from app.songs.render import (
     MAX_PENDING_PER_USER,
@@ -212,6 +213,9 @@ def _summary(row: SavedSong, song: Song) -> dict[str, Any]:
         "meter": f"{song.meter.beats}/{song.meter.unit}",
         "length_beats": song.length_beats,
         "duration_s": round(song.duration_s(), 3),
+        "round_id": str(row.round_id) if row.round_id else None,
+        "draft_status": row.draft_status,
+        "commitments": row.commitments,
         "tracks": [
             {
                 "id": t.id,
@@ -272,17 +276,45 @@ async def create_song_tool(
         list[TrackInput] | None,
         Field(max_length=MAX_TRACKS, description="The tracks, each with its patch source."),
     ] = None,
+    round_id: Annotated[
+        uuid.UUID | None,
+        Field(description="Make it a draft of this round (start_round)."),
+    ] = None,
+    commitments: Annotated[
+        list[str] | None,
+        Field(
+            max_length=drafts.MAX_COMMITMENTS,
+            description="With round_id: what this draft commits to, one short line each (a "
+            "genre, a tempo, a palette, a rule), different from its sister drafts'.",
+        ),
+    ] = None,
 ) -> str:
     """Creates a song in the user's library: an arrangement of tracks over a beat grid, at one
     tempo. Each track has its own copy of a patch (JSON, a saved patch or the live patch),
     gain, pan, clips of notes and automation curves; the whole song in one call, if you like.
     Songs never touch the live patch. Render it with render_song; change it with set_track,
-    remove_track and update_song. Up to 16 tracks and 5 minutes."""
+    remove_track and update_song. Up to 16 tracks and 5 minutes. With round_id and
+    commitments it is a draft of a round of proposals (start_round)."""
     call = current_call(scopes.WRITE)
     try:
         name = checked_name(title)
     except InvalidName as error:
         raise ToolError(f"Invalid title: {error}.") from None
+    if (round_id is None) != (commitments is None):
+        raise ToolError("A draft takes both round_id and commitments; a song neither.")
+    lines: list[str] | None = None
+    if commitments is not None:
+        try:
+            lines = drafts.clean_lines(
+                commitments,
+                most=drafts.MAX_COMMITMENTS,
+                longest=drafts.MAX_COMMITMENT,
+                what="commitments",
+            )
+        except drafts.InvalidDraft as error:
+            raise ToolError(f"{error}.") from None
+        if not lines:
+            raise ToolError("Say what the draft commits to: at least one commitment.")
     built: list[Track] = []
     for given in tracks or []:
         if any(t.id == given.id for t in built):
@@ -298,7 +330,26 @@ async def create_song_tool(
     )
     async with call.sessions() as session, session.begin():
         try:
-            row = await create_song(session, call.access.user_id, name, song, get_catalog())
+            if round_id is not None:
+                round_row = await drafts.get_round(
+                    session, call.access.user_id, round_id, for_update=True
+                )
+                await drafts.check_room(session, round_row)
+            row = await create_song(
+                session,
+                call.access.user_id,
+                name,
+                song,
+                get_catalog(),
+                round_id=round_id,
+                commitments=lines,
+            )
+        except drafts.RoundNotFound:
+            raise ToolError("No round with this id: see list_rounds.") from None
+        except drafts.RoundFull:
+            raise ToolError(
+                f"The round has {drafts.MAX_DRAFTS_PER_ROUND} drafts: open another one."
+            ) from None
         except InvalidSong as error:
             raise ToolError(f"Invalid song, nothing saved: {error}.") from None
         except SongLimit:

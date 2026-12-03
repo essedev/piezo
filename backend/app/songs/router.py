@@ -21,7 +21,7 @@ from app.moments.views import AnnotationView, NewAnnotation
 from app.songs import taste
 from app.songs.models import SavedSong, SongRender
 from app.songs.schema import Song
-from app.songs.service import SongNotFound, get_song, list_songs
+from app.songs.service import SongNotFound, delete_song, get_song, list_songs
 
 router = APIRouter(prefix="/api/songs", tags=["songs"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -30,6 +30,7 @@ NOT_FOUND = "Brano non trovato."
 RENDER_NOT_FOUND = "Render non trovato, o scaduto: chiedi di nuovo il render del brano."
 RENDER_NOT_DONE = "Il render non è ancora finito, o è fallito: non c'è audio da giudicare."
 JUDGMENT_NOT_FOUND = "Giudizio non trovato."
+JUDGMENT_EMPTY = "un giudizio vuoto: dai valenza, attivazione, parole o una nota"
 # The renders of a song the page shows, newest first.
 MAX_RENDERS_SHOWN = 10
 
@@ -104,7 +105,8 @@ class SimilarSong(BaseModel):
     similarity: float
 
 
-def _judgment(judged: taste.Judged) -> SongJudgmentView:
+def judged_view(judged: taste.Judged) -> SongJudgmentView:
+    """The public view of a judgment of a song."""
     base = AnnotationView.model_validate(judged.annotation).model_dump()
     return SongJudgmentView(
         **base,
@@ -113,9 +115,10 @@ def _judgment(judged: taste.Judged) -> SongJudgmentView:
     )
 
 
-def _summary(
+def song_summary(
     row: SavedSong, renders: list[SongRender], judged: list[taste.Judged]
 ) -> dict[str, Any]:
+    """The fields of SongSummary for a song, its listenable renders and its judgments."""
     song = Song.model_validate(row.document)
     return {
         "id": row.id,
@@ -127,7 +130,7 @@ def _summary(
         "track_count": len(song.tracks),
         "updated_at": row.updated_at,
         "render": SongRenderView.of(renders[0]) if renders else None,
-        "judgment": _judgment(judged[0]) if judged else None,
+        "judgment": judged_view(judged[0]) if judged else None,
         "judgment_count": len(judged),
     }
 
@@ -139,7 +142,8 @@ async def _song(session: AsyncSession, user: CurrentUser, song_id: uuid.UUID) ->
         raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
 
 
-async def _render(session: AsyncSession, song: SavedSong, render_id: uuid.UUID) -> SongRender:
+async def render_for(session: AsyncSession, song: SavedSong, render_id: uuid.UUID) -> SongRender:
+    """A render of the song the user can hear; 404 or 409 as HTTP errors otherwise."""
     try:
         return await taste.heard_render(session, song, render_id)
     except taste.RenderNotFound:
@@ -156,7 +160,7 @@ async def get_songs(user: CurrentUser, session: SessionDep) -> list[SongSummary]
     renders = await taste.listenable_renders(session, ids)
     judged = await taste.judgments_of(session, ids)
     return [
-        SongSummary(**_summary(row, renders.get(row.id, []), judged.get(row.id, [])))
+        SongSummary(**song_summary(row, renders.get(row.id, []), judged.get(row.id, [])))
         for row in rows
     ]
 
@@ -173,11 +177,21 @@ async def get_one(song_id: uuid.UUID, user: CurrentUser, session: SessionDep) ->
         for t in song.tracks
     ]
     return SongDetail(
-        **_summary(row, renders, judged),
+        **song_summary(row, renders, judged),
         tracks=tracks,
         renders=[SongRenderView.of(r) for r in renders[:MAX_RENDERS_SHOWN]],
-        judgments=[_judgment(j) for j in judged],
+        judgments=[judged_view(j) for j in judged],
     )
+
+
+@router.delete("/{song_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_one(song_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> None:
+    """Deletes a song (soft), as the MCP tool delete_song does."""
+    try:
+        await delete_song(session, user.id, song_id)
+    except SongNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+    await session.commit()
 
 
 @router.get("/{song_id}/renders/{render_id}/audio")
@@ -186,7 +200,7 @@ async def get_audio(
 ) -> Response:
     """The mix of a render, as FLAC; it never changes, so the browser may keep it."""
     row = await _song(session, user, song_id)
-    render = await _render(session, row, render_id)
+    render = await render_for(session, row, render_id)
     audio = await taste.mix_audio(session, render)
     return Response(
         content=audio.content,
@@ -209,14 +223,11 @@ async def judge(
     """Records the user's judgment of a render of the song and keeps that render; 422 if the
     judgment says nothing, 409 when no more renders can be kept."""
     row = await _song(session, user, song_id)
-    render = await _render(session, row, render_id)
+    render = await render_for(session, row, render_id)
     words = clean_words(body.words)
     note = clean_note(body.note)
     if body.valence is None and body.arousal is None and not words and note is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "un giudizio vuoto: dai valenza, attivazione, parole o una nota",
-        )
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, JUDGMENT_EMPTY)
     try:
         annotation = await taste.judge(
             session,
@@ -233,11 +244,11 @@ async def judge(
             f"Hai già {taste.MAX_KEPT_PER_USER} render conservati: cancella qualche brano.",
         ) from None
     await session.commit()
-    return _judgment(taste.Judged(annotation, render.song_version))
+    return judged_view(taste.Judged(annotation, render.song_version))
 
 
 @router.delete("/{song_id}/annotations/{annotation_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_judgment(
+async def deletejudged_view(
     song_id: uuid.UUID, annotation_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> None:
     """Deletes a judgment (soft); the render it kept stays kept."""

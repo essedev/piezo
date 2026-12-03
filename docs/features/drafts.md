@@ -1,6 +1,6 @@
 # Bozze e gusto (M7 ridotto)
 
-Stato: in corso, ondata 1 della [ROADMAP](../ROADMAP.md): G3 (brani giudicabili) fatto; G4 (bozze con impegni), G5 (vincolo di novità) e M1 (ponte con Motio) da fare. Il perché nel [concept](../concepts/concept-d-musica.html) #Diagnosi e #Il ciclo che manca: il primo brano del teaser di Motio, giudicato "sounds like Claude", aveva campanelli e arpeggi con eco, una palette maggiore e brillante, un riser su ogni taglio, tutto sulla griglia. Si è sbloccato con tre bozze, ognuna impegnata in un genere, e con la scelta dell'utente. È questo il processo che piezo tiene.
+Stato: in corso, ondata 1 della [ROADMAP](../ROADMAP.md): G3 (brani giudicabili) e G4 (bozze con impegni) fatti; G5 (vincolo di novità) e M1 (ponte con Motio) da fare. Il perché nel [concept](../concepts/concept-d-musica.html) #Diagnosi e #Il ciclo che manca: il primo brano del teaser di Motio, giudicato "sounds like Claude", aveva campanelli e arpeggi con eco, una palette maggiore e brillante, un riser su ogni taglio, tutto sulla griglia. Si è sbloccato con tre bozze, ognuna impegnata in un genere, e con la scelta dell'utente. È questo il processo che piezo tiene.
 
 Compone un client MCP (Claude Code); piezo salva bozze, impegni, giudizi e misure, e scarta da solo quello che somiglia troppo al già fatto. Un LLM dentro piezo arriva solo quando la pagina dovrà proporre bozze senza un agente collegato ([BACKLOG](../BACKLOG.md) #Creazione con l'LLM).
 
@@ -25,7 +25,11 @@ Compone un client MCP (Claude Code); piezo salva bozze, impegni, giudizi e misur
 
 - Un **giro** raccoglie le bozze proposte insieme per lo stesso intento: titolo, intento in parole, vincoli (cosa evitare), cue facoltativi (M1), la bozza scelta.
 - Una **bozza** è un brano con il giro a cui appartiene e i suoi impegni, frasi brevi che dicono su cosa si impegna ("filter house a 122 BPM, niente melodia sopra il basso"). Una bozza scelta resta un brano come gli altri; le sorelle restano nel giro.
-- Stati: proposta, scartata (con il motivo: dalla novità o dall'agente), scelta.
+- Stati: proposta, scartata (con il motivo: dalla novità o dall'agente), scelta. Una bozza scartata si può scegliere lo stesso: l'ultima parola è dell'utente. Scegliere un'altra bozza riporta la precedente a proposta.
+- **Limiti.** Al più 8 bozze per giro e 200 giri per utente; impegni e righe da evitare sono frasi di al più 200 caratteri, 8 impegni e 12 righe da evitare; l'intento al più 2000 caratteri.
+- **MCP.** `start_round` apre il giro (titolo, intento, cosa evitare, cue facoltativi); `create_song` con `round_id` e `commitments` scrive una bozza; `discard_draft` scarta una bozza con il motivo; `list_rounds` e `get_round` leggono i giri, con lo stato di ogni bozza, le misure del suo ultimo render e i giudizi. Le istruzioni del server chiedono bozze invece di un brano solo quando l'utente chiede musica nuova, e nominano i luoghi comuni da evitare.
+- **Pagina.** "Bozze" nel menu principale (una funzione spegnibile) elenca i giri, il più recente prima, con "da scegliere" o "scelta fatta"; `/bozze/<id>` mostra intento, cosa evitare e una scheda per bozza (impegni, stato e motivo, tempo, durata, misure in parole, ascolto del mix). "Scegli questa bozza" apre il giudizio, e "Salva il giudizio e usa questa bozza" giudica il render ascoltato, lo conserva e segna la scelta. La pagina rilegge il giro ogni 10 secondi, perché l'agente può ancora aggiungere bozze. "Elimina il giro" toglie il giro e le sue bozze, tranne quella scelta, che resta fra i brani.
+- **API.** Sotto `/api/rounds` (`backend/app/songs/rounds_router.py`): `GET /api/rounds`, `GET /api/rounds/{id}` (le bozze come i brani di `GET /api/songs`, più impegni, stato e motivo), `POST /api/rounds/{id}/choose` (`song_id`, `render_id` e il giudizio; 422 se vuoto, 404 per un brano fuori dal giro), `DELETE /api/rounds/{id}`. Servizio in `backend/app/songs/drafts.py`, tool in `backend/app/mcp/draft_tools.py`, pagina in `frontend/src/features/drafts/`.
 
 ## Novità (G5)
 

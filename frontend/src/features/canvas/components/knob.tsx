@@ -53,8 +53,10 @@ export function Knob({ spec, value, modulation, onChange }: Props) {
     drag.current = null;
   };
   const onKeyDown = (event: React.KeyboardEvent) => {
-    // Whole-step parameters move one step per press, the others by a slice of the range.
-    const whole = spec.step >= 1 ? spec.step / (spec.max - spec.min) : 0;
+    // Whole-step parameters move one step per press, the others by a slice of the range. On a
+    // logarithmic knob one step (1 Hz) is a sliver of the travel that snaps back to where it
+    // was: it moves by slices too.
+    const whole = spec.step >= 1 && spec.scale !== "log" ? spec.step / (spec.max - spec.min) : 0;
     const step = whole || (event.shiftKey ? 0.001 : 0.01);
     const moves: Record<string, number> = {
       ArrowUp: t + step,

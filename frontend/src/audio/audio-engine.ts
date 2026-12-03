@@ -4,6 +4,9 @@ import type { Catalog } from "@engine/piezo_engine";
 import { cableKey, type Patch, type PatchSound, type PortRef } from "@engine/patch";
 import { unrollPatch, unrolledOutput, type Unrolled } from "@engine/unroll";
 import workletUrl from "./engine-worklet.ts?worker&url";
+import songWorkletUrl from "./song-worklet.ts?worker&url";
+import type { FromSongProcessor, SongProcessorOptions } from "./song-worklet";
+import type { SongWorkletTrack } from "./song-track";
 import type { FromProcessor, ProcessorOptions, ToProcessor } from "./engine-worklet";
 import { createAnalysis } from "./analysis";
 import { createDisplays, displaySlots } from "./displays";
@@ -41,8 +44,16 @@ export interface BufferPlayback {
   stop(): void;
 }
 
+/** A song playing on the page's context: where it is, in seconds, and the way to stop it. */
+export interface SongPlayback {
+  position(): number;
+  stop(): void;
+}
+
 export class AudioEngine {
   private readonly context: AudioContext;
+  private readonly wasm: WebAssembly.Module;
+  private songModule: Promise<void> | null = null;
   private readonly node: AudioWorkletNode;
   // Playback volume after the engine, for fades: it never changes what the engine renders.
   private readonly master: GainNode;
@@ -66,6 +77,7 @@ export class AudioEngine {
 
   private constructor(
     context: AudioContext,
+    wasm: WebAssembly.Module,
     node: AudioWorkletNode,
     master: GainNode,
     catalog: Catalog,
@@ -76,6 +88,7 @@ export class AudioEngine {
     analysis: SharedArrayBuffer,
   ) {
     this.context = context;
+    this.wasm = wasm;
     this.node = node;
     this.master = master;
     this.catalog = catalog;
@@ -168,6 +181,7 @@ export class AudioEngine {
       node.connect(master).connect(context.destination);
       return new AudioEngine(
         context,
+        engine.wasm,
         node,
         master,
         engine.catalog,
@@ -279,6 +293,53 @@ export class AudioEngine {
     return {
       position: () => Math.min(buffer.duration, Math.max(0, this.context.currentTime - startAt)),
       stop: () => source.stop(),
+    };
+  }
+
+  /**
+   * Plays a song prepared for the song worklet (features/songs/lib/song-player.ts), from its
+   * start, while the live patch fades out; it fades back in when the song ends or stops.
+   * Errors of the song's engines come to `onEnded` as a message.
+   */
+  async playSong(
+    song: { tracks: SongWorkletTrack[]; frames: number },
+    onEnded: (error: string | null) => void,
+  ): Promise<SongPlayback> {
+    this.songModule ??= this.context.audioWorklet.addModule(songWorkletUrl);
+    await this.songModule;
+    const processorOptions: SongProcessorOptions = { wasm: this.wasm, ...song };
+    const node = new AudioWorkletNode(this.context, "piezo-song", {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+      processorOptions,
+    });
+    await new Promise<void>((resolve, reject) => {
+      node.port.onmessage = (event: MessageEvent<FromSongProcessor>) => {
+        if (event.data.type === "ready") resolve();
+        else if (event.data.type === "error") reject(new Error(event.data.message));
+      };
+    });
+    let over = false;
+    const finish = (error: string | null) => {
+      if (over) return;
+      over = true;
+      node.disconnect();
+      node.port.onmessage = null;
+      void this.fadeTo(1, 120);
+      onEnded(error);
+    };
+    node.port.onmessage = (event: MessageEvent<FromSongProcessor>) => {
+      if (event.data.type === "ended") finish(null);
+      else if (event.data.type === "error") finish(event.data.message);
+    };
+    await this.fadeTo(0, 120);
+    node.connect(this.context.destination);
+    const startAt = this.context.currentTime;
+    const length = song.frames / this.context.sampleRate;
+    return {
+      position: () => Math.min(length, Math.max(0, this.context.currentTime - startAt)),
+      stop: () => finish(null),
     };
   }
 

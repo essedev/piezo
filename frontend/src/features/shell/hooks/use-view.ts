@@ -2,16 +2,17 @@ import { useCallback, useEffect, useState } from "react";
 
 /**
  * The screens after login: the main menu, the workspace on the live patch, a saved moment, a
- * round of drafts.
+ * round of drafts, a song.
  */
-export type View = "home" | "patch" | "moment" | "round";
+export type View = "home" | "patch" | "moment" | "round" | "song";
 
-type Page = Exclude<View, "moment" | "round">;
+type Item = "moment" | "round" | "song";
+type Page = Exclude<View, Item>;
 
 const PATHS: Record<Page, string> = { home: "/", patch: "/patch" };
 // The screens of one item: their address names the item.
-const ITEMS = { moment: "momenti", round: "bozze" } as const;
-const ITEM = /^\/(momenti|bozze)\/([0-9a-f-]{36})$/;
+const ITEMS: Record<Item, string> = { moment: "momenti", round: "bozze", song: "brani" };
+const ITEM = /^\/(momenti|bozze|brani)\/([0-9a-f-]{36})$/;
 
 interface Location {
   view: View;
@@ -21,12 +22,15 @@ interface Location {
 
 function fromPath(path: string): Location {
   const match = ITEM.exec(path);
-  if (match) return { view: match[1] === ITEMS.moment ? "moment" : "round", item: match[2] };
+  if (match) {
+    const view = (Object.keys(ITEMS) as Item[]).find((key) => ITEMS[key] === match[1])!;
+    return { view, item: match[2] };
+  }
   return { view: path === PATHS.patch ? "patch" : "home", item: null };
 }
 
 function pathOf({ view, item }: Location): string {
-  return view === "moment" || view === "round" ? `/${ITEMS[view]}/${item}` : PATHS[view];
+  return view === "home" || view === "patch" ? PATHS[view] : `/${ITEMS[view]}/${item}`;
 }
 
 // The screen follows the address, so a reload keeps it and the browser's back button goes
@@ -53,6 +57,7 @@ export function useView() {
     [navigate],
   );
   const openRound = useCallback((id: string) => navigate({ view: "round", item: id }), [navigate]);
+  const openSong = useCallback((id: string) => navigate({ view: "song", item: id }), [navigate]);
 
-  return { view: location.view, item: location.item, go, openMoment, openRound };
+  return { view: location.view, item: location.item, go, openMoment, openRound, openSong };
 }

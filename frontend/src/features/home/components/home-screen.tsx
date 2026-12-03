@@ -7,6 +7,7 @@ import type { SavedPatchSummary } from "../../documents/lib/api";
 import { Logo, Message, ToolButton } from "../../workspace/components/chrome";
 import { UndoToast, type Toast } from "../../workspace/components/undo-toast";
 import { DraftsSection } from "../../drafts/components/drafts-section";
+import { SongsSection } from "../../songs/components/songs-section";
 import { MomentsSection } from "../../moments/components/moments-section";
 import { LibrarySection } from "./library-section";
 import type { Listen } from "./listen-button";
@@ -28,6 +29,7 @@ interface Props {
   toast: Toast | null;
   onResume: () => void;
   onOpenMoment: (id: string) => void;
+  onOpenSong: (id: string) => void;
   onOpenRound: (id: string) => void;
   onDuplicate: (saved: SavedPatchSummary) => void;
   onLogout: () => void;
@@ -76,6 +78,7 @@ export function HomeScreen(props: Props) {
               actions={actions}
               onDuplicate={props.onDuplicate}
             />
+            {features.on("songs") && <SongsSection onOpen={props.onOpenSong} />}
             {features.on("drafts") && <DraftsSection onOpen={props.onOpenRound} />}
             {features.on("moments") && <MomentsSection onOpen={props.onOpenMoment} />}
           </div>

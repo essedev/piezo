@@ -1,0 +1,100 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Song } from "@engine/song";
+import { errorMessage } from "../../../lib/api-client";
+import { createSong, fetchSongDocument, fetchSongs, saveSongDocument } from "../lib/api";
+
+/** The query key of every song query: a change to a song refreshes them all. */
+export const SONGS_KEY = ["songs"] as const;
+
+/** The user's songs. */
+export function useSongs() {
+  return useQuery({ queryKey: [...SONGS_KEY, "list"], queryFn: fetchSongs });
+}
+
+/** Starting a song. */
+export function useCreateSong() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (title: string) => createSong(title),
+    onSettled: () => client.invalidateQueries({ queryKey: SONGS_KEY }),
+  });
+}
+
+/**
+ * A song as the page edits it: the document shown at once after each change, saved in order,
+ * one save after the other, each on the version the previous one gave. A save refused (a
+ * conflict, an invalid document) stops the saves and says why; reloading takes the server's.
+ */
+export function useSongEditor(id: string) {
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: [...SONGS_KEY, "document", id],
+    queryFn: () => fetchSongDocument(id),
+    // The page's own edits are the truth while it is open: no refetch behind its back.
+    staleTime: Infinity,
+  });
+  const [edited, setEdited] = useState<Song | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  // The latest document and the version it saves over, ahead of the next render: two edits in
+  // a row build on each other.
+  const latest = useRef<Song | null>(null);
+  const version = useRef<number | null>(null);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const loaded = query.data;
+  useEffect(() => {
+    if (loaded && latest.current === null) {
+      latest.current = loaded.document;
+      version.current = loaded.version;
+    }
+  }, [loaded]);
+
+  const song = edited ?? query.data?.document ?? null;
+
+  const edit = useCallback(
+    (change: (song: Song) => Song) => {
+      const base = latest.current;
+      if (!base) return;
+      const next = change(base);
+      if (next === base) return;
+      latest.current = next;
+      setEdited(next);
+      setSaving(true);
+      chain.current = chain.current.then(async () => {
+        if (version.current === null) return;
+        try {
+          const saved = await saveSongDocument(id, next, version.current);
+          version.current = saved.version;
+        } catch (error) {
+          version.current = null;
+          setFailure(errorMessage(error));
+        } finally {
+          setSaving(false);
+        }
+      });
+    },
+    [id],
+  );
+
+  const reload = useMutation({
+    mutationFn: () => fetchSongDocument(id),
+    onSuccess: (fresh) => {
+      client.setQueryData([...SONGS_KEY, "document", id], fresh);
+      latest.current = fresh.document;
+      version.current = fresh.version;
+      setEdited(null);
+      setFailure(null);
+    },
+  });
+
+  return {
+    query,
+    title: query.data?.title ?? "",
+    song,
+    edit,
+    saving,
+    failure,
+    reload: () => reload.mutate(),
+  };
+}

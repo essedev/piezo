@@ -6,6 +6,7 @@ import { useDemos } from "../../documents/hooks/use-demos";
 import { useDocumentActions } from "../../documents/hooks/use-document-actions";
 import { useLegacyMigration, useLibrary } from "../../documents/hooks/use-library";
 import { RoundScreen } from "../../drafts/components/round-screen";
+import { SongScreen } from "../../songs/components/song-screen";
 import { HomeScreen } from "../../home/components/home-screen";
 import { MomentScreen } from "../../moments/components/moment-screen";
 import { ListeningProvider } from "../../moments/components/listening-provider";
@@ -51,7 +52,7 @@ export function SessionShell({ engine, account }: Props) {
 
 function Session({ engine, account, session }: Props & { session: PatchSession }) {
   const { catalog } = engine;
-  const { view, item, go, openMoment, openRound } = useView();
+  const { view, item, go, openMoment, openRound, openSong } = useView();
   const playback = usePlayback(engine, session.patch, session.version, session.glide);
   const { recorder } = playback;
   const remote = useRemoteNotices(session, playback.player, playback.running !== null);
@@ -100,6 +101,10 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
     go("home");
     requestAnimationFrame(() => document.getElementById("momenti")?.scrollIntoView());
   };
+  const showSongs = () => {
+    go("home");
+    requestAnimationFrame(() => document.getElementById("brani")?.scrollIntoView());
+  };
   const showDrafts = () => {
     go("home");
     requestAnimationFrame(() => document.getElementById("bozze")?.scrollIntoView());
@@ -107,7 +112,17 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
 
   return (
     <ListeningProvider ensureEngine={ensureEngine}>
-      {view === "round" && item ? (
+      {view === "song" && item ? (
+        <SongScreen
+          key={item}
+          id={item}
+          catalog={catalog}
+          audio={<AudioControls {...audioProps} toggle={false} />}
+          message={message}
+          ensureEngine={ensureEngine}
+          onHome={showSongs}
+        />
+      ) : view === "round" && item ? (
         <RoundScreen
           key={item}
           id={item}
@@ -139,6 +154,7 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           onResume={() => go("patch")}
           onOpenMoment={openMoment}
           onOpenRound={openRound}
+          onOpenSong={openSong}
           onDuplicate={(saved) =>
             library.duplicate.mutate(saved.id, {
               onSuccess: (copy) => actions.report(`Creata ${copy.name}.`),

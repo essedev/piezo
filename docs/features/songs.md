@@ -1,6 +1,6 @@
 # Brani
 
-Stato: M8a realizzato (vedi [ROADMAP](../ROADMAP.md)), senza UI: un brano si crea, si cambia e si renderizza dai tool MCP. Modello e validazione in `backend/app/songs/schema.py`, battiti in secondi in `timeline.py`, tabelle in `models.py`, render e mix in `render.py`, tool in `backend/app/mcp/song_tools.py`. Timeline e piano roll nella pagina arrivano con M8b, sullo stesso documento.
+Stato: M8a realizzato, M8b (P5) con la prima versione della pagina (vedi [ROADMAP](../ROADMAP.md)): un brano si crea, si cambia e si renderizza dai tool MCP, e si scrive e si suona a mano nella pagina. Modello e validazione in `backend/app/songs/schema.py`, battiti in secondi in `timeline.py`, tabelle in `models.py`, render e mix in `render.py`, tool in `backend/app/mcp/song_tools.py`. La pagina lavora sullo stesso documento (#La pagina).
 
 ## Il documento
 
@@ -56,18 +56,33 @@ I cambi di un brano non hanno annulla né cronologia, a differenza della patch d
 
 ## API della pagina
 
-Sotto `/api/songs`, con il cookie di sessione e il controllo dell'Origin (`backend/app/songs/router.py`). I brani li scrivono i client MCP; la pagina li elenca, ascolta i mix e registra i giudizi.
+Sotto `/api/songs`, con il cookie di sessione e il controllo dell'Origin (`backend/app/songs/router.py`). I brani li scrivono i client MCP e la pagina, che li elenca, li scrive a mano, ascolta i mix e registra i giudizi.
 
 - `GET /api/songs`: i brani, l'ultimo cambiato prima, ognuno con tempo, metro, durata, tracce, l'ultimo render che si può ascoltare (misure, curva per battuta, `audio_url`, `kept`) e l'ultimo giudizio.
 - `GET /api/songs/{id}`: lo stesso, con le tracce (senza patch), i render ascoltabili (al più 10) e tutti i giudizi.
 - `GET /api/songs/{id}/renders/{render_id}/audio`: il FLAC del mix; 404 se il render è scaduto, 409 se non è finito.
 - `POST /api/songs/{id}/renders/{render_id}/annotations`: un giudizio come quello dei momenti; conserva il render. 422 per un giudizio vuoto, 409 oltre i 400 render conservati.
+- `POST /api/songs` (`title`, `document` facoltativo): un brano nuovo, vuoto se non porta un documento; 409 oltre i 200 brani.
+- `GET /api/songs/{id}/document`: il brano intero, le patch portate allo schema di adesso, con la versione.
+- `PUT /api/songs/{id}/document` (`document`, `expected_version`, `title` facoltativo): salva il documento intero sopra la versione letta; 409 se nel frattempo è cambiato (un agente, un'altra pagina), 422 con ogni problema se non è valido.
 - `DELETE /api/songs/{id}`: cancellazione soft, come `delete_song`.
 - `DELETE /api/songs/{id}/annotations/{annotation_id}`: cancellazione soft; il render resta conservato.
 - `GET /api/songs/{id}/similar?limit=`: gli altri brani che suonano più come questo; 409 se il brano non ha ancora un embedding.
+
+## La pagina (P5)
+
+Una funzione spegnibile in `FEATURES` ("Brani"). Nella home la sezione Brani elenca i brani e ne apre uno nuovo; `/brani/<id>` è la schermata del brano (`frontend/src/features/songs/`).
+
+- **Timeline.** Una riga per traccia sotto il righello delle battute: le clip con le loro note (le ripetizioni dei giri comprese), le curve delle manopole e del livello, gli eventi scena; il nome, Muto e Togli a sinistra. Un clic in una riga crea una clip di una battuta dall'inizio della battuta cliccata (o apre quella che c'è), un clic su una clip apre il piano roll. "Aggiungi traccia" copia una patch salvata, con il legame (`source_patch_id`), come `set_track` con `patch_id`.
+- **Piano roll.** Due ottave su una griglia di sedicesimi: un clic su un passo mette una nota lunga un passo o la toglie se ne inizia una lì. Accanto, la lunghezza della clip in battute, il giro (`loop_beats`) ed Elimina. Le modifiche sono funzioni pure sul documento (`lib/edit.ts`), salvate subito una dopo l'altra, ciascuna sulla versione della precedente: un rifiuto (un agente ha cambiato il brano, un documento non valido) ferma i salvataggi e propone di ricaricare.
+- **Suonare.** Il brano suona nella pagina con lo stesso motore: un worklet a parte (`frontend/src/audio/song-worklet.ts`) tiene un motore per traccia e gli passa note e cambi di parametro blocco per blocco come `renderMoment`, dagli stessi eventi del backend (`engine/bindings/js/song.ts`): ogni traccia suona campione per campione come nel render, e un test lo verifica sui casi condivisi. Poi somma le tracce per guadagno, bilanciamento e gradini del livello; il limitatore non c'è, per i picchi fa fede il render. Mentre il brano suona la patch dal vivo sfuma; suona dall'inizio.
+- **Quante tracce.** Misurato con `experiments/song-load/measure.ts`: la traccia più pesante di Berlin minimal costa l'1,2% del tempo reale su un Mac con Apple Silicon, sedici tracce il 19,5%. Un motore per traccia regge il massimo di 16 tracce.
+- Non c'è ancora (in [BACKLOG](../BACKLOG.md)): suonare da una battuta, trascinare clip e note, scrivere curve, livello e scene a mano, i render del backend dalla pagina.
 
 ## Test
 
 `backend/tests/test_song_taste.py`: con Postgres e CLAP veri, l'embedding del render e del brano, l'API della pagina (lista, ascolto, giudizio, render conservato dopo la scadenza degli altri, somiglianza, cancellazione), i giudizi letti dall'MCP e `search_songs`, `embed-missing` sui brani renderizzati senza il modello.
 
-`backend/tests/test_songs.py`: clip in secondi tagliate alla fine, giri ripetuti tagliati al giro e alla clip (e un giro renderizzato identico alle stesse note scritte per esteso), e in `test_song_mixing.py` la curva di livello (sfumata fino al silenzio, salto), il limitatore (picchi sotto il tetto, niente di cambiato sotto) e un agente che sfuma una traccia e limita il mix, gradini, salti e tenute delle curve, la legge del mix, gli errori del documento; con Postgres e token veri un agente crea un brano da una patch in JSON e una salvata, lo renderizza con le tracce separate (il mix è la somma delle tracce scaricate per guadagno e bilanciamento, entro i passi dei 16 bit), ritrova lo stesso render, cambia una traccia con e senza `expected_version`, la silenzia e rifà il render, cambia tempo e titolo, toglie una traccia e cancella il brano; un brano che non può suonare fallisce col motivo; leggere e renderizzare bastano con `patch:read`; un riavvio fa fallire i render interrotti.
+`backend/tests/test_songs.py`: clip in secondi tagliate alla fine, giri ripetuti tagliati al giro e alla clip (e un giro renderizzato identico alle stesse note scritte per esteso), in `test_song_page_api.py` il documento creato, letto e salvato dalla pagina con conflitti ed errori, e in `test_song_mixing.py` la curva di livello (sfumata fino al silenzio, salto), il limitatore (picchi sotto il tetto, niente di cambiato sotto) e un agente che sfuma una traccia e limita il mix, gradini, salti e tenute delle curve, la legge del mix, gli errori del documento; con Postgres e token veri un agente crea un brano da una patch in JSON e una salvata, lo renderizza con le tracce separate (il mix è la somma delle tracce scaricate per guadagno e bilanciamento, entro i passi dei 16 bit), ritrova lo stesso render, cambia una traccia con e senza `expected_version`, la silenzia e rifà il render, cambia tempo e titolo, toglie una traccia e cancella il brano; un brano che non può suonare fallisce col motivo; leggere e renderizzare bastano con `patch:read`; un riavvio fa fallire i render interrotti.
+
+Pagina: `frontend/src/features/songs/lib/edit.test.ts` (tracce, clip, note, lunghezze e giri), `song-player.test.ts` (ogni caso di `contracts/songs` suonato dal worklet identico a `renderMoment`, il mix per guadagno, bilanciamento e livello, le tracce mute fuori) e l'E2E `frontend/e2e/songs.spec.ts`: un brano nuovo, una traccia da una patch salvata, una clip, quattro note, suonato e fermato, ritrovato dopo il ricarico.

@@ -49,6 +49,11 @@ export function fetchLibrary(): Promise<SavedPatchSummary[]> {
   return apiCall("/api/patches");
 }
 
+/** One saved patch with its graph. */
+export function fetchSavedPatch(id: string): Promise<SavedPatchDetail> {
+  return apiCall(path(id));
+}
+
 /** Saves a patch as a new entry of the library (the move of an older piezo's copies). */
 export function createSavedPatch(name: string, graph: Patch): Promise<SavedPatchDetail> {
   return apiCall("/api/patches", post({ name, graph }));

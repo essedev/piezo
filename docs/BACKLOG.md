@@ -40,6 +40,16 @@ Emerso da una composizione via MCP del 2026-11-27: un brano techno fatto dentro 
 - Risposte dei tool dei brani più corte: `set_track` e `remove_track` restituiscono il riassunto della patch di ogni traccia del brano (circa 20 KB con una traccia grande), a ogni cambio. Basterebbe la traccia cambiata più l'elenco delle altre
 - L'agente non si accorge che l'utente cambia patch nella pagina: lo scopre da una scrittura fallita. Buco ristretto: ogni scrittura (`result` in `backend/app/mcp/write_tools.py`) già riporta `document` e `version`, quindi il cambio di patch si vede nel risultato di una scrittura riuscita, ma `expected_version` rifiuta solo se la versione è cambiata, non dice che il documento è un altro. Forma più piccola: l'errore di conflitto (`conflict`) e il risultato di `render_patch` riportano anche `document`, così l'agente vede subito che il nome è cambiato
 
+## Brani nella pagina
+
+Dopo la prima versione di M8b (P5, [features/songs.md](features/songs.md) #La pagina):
+
+- Suonare da una battuta: oggi un brano suona solo dall'inizio. Saltare le note prima e portare i parametri al loro valore è facile; il difficile è lo stato dei moduli che contano il tempo da soli (un Pendolo dentro una traccia partirebbe fuori fase rispetto al brano). Una via: rendere in fretta, senza suono, fino al punto scelto prima di partire
+- Trascinare clip e note sulla timeline e nel piano roll, allungare una nota, cambiarne la velocità
+- Scrivere a mano curve, livello ed eventi scena (oggi si vedono e basta, li scrive un agente)
+- Chiedere dalla pagina il render del backend di un brano scritto a mano, per ascoltarlo col limitatore e giudicarlo
+- Il limitatore nel worklet del brano, se la differenza fra pagina e render si sente
+
 ## Struttura delle patch
 
 - Sub-patch dentro sub-patch: la patch v4 ne ammette un livello solo ([features/subpatch.md](features/subpatch.md) #Limiti)

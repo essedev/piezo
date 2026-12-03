@@ -34,6 +34,11 @@ export const FEATURES = [
       "Le sub-patch salvate in libreria, da inserire in una patch, aggiornare e giudicare con la musica in cui suonano.",
   },
   {
+    id: "songs",
+    label: "Brani",
+    description: "Scrivere i brani a mano nella pagina, con timeline e piano roll, e suonarli.",
+  },
+  {
     id: "drafts",
     label: "Bozze",
     description:

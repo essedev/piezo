@@ -45,9 +45,11 @@ from app.songs.render import (
 )
 from app.songs.schema import (
     GAIN_DB_RANGE,
+    LIMITER_DB_RANGE,
     MAX_TRACK_NAME,
     MAX_TRACKS,
     Automation,
+    AutomationPoint,
     Clip,
     InvalidSong,
     Meter,
@@ -127,6 +129,16 @@ class TrackInput(BaseModel):
             "jump."
         ),
     ] = None
+    level: Annotated[
+        list[AutomationPoint] | None,
+        Field(
+            description="Replaces the track's level curve: [{beat, value}] in dB on top of "
+            "gain_db, from -60 (silence) to 12, in order of beat; it moves in a straight line "
+            "between points, holds the first value from the start and the last after the end, "
+            "two points on one beat jump. A fade, a track coming in or dropping out. [] takes "
+            "it away."
+        ),
+    ] = None
     scenes: Annotated[
         list[SceneEvent] | None,
         Field(
@@ -194,6 +206,7 @@ async def _track(call: McpCall, given: TrackInput, existing: Track | None) -> Tr
             "clips": given.clips,
             "automation": given.automation,
             "scenes": given.scenes,
+            "level": given.level,
         }.items()
         if value is not None
     }
@@ -225,6 +238,7 @@ def _summary(row: SavedSong, song: Song) -> dict[str, Any]:
         "version": row.version,
         "tempo_bpm": song.tempo_bpm,
         "meter": f"{song.meter.beats}/{song.meter.unit}",
+        "limiter_db": song.limiter_db,
         "length_beats": song.length_beats,
         "duration_s": round(song.duration_s(), 3),
         "round_id": str(row.round_id) if row.round_id else None,
@@ -241,6 +255,7 @@ def _summary(row: SavedSong, song: Song) -> dict[str, Any]:
                 "notes": sum(len(c.played()) for c in t.clips),
                 "automation": [f"{a.module}.{a.param}" for a in t.automation],
                 "scene_events": len(t.scenes),
+                "level_points": len(t.level or []),
                 "from_saved_patch": str(t.source_patch_id) if t.source_patch_id else None,
                 "patch": patch_summary(t.patch, catalog),
             }
@@ -290,6 +305,15 @@ async def create_song_tool(
     tracks: Annotated[
         list[TrackInput] | None,
         Field(max_length=MAX_TRACKS, description="The tracks, each with its patch source."),
+    ] = None,
+    limiter_db: Annotated[
+        float | None,
+        Field(
+            ge=LIMITER_DB_RANGE[0],
+            le=LIMITER_DB_RANGE[1],
+            description="A limiter on the mix holding its peaks under this many dBFS (-1 is "
+            "usual); left out, the mix is the sum of the tracks.",
+        ),
     ] = None,
     round_id: Annotated[
         uuid.UUID | None,
@@ -341,6 +365,7 @@ async def create_song_tool(
             meter=meter or Meter(beats=4, unit=4),
             length_beats=length_beats,
             tracks=built,
+            limiter_db=limiter_db,
         )
     )
     async with call.sessions() as session, session.begin():
@@ -383,9 +408,19 @@ async def update_song_tool(
         float | None,
         Field(ge=0, description="The length in beats; 0 to last until the last note ends."),
     ] = None,
+    limiter_db: Annotated[
+        float | None,
+        Field(
+            ge=LIMITER_DB_RANGE[0],
+            le=LIMITER_DB_RANGE[1],
+            description="A limiter on the mix holding its peaks under this many dBFS (-1 is "
+            "usual); left out, the mix is the sum of the tracks.",
+        ),
+    ] = None,
+    no_limiter: Annotated[bool, Field(description="Take the limiter off the mix.")] = False,
     expected_version: ExpectedVersion = None,
 ) -> str:
-    """Changes a song's title, tempo, meter or length; what you leave out stays. Clips and
+    """Changes a song's title, tempo, meter, length or limiter; what you leave out stays. Clips and
     curves are in beats, so a new tempo moves everything with it."""
     call = current_call(scopes.WRITE)
     name = None
@@ -403,6 +438,12 @@ async def update_song_tool(
             fields["meter"] = meter
         if length_beats is not None:
             fields["length_beats"] = length_beats or None
+        if limiter_db is not None and no_limiter:
+            raise ToolError("Pass limiter_db or no_limiter, not both.")
+        if limiter_db is not None:
+            fields["limiter_db"] = limiter_db
+        if no_limiter:
+            fields["limiter_db"] = None
         return song.model_copy(update=fields)
 
     return await _change(call, song_id, edit, expected_version, title=name)
@@ -589,6 +630,7 @@ async def get_song_tool(
             summary["clips_detail"] = [c.model_dump() for c in track.clips]
             summary["automation_detail"] = [a.model_dump() for a in track.automation]
             summary["scenes_detail"] = [e.model_dump() for e in track.scenes]
+            summary["level_detail"] = [p.model_dump() for p in track.level or []]
     return as_text(data)
 
 

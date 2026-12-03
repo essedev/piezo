@@ -28,6 +28,8 @@ MAX_SCENE_EVENTS = 256
 MAX_MORPH_BEATS = 256.0
 MAX_TRACK_NAME = 60
 GAIN_DB_RANGE = (-60.0, 12.0)
+# The ceiling of the mix's limiter, in dBFS.
+LIMITER_DB_RANGE = (-12.0, 0.0)
 # Without an explicit length, a song lasts until its last note ends plus this release.
 DEFAULT_TAIL_S = 2.0
 METER_UNITS = (1, 2, 4, 8, 16)
@@ -162,12 +164,23 @@ class Track(SongModel):
     clips: Annotated[list[Clip], Field(max_length=MAX_CLIPS)] = []
     automation: Annotated[list[Automation], Field(max_length=MAX_CURVES)] = []
     scenes: Annotated[list[SceneEvent], Field(max_length=MAX_SCENE_EVENTS)] = []
+    # The track's level over the song, in dB on top of gain_db: points as a curve's, the
+    # first value from the start, the last after the end; the bottom of the range is silence.
+    level: Annotated[list[AutomationPoint] | None, Field(min_length=1, max_length=MAX_POINTS)] = (
+        None
+    )
 
     @model_validator(mode="after")
     def _scenes_in_order(self) -> Track:
         beats = [e.beat for e in self.scenes]
         if beats != sorted(beats):
             raise ValueError("gli eventi scena vanno in ordine di battito")
+        level = [p.beat for p in self.level or []]
+        if level != sorted(level):
+            raise ValueError("i punti del livello vanno in ordine di battito")
+        low, high = GAIN_DB_RANGE
+        if any(not low <= p.value <= high for p in self.level or []):
+            raise ValueError(f"il livello va da {low:g} a {high:g} dB")
         return self
 
 
@@ -180,6 +193,10 @@ class Song(SongModel):
     # The song's length in beats; None lasts until the last note ends plus a release tail.
     length_beats: Annotated[float | None, Field(gt=0)] = None
     tracks: Annotated[list[Track], Field(max_length=MAX_TRACKS)] = []
+    # The ceiling of a limiter on the mix, in dBFS; None leaves the mix as the tracks sum.
+    limiter_db: Annotated[float | None, Field(ge=LIMITER_DB_RANGE[0], le=LIMITER_DB_RANGE[1])] = (
+        None
+    )
 
     def seconds(self, beats: float) -> float:
         """A time in beats as seconds, at the song's tempo."""

@@ -57,7 +57,7 @@ def track_params(
         changes = [
             {"time_s": time_s, "module": curve.module, "param": curve.param, "value": value}
             for curve in track.automation
-            for time_s, value in _steps(song, curve)
+            for time_s, value in curve_steps(song, curve)
         ]
     return sorted((c for c in changes if c["time_s"] < duration_s), key=lambda c: c["time_s"])
 
@@ -176,7 +176,9 @@ def _ramp(start: float, end: float, before: float, after: float) -> list[tuple[f
     ]
 
 
-def _steps(song: Song, curve: Automation) -> list[tuple[float, float]]:
+def curve_steps(song: Song, curve: Automation) -> list[tuple[float, float]]:
+    """The steps of a curve, (time in seconds, value): the first value from the start, one step
+    every AUTOMATION_STEP_S along its ramps, one at each jump."""
     points = curve.points
     steps = [(0.0, points[0].value)]
     for before, after in itertools.pairwise(points):

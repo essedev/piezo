@@ -58,6 +58,7 @@ from app.render.engine import (
     samples_sha256,
 )
 from app.render.features import measure
+from app.songs.mixing import level_envelope, limit
 from app.songs.models import SavedSong, SongRender
 from app.songs.novelty import measure_novelty
 from app.songs.schema import Song
@@ -267,6 +268,11 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
         gain_left, gain_right = track_gains(track.gain_db, track.pan)
         scaled_left = rendered.left * np.float32(gain_left)
         scaled_right = rendered.right * np.float32(gain_right)
+        # The level curve rides on the fixed gain, in the mix only: the stem stays as played.
+        envelope = level_envelope(song, track, len(scaled_left), RENDER_SAMPLE_RATE)
+        if envelope is not None:
+            scaled_left = scaled_left * envelope
+            scaled_right = scaled_right * envelope
         left = scaled_left if left is None else left + scaled_left
         right = scaled_right if right is None else right + scaled_right
         tracks.append(
@@ -297,6 +303,11 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
         await _progress(sessions, render_id, (index + 1) / (len(playing) + 1))
     assert left is not None and right is not None
     mix_left, mix_right = left, right
+    if song.limiter_db is not None:
+        ceiling = song.limiter_db
+        mix_left, mix_right = await one_at_a_time(
+            lambda: limit(left, right, ceiling, RENDER_SAMPLE_RATE)
+        )
     features = await one_at_a_time(
         lambda: measure(mix_left, mix_right, RENDER_SAMPLE_RATE, tempo_bpm=song.tempo_bpm)
     )

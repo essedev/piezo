@@ -21,12 +21,12 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 - Albero genealogico dei suoni: ogni sessione parte da una mutazione, l'utente sceglie quali rami tenere
 - Controllo parziale: l'utente decide quali manopole l'LLM può toccare
 - Primo caso di test: ricreare il momento "il protagonista scopre che tutto è una bugia" (pad lento, filtro che si apre, cambio armonico inatteso)
+- Bozze proposte dalla pagina senza un agente collegato, con un LLM via OpenRouter dentro piezo: in M7 compone un client MCP e piezo salva bozze, impegni e giudizi
 
 ## MCP per agenti che producono musica
 
 Emerso da una prova del 2026-11-24: un agente ha fatto via MCP la musica di un teaser video di 20 s (12 patch "motio teaser - ..."). Render come audio, prove fuori dalla patch dal vivo, arrangiamento in tracce e automazione sono arrivati con M8a ([features/songs.md](features/songs.md)). Resta:
 
-- Instradamento per nota: note mandate a voci diverse per un kit di batteria su più note (oggi serve una traccia, con la sua patch, per ogni suono)
 - `replace_patch` che mette i default dei parametri come `add_module` (oggi vuole ogni parametro esplicito, e una patch intera da circa 3 KB va incollata nella chiamata); `render_patch`, `render_audio`, `save_patch` e le tracce dei brani li mettono già
 - Guida più compatta nelle risposte di `render_patch` (circa 1,5 KB ripetuti a ogni chiamata)
 - La similarità CLAP dipende molto dalla descrizione: lo stesso suono misura 0,13 come "cinematic impact hit" e 0,31 come "crash cymbal and bass drum hit"; valutare di suggerire più descrizioni o di riportare la migliore fra alcune varianti
@@ -34,13 +34,15 @@ Emerso da una prova del 2026-11-24: un agente ha fatto via MCP la musica di un t
 
 Emerso da una composizione via MCP del 2026-11-27: un brano techno fatto dentro una sola patch dal vivo, con la struttura in secondi simulata da una rampa (Miele), soglie (Soglia) e 16 porte logiche (Bivio), perché i tool dei brani non erano ancora esposti dalla produzione; poi convertito in un brano a sei tracce. Resta:
 
-- Misure nel tempo nei render: finestra di analisi (da t1 a t2) in `render_patch` e `render_song`, curva del livello per battuta o per intervallo, istanti degli attacchi, misure per traccia. Oggi `measure` (`backend/app/render/features.py`) riporta un solo valore per tutto il render (livello, brillantezza, ritmo) e `render_patch_tool` (`backend/app/mcp/render_tools.py`) non ha parametri di finestra: la finestra si taglia sui campioni prima di `measure`, la curva è una feature nuova accanto a `level`, e cambiare il calcolo di una feature alza `FEATURES_VERSION`. Il render di un solo livello o di una sola uscita di una patch, senza toccare quella dal vivo, è la voce "Tracce separate di un momento" in Ascolto dei livelli: si fa insieme, non due volte. Il perché: oggi, per capire dove una struttura non regge, si ha un numero solo per tutto il pezzo
 - Ripartire da zero la patch dal vivo: un comando nella pagina e un tool MCP che azzerano orologi, sequencer e inviluppi. Oggi orologi e rampe partono quando la patch si apre o quando si aggiunge un modulo, e l'unico modo di sentire una patch generativa dall'inizio è salvarla e riaprirla. Nel codice esiste solo il pezzo a metà: `PiezoEngine.syncPatch` (`engine/bindings/js/piezo_engine.ts`) conserva lo stato dei moduli che restano, così il suono non riparte, e `loadPatch` ricrea il motore (`piezo_init`) ma è chiamato solo alla costruzione del worklet (`frontend/src/audio/engine-worklet.ts`), che non ha un messaggio per rifarlo; in `engine/src/api.cpp` non c'è un `piezo_reset` e i moduli non hanno un reset di stato (solo l'ingresso `reset` di Carillon e ritmo euclideo, che riporta al primo passo). Manca: un export del motore che azzera lo stato senza cambiare la patch (o `loadPatch` rifatto sullo stesso worklet), il messaggio nel worklet, il comando nella pagina e il tool MCP
 - Leggere una patch salvata senza aprirla: `get_patch` (`backend/app/mcp/read_tools.py`) legge solo la patch dal vivo, e `open_patch` (`backend/app/mcp/library_tools.py`) con `patch_id` la sostituisce, cosa che cambia il documento dell'utente; serve `get_patch` con `patch_id`, o un tool di sola lettura, per copiare o confrontare una patch senza toccare la pagina. Oggi l'unico giro è creare un brano con una traccia da `patch_id` e leggerlo con `get_song` e `include_patches`
 - Risposte dei tool dei brani più corte: `set_track` e `remove_track` restituiscono il riassunto della patch di ogni traccia del brano (circa 20 KB con una traccia grande), a ogni cambio. Basterebbe la traccia cambiata più l'elenco delle altre
-- Clip ripetute: un kick in quarti per 24 battute sono 96 note da scrivere una per una nella chiamata. Una clip con `repeat` (o un pattern di una battuta ripetuto) accorcia le chiamate e resta leggibile quando arriva il piano roll di M8b
-- Automazione del livello di una traccia: le curve girano solo manopole della patch, quindi per far entrare e uscire una traccia generativa (con il suo Pendolo) serve una Valvola aperta da un Abaco fermo a 1 e una curva sul suo guadagno. Una curva su `gain_db` o `muted` della traccia lo evita
 - L'agente non si accorge che l'utente cambia patch nella pagina: lo scopre da una scrittura fallita. Buco ristretto: ogni scrittura (`result` in `backend/app/mcp/write_tools.py`) già riporta `document` e `version`, quindi il cambio di patch si vede nel risultato di una scrittura riuscita, ma `expected_version` rifiuta solo se la versione è cambiata, non dice che il documento è un altro. Forma più piccola: l'errore di conflitto (`conflict`) e il risultato di `render_patch` riportano anche `document`, così l'agente vede subito che il nome è cambiato
+
+## Struttura delle patch
+
+- Sub-patch dentro sub-patch: la patch v4 ne ammette un livello solo ([features/subpatch.md](features/subpatch.md) #Limiti)
+- Griglia di clip lanciati per scene (era M8c), sopra le clip della timeline di M8b e le scene della patch
 
 ## Emozioni
 

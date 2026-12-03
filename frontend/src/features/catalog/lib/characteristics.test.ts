@@ -44,6 +44,13 @@ describe("characteristics", () => {
       delay: ["in in:audio", "out out:audio"],
       reverb: ["in in:audio", "out left:audio", "out right:audio"],
       sequencer: ["in clock:gate", "in reset:gate", "out pitch:control", "out gate:gate"],
+      pattern: [
+        "in clock:gate",
+        "in reset:gate",
+        "out pitch:control",
+        "out gate:gate",
+        "out velocity:control",
+      ],
       random: ["in clock:gate", "out out:control"],
       output: ["in left:audio", "in right:audio"],
       diffuser: ["in in:audio", "in in_right:audio", "out left:audio", "out right:audio"],

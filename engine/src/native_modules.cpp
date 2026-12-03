@@ -227,6 +227,122 @@ void Sequencer::process(const float* const* in, float* const* out) {
   }
 }
 
+ModuleType Pattern::type() {
+  ModuleType t;
+  t.id = "pattern";
+  t.family = "time";
+  t.behavior = "passive";
+  t.label = "Rosario";
+  t.kind = "sequenziatore a 16 passi";
+  t.jargon = "step sequencer with accent, gate length and probability";
+  t.columns = kSteps;
+  t.inputs = {{"clock", "Clock", Signal::kGate}, {"reset", "Reset", Signal::kGate}};
+  t.outputs = {{"pitch", "Altezza", Signal::kControl},
+               {"gate", "Gate", Signal::kGate},
+               {"velocity", "Velocità", Signal::kControl}};
+  auto each = [&](const std::string& id, const std::string& label, const std::string& unit,
+                  float min, float max, float init, float step) {
+    for (int i = 1; i <= kSteps; ++i) {
+      std::string n = std::to_string(i);
+      t.params.push_back({id + n, label + " " + n, unit, min, max, init, step, false});
+    }
+  };
+  each("note", "Nota", "nota", -24, 24, 0, 1);
+  each("on", "Attivo", "", 0, 1, 1, 1);
+  each("accent", "Accento", "", 0, 1, 0, 1);
+  each("length", "Durata", "", 0.05f, 1, 0.5f, 0.05f);
+  each("chance", "Caso", "", 0, 1, 1, 0.01f);
+  t.params.push_back({"steps", "Passi", "passi", 1, kSteps, kSteps, 1, false});
+  t.params.push_back({"soft", "Senza accento", "", 0, 1, 0.6f, 0.01f, false});
+  t.params.push_back({"seed", "Seme", "", 0, 9999, 1, 1, false});
+  t.create = []() -> std::unique_ptr<Module> { return std::make_unique<Pattern>(); };
+  return t;
+}
+
+void Pattern::init(float /*sample_rate*/) {
+  on_.fill(true);
+  length_.fill(0.5f);
+  chance_.fill(1.0f);
+  reseed();
+}
+
+void Pattern::reseed() {
+  // As the Die: nearby seeds give unrelated draws, each voice its own; xorshift needs a
+  // non-zero state.
+  state_ = static_cast<uint32_t>(seed_) * 2654435761u + 0x9E3779B9u +
+           static_cast<uint32_t>(voice_) * 0x85EBCA6Bu;
+  if (state_ == 0) state_ = 1;
+}
+
+float Pattern::next_chance() {
+  state_ ^= state_ << 13;
+  state_ ^= state_ >> 17;
+  state_ ^= state_ << 5;
+  return static_cast<float>(state_ >> 8) / 16777216.0f;
+}
+
+void Pattern::set_param(int index, float value) {
+  int row = index / kSteps;
+  int step = index % kSteps;
+  switch (row) {
+    case 0:
+      notes_[step] = std::round(std::clamp(value, -24.0f, 24.0f));
+      return;
+    case 1:
+      on_[step] = value >= 0.5f;
+      return;
+    case 2:
+      accent_[step] = value >= 0.5f;
+      return;
+    case 3:
+      length_[step] = std::clamp(value, 0.05f, 1.0f);
+      return;
+    case 4:
+      chance_[step] = std::clamp(value, 0.0f, 1.0f);
+      return;
+    default:
+      break;
+  }
+  int global = index - 5 * kSteps;
+  if (global == 0) {
+    steps_ = static_cast<int>(std::round(std::clamp(value, 1.0f, static_cast<float>(kSteps))));
+  } else if (global == 1) {
+    soft_ = std::clamp(value, 0.0f, 1.0f);
+  } else if (global == 2) {
+    seed_ = static_cast<int>(std::round(std::clamp(value, 0.0f, 9999.0f)));
+    reseed();
+  }
+}
+
+void Pattern::process(const float* const* in, float* const* out) {
+  // A minute without a clock edge: the count stops there, so it stays exact.
+  constexpr int kLongest = 48000 * 60;
+  for (int i = 0; i < kBlock; ++i) {
+    bool clock = in[0][i] > 0.5f;
+    bool reset = in[1][i] > 0.5f;
+    if (reset && !reset_high_) step_ = -1;
+    if (clock && !clock_high_) {
+      if (step_ >= 0 || period_ > 0) period_ = since_;
+      since_ = 0;
+      step_ = (step_ + 1) % steps_;
+      // Drawn on every edge, played or not: the chances of the other steps stay where they were.
+      float draw = next_chance();
+      playing_ = on_[step_] && draw < chance_[step_];
+      // At least one sample open, and closed one before the next edge so it opens again.
+      hold_ = period_ > 1 ? std::clamp(static_cast<int>(std::lround(length_[step_] * period_)), 1,
+                                       period_ - 1)
+                          : 0;
+    }
+    clock_high_ = clock;
+    reset_high_ = reset;
+    bool open = playing_ && (hold_ > 0 ? since_ < hold_ : clock);
+    out[0][i] = step_ < 0 ? 0.0f : notes_[step_] / 12.0f;
+    out[1][i] = open ? 1.0f : 0.0f;
+    out[2][i] = step_ < 0 ? 0.0f : (accent_[step_] ? 1.0f : soft_);
+    if (since_ < kLongest) ++since_;
+  }
+}
+
 ModuleType Random::type() {
   ModuleType t;
   t.id = "random";

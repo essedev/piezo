@@ -41,6 +41,7 @@ std::optional<std::vector<ModuleType>> build() {
 #include "faust_registry.inc"
 #undef PIEZO_FAUST_MODULE
   types.push_back(Sequencer::type());
+  types.push_back(Pattern::type());
   types.push_back(Random::type());
   types.push_back(Euclid::type());
   types.push_back(Turing::type());

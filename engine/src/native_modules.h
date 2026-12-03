@@ -106,6 +106,44 @@ class Sequencer final : public Module {
   bool step_on_ = false;
 };
 
+// The Rosary: a sixteen-step sequencer for rhythms with dynamics. Each step has a note, on or
+// off, an accent, how long its gate stays open (a share of the time between two clock edges)
+// and the chance that it plays; a seeded generator draws that chance the same in every host.
+// The Velocity output is 1 on an accented step and Soft on the others.
+class Pattern final : public Module {
+ public:
+  static constexpr int kSteps = 16;
+  static ModuleType type();
+
+  void init(float sample_rate) override;
+  void set_param(int index, float value) override;
+  void process(const float* const* in, float* const* out) override;
+  void set_voice(int voice) override { voice_ = voice; }
+
+ private:
+  void reseed();
+  float next_chance();  // uniform in [0, 1)
+
+  std::array<float, kSteps> notes_{};
+  std::array<bool, kSteps> on_{};
+  std::array<bool, kSteps> accent_{};
+  std::array<float, kSteps> length_{};
+  std::array<float, kSteps> chance_{};
+  int steps_ = kSteps;
+  float soft_ = 0.6f;
+  int seed_ = 1;
+  int voice_ = 0;
+  uint32_t state_ = 1;
+  int step_ = -1;  // before the first clock edge
+  bool clock_high_ = false;
+  bool reset_high_ = false;
+  bool playing_ = false;
+  // Samples since the last rising clock edge, and between the last two; 0 before them.
+  int since_ = 0;
+  int period_ = 0;
+  int hold_ = 0;  // how long the gate of this step stays open; 0 follows the clock
+};
+
 // The Die: on each rising clock edge, a new random value held until the next one. Its own
 // seeded generator makes the sequence the same in every host; changing the seed restarts it.
 class Random final : public Module {

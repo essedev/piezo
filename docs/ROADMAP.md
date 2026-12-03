@@ -21,5 +21,5 @@ Restano da fare a mano la prova di M5 in produzione ([features/moments.md](featu
   - [x] P1: clip ripetute nei brani
   - [x] P2: instradamento per nota, per un kit di batteria su una traccia sola
   - [x] P3: livello della traccia automatizzabile e limitatore sul mix
-  - [ ] P4: sequencer da 16 passi con accento, durata e probabilità per passo
+  - [x] P4: sequencer da 16 passi con accento, durata e probabilità per passo
   - [ ] P5 (M8b): il brano nella pagina. La misura di quante tracce regge il worklet con un motore per traccia; il caso condiviso per la conversione da battiti a secondi, che oggi esiste solo in Python (`backend/app/songs/timeline.py`); il play del documento nel worklet; timeline e piano roll con curve e scene

@@ -121,8 +121,9 @@ To deliver music, make a song: tracks over a beat grid at one tempo (a beat is a
 note), each with its own copy of a patch, gain, pan, clips of notes and automation curves; \
 a clip with `loop_beats` repeats a pattern, so a steady part is a few notes, not hundreds; \
 a drum kit is one track whose keyboard (with a few voices) feeds a `router` (Crocevia) per \
-drum, each letting through only its note. A track's `level` curve fades it in and out; \
-`limiter_db` on the song holds the mix's peaks. \
+drum, each letting through only its note. Inside a patch, a `pattern` (Rosario) plays sixteen \
+steps with an accent, a gate length and a chance each: dynamics without logic modules. A \
+track's `level` curve fades it in and out; `limiter_db` on the song holds the mix's peaks. \
 `create_song` takes the whole arrangement in one call; `set_track`, `remove_track` and \
 `update_song` change it, without undo, so change only what the user asked. `render_song` \
 renders every track and the stereo mix with the browser's engine: a long song takes \

@@ -1,6 +1,6 @@
 // JavaScript host for engine.wasm, shared by the AudioWorklet, the page and the Node tests.
 // Erasable TypeScript only: Node runs this file directly, without a build step.
-import { cableKey, soundErrors, type PatchSound, type PortRef } from "./patch.ts";
+import { UNROLLED_ID, cableKey, soundErrors, type PatchSound, type PortRef } from "./patch.ts";
 
 // What a port carries: audio, a control signal (pitch, envelopes, random values) or a gate
 // (gates, triggers, clock ticks). Inputs declare what they expect; any output can still feed
@@ -252,7 +252,8 @@ export class PiezoEngine {
   // Brings the engine to the given patch with the smallest set of edits: modules that stay
   // keep their state, so the sound does not restart. Parameters land at the current time.
   syncPatch(patch: PatchSound): void {
-    const errors = soundErrors(patch, this.catalog);
+    // The engine plays an unrolled patch (unroll.ts): an inner module's id has a slash.
+    const errors = soundErrors(patch, this.catalog, UNROLLED_ID);
     if (errors.length > 0) throw new Error(`invalid patch: ${errors.join("; ")}`);
 
     const next = new Map(patch.modules.map((m) => [m.id, m]));

@@ -17,7 +17,7 @@ from collections import defaultdict
 from app.engine.catalog import Catalog, ModuleSpec
 from app.patch.footprint import Footprint, footprint
 from app.patch.operation_models import MoveModule
-from app.patch.schema import Patch, Position
+from app.patch.schema import Patch, Position, patch_catalog
 
 COLUMN_GAP = 80.0  # room for the cables that run between columns
 ROW_GAP = 40.0
@@ -132,6 +132,8 @@ def arrange(patch: Patch, catalog: Catalog) -> dict[str, Position]:
     """A position for every module: columns by signal flow from the patch's top left corner."""
     if not patch.modules:
         return {}
+    # A sub-patch instance is placed as a module, by its definition's spec.
+    catalog = patch_catalog(catalog, patch)
     types = {m.id: m.type for m in patch.modules}
     positions = list(patch.layout.modules.values())
     left = min((p.x for p in positions), default=0.0)

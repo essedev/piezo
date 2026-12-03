@@ -16,7 +16,7 @@
       ],
       "expect": {
         "patch": {
-          "schema_version": 3,
+          "schema_version": 4,
           "modules": [
             {
               "id": "tastiera-1",

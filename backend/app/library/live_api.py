@@ -38,7 +38,7 @@ from app.live.protocol import change_message, document_message
 from app.moments.service import MomentNotFound
 from app.patch.document import document_state
 from app.patch.footprint import footprint
-from app.patch.schema import Patch
+from app.patch.schema import Patch, patch_catalog
 from app.patch.service import Author, find_live_patch
 
 router = APIRouter(prefix="/api")
@@ -249,8 +249,10 @@ async def footprints(
     if live is None:
         return {"modules": {}}
     result: dict[str, Any] = {}
-    for module in Patch.model_validate(live.patch).modules:
-        spec = catalog.module(module.type)
+    patch = Patch.model_validate(live.patch)
+    scope = patch_catalog(catalog, patch)
+    for module in patch.modules:
+        spec = scope.module(module.type)
         if spec is not None:
             result[module.id] = footprint(spec, module.id).to_json()
     return {"modules": result}

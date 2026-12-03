@@ -19,7 +19,7 @@ const wire = (from: string, to: string): Cable => {
 function patch(modules: Record<string, string>, cables: Cable[], frames = {}): Patch {
   const ids = Object.keys(modules);
   return {
-    schema_version: 3,
+    schema_version: 4,
     modules: ids.map((id) => ({ id, type: modules[id], params: {} })),
     cables,
     layout: {

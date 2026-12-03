@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.engine.catalog import Catalog, ModuleSpec
-from app.patch.schema import Patch, cable_key
+from app.patch.schema import Patch, cable_key, patch_catalog
 
 type Severity = Literal["error", "warning", "info"]
 
@@ -51,7 +51,9 @@ def _name(spec: ModuleSpec | None, module_id: str) -> str:
 
 
 def check_patch(patch: Patch, catalog: Catalog, *, pages_open: int) -> list[Finding]:
-    """Every finding about the patch, errors first, in a stable order."""
+    """Every finding about the patch, errors first, in a stable order. A sub-patch instance is
+    judged as a module, by its definition's spec."""
+    catalog = patch_catalog(catalog, patch)
     specs = {m.id: catalog.module(m.type) for m in patch.modules}
     params = {m.id: m.params for m in patch.modules}
     feeds: dict[str, set[str]] = defaultdict(set)  # module -> modules it receives from

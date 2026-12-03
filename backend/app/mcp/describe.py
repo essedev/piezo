@@ -22,7 +22,7 @@ from app.patch.operation_models import (
     SetFrame,
     SetParam,
 )
-from app.patch.schema import Patch, Position, cable_key
+from app.patch.schema import SUB_PREFIX, Patch, Position, cable_key, patch_catalog
 
 GAP = 48
 # How far a new module moves down when its spot is taken.
@@ -39,6 +39,7 @@ def module_footprint(catalog: Catalog, module_type: str, module_id: str | None =
 
 def module_boxes(patch: Patch, catalog: Catalog) -> dict[str, dict[str, float]]:
     """Every placed module's box on the canvas: x, y of its top left corner, width, height."""
+    catalog = patch_catalog(catalog, patch)
     boxes: dict[str, dict[str, float]] = {}
     for module in patch.modules:
         at = patch.layout.modules.get(module.id)
@@ -119,8 +120,19 @@ def _name(catalog: Catalog, module_type: str) -> str:
 
 
 def patch_summary(patch: Patch, catalog: Catalog) -> list[str]:
-    """The patch in a few lines: modules with their kind, cables, what plays it."""
+    """The patch in a few lines: modules with their kind, cables, what plays it, and each
+    sub-patch definition with its jacks."""
+    catalog = patch_catalog(catalog, patch)
     lines = [f"{m.id}: {_name(catalog, m.type)}, type {m.type}" for m in patch.modules]
+    for definition_id, definition in (patch.definitions or {}).items():
+        spec = catalog.module(f"{SUB_PREFIX}{definition_id}")
+        inputs = ", ".join(p.id for p in spec.inputs) if spec else ""
+        outputs = ", ".join(p.id for p in spec.outputs) if spec else ""
+        lines.append(
+            f"sub-patch definition {definition_id} ({definition.name}): "
+            f"{len(definition.patch.modules)} modules inside, inputs [{inputs}], "
+            f"outputs [{outputs}]; instances have type {SUB_PREFIX}{definition_id}"
+        )
     lines += [
         f"cable {c.from_.module}.{c.from_.port} -> {c.to.module}.{c.to.port}" for c in patch.cables
     ]

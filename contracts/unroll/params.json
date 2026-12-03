@@ -1,0 +1,833 @@
+{
+  "subject": "unrolled_params",
+  "description": "A parameter change of the patch as changes of the unrolled patch (unrolledParams, unrolled_params).",
+  "cases": [
+    {
+      "name": "a module outside sub-patches",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {}
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          }
+        ],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 260,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 520,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 780,
+                    "y": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "change": {
+        "module": "tastiera-1",
+        "param": "voices",
+        "value": 2
+      },
+      "expect": [
+        {
+          "module": "tastiera-1",
+          "param": "voices",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "an inner module by its unrolled id",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {}
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          }
+        ],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 260,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 520,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 780,
+                    "y": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "change": {
+        "module": "voce-1/prisma-1",
+        "param": "cutoff",
+        "value": 400
+      },
+      "expect": [
+        {
+          "module": "voce-1/prisma-1",
+          "param": "cutoff",
+          "value": 400
+        }
+      ]
+    },
+    {
+      "name": "an instance itself has no parameter of its own yet",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {}
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          }
+        ],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 260,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 520,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 780,
+                    "y": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "change": {
+        "module": "voce-1",
+        "param": "cutoff",
+        "value": 400
+      },
+      "expect": []
+    },
+    {
+      "name": "an inlet is not a module of the engine",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {}
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          }
+        ],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 260,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 520,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 780,
+                    "y": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "change": {
+        "module": "voce-1/altezza",
+        "param": "x",
+        "value": 1
+      },
+      "expect": []
+    },
+    {
+      "name": "a module that does not exist",
+      "patch": {
+        "schema_version": 4,
+        "modules": [
+          {
+            "id": "tastiera-1",
+            "type": "keyboard",
+            "params": {
+              "voices": 1.0
+            }
+          },
+          {
+            "id": "voce-1",
+            "type": "sub:voce",
+            "params": {}
+          },
+          {
+            "id": "altoparlante-1",
+            "type": "output",
+            "params": {
+              "volume": 0.8
+            }
+          }
+        ],
+        "cables": [
+          {
+            "from": {
+              "module": "tastiera-1",
+              "port": "pitch"
+            },
+            "to": {
+              "module": "voce-1",
+              "port": "altezza"
+            }
+          },
+          {
+            "from": {
+              "module": "voce-1",
+              "port": "uscita"
+            },
+            "to": {
+              "module": "altoparlante-1",
+              "port": "left"
+            }
+          }
+        ],
+        "layout": {
+          "modules": {
+            "tastiera-1": {
+              "x": 0,
+              "y": 0
+            },
+            "voce-1": {
+              "x": 260,
+              "y": 0
+            },
+            "altoparlante-1": {
+              "x": 520,
+              "y": 0
+            }
+          }
+        },
+        "definitions": {
+          "voce": {
+            "name": "Voce",
+            "patch": {
+              "modules": [
+                {
+                  "id": "altezza",
+                  "type": "inlet",
+                  "params": {},
+                  "label": "Altezza"
+                },
+                {
+                  "id": "cristallo-1",
+                  "type": "osc",
+                  "params": {
+                    "tune": 0.0,
+                    "shape": 0.0,
+                    "level": 0.8,
+                    "drift": 0.15
+                  }
+                },
+                {
+                  "id": "prisma-1",
+                  "type": "ladder",
+                  "params": {
+                    "cutoff": 1200.0,
+                    "resonance": 0.3,
+                    "cv_amount": 0.0
+                  }
+                },
+                {
+                  "id": "uscita",
+                  "type": "outlet",
+                  "params": {},
+                  "label": "Uscita"
+                }
+              ],
+              "cables": [
+                {
+                  "from": {
+                    "module": "altezza",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "cristallo-1",
+                    "port": "pitch"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "cristallo-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "prisma-1",
+                    "port": "in"
+                  }
+                },
+                {
+                  "from": {
+                    "module": "prisma-1",
+                    "port": "out"
+                  },
+                  "to": {
+                    "module": "uscita",
+                    "port": "in"
+                  }
+                }
+              ],
+              "layout": {
+                "modules": {
+                  "altezza": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "cristallo-1": {
+                    "x": 260,
+                    "y": 0
+                  },
+                  "prisma-1": {
+                    "x": 520,
+                    "y": 0
+                  },
+                  "uscita": {
+                    "x": 780,
+                    "y": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "change": {
+        "module": "nessuno-1",
+        "param": "x",
+        "value": 1
+      },
+      "expect": []
+    }
+  ]
+}

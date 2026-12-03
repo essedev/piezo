@@ -2,13 +2,30 @@
 // Erasable TypeScript only: Node runs this file directly, without a build step.
 import type { Catalog, ModuleSpec, SignalKind } from "./piezo_engine.ts";
 
-export const PATCH_SCHEMA_VERSION = 3;
+export const PATCH_SCHEMA_VERSION = 4;
 
 // How far a cable can move a parameter: 1 is the whole travel of its knob per unit of signal.
 export const MAX_AMOUNT = 1;
 
 // Lowercase ASCII: the same order in every language, which the engine relies on (ranks).
 export const MODULE_ID = /^[a-z][a-z0-9_-]{0,63}$/;
+
+// The ids of the engine's modules once sub-patches are unrolled (unroll.ts): an instance's id, a
+// slash and an inner module's id. A patch never has a slash in an id, so the two never meet.
+export const UNROLLED_ID = /^[a-z][a-z0-9_-]{0,63}(\/[a-z][a-z0-9_-]{0,63})?$/;
+
+// A sub-patch instance is a module whose type names a definition of the patch: "sub:<id>".
+export const SUB_PREFIX = "sub:";
+// The two kinds of module a definition uses as its jacks: an input and an output of the
+// instance. The engine does not know them: unrolling removes them.
+export const INLET = "inlet";
+export const OUTLET = "outlet";
+
+/** The longest name of a module, a definition's name and a frame's title. */
+export const LABEL_MAX = 40;
+export const DEFINITION_NAME_MAX = 60;
+/** How many definitions a patch holds. */
+export const MAX_DEFINITIONS = 32;
 
 export interface PortRef {
   module: string;
@@ -19,6 +36,8 @@ export interface PatchModule {
   id: string;
   type: string;
   params: Record<string, number>;
+  // The name the user gave it (since v4): on an inlet or an outlet, the name of the jack.
+  label?: string;
 }
 
 // A cable ends on an input, or on a parameter (since v3): then amount says how far the signal
@@ -63,9 +82,24 @@ export interface Layout {
   frames?: Record<string, Frame>;
 }
 
+// The inside of a definition: a patch without a version and without definitions of its own.
+export interface InnerPatch extends PatchSound {
+  layout: Layout;
+}
+
+// A sub-patch (since v4): a group of modules that becomes one module, a copy inside the patch
+// with the link to the saved patch it came from, never read to play (docs/features/subpatch.md).
+export interface Definition {
+  name: string;
+  source_patch_id?: string;
+  patch: InnerPatch;
+}
+
 export interface Patch extends PatchSound {
   schema_version: typeof PATCH_SCHEMA_VERSION;
   layout: Layout;
+  // Left out when there are none.
+  definitions?: Record<string, Definition>;
 }
 
 export function cableKey(cable: Cable): string {
@@ -101,7 +135,8 @@ export function cableTarget(
 // Brings an older patch up to the current schema, as plain JSON; anything else comes back as it
 // is, for parsePatch to judge. v1 -> v2 drops layout.cables: cable colors were a user choice in
 // v1 and are now derived from the signal. v2 -> v3 gives the keyboard its Voices knob at one
-// voice, as it played before; cables into parameters are new in v3, so no cable changes. Mirrors
+// voice, as it played before; cables into parameters are new in v3, so no cable changes.
+// v3 -> v4 changes nothing else: sub-patches and module names are new in v4. Mirrors
 // migrate_patch in the backend; the shared cases in contracts/migrations keep the two aligned.
 export function migratePatch(data: unknown): unknown {
   let migrated = data;
@@ -124,6 +159,9 @@ export function migratePatch(data: unknown): unknown {
     }
     migrated = v3;
   }
+  if (isObject(migrated) && migrated.schema_version === 3) {
+    migrated = { ...migrated, schema_version: 4 };
+  }
   return migrated;
 }
 
@@ -131,12 +169,13 @@ export function moduleSpec(catalog: Catalog, type: string): ModuleSpec | undefin
   return catalog.modules.find((m) => m.type === type);
 }
 
-// Every problem in the sound part, as readable sentences; empty when the patch is valid.
-export function soundErrors(patch: PatchSound, catalog: Catalog): string[] {
+// Every problem in the sound part, as readable sentences; empty when the patch is valid. The
+// engine checks an unrolled patch, whose ids may hold a slash (UNROLLED_ID).
+export function soundErrors(patch: PatchSound, catalog: Catalog, ids = MODULE_ID): string[] {
   const errors: string[] = [];
   const specs = new Map<string, ModuleSpec>();
   for (const m of patch.modules) {
-    if (!MODULE_ID.test(m.id)) errors.push(`invalid module id "${m.id}"`);
+    if (!ids.test(m.id)) errors.push(`invalid module id "${m.id}"`);
     if (specs.has(m.id)) errors.push(`duplicate module id "${m.id}"`);
     const spec = moduleSpec(catalog, m.type);
     if (!spec) {
@@ -184,11 +223,29 @@ export function soundErrors(patch: PatchSound, catalog: Catalog): string[] {
 // a position for each module, nothing else in the layout). Mirrors
 // patch_errors in the backend; the shared cases in contracts/ keep the two aligned.
 export function patchErrors(patch: Patch, catalog: Catalog): string[] {
+  const errors = graphErrors(patch, patchCatalog(catalog, patch));
+  const definitions = Object.entries(patch.definitions ?? {});
+  if (definitions.length > MAX_DEFINITIONS) {
+    errors.push(`more than ${MAX_DEFINITIONS} definitions`);
+  }
+  const inner = innerCatalog(catalog);
+  for (const [id, definition] of definitions) {
+    errors.push(...definitionErrors(id, definition, inner));
+  }
+  return errors;
+}
+
+// A patch's modules, cables, layout and names against a catalog; the inside of a definition and
+// a whole patch are checked the same way.
+function graphErrors(patch: InnerPatch, catalog: Catalog): string[] {
   const errors = soundErrors(patch, catalog);
   const ids = new Set(patch.modules.map((m) => m.id));
   for (const m of patch.modules) {
     for (const p of moduleSpec(catalog, m.type)?.params ?? []) {
       if (!(p.id in m.params)) errors.push(`module "${m.id}" lacks parameter "${p.id}"`);
+    }
+    if (m.label !== undefined && m.label.length > LABEL_MAX) {
+      errors.push(`module "${m.id}" has a name longer than ${LABEL_MAX} characters`);
     }
     const position = patch.layout.modules[m.id];
     if (!position) errors.push(`module "${m.id}" has no position`);
@@ -203,6 +260,141 @@ export function patchErrors(patch: Patch, catalog: Catalog): string[] {
     errors.push(...frameErrors(id, frame));
   }
   return errors;
+}
+
+/** Every problem in a definition, its inside included, as readable sentences. */
+export function definitionErrors(id: string, definition: Definition, inner: Catalog): string[] {
+  const errors: string[] = [];
+  if (!MODULE_ID.test(id)) errors.push(`invalid definition id "${id}"`);
+  if (definition.name.trim() === "" || definition.name.length > DEFINITION_NAME_MAX) {
+    errors.push(`definition "${id}" needs a name of 1 to ${DEFINITION_NAME_MAX} characters`);
+  }
+  for (const m of definition.patch.modules) {
+    if (m.type.startsWith(SUB_PREFIX)) {
+      errors.push(`definition "${id}" holds a sub-patch ("${m.id}"): one level only`);
+    }
+  }
+  const inside = graphErrors(definition.patch, inner).filter((e) => !e.includes(SUB_PREFIX));
+  errors.push(...inside.map((e) => `in definition "${id}": ${e}`));
+  return errors;
+}
+
+// The specs of the jacks of a definition: not engine modules, removed by unrolling.
+const INLET_SPEC: ModuleSpec = {
+  type: INLET,
+  label: "Ingresso",
+  kind: "ingresso della sub-patch",
+  jargon: "inlet",
+  family: "io",
+  behavior: "passive",
+  columns: 0,
+  display: "",
+  display_size: 0,
+  inputs: [],
+  outputs: [{ id: "out", label: "Segnale", signal: "audio" }],
+  params: [],
+};
+const OUTLET_SPEC: ModuleSpec = {
+  ...INLET_SPEC,
+  type: OUTLET,
+  label: "Uscita",
+  kind: "uscita della sub-patch",
+  jargon: "outlet",
+  inputs: [{ id: "in", label: "Segnale", signal: "audio" }],
+  outputs: [],
+};
+
+const innerCatalogs = new WeakMap<Catalog, Catalog>();
+
+/** The catalog of the inside of a definition: the engine's modules, an inlet and an outlet. */
+export function innerCatalog(catalog: Catalog): Catalog {
+  let inner = innerCatalogs.get(catalog);
+  if (!inner) {
+    inner = { modules: [...catalog.modules, INLET_SPEC, OUTLET_SPEC] };
+    innerCatalogs.set(catalog, inner);
+  }
+  return inner;
+}
+
+const patchCatalogs = new WeakMap<object, { base: Catalog; catalog: Catalog }>();
+
+/**
+ * The catalog of a patch: the engine's modules, inlets and outlets, and one spec for each of its
+ * definitions, type "sub:<id>", whose jacks are the definition's inlets and outlets. Everything
+ * that reads a module through its type reads a sub-patch instance the same way.
+ */
+export function patchCatalog(catalog: Catalog, patch: Pick<Patch, "definitions">): Catalog {
+  const cached = patchCatalogs.get(patch);
+  if (cached && cached.base === catalog) return cached.catalog;
+  const inner = innerCatalog(catalog);
+  const definitions = Object.entries(patch.definitions ?? {});
+  const result: Catalog =
+    definitions.length === 0
+      ? inner
+      : {
+          modules: [
+            ...inner.modules,
+            ...definitions.map(([id, d]) => definitionSpec(id, d, inner)),
+          ],
+        };
+  patchCatalogs.set(patch, { base: catalog, catalog: result });
+  return result;
+}
+
+/** The spec of a definition's instances: its name, its jacks and what it does. */
+export function definitionSpec(id: string, definition: Definition, inner: Catalog): ModuleSpec {
+  const inside = definition.patch;
+  const jack = (m: PatchModule) => m.label ?? m.id;
+  const families = new Map<ModuleSpec["family"], number>();
+  let live = false;
+  let active = false;
+  for (const m of inside.modules) {
+    const spec = moduleSpec(inner, m.type);
+    if (!spec || spec.family === "io") continue;
+    families.set(spec.family, (families.get(spec.family) ?? 0) + 1);
+    live ||= spec.behavior === "live";
+    active ||= spec.behavior === "active";
+  }
+  if (inside.modules.some((m) => m.type === "keyboard")) live = true;
+  let family: ModuleSpec["family"] = "sound";
+  let most = 0;
+  for (const [f, n] of families) {
+    if (n > most) [family, most] = [f, n];
+  }
+  return {
+    type: `${SUB_PREFIX}${id}`,
+    label: definition.name,
+    kind: "sub-patch",
+    jargon: "sub-patch",
+    family,
+    behavior: live ? "live" : active ? "active" : "passive",
+    columns: 0,
+    display: "",
+    display_size: 0,
+    inputs: inside.modules
+      .filter((m) => m.type === INLET)
+      .map((m) => ({ id: m.id, label: jack(m), signal: inletSignal(inside, inner, m.id) })),
+    outputs: inside.modules
+      .filter((m) => m.type === OUTLET)
+      .map((m) => ({ id: m.id, label: jack(m), signal: outletSignal(inside, inner, m.id) })),
+    params: [],
+  };
+}
+
+// An inlet carries what its first destination expects; a cable into a parameter is control.
+function inletSignal(inside: InnerPatch, inner: Catalog, inlet: string): SignalKind {
+  const cable = inside.cables.find((c) => c.from.module === inlet);
+  if (!cable) return "audio";
+  if (cableTarget(inside, inner, cable) === "param") return "control";
+  const module = inside.modules.find((m) => m.id === cable.to.module);
+  const spec = module && moduleSpec(inner, module.type);
+  return spec?.inputs.find((p) => p.id === cable.to.port)?.signal ?? "audio";
+}
+
+// An outlet carries what reaches it.
+function outletSignal(inside: InnerPatch, inner: Catalog, outlet: string): SignalKind {
+  const cable = inside.cables.find((c) => c.to.module === outlet);
+  return (cable && cableSignal(inside, inner, cable)) ?? "audio";
 }
 
 /** Every problem in a frame, as readable sentences; empty when it is valid. */
@@ -233,6 +425,41 @@ export function parsePatch(
   if (data.schema_version !== PATCH_SCHEMA_VERSION) {
     return fail(`unsupported schema_version ${String(data.schema_version)}`);
   }
+  const definitions: Record<string, Definition> = {};
+  if (data.definitions !== undefined) {
+    if (!isObject(data.definitions)) return fail("definitions must be an object");
+    for (const [id, d] of Object.entries(data.definitions)) {
+      if (!isObject(d) || typeof d.name !== "string" || !isObject(d.patch)) {
+        return fail(`definition "${id}" needs a name and a patch`);
+      }
+      if (d.source_patch_id !== undefined && typeof d.source_patch_id !== "string") {
+        return fail(`definition "${id}" has a source_patch_id that is not a string`);
+      }
+      const inner = parseGraph(d.patch, innerCatalog(catalog));
+      if (!inner.ok) {
+        return { ok: false, errors: inner.errors.map((e) => `in definition "${id}": ${e}`) };
+      }
+      definitions[id] = { name: d.name, patch: inner.graph };
+      if (typeof d.source_patch_id === "string") {
+        definitions[id].source_patch_id = d.source_patch_id;
+      }
+    }
+  }
+  const graph = parseGraph(data, patchCatalog(catalog, { definitions }));
+  if (!graph.ok) return graph;
+  const patch: Patch = { schema_version: PATCH_SCHEMA_VERSION, ...graph.graph };
+  if (Object.keys(definitions).length > 0) patch.definitions = definitions;
+  const errors = patchErrors(patch, catalog);
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, patch };
+}
+
+// The modules, cables and layout of untrusted JSON, every parameter filled in; the whole patch
+// and the inside of a definition are read the same way.
+function parseGraph(
+  data: Record<string, unknown>,
+  catalog: Catalog,
+): { ok: true; graph: InnerPatch } | { ok: false; errors: string[] } {
+  const fail = (error: string) => ({ ok: false as const, errors: [error] });
   if (!Array.isArray(data.modules) || !Array.isArray(data.cables)) {
     return fail("modules and cables must be arrays");
   }
@@ -247,11 +474,16 @@ export function parsePatch(
     if (Object.values(params).some((v) => typeof v !== "number")) {
       return fail(`module "${m.id}" has a non-numeric parameter`);
     }
-    modules.push({
+    if (m.label !== undefined && typeof m.label !== "string") {
+      return fail(`module "${m.id}" has a name that is not a string`);
+    }
+    const module: PatchModule = {
       id: m.id,
       type: m.type,
       params: params as Record<string, number>,
-    });
+    };
+    if (typeof m.label === "string") module.label = m.label;
+    modules.push(module);
   }
   const cables: Cable[] = [];
   for (const c of data.cables) {
@@ -276,21 +508,20 @@ export function parsePatch(
     if (problems.length > 0) return { ok: false, errors: problems };
   }
 
-  const patch: Patch = {
-    schema_version: PATCH_SCHEMA_VERSION,
+  const graph: InnerPatch = {
     modules: modules.map((m) => withAllParams(m, catalog)),
     cables,
     layout: { modules: {} },
   };
-  if (Object.keys(frames).length > 0) patch.layout.frames = frames;
+  if (Object.keys(frames).length > 0) graph.layout.frames = frames;
   modules.forEach((m, i) => {
     const p = layout[m.id];
-    patch.layout.modules[m.id] =
+    graph.layout.modules[m.id] =
       isObject(p) && Number.isFinite(p.x) && Number.isFinite(p.y)
         ? { x: p.x as number, y: p.y as number }
         : { x: i * 260, y: 0 };
   });
-  return { ok: true, patch };
+  return { ok: true, graph };
 }
 
 export function withAllParams(module: PatchModule, catalog: Catalog): PatchModule {

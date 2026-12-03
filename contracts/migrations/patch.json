@@ -3,7 +3,7 @@
   "description": "Older patches brought up to the current schema: the same JSON in, the same JSON out, in TypeScript (migratePatch) and in Python (migrate_patch).",
   "cases": [
     {
-      "name": "v1 drops the cable colors and goes on to v3",
+      "name": "v1 drops the cable colors and goes on to v4",
       "input": {
         "schema_version": 1,
         "modules": [
@@ -98,7 +98,7 @@
         }
       },
       "expect": {
-        "schema_version": 3,
+        "schema_version": 4,
         "modules": [
           {
             "id": "tastiera-1",
@@ -196,7 +196,7 @@
         "cables": []
       },
       "expect": {
-        "schema_version": 3,
+        "schema_version": 4,
         "modules": [],
         "cables": []
       }
@@ -214,7 +214,7 @@
         }
       },
       "expect": {
-        "schema_version": 3,
+        "schema_version": 4,
         "modules": [],
         "cables": [],
         "layout": {
@@ -232,7 +232,7 @@
         "layout": []
       },
       "expect": {
-        "schema_version": 3,
+        "schema_version": 4,
         "modules": [],
         "cables": [],
         "layout": []
@@ -250,7 +250,7 @@
         }
       },
       "expect": {
-        "schema_version": 3,
+        "schema_version": 4,
         "modules": [],
         "cables": [],
         "layout": {
@@ -259,7 +259,7 @@
       }
     },
     {
-      "name": "v2 gives the keyboard one voice and becomes v3",
+      "name": "v2 gives the keyboard one voice and goes on to v4",
       "input": {
         "schema_version": 2,
         "modules": [
@@ -349,7 +349,7 @@
         }
       },
       "expect": {
-        "schema_version": 3,
+        "schema_version": 4,
         "modules": [
           {
             "id": "tastiera-1",
@@ -446,7 +446,7 @@
         "cables": []
       },
       "expect": {
-        "schema_version": 3,
+        "schema_version": 4,
         "cables": []
       }
     },
@@ -471,7 +471,7 @@
         "cables": []
       },
       "expect": {
-        "schema_version": 3,
+        "schema_version": 4,
         "modules": [
           {
             "id": "tastiera-1",
@@ -490,7 +490,7 @@
       }
     },
     {
-      "name": "v3 is already current",
+      "name": "v3 only changes the version: sub-patches and module names are new in v4",
       "input": {
         "schema_version": 3,
         "modules": [
@@ -593,7 +593,7 @@
         }
       },
       "expect": {
-        "schema_version": 3,
+        "schema_version": 4,
         "modules": [
           {
             "id": "tastiera-1",
@@ -697,13 +697,13 @@
     {
       "name": "an unknown version is left for the parser",
       "input": {
-        "schema_version": 4,
+        "schema_version": 5,
         "layout": {
           "cables": {}
         }
       },
       "expect": {
-        "schema_version": 4,
+        "schema_version": 5,
         "layout": {
           "cables": {}
         }

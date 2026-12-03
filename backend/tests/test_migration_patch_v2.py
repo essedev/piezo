@@ -46,6 +46,11 @@ def v2_base() -> dict[str, Any]:
     return data
 
 
+def current(patch: dict[str, Any]) -> dict[str, Any]:
+    """The v2 patch at the current schema: v3's one voice, nothing more since."""
+    return {**v3(patch), "schema_version": 4}
+
+
 def v3(patch: dict[str, Any]) -> dict[str, Any]:
     """The v2 patch as the v3 migration leaves it: the keyboard plays one voice."""
     new = copy.deepcopy(patch)
@@ -190,14 +195,14 @@ async def _undo_through_old_history(url: URL, user_id: uuid.UUID, catalog: Catal
     try:
         async with AsyncSession(engine, expire_on_commit=False) as session:
             page = Author("user", client="page:a")
-            await undo_change(session, user_id, page, catalog)  # the replace_patch, now v3
+            await undo_change(session, user_id, page, catalog)  # the replace_patch, now v4
             live = await session.scalar(select(LivePatch))
             assert live is not None
-            assert live.patch == v3(BEFORE_REPLACE)
+            assert live.patch == current(BEFORE_REPLACE)
             # The recoloring is off the stack: the next undo removes the gate cable.
             await undo_change(session, user_id, page, catalog)
             await session.refresh(live)
-            unplugged = v3(BEFORE_REPLACE)
+            unplugged = current(BEFORE_REPLACE)
             unplugged["cables"] = v2_base()["cables"]
             assert live.patch == unplugged
             await session.rollback()
@@ -246,5 +251,5 @@ def test_upgrade_rewrites_v1_data_and_downgrade_restores_it(catalog: Catalog) ->
     assert asyncio.run(_rows(url))["live"] == AFTER_REPLACE
     # On to the current schema, the old history still undoes.
     command.upgrade(config, "head")
-    assert asyncio.run(_rows(url))["live"] == v3(AFTER_REPLACE)
+    assert asyncio.run(_rows(url))["live"] == current(AFTER_REPLACE)
     asyncio.run(_undo_through_old_history(url, user_id, catalog))

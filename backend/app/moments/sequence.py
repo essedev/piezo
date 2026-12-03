@@ -11,7 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.engine.catalog import Catalog
 from app.moments.models import MAX_DURATION_S
-from app.patch.schema import Patch
+from app.patch.schema import Patch, patch_catalog
+from app.patch.unroll import module_type_at, unroll_patch
 
 MAX_NOTES = 1000
 MAX_PARAM_CHANGES = 5000
@@ -85,8 +86,11 @@ def notes_json(notes: list[Note]) -> list[dict[str, Any]]:
 def notes_sound(patch: dict[str, Any]) -> bool:
     """Whether the notes can change the sound: a keyboard module of the patch has a cable out.
 
-    Notes reach only keyboard modules; a keyboard with nothing connected plays nothing.
+    Notes reach only keyboard modules; a keyboard with nothing connected plays nothing. A
+    keyboard inside a sub-patch counts once the patch is unrolled.
     """
+    if patch.get("definitions"):
+        patch = unroll_patch(Patch.model_validate(patch)).sound
     keyboards = {m["id"] for m in patch.get("modules", []) if m.get("type") == "keyboard"}
     return any(c["from"]["module"] in keyboards for c in patch.get("cables", []))
 
@@ -97,12 +101,13 @@ def param_errors(patch: Patch, changes: list[dict[str, Any]], catalog: Catalog) 
     Each change is {module, param, value, ...}: the shape of a moment's changes and of a
     song's automation curves alike.
     """
-    types = {m.id: m.type for m in patch.modules}
+    scope = patch_catalog(catalog, patch)
     errors: list[str] = []
     for change in changes:
         module, param, value = change["module"], change["param"], change["value"]
-        module_type = types.get(module)
-        spec = catalog.module(module_type) if module_type else None
+        # A module of the patch, or one inside a sub-patch by its unrolled id.
+        module_type = module_type_at(patch, module)
+        spec = scope.module(module_type) if module_type else None
         p = spec.param(param) if spec else None
         if module_type is None:
             errors.append(f'nessun modulo "{module}" nella patch')

@@ -1,4 +1,4 @@
-"""Patch v3: the single contract between engine, UI, backend and LLM.
+"""Patch v4: the single contract between engine, UI, backend and LLM.
 
 Mirrors engine/bindings/js/patch.ts: same shape, same helpers, same messages. A change here is
 a change of schema: it bumps schema_version and moves engine, frontend and backend together.
@@ -10,10 +10,10 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.engine.catalog import Catalog, ModuleSpec
+from app.engine.catalog import Catalog, ModuleSpec, PortSpec, SignalKind
 from app.patch.js_number import js_number
 
-PATCH_SCHEMA_VERSION = 3
+PATCH_SCHEMA_VERSION = 4
 
 # How far a cable can move a parameter: 1 is the whole travel of its knob per unit of signal.
 MAX_AMOUNT = 1.0
@@ -21,6 +21,19 @@ MAX_AMOUNT = 1.0
 # Lowercase ASCII: the same order in every language, which the engine relies on (ranks).
 # Always used with fullmatch: Python's `$` would also accept a trailing newline.
 MODULE_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}")
+# The ids of the engine's modules once sub-patches are unrolled (app/patch/unroll.py): an
+# instance's id, a slash and an inner module's id. A patch never has a slash in an id.
+UNROLLED_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}(/[a-z][a-z0-9_-]{0,63})?")
+
+# A sub-patch instance is a module whose type names a definition of the patch: "sub:<id>".
+SUB_PREFIX = "sub:"
+# The jacks of a definition: an input and an output of its instances, removed by unrolling.
+INLET = "inlet"
+OUTLET = "outlet"
+# The longest name of a module and of a definition; how many definitions a patch holds.
+LABEL_MAX = 40
+DEFINITION_NAME_MAX = 60
+MAX_DEFINITIONS = 32
 
 
 class StrictModel(BaseModel):
@@ -44,11 +57,13 @@ class PortRef(StrictModel):
 
 
 class PatchModule(StrictModel):
-    """A module instance with all its parameter values."""
+    """A module instance with all its parameter values, and the name the user gave it (since
+    v4; on an inlet or an outlet, the name of the jack)."""
 
     id: str
     type: str
     params: dict[str, float]
+    label: str | None = None
 
 
 class Cable(StrictModel):
@@ -95,12 +110,30 @@ class Layout(StrictModel):
     frames: dict[str, Frame] | None = None
 
 
+class InnerPatch(StrictModel):
+    """The inside of a definition: a patch without a version and without definitions."""
+
+    modules: list[PatchModule]
+    cables: list[Cable]
+    layout: Layout
+
+
+class Definition(StrictModel):
+    """A sub-patch (since v4): a copy inside the patch, with the link to the saved patch it
+    came from, never read to play (docs/features/subpatch.md)."""
+
+    name: str
+    source_patch_id: str | None = None
+    patch: InnerPatch
+
+
 def migrate_patch(data: object) -> object:
     """An older patch brought up to the current schema, as plain JSON; anything else unchanged.
 
     v1 -> v2 drops layout.cables: cable colors were a user choice in v1 and are now derived from
     the signal kind of the source output. v2 -> v3 gives the keyboard its Voices knob at one
     voice, as it played before; cables into parameters are new in v3, so no cable changes.
+    v3 -> v4 changes nothing else: sub-patches and module names are new in v4.
     Mirrors migratePatch in TypeScript; the shared cases in contracts/migrations keep the two
     aligned.
     """
@@ -117,6 +150,8 @@ def migrate_patch(data: object) -> object:
         if isinstance(modules, list):
             v3["modules"] = [_with_voices(m) for m in modules]
         migrated = v3
+    if isinstance(migrated, dict) and _is_version(migrated.get("schema_version"), 3):
+        migrated = {**migrated, "schema_version": 4}
     return migrated
 
 
@@ -141,10 +176,12 @@ class Patch(StrictModel):
     a saved patch, an operation in the history.
     """
 
-    schema_version: Literal[3]
+    schema_version: Literal[4]
     modules: list[PatchModule]
     cables: list[Cable]
     layout: Layout
+    # Left out when there are none, as in TypeScript.
+    definitions: dict[str, Definition] | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -193,12 +230,18 @@ def with_all_params(module: PatchModule, catalog: Catalog) -> PatchModule:
     return module.model_copy(update={"params": params})
 
 
-def sound_errors(modules: list[PatchModule], cables: list[Cable], catalog: Catalog) -> list[str]:
-    """Every problem in the sound part, as readable sentences; empty when it is valid."""
+def sound_errors(
+    modules: list[PatchModule],
+    cables: list[Cable],
+    catalog: Catalog,
+    ids: re.Pattern[str] = MODULE_ID,
+) -> list[str]:
+    """Every problem in the sound part, as readable sentences; empty when it is valid. The
+    engine checks an unrolled patch, whose ids may hold a slash (UNROLLED_ID)."""
     errors: list[str] = []
     specs: dict[str, ModuleSpec] = {}
     for m in modules:
-        if not MODULE_ID.fullmatch(m.id):
+        if not ids.fullmatch(m.id):
             errors.append(f'invalid module id "{m.id}"')
         if m.id in specs:
             errors.append(f'duplicate module id "{m.id}"')
@@ -252,24 +295,182 @@ def patch_errors(patch: Patch, catalog: Catalog) -> list[str]:
 
     A patch built by parsePatch carries every parameter and a position for each module, and
     nothing else in the layout. The backend receives patches from the network, so it checks
-    those guarantees instead of assuming them.
+    those guarantees instead of assuming them. Sub-patch instances are read through the
+    patch's catalog (patch_catalog), and each definition is checked inside.
     """
-    errors = sound_errors(patch.modules, patch.cables, catalog)
-    ids = {m.id for m in patch.modules}
-    for m in patch.modules:
+    errors = _graph_errors(patch.modules, patch.cables, patch.layout, patch_catalog(catalog, patch))
+    definitions = patch.definitions or {}
+    if len(definitions) > MAX_DEFINITIONS:
+        errors.append(f"more than {MAX_DEFINITIONS} definitions")
+    inner = inner_catalog(catalog)
+    for definition_id, definition in definitions.items():
+        errors += definition_errors(definition_id, definition, inner)
+    return errors
+
+
+def _graph_errors(
+    modules: list[PatchModule], cables: list[Cable], layout: Layout, catalog: Catalog
+) -> list[str]:
+    errors = sound_errors(modules, cables, catalog)
+    ids = {m.id for m in modules}
+    for m in modules:
         spec = catalog.module(m.type)
         for p in spec.params if spec else []:
             if p.id not in m.params:
                 errors.append(f'module "{m.id}" lacks parameter "{p.id}"')
-        position = patch.layout.modules.get(m.id)
+        if m.label is not None and len(m.label) > LABEL_MAX:
+            errors.append(f'module "{m.id}" has a name longer than {LABEL_MAX} characters')
+        position = layout.modules.get(m.id)
         if position is None:
             errors.append(f'module "{m.id}" has no position')
         elif not (math.isfinite(position.x) and math.isfinite(position.y)):
             errors.append(f'module "{m.id}" has an invalid position')
-    errors += [f'position of missing module "{i}"' for i in patch.layout.modules if i not in ids]
-    for frame_id, frame in (patch.layout.frames or {}).items():
+    errors += [f'position of missing module "{i}"' for i in layout.modules if i not in ids]
+    for frame_id, frame in (layout.frames or {}).items():
         errors += frame_errors(frame_id, frame)
     return errors
+
+
+def definition_errors(definition_id: str, definition: Definition, inner: Catalog) -> list[str]:
+    """Every problem in a definition, its inside included, as readable sentences."""
+    errors: list[str] = []
+    if not MODULE_ID.fullmatch(definition_id):
+        errors.append(f'invalid definition id "{definition_id}"')
+    if not definition.name.strip() or len(definition.name) > DEFINITION_NAME_MAX:
+        errors.append(
+            f'definition "{definition_id}" needs a name of 1 to {DEFINITION_NAME_MAX} characters'
+        )
+    inside = definition.patch
+    for m in inside.modules:
+        if m.type.startswith(SUB_PREFIX):
+            errors.append(
+                f'definition "{definition_id}" holds a sub-patch ("{m.id}"): one level only'
+            )
+    found = _graph_errors(inside.modules, inside.cables, inside.layout, inner)
+    errors += [f'in definition "{definition_id}": {e}' for e in found if SUB_PREFIX not in e]
+    return errors
+
+
+_INLET_SPEC = ModuleSpec(
+    type=INLET,
+    label="Ingresso",
+    kind="ingresso della sub-patch",
+    jargon="inlet",
+    family="io",
+    behavior="passive",
+    columns=0,
+    inputs=[],
+    outputs=[PortSpec(id="out", label="Segnale", signal="audio")],
+    params=[],
+)
+_OUTLET_SPEC = _INLET_SPEC.model_copy(
+    update={
+        "type": OUTLET,
+        "label": "Uscita",
+        "kind": "uscita della sub-patch",
+        "jargon": "outlet",
+        "inputs": [PortSpec(id="in", label="Segnale", signal="audio")],
+        "outputs": [],
+    }
+)
+
+
+# Inner catalogs by the identity of the engine's catalog: there is one per engine.wasm.
+_inner_catalogs: dict[int, tuple[Catalog, Catalog]] = {}
+
+
+def inner_catalog(catalog: Catalog) -> Catalog:
+    """The catalog of the inside of a definition: the engine's modules, an inlet, an outlet."""
+    cached = _inner_catalogs.get(id(catalog))
+    if cached is not None and cached[0] is catalog:
+        return cached[1]
+    inner = Catalog(modules=[*catalog.modules, _INLET_SPEC, _OUTLET_SPEC])
+    _inner_catalogs[id(catalog)] = (catalog, inner)
+    return inner
+
+
+def patch_catalog(catalog: Catalog, patch: Patch) -> Catalog:
+    """The catalog of a patch: the engine's modules, inlets and outlets, and one spec for each
+    of its definitions, type "sub:<id>", whose jacks are the definition's inlets and outlets.
+    Everything that reads a module through its type reads a sub-patch instance the same way.
+    Mirrors patchCatalog in TypeScript."""
+    inner = inner_catalog(catalog)
+    definitions = patch.definitions or {}
+    if not definitions:
+        return inner
+    return Catalog(
+        modules=[
+            *inner.modules,
+            *(definition_spec(i, d, inner) for i, d in definitions.items()),
+        ]
+    )
+
+
+def definition_spec(definition_id: str, definition: Definition, inner: Catalog) -> ModuleSpec:
+    """The spec of a definition's instances: its name, its jacks and what it does."""
+    inside = definition.patch
+    families: dict[str, int] = {}
+    live = active = False
+    for m in inside.modules:
+        spec = inner.module(m.type)
+        if spec is None or spec.family == "io":
+            continue
+        families[spec.family] = families.get(spec.family, 0) + 1
+        live = live or spec.behavior == "live"
+        active = active or spec.behavior == "active"
+    if any(m.type == "keyboard" for m in inside.modules):
+        live = True
+    family = "sound"
+    most = 0
+    for f, n in families.items():
+        if n > most:
+            family, most = f, n
+    return ModuleSpec(
+        type=f"{SUB_PREFIX}{definition_id}",
+        label=definition.name,
+        kind="sub-patch",
+        jargon="sub-patch",
+        family=family,  # type: ignore[arg-type]  # one of the catalog's families
+        behavior="live" if live else "active" if active else "passive",
+        columns=0,
+        inputs=[
+            PortSpec(id=m.id, label=m.label or m.id, signal=_inlet_signal(inside, inner, m.id))
+            for m in inside.modules
+            if m.type == INLET
+        ],
+        outputs=[
+            PortSpec(id=m.id, label=m.label or m.id, signal=_outlet_signal(inside, inner, m.id))
+            for m in inside.modules
+            if m.type == OUTLET
+        ],
+        params=[],
+    )
+
+
+def _inlet_signal(inside: InnerPatch, inner: Catalog, inlet: str) -> SignalKind:
+    """What an inlet carries: what its first destination expects; into a parameter, control."""
+    cable = next((c for c in inside.cables if c.from_.module == inlet), None)
+    if cable is None:
+        return "audio"
+    module = next((m for m in inside.modules if m.id == cable.to.module), None)
+    spec = inner.module(module.type) if module else None
+    if spec is None:
+        return "audio"
+    port = next((p for p in spec.inputs if p.id == cable.to.port), None)
+    if port is None:
+        return "control" if spec.param(cable.to.port) else "audio"
+    return port.signal
+
+
+def _outlet_signal(inside: InnerPatch, inner: Catalog, outlet: str) -> SignalKind:
+    """What an outlet carries: what reaches it."""
+    cable = next((c for c in inside.cables if c.to.module == outlet), None)
+    if cable is None:
+        return "audio"
+    module = next((m for m in inside.modules if m.id == cable.from_.module), None)
+    spec = inner.module(module.type) if module else None
+    port = next((p for p in spec.outputs if p.id == cable.from_.port), None) if spec else None
+    return port.signal if port else "audio"
 
 
 def frame_errors(frame_id: str, frame: Frame) -> list[str]:

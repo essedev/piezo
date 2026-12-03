@@ -1,6 +1,6 @@
 # Sub-patch e manopole esposte
 
-Stato: progettato, da realizzare in M9 (S1 sub-patch, S2 manopole esposte, vedi [ROADMAP](../ROADMAP.md)). Il perché nel [concept](../concepts/concept-d-musica.html) #Sub-patch: Patch Test ha 76 moduli, 30 solo per contare il tempo; il kit del teaser è fatto di dodici documenti separati; un agente ricabla oscillatore, inviluppo e filtro a ogni voce.
+Stato: in corso in M9 (S1 sub-patch, S2 manopole esposte, vedi [ROADMAP](../ROADMAP.md)). Fatti: patch v4 con definizioni e nomi dei moduli, catalogo della patch, srotolamento in TypeScript e Python con i casi condivisi, motore della pagina e render del backend sulla patch srotolata. Da fare: operazioni, canvas, MCP, manopole esposte. Il perché nel [concept](../concepts/concept-d-musica.html) #Sub-patch: Patch Test ha 76 moduli, 30 solo per contare il tempo; il kit del teaser è fatto di dodici documenti separati; un agente ricabla oscillatore, inviluppo e filtro a ogni voce.
 
 Una sub-patch chiude un gruppo di moduli in un modulo solo, con le sue prese e poche manopole esposte. Il motore non cambia: pagina e backend srotolano le sub-patch in moduli e cavi prima di passare la patch al motore.
 

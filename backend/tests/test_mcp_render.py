@@ -208,3 +208,77 @@ async def test_save_patch_keeps_a_given_patch_without_opening_it(
 def test_file_names_drop_separators() -> None:
     assert file_name("a/b\\c\n") == "a-b-c.flac"
     assert file_name(" .. ") == "piezo.flac"
+
+
+def voice_in_a_sub_patch() -> dict[str, Any]:
+    """bare_patch with its oscillator and filter closed in a sub-patch, as a client writes it."""
+    flat = bare_patch()
+    keep = [m for m in flat["modules"] if m["type"] not in ("osc", "ladder")]
+    inside = [m for m in flat["modules"] if m["type"] in ("osc", "ladder")]
+    inner_ids = {m["id"] for m in inside}
+
+    def side(ref: dict[str, str], jack: str) -> dict[str, str]:
+        return {"module": "voce-1", "port": jack} if ref["module"] in inner_ids else ref
+
+    cables, inner_cables = [], []
+    for c in flat["cables"]:
+        a, b = c["from"]["module"] in inner_ids, c["to"]["module"] in inner_ids
+        if a and b:
+            inner_cables.append(c)
+        elif b:
+            jack = f"in-{c['to']['module']}-{c['to']['port']}"
+            inner_cables.append({"from": {"module": jack, "port": "out"}, "to": c["to"]})
+            cables.append({**c, "to": side(c["to"], jack)})
+        elif a:
+            jack = f"out-{c['from']['module']}-{c['from']['port']}"
+            inner_cables.append({"from": c["from"], "to": {"module": jack, "port": "in"}})
+            cables.append({**c, "from": side(c["from"], jack)})
+        else:
+            cables.append(c)
+    jacks = {
+        e["module"]: "inlet" if e["port"] == "out" else "outlet"
+        for c in inner_cables
+        for e in (c["from"], c["to"])
+        if e["module"] not in inner_ids
+    }
+    inner_modules = inside + [{"id": j, "type": t, "params": {}} for j, t in jacks.items()]
+    return {
+        "modules": [*keep, {"id": "voce-1", "type": "sub:voce", "params": {}}],
+        "cables": cables,
+        "definitions": {
+            "voce": {"name": "Voce", "patch": {"modules": inner_modules, "cables": inner_cables}}
+        },
+    }
+
+
+async def test_a_sub_patch_renders_as_the_same_patch_written_out(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, _ = await access_token(app, sessions, scopes=["patch:read"])
+        notes = [{"time_s": 0, "note": 57, "velocity": 1, "duration_s": 1}]
+        failed, flat = await call_tool(
+            client, token, "render_patch", {"patch": bare_patch(), "notes": notes}
+        )
+        assert not failed, flat
+        nested = voice_in_a_sub_patch()
+        inner = next(
+            m["id"] for m in nested["definitions"]["voce"]["patch"]["modules"] if m["type"] == "osc"
+        )
+        sweep = [{"time_s": 0.5, "module": f"voce-1/{inner}", "param": "tune", "value": 7}]
+        failed, rendered = await call_tool(
+            client, token, "render_patch", {"patch": nested, "notes": notes}
+        )
+        assert not failed, rendered
+        assert rendered["rendered"]["samples_sha256"] == flat["rendered"]["samples_sha256"]
+        # Automation reaches a module inside the sub-patch by its unrolled id.
+        failed, moved = await call_tool(
+            client, token, "render_patch", {"patch": nested, "notes": notes, "automation": sweep}
+        )
+        assert not failed, moved
+        assert moved["rendered"]["samples_sha256"] != flat["rendered"]["samples_sha256"]
+        wrong = [{"time_s": 0.5, "module": "voce-1/nope", "param": "tune", "value": 7}]
+        failed, error = await call_tool(
+            client, token, "render_patch", {"patch": nested, "notes": notes, "automation": wrong}
+        )
+        assert failed and "voce-1/nope" in error

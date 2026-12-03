@@ -193,7 +193,7 @@ Una patch salvata nella libreria dell'utente ("Le mie patch"): un documento, che
 | user_id | UUID | FK user, indicizzata fra le patch non cancellate |
 | name | TEXT | |
 | graph | JSONB | la patch JSON, contratto condiviso con motore, UI e LLM |
-| schema_version | INT | versione del formato di `graph`, oggi 3 |
+| schema_version | INT | versione del formato di `graph`, oggi 4 |
 | parent_id | UUID | FK patch, nullable: la patch da cui deriva (albero genealogico): il documento aperto per "Salva come", l'originale per "Duplica" |
 | origin | TEXT | `user` o `llm`: chi l'ha salvata (`save_patch` di un client MCP è `llm`) |
 | folder_id | UUID | FK patch_folder, nullable, indicizzata: la cartella che la contiene, vuota fuori da ogni cartella. Spostarla non è un salvataggio: `updated_at` e l'ordine della lista non cambiano |
@@ -214,7 +214,7 @@ Al più 100 cartelle per utente. Eliminarla (soft) toglie le sue patch dalla car
 
 ### Versione della patch
 
-`live_patch.patch`, `patch.graph`, `moment.patch` e le operazioni `replace_patch` dentro `patch_change.ops` e `inverse` sono patch JSON con il loro `schema_version`, oggi 3. Ogni lettura passa da `Patch` (`backend/app/patch/schema.py`), che porta alla versione corrente i dati di una versione prima (`migrate_patch`): così regge anche una riga sfuggita alla migrazione dei dati. Le migrazioni Alembic riscrivono comunque tutto, senza cambiare tabelle.
+`live_patch.patch`, `patch.graph`, `moment.patch`, le patch delle tracce in `song.document` e `song_render.document` e le operazioni `replace_patch` dentro `patch_change.ops` e `inverse` sono patch JSON con il loro `schema_version`, oggi 4. Ogni lettura passa da `Patch` (`backend/app/patch/schema.py`), che porta alla versione corrente i dati di una versione prima (`migrate_patch`): così regge anche una riga sfuggita alla migrazione dei dati. Le migrazioni Alembic riscrivono comunque tutto, senza cambiare tabelle.
 
 La `4169556093b0` porta alla v2:
 
@@ -226,6 +226,11 @@ La `790ec75b06e3` porta alla v3:
 
 - patch dal vivo, salvate e dei momenti passano a `schema_version` 3, colonne comprese, e ogni Tastiera prende `voices` 1, la voce con cui suonava; le patch dentro `replace_patch` lo stesso. Le altre operazioni non cambiano: `add_module` riempie i parametri che mancano, e la v2 non aveva cavi verso i parametri;
 - il downgrade toglie `voices` e i cavi verso i parametri, che la v2 non sa tenere; nella cronologia spariscono `set_amount` e i `connect` con profondità, e la modifica che li conteneva esce dalle pile, perché annullarla in v2 non ridarebbe quello che l'utente aveva fatto.
+
+La `0eeaf3c3c69c` porta alla v4 ([features/subpatch.md](features/subpatch.md)):
+
+- ogni patch salvata passa a `schema_version` 4, colonne comprese, e così le patch delle tracce dei brani e quelle dentro `replace_patch`; nient'altro cambia, perché definizioni, istanze di sub-patch e nomi dei moduli nascono con la v4;
+- il downgrade toglie quello che la v3 non sa tenere: le definizioni, le istanze con i loro cavi e i nomi dei moduli; nella cronologia spariscono le operazioni della v4 (`set_definition`, `remove_definition`, `set_label`, le operazioni dentro una definizione, `add_module` di un'istanza), e la modifica che le conteneva esce dalle pile.
 
 Il codice di prima non legge i dati della versione nuova: migrazione e codice nuovo vanno insieme, come fa il deploy `recreate` (migrazione, poi avvio).
 
@@ -239,7 +244,7 @@ L'unità che si ascolta, si renderizza e si etichetta: una patch suonata con una
 | user_id | UUID | FK user. Indice con `created_at` fra i momenti non cancellati |
 | title | TEXT | nullable, al più 120 caratteri (vincolo `CHECK`) |
 | patch | JSONB | la patch intera com'era quando è stata suonata, suono e layout: un'istantanea, non un riferimento, perché la patch dal vivo va avanti e può non essere mai salvata, e una patch salvata si sovrascrive |
-| schema_version | INT | versione del formato di `patch`, oggi 3 |
+| schema_version | INT | versione del formato di `patch`, oggi 4 |
 | patch_id | UUID | FK patch, nullable: il documento che la patch dal vivo stava modificando, da dove viene il momento |
 | notes | JSONB | `[{time_s, note, velocity, duration_s}]` in ordine di tempo: inizio in secondi dall'inizio del momento, nota MIDI (60 è il do centrale), velocity da 0 a 1, durata in secondi. Al più 1000 note |
 | duration_s | DOUBLE PRECISION | da 0 escluso a 60 (vincolo `CHECK`): quanto dura il render. Una nota tenuta oltre la fine si taglia |

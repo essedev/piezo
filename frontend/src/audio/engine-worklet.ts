@@ -1,7 +1,7 @@
 // AudioWorklet processor: hosts engine.wasm on the audio thread. The graph lives in the
 // engine; this file only moves events in and samples out, without allocating in process().
 import { PiezoEngine } from "@engine/piezo_engine";
-import type { Patch, PortRef } from "@engine/patch";
+import type { PatchSound, PortRef } from "@engine/patch";
 import { ANALYSIS } from "./analysis";
 import { displaySlots } from "./displays";
 import { EventKind, EventRingReader, Telemetry, telemetryViews } from "./event-ring";
@@ -15,7 +15,7 @@ declare class AudioWorkletProcessor {
 
 export interface ProcessorOptions {
   wasm: WebAssembly.Module;
-  patch: Patch;
+  patch: PatchSound;
   generation: number;
   events: SharedArrayBuffer;
   telemetry: SharedArrayBuffer;
@@ -25,7 +25,7 @@ export interface ProcessorOptions {
 
 // Structural edits travel as messages (rare, may allocate); parameters and notes on the ring.
 export type ToProcessor =
-  | { type: "patch"; generation: number; patch: Patch }
+  | { type: "patch"; generation: number; patch: PatchSound }
   // The screensaver shows the analysis of the output: on while it does, off otherwise.
   | { type: "analysis"; on: boolean }
   // What the user isolates while listening: muted cable keys and an output played alone.
@@ -168,7 +168,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     }
   }
 
-  private adopt(patch: Patch, generation: number): void {
+  private adopt(patch: PatchSound, generation: number): void {
     const engine = this.engine!;
     this.slots = patch.modules.map((m) => engine.slotOf(m.id));
     this.generation = generation;

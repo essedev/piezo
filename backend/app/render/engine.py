@@ -18,6 +18,8 @@ import soundfile
 from numpy.typing import NDArray
 
 from app.engine import host
+from app.patch.schema import Patch
+from app.patch.unroll import unroll_patch, unrolled_params
 from app.render.features import measure
 
 # The page's AudioContext runs at 48 kHz (docs/ARCHITECTURE.md#Audio nel browser).
@@ -83,8 +85,16 @@ def render(
     """
     version = host.engine_version()
     engine = host.configured_engine(RENDER_SAMPLE_RATE)
+    # The engine plays the patch with its sub-patches unrolled, as in the page.
+    parsed = Patch.model_validate(patch)
+    sound = unroll_patch(parsed).sound
+    changes = [
+        {"time_s": p["time_s"], **change}
+        for p in params or []
+        for change in unrolled_params(parsed, p["module"], p["param"], p["value"])
+    ]
     try:
-        left_array, right_array = engine.render_moment(patch, notes, duration_s, params)
+        left_array, right_array = engine.render_moment(sound, notes, duration_s, changes)
     except RuntimeError as error:  # EngineError: the queue cannot hold one instant's events
         raise RenderFailed("troppe note nello stesso istante: il motore non le contiene") from error
     left = np.frombuffer(left_array, dtype=np.float32)

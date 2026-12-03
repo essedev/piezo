@@ -38,7 +38,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - I pannelli si disegnano dalla definizione dei blocchi; stile solo nel tema.
 - Il canvas è derivato dalla patch: ogni modifica passa da un'operazione con il suo inverso (`frontend/src/features/patch/lib/operations.ts`), mai stato parallelo.
 - Una funzione opzionale nuova va in `FEATURES` (`frontend/src/features/preferences/lib/features.ts`) e da spenta sparisce da menu e barre.
-- Le operazioni esistono in TypeScript e in Python (`backend/app/patch/operations.py`): si cambiano insieme, con un caso in `contracts/operations/` che gira in Vitest e in pytest.
+- Le operazioni esistono in TypeScript e in Python (`backend/app/patch/operations.py`): si cambiano insieme, con un caso in `contracts/operations/` che gira in Vitest e in pytest. Lo stesso vale per lo srotolamento delle sub-patch (`engine/bindings/js/unroll.ts`, `backend/app/patch/unroll.py`, casi in `contracts/unroll/`): il motore riceve sempre la patch srotolata, nella pagina (`AudioEngine.sync`) e nel backend (`app/render/engine.py`).
 
 ## Gotcha
 

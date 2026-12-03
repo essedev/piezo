@@ -22,6 +22,8 @@ from app.patch.schema import Patch, patch_errors
 from tests.conftest import alembic_config, recreate_database, server_url
 
 BEFORE = "42a6ed867165"
+# The revision of this migration: the later ones move the schema on.
+AFTER = "790ec75b06e3"
 BASE = Path(__file__).resolve().parents[2] / "contracts" / "patches" / "base.json"
 MOD = {
     "from": {"module": "tastiera-1", "port": "velocity"},
@@ -31,6 +33,7 @@ MOD = {
 
 def v3_base() -> dict[str, Any]:
     data: dict[str, Any] = json.loads(BASE.read_text())
+    data["schema_version"] = 3
     return data
 
 
@@ -146,7 +149,7 @@ def test_upgrade_gives_keyboards_one_voice_everywhere(catalog: Catalog) -> None:
     }
     asyncio.run(_seed(url, old, [replace]))
 
-    command.upgrade(config, "head")
+    command.upgrade(config, AFTER)
     after = asyncio.run(_rows(url))
     assert after["live"] == [v3_base()]
     assert patch_errors(Patch.model_validate(after["live"][0]), catalog) == []
@@ -165,7 +168,7 @@ def test_upgrade_gives_keyboards_one_voice_everywhere(catalog: Catalog) -> None:
 def test_downgrade_drops_what_v2_cannot_hold() -> None:
     url = recreate_database(f"{server_url().database}_test_patch_v3_down")
     config = alembic_config(url)
-    command.upgrade(config, "head")
+    command.upgrade(config, AFTER)
     poly = v3_base()
     poly["modules"][0]["params"]["voices"] = 6
     poly["cables"].append({**MOD, "amount": 0.5})

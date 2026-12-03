@@ -1,7 +1,8 @@
 // Page-thread side of the engine: owns the AudioContext and the worklet node. Structural
 // patch changes go as messages, parameters and notes through the shared ring.
 import type { Catalog } from "@engine/piezo_engine";
-import { cableKey, type Patch, type PortRef } from "@engine/patch";
+import { cableKey, type Patch, type PatchSound, type PortRef } from "@engine/patch";
+import { unrollPatch, unrolledOutput, type Unrolled } from "@engine/unroll";
 import workletUrl from "./engine-worklet.ts?worker&url";
 import type { FromProcessor, ProcessorOptions, ToProcessor } from "./engine-worklet";
 import { createAnalysis } from "./analysis";
@@ -19,8 +20,8 @@ import {
 const SAMPLE_RATE = 48000;
 const READY_TIMEOUT_MS = 5000;
 
-// Same modules (id and type, in order) and same cables: only parameters or layout differ.
-function sameStructure(a: Patch, b: Patch): boolean {
+// Same modules (id and type, in order) and same cables: only parameters differ.
+function sameStructure(a: PatchSound, b: PatchSound): boolean {
   if (a.modules.length !== b.modules.length || a.cables.length !== b.cables.length) return false;
   const modulesMatch = a.modules.every(
     (m, i) => m.id === b.modules[i].id && m.type === b.modules[i].type,
@@ -53,7 +54,11 @@ export class AudioEngine {
   private readonly analysisBuffer: Float32Array;
   // Where each display module's picture sits, by module id, for the current patch.
   private displayAt = new Map<string, Float32Array>();
+  // The patch the user sees, and what the engine plays: its sub-patches unrolled.
   private patch: Patch;
+  private unrolled: Unrolled;
+  // What the user isolates, on the cables they see: mapped again after every structural change.
+  private listened: { muted: string[]; probe: PortRef | null } = { muted: [], probe: null };
   private generation = 0;
   private droppedEvents = 0;
 
@@ -73,6 +78,7 @@ export class AudioEngine {
     this.master = master;
     this.catalog = catalog;
     this.patch = patch;
+    this.unrolled = unrollPatch(patch);
     this.writer = new EventRingWriter(events);
     ({ peaks: this.peaks, counters: this.counters } = telemetryViews(telemetry));
     this.displays = new Float32Array(displays);
@@ -91,7 +97,18 @@ export class AudioEngine {
    * speakers. Listening only: the patch, and every render of it, stay whole.
    */
   listen(muted: Iterable<string>, probe: PortRef | null): void {
-    const message: ToProcessor = { type: "listen", muted: [...muted], probe };
+    this.listened = { muted: [...muted], probe };
+    this.sendListening();
+  }
+
+  // The engine knows the unrolled cables: a cable the user mutes is every cable it became.
+  private sendListening(): void {
+    const { muted, probe } = this.listened;
+    const message: ToProcessor = {
+      type: "listen",
+      muted: muted.flatMap((key) => this.unrolled.cablesOf.get(key) ?? []),
+      probe: probe && unrolledOutput(this.patch, probe),
+    };
     this.node.port.postMessage(message);
   }
 
@@ -107,7 +124,7 @@ export class AudioEngine {
 
   private placeDisplays(): void {
     this.displayAt = new Map(
-      displaySlots(this.patch, this.catalog).map((d) => [
+      displaySlots(this.unrolled.sound, this.catalog).map((d) => [
         d.moduleId,
         this.displays.subarray(d.offset, d.offset + d.size),
       ]),
@@ -131,7 +148,7 @@ export class AudioEngine {
       const analysis = createAnalysis();
       const processorOptions: ProcessorOptions = {
         wasm: engine.wasm,
-        patch,
+        patch: unrollPatch(patch).sound,
         generation: 0,
         events,
         telemetry,
@@ -164,18 +181,22 @@ export class AudioEngine {
     }
   }
 
-  // Brings the engine to the patch: a message for structural changes, ring events otherwise.
+  // Brings the engine to the patch, its sub-patches unrolled: a message for structural changes,
+  // ring events otherwise.
   sync(patch: Patch): void {
-    const previous = this.patch;
+    const previous = this.unrolled.sound;
     this.patch = patch;
-    if (!sameStructure(previous, patch)) {
+    this.unrolled = unrollPatch(patch);
+    const sound = this.unrolled.sound;
+    if (!sameStructure(previous, sound)) {
       this.placeDisplays();
       this.generation++;
-      const message: ToProcessor = { type: "patch", generation: this.generation, patch };
+      const message: ToProcessor = { type: "patch", generation: this.generation, patch: sound };
       this.node.port.postMessage(message);
+      if (this.listened.muted.length > 0 || this.listened.probe) this.sendListening();
       return;
     }
-    patch.modules.forEach((module, index) => {
+    sound.modules.forEach((module, index) => {
       const before = previous.modules[index].params;
       const spec = this.catalog.modules.find((m) => m.type === module.type);
       spec?.params.forEach((param, paramIndex) => {

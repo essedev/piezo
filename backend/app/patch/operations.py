@@ -22,10 +22,12 @@ from app.patch.operation_models import (
     GraphOperation,
     MoveModule,
     Operation,
+    RecallScene,
     RemoveDefinition,
     RemoveFrame,
     RemoveMacro,
     RemoveModule,
+    RemoveScene,
     ReplacePatch,
     SetAmount,
     SetDefinition,
@@ -33,6 +35,8 @@ from app.patch.operation_models import (
     SetLabel,
     SetMacro,
     SetParam,
+    SetScene,
+    SetTempo,
 )
 from app.patch.schema import (
     LABEL_MAX,
@@ -47,6 +51,7 @@ from app.patch.schema import (
     PatchModule,
     PortRef,
     Position,
+    Scene,
     cable_key,
     definition_errors,
     frame_errors,
@@ -54,6 +59,8 @@ from app.patch.schema import (
     macro_errors,
     patch_catalog,
     patch_errors,
+    scene_errors,
+    scene_key,
     with_all_params,
 )
 from app.patch.unroll import unroll_patch
@@ -94,7 +101,7 @@ def apply_operations(patch: Patch, ops: list[Operation], catalog: Catalog) -> Ap
 def apply_operation(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
     """Applies one operation; never mutates the patch it receives. A patch with sub-patches
     must still unroll into something the engine plays."""
-    applied = _apply_one(patch, op, catalog)
+    applied = _scenes_in_line(_apply_one(patch, op, catalog), catalog)
     if applied.patch.definitions:
         errors = unroll_patch(applied.patch, catalog).errors
         if errors:
@@ -119,6 +126,56 @@ def _apply_one(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
                 SetDefinition(id=op.id, definition=before) if before else RemoveDefinition(id=op.id)
             )
             return _realigned(changed, op.id, catalog, [undo])
+        case SetScene():
+            scene = op.scene
+            nxt = patch.model_copy(update={"scenes": {**(patch.scenes or {}), op.id: scene}})
+            probe = nxt.model_copy(update={"scenes": {op.id: scene}, "tempo": None})
+            errors = scene_errors(probe, catalog)
+            if errors:
+                raise OperationError(f"scena non valida: {'; '.join(errors)}")
+            previous = (patch.scenes or {}).get(op.id)
+            back: Operation = (
+                SetScene(id=op.id, scene=previous) if previous else RemoveScene(id=op.id)
+            )
+            return Applied(nxt, [back])
+        case RemoveScene():
+            previous = (patch.scenes or {}).get(op.id)
+            if previous is None:
+                raise OperationError(f'la scena "{op.id}" non esiste')
+            rest = {k: v for k, v in (patch.scenes or {}).items() if k != op.id}
+            return Applied(
+                patch.model_copy(update={"scenes": rest or None}),
+                [SetScene(id=op.id, scene=previous)],
+            )
+        case RecallScene():
+            recalled = (patch.scenes or {}).get(op.id)
+            if recalled is None:
+                raise OperationError(f'la scena "{op.id}" non esiste')
+            morph = op.morph_s if op.morph_s is not None else 0.0
+            if not math.isfinite(morph) or not 0 <= morph <= MAX_MORPH_S:
+                raise OperationError(f"lo scivolamento va da 0 a {js_number(MAX_MORPH_S)} secondi")
+            restore: list[Operation] = []
+            modules = []
+            for m in patch.modules:
+                params = dict(m.params)
+                touched = False
+                for key, value in recalled.values.items():
+                    ref = scene_key(key)
+                    if ref is None or ref[0] != m.id:
+                        continue
+                    touched = True
+                    if params.get(ref[1]) != value:
+                        restore.append(SetParam(module=m.id, param=ref[1], value=params[ref[1]]))
+                    params[ref[1]] = value
+                modules.append(m.model_copy(update={"params": params}) if touched else m)
+            return Applied(patch.model_copy(update={"modules": modules}), restore)
+        case SetTempo():
+            nxt = patch.model_copy(update={"tempo": op.tempo})
+            if op.tempo is not None:
+                errors = scene_errors(nxt.model_copy(update={"scenes": None}), catalog)
+                if errors:
+                    raise OperationError(f"tempo non valido: {'; '.join(errors)}")
+            return Applied(nxt, [SetTempo(tempo=patch.tempo)])
         case RemoveDefinition():
             before = (patch.definitions or {}).get(op.id)
             if before is None:
@@ -126,11 +183,12 @@ def _apply_one(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
             user = next((m for m in patch.modules if m.type == f"{SUB_PREFIX}{op.id}"), None)
             if user is not None:
                 raise OperationError(f'la definizione "{op.id}" è usata da "{user.id}"')
-            rest = {k: d for k, d in (patch.definitions or {}).items() if k != op.id}
+            kept = {k: d for k, d in (patch.definitions or {}).items() if k != op.id}
             return Applied(
-                _with_definitions(patch, rest), [SetDefinition(id=op.id, definition=before)]
+                _with_definitions(patch, kept), [SetDefinition(id=op.id, definition=before)]
             )
         case _:
+            assert not isinstance(op, SetScene | RemoveScene | RecallScene | SetTempo)
             if op.definition is None:
                 graph = _apply_to_graph(patch, op, patch_catalog(catalog, patch))
                 return Applied(_as_patch(patch, graph.graph), graph.inverse)
@@ -152,6 +210,44 @@ def _apply_one(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
                 o.model_copy(update={"definition": definition_id}) for o in inside_applied.inverse
             ]
             return _realigned(patched, definition_id, catalog, inverse)
+
+
+# The longest glide of a recalled scene, in seconds.
+MAX_MORPH_S = 60.0
+
+
+def _scenes_in_line(applied: Applied, catalog: Catalog) -> Applied:
+    """Scenes keep only values of knobs the patch still has, and the tempo a clock that is still
+    there: a module removed takes its values with it, in the same step. The inverse puts the
+    scenes and the tempo back after the module."""
+    patch = applied.patch
+    if not patch.scenes and patch.tempo is None:
+        return applied
+    scope = patch_catalog(catalog, patch)
+
+    def knows(key: str) -> bool:
+        ref = scene_key(key)
+        module = next((m for m in patch.modules if ref and m.id == ref[0]), None)
+        spec = scope.module(module.type) if module else None
+        return bool(spec and ref and spec.param(ref[1]))
+
+    inverse: list[Operation] = []
+    scenes: dict[str, Scene] = {}
+    for scene_id, scene in (patch.scenes or {}).items():
+        values = {k: v for k, v in scene.values.items() if knows(k)}
+        if len(values) != len(scene.values):
+            inverse.append(SetScene(id=scene_id, scene=scene))
+        scenes[scene_id] = scene.model_copy(update={"values": values})
+    tempo = patch.tempo
+    if tempo is not None and scene_errors(patch.model_copy(update={"scenes": None}), catalog):
+        inverse.append(SetTempo(tempo=tempo))
+        tempo = None
+    if not inverse:
+        return applied
+    update: dict[str, Any] = {"tempo": tempo}
+    if patch.scenes:
+        update["scenes"] = scenes
+    return Applied(patch.model_copy(update=update), [*applied.inverse, *inverse])
 
 
 def _realigned(patch: Patch, definition_id: str, catalog: Catalog, inverse: list[Any]) -> Applied:

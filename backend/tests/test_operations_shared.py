@@ -84,5 +84,9 @@ def test_every_operation_is_covered() -> None:
         "remove_macro",
         "set_definition",
         "remove_definition",
+        "set_scene",
+        "remove_scene",
+        "recall_scene",
+        "set_tempo",
         "replace_patch",
     }

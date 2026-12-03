@@ -200,6 +200,27 @@ def _is_version(value: object, version: int) -> bool:
     return not isinstance(value, bool) and isinstance(value, int | float) and value == version
 
 
+class Scene(StrictModel):
+    """A scene (since v4): values of knobs with a name, by "<module>.<param>", recalled together
+    (docs/features/scenes.md). A sub-patch's exposed knob counts as a knob of its instance."""
+
+    name: str
+    values: dict[str, float]
+
+
+class Tempo(StrictModel):
+    """Where the bars of a recall come from: a clock of the patch (an unrolled id inside a
+    sub-patch works too) and how many of its beats make a bar."""
+
+    clock: str
+    beats_per_bar: int
+
+
+# How many scenes a patch holds, and how many values a scene holds.
+MAX_SCENES = 32
+MAX_SCENE_VALUES = 256
+
+
 class Patch(StrictModel):
     """A whole patch: the sound (modules, cables) and its layout.
 
@@ -215,6 +236,9 @@ class Patch(StrictModel):
     definitions: dict[str, Definition] | None = None
     # The patch's face when it is used as a sub-patch; nothing when it plays alone.
     macros: list[Macro] | None = None
+    # Left out when there are none.
+    scenes: dict[str, Scene] | None = None
+    tempo: Tempo | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -347,7 +371,62 @@ def patch_errors(patch: Patch, catalog: Catalog) -> list[str]:
     for definition_id, definition in definitions.items():
         errors += definition_errors(definition_id, definition, inner)
     errors += macro_errors(patch, patch_catalog(catalog, patch))
+    errors += scene_errors(patch, catalog)
     return errors
+
+
+def scene_key(key: str) -> tuple[str, str] | None:
+    """The module and parameter a scene value names: "<module>.<param>"."""
+    module, dot, param = key.partition(".")
+    return (module, param) if dot and module else None
+
+
+def scene_errors(patch: Patch, catalog: Catalog) -> list[str]:
+    """Every problem in the scenes and the tempo of a patch, as readable sentences."""
+    errors: list[str] = []
+    scope = patch_catalog(catalog, patch)
+    scenes = patch.scenes or {}
+    if len(scenes) > MAX_SCENES:
+        errors.append(f"more than {MAX_SCENES} scenes")
+    for scene_id, scene in scenes.items():
+        if not MODULE_ID.fullmatch(scene_id):
+            errors.append(f'invalid scene id "{scene_id}"')
+        if not scene.name.strip() or len(scene.name) > DEFINITION_NAME_MAX:
+            errors.append(
+                f'scene "{scene_id}" needs a name of 1 to {DEFINITION_NAME_MAX} characters'
+            )
+        if len(scene.values) > MAX_SCENE_VALUES:
+            errors.append(f'scene "{scene_id}" holds more than {MAX_SCENE_VALUES} values')
+        for key, value in scene.values.items():
+            ref = scene_key(key)
+            module = next((m for m in patch.modules if ref and m.id == ref[0]), None)
+            spec = scope.module(module.type) if module else None
+            param = spec.param(ref[1]) if spec and ref else None
+            if param is None:
+                errors.append(f'scene "{scene_id}" sets "{key}", which is not a knob of the patch')
+            elif not math.isfinite(value) or not param.min <= value <= param.max:
+                errors.append(
+                    f'scene "{scene_id}" sets "{key}" to {js_number(value)}, '
+                    f"outside {js_number(param.min)}..{js_number(param.max)}"
+                )
+    if patch.tempo is not None:
+        if _clock_type(patch, patch.tempo.clock) != "clock":
+            errors.append(f'the tempo\'s clock "{patch.tempo.clock}" is not a clock')
+        if not 1 <= patch.tempo.beats_per_bar <= 16:
+            errors.append("the tempo needs 1 to 16 beats in a bar")
+    return errors
+
+
+def _clock_type(patch: Patch, module_id: str) -> str | None:
+    """The type of a module of the patch, or of one inside a sub-patch by its unrolled id."""
+    top_id, slash, inner_id = module_id.partition("/")
+    top = next((m for m in patch.modules if m.id == top_id), None)
+    if top is None or not slash:
+        return top.type if top else None
+    definition = top.type[len(SUB_PREFIX) :] if top.type.startswith(SUB_PREFIX) else ""
+    found = (patch.definitions or {}).get(definition)
+    inner = next((m for m in found.patch.modules if m.id == inner_id), None) if found else None
+    return inner.type if inner else None
 
 
 def _graph_errors(

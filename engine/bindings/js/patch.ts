@@ -123,6 +123,24 @@ export interface Definition {
   patch: InnerPatch;
 }
 
+// A scene (since v4): values of knobs with a name, by "<module>.<param>", recalled together
+// (docs/features/scenes.md). A sub-patch's exposed knob counts as a knob of its instance.
+export interface Scene {
+  name: string;
+  values: Record<string, number>;
+}
+
+// Where the bars of a recall come from: a clock of the patch (an unrolled id inside a sub-patch
+// works too) and how many of its beats make a bar.
+export interface Tempo {
+  clock: string;
+  beats_per_bar: number;
+}
+
+/** How many scenes a patch holds, and how many values a scene holds. */
+export const MAX_SCENES = 32;
+export const MAX_SCENE_VALUES = 256;
+
 export interface Patch extends PatchSound {
   schema_version: typeof PATCH_SCHEMA_VERSION;
   layout: Layout;
@@ -130,6 +148,9 @@ export interface Patch extends PatchSound {
   definitions?: Record<string, Definition>;
   // The patch's face when it is used as a sub-patch; nothing when it plays alone.
   macros?: Macro[];
+  // Left out when there are none.
+  scenes?: Record<string, Scene>;
+  tempo?: Tempo;
 }
 
 export function cableKey(cable: Cable): string {
@@ -263,7 +284,61 @@ export function patchErrors(patch: Patch, catalog: Catalog): string[] {
     errors.push(...definitionErrors(id, definition, inner));
   }
   errors.push(...macroErrors(patch, patchCatalog(catalog, patch)));
+  errors.push(...sceneErrors(patch, catalog));
   return errors;
+}
+
+/** The module and parameter a scene value names: "<module>.<param>". */
+export function sceneKey(key: string): { module: string; param: string } | null {
+  const dot = key.indexOf(".");
+  return dot > 0 ? { module: key.slice(0, dot), param: key.slice(dot + 1) } : null;
+}
+
+/** Every problem in the scenes and the tempo of a patch, as readable sentences. */
+export function sceneErrors(patch: Patch, catalog: Catalog): string[] {
+  const errors: string[] = [];
+  const scope = patchCatalog(catalog, patch);
+  const scenes = Object.entries(patch.scenes ?? {});
+  if (scenes.length > MAX_SCENES) errors.push(`more than ${MAX_SCENES} scenes`);
+  for (const [id, scene] of scenes) {
+    if (!MODULE_ID.test(id)) errors.push(`invalid scene id "${id}"`);
+    if (scene.name.trim() === "" || scene.name.length > DEFINITION_NAME_MAX) {
+      errors.push(`scene "${id}" needs a name of 1 to ${DEFINITION_NAME_MAX} characters`);
+    }
+    const values = Object.entries(scene.values);
+    if (values.length > MAX_SCENE_VALUES) {
+      errors.push(`scene "${id}" holds more than ${MAX_SCENE_VALUES} values`);
+    }
+    for (const [key, value] of values) {
+      const ref = sceneKey(key);
+      const module = ref && patch.modules.find((m) => m.id === ref.module);
+      const param =
+        module && moduleSpec(scope, module.type)?.params.find((p) => p.id === ref.param);
+      if (!param) errors.push(`scene "${id}" sets "${key}", which is not a knob of the patch`);
+      else if (!Number.isFinite(value) || value < param.min || value > param.max) {
+        errors.push(`scene "${id}" sets "${key}" to ${value}, outside ${param.min}..${param.max}`);
+      }
+    }
+  }
+  if (patch.tempo) {
+    const { clock, beats_per_bar: beats } = patch.tempo;
+    if (clockType(patch, clock) !== "clock")
+      errors.push(`the tempo's clock "${clock}" is not a clock`);
+    if (!Number.isInteger(beats) || beats < 1 || beats > 16) {
+      errors.push("the tempo needs 1 to 16 beats in a bar");
+    }
+  }
+  return errors;
+}
+
+// The type of a module of the patch, or of one inside a sub-patch by its unrolled id.
+function clockType(patch: Patch, id: string): string | undefined {
+  const slash = id.indexOf("/");
+  const top = patch.modules.find((m) => m.id === (slash < 0 ? id : id.slice(0, slash)));
+  if (!top || slash < 0) return top?.type;
+  const definition = top.type.startsWith(SUB_PREFIX) ? top.type.slice(SUB_PREFIX.length) : "";
+  return patch.definitions?.[definition]?.patch.modules.find((m) => m.id === id.slice(slash + 1))
+    ?.type;
 }
 
 // A patch's modules, cables, layout and names against a catalog; the inside of a definition and
@@ -535,6 +610,27 @@ export function parsePatch(
   if (!graph.ok) return graph;
   const patch: Patch = { schema_version: PATCH_SCHEMA_VERSION, ...graph.graph };
   if (Object.keys(definitions).length > 0) patch.definitions = definitions;
+  if (data.scenes !== undefined) {
+    if (!isObject(data.scenes)) return fail("scenes must be an object");
+    const scenes: Record<string, Scene> = {};
+    for (const [id, sc] of Object.entries(data.scenes)) {
+      if (!isObject(sc) || typeof sc.name !== "string" || !isObject(sc.values)) {
+        return fail(`scene "${id}" needs a name and values`);
+      }
+      if (Object.values(sc.values).some((v) => typeof v !== "number")) {
+        return fail(`scene "${id}" has a value that is not a number`);
+      }
+      scenes[id] = { name: sc.name, values: { ...(sc.values as Record<string, number>) } };
+    }
+    if (Object.keys(scenes).length > 0) patch.scenes = scenes;
+  }
+  if (data.tempo !== undefined) {
+    const t = data.tempo;
+    if (!isObject(t) || typeof t.clock !== "string" || typeof t.beats_per_bar !== "number") {
+      return fail("the tempo needs a clock and beats_per_bar");
+    }
+    patch.tempo = { clock: t.clock, beats_per_bar: t.beats_per_bar };
+  }
   const errors = patchErrors(patch, catalog);
   return errors.length > 0 ? { ok: false, errors } : { ok: true, patch };
 }

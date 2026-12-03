@@ -75,6 +75,16 @@ export function describeOperation(op: Operation, before: Patch, base: Catalog): 
       return `ha esposto la manopola ${op.macro.label}`;
     case "remove_macro":
       return "ha tolto una manopola esposta";
+    case "set_scene":
+      return before.scenes?.[op.id]
+        ? `ha cambiato la scena ${op.scene.name}`
+        : `ha salvato la scena ${op.scene.name}`;
+    case "remove_scene":
+      return `ha tolto la scena ${before.scenes?.[op.id]?.name ?? op.id}`;
+    case "recall_scene":
+      return `ha richiamato la scena ${before.scenes?.[op.id]?.name ?? op.id}`;
+    case "set_tempo":
+      return op.tempo ? "ha scelto il Pendolo delle battute" : "ha tolto il Pendolo delle battute";
     case "set_definition":
       return before.definitions?.[op.id]
         ? `ha cambiato la sub-patch ${op.definition.name}`

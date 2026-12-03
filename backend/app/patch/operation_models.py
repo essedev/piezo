@@ -8,7 +8,17 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, TypeAdapter
 
-from app.patch.schema import Definition, Frame, Macro, Patch, PortRef, Position, StrictModel
+from app.patch.schema import (
+    Definition,
+    Frame,
+    Macro,
+    Patch,
+    PortRef,
+    Position,
+    Scene,
+    StrictModel,
+    Tempo,
+)
 
 type Actor = Literal["user", "llm"]
 
@@ -144,6 +154,36 @@ class RemoveDefinition(StrictModel):
     id: str
 
 
+class SetScene(StrictModel):
+    """Creates a scene, or replaces one: the whole scene each time."""
+
+    op: Literal["set_scene"] = "set_scene"
+    id: str
+    scene: Scene
+
+
+class RemoveScene(StrictModel):
+    """Removes a scene."""
+
+    op: Literal["remove_scene"] = "remove_scene"
+    id: str
+
+
+class RecallScene(StrictModel):
+    """Sets every knob of a scene; morph_s tells who plays it how long to glide there."""
+
+    op: Literal["recall_scene"] = "recall_scene"
+    id: str
+    morph_s: float | None = None
+
+
+class SetTempo(StrictModel):
+    """The clock that gives the bar of a recall; without tempo there is none."""
+
+    op: Literal["set_tempo"] = "set_tempo"
+    tempo: Tempo | None = None
+
+
 class ReplacePatch(StrictModel):
     """Replaces the whole patch (a template, a saved patch, an import)."""
 
@@ -166,6 +206,10 @@ type Operation = Annotated[
     | RemoveMacro
     | SetDefinition
     | RemoveDefinition
+    | SetScene
+    | RemoveScene
+    | RecallScene
+    | SetTempo
     | ReplacePatch,
     Field(discriminator="op"),
 ]

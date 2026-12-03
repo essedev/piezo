@@ -16,6 +16,8 @@ import {
   moduleSpec,
   patchCatalog,
   patchErrors,
+  sceneErrors,
+  sceneKey,
   withAllParams,
   type Cable,
   type Definition,
@@ -24,6 +26,8 @@ import {
   type Macro,
   type Patch,
   type PatchModule,
+  type Scene,
+  type Tempo,
   type PortRef,
   type Position,
 } from "@engine/patch";
@@ -64,6 +68,13 @@ export type Operation =
   // Creates a sub-patch definition, or replaces one: the whole definition each time
   | { op: "set_definition"; id: string; definition: Definition }
   | { op: "remove_definition"; id: string }
+  // Creates a scene, or replaces one: the whole scene each time
+  | { op: "set_scene"; id: string; scene: Scene }
+  | { op: "remove_scene"; id: string }
+  // Sets every knob of a scene; morph_s tells who plays it how long to glide there
+  | { op: "recall_scene"; id: string; morph_s?: number }
+  // The clock that gives the bar of a recall; without tempo there is none
+  | { op: "set_tempo"; tempo?: Tempo }
   | { op: "replace_patch"; patch: Patch };
 
 // The operations that change a graph: the patch's own, or a definition's inside.
@@ -106,7 +117,7 @@ export function applyOperations(patch: Patch, ops: Operation[], catalog: Catalog
 }
 
 export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): Applied {
-  const applied = applyOne(patch, op, catalog);
+  const applied = withScenesInLine(applyOne(patch, op, catalog), catalog);
   if (applied.patch.definitions) {
     const errors = unrollPatch(applied.patch, catalog).errors;
     if (errors.length > 0) {
@@ -135,6 +146,69 @@ function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
         ? { op: "set_definition", id: op.id, definition: before }
         : { op: "remove_definition", id: op.id };
       return realigned(changed, op.id, catalog, [undo]);
+    }
+    case "set_scene": {
+      const scene: Scene = { name: op.scene.name, values: { ...op.scene.values } };
+      const next: Patch = { ...patch, scenes: { ...patch.scenes, [op.id]: scene } };
+      const errors = sceneErrors(
+        { ...next, scenes: { [op.id]: scene }, tempo: undefined },
+        catalog,
+      );
+      if (errors.length > 0) throw new OperationError(`scena non valida: ${errors.join("; ")}`);
+      const before = patch.scenes?.[op.id];
+      return {
+        patch: next,
+        inverse: [
+          before
+            ? { op: "set_scene", id: op.id, scene: before }
+            : { op: "remove_scene", id: op.id },
+        ],
+      };
+    }
+    case "remove_scene": {
+      const before = patch.scenes?.[op.id];
+      if (!before) throw new OperationError(`la scena "${op.id}" non esiste`);
+      const { [op.id]: _removed, ...scenes } = patch.scenes ?? {};
+      const { scenes: _old, ...rest } = patch;
+      return {
+        patch: Object.keys(scenes).length > 0 ? { ...rest, scenes } : rest,
+        inverse: [{ op: "set_scene", id: op.id, scene: before }],
+      };
+    }
+    case "recall_scene": {
+      const scene = patch.scenes?.[op.id];
+      if (!scene) throw new OperationError(`la scena "${op.id}" non esiste`);
+      const morph = op.morph_s ?? 0;
+      if (!Number.isFinite(morph) || morph < 0 || morph > MAX_MORPH_S) {
+        throw new OperationError(`lo scivolamento va da 0 a ${MAX_MORPH_S} secondi`);
+      }
+      const inverse: Operation[] = [];
+      const modules = patch.modules.map((m) => {
+        const set = Object.entries(scene.values).filter(([k]) => sceneKey(k)?.module === m.id);
+        if (set.length === 0) return m;
+        const params = { ...m.params };
+        for (const [key, value] of set) {
+          const param = sceneKey(key)!.param;
+          if (params[param] !== value) {
+            inverse.push({ op: "set_param", module: m.id, param, value: params[param] });
+          }
+          params[param] = value;
+        }
+        return { ...m, params };
+      });
+      return { patch: { ...patch, modules }, inverse };
+    }
+    case "set_tempo": {
+      const { tempo: before, ...rest } = patch;
+      const next: Patch = op.tempo ? { ...rest, tempo: { ...op.tempo } } : rest;
+      if (op.tempo) {
+        const errors = sceneErrors({ ...next, scenes: undefined }, catalog);
+        if (errors.length > 0) throw new OperationError(`tempo non valido: ${errors.join("; ")}`);
+      }
+      return {
+        patch: next,
+        inverse: [before ? { op: "set_tempo", tempo: before } : { op: "set_tempo" }],
+      };
     }
     case "remove_definition": {
       const before = patch.definitions?.[op.id];
@@ -167,6 +241,45 @@ function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
       return realigned(patched, id, catalog, inverse);
     }
   }
+}
+
+/** The longest glide of a recalled scene, in seconds. */
+export const MAX_MORPH_S = 60;
+
+// Scenes keep only values of knobs the patch still has, and the tempo a clock that is still
+// there: a module removed takes its values with it, in the same step. The inverse puts the
+// scenes and the tempo back after the module.
+function withScenesInLine(applied: Applied, catalog: Catalog): Applied {
+  const { patch } = applied;
+  if (!patch.scenes && !patch.tempo) return applied;
+  const scope = patchCatalog(catalog, patch);
+  const knows = (key: string) => {
+    const ref = sceneKey(key);
+    const module = ref && patch.modules.find((m) => m.id === ref.module);
+    return Boolean(
+      module && moduleSpec(scope, module.type)?.params.some((p) => p.id === ref?.param),
+    );
+  };
+  const inverse: Operation[] = [];
+  const scenes: Record<string, Scene> = {};
+  for (const [id, scene] of Object.entries(patch.scenes ?? {})) {
+    const values = Object.fromEntries(Object.entries(scene.values).filter(([k]) => knows(k)));
+    if (Object.keys(values).length !== Object.keys(scene.values).length) {
+      inverse.push({ op: "set_scene", id, scene });
+    }
+    scenes[id] = { ...scene, values };
+  }
+  let tempo = patch.tempo;
+  if (tempo && sceneErrors({ ...patch, scenes: undefined }, catalog).length > 0) {
+    inverse.push({ op: "set_tempo", tempo });
+    tempo = undefined;
+  }
+  if (inverse.length === 0) return applied;
+  const { scenes: _s, tempo: _t, ...rest } = patch;
+  const next: Patch = { ...rest };
+  if (patch.scenes) next.scenes = scenes;
+  if (tempo) next.tempo = tempo;
+  return { patch: next, inverse: [...applied.inverse, ...inverse] };
 }
 
 // After the face of a definition changed (a jack gone): the cables of its instances that end on

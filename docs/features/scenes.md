@@ -1,6 +1,6 @@
 # Scene
 
-Stato: progettato, da realizzare in M9 (S3 scene della patch, S4 scene nei brani, vedi [ROADMAP](../ROADMAP.md)). Viene da una discussione del 20 novembre 2026 rimasta senza documento, ripresa nel [concept](../concepts/concept-d-musica.html) #Scene della patch.
+Stato: in corso in M9 (S3 scene della patch, S4 scene nei brani, vedi [ROADMAP](../ROADMAP.md)). Fatti: scene e `tempo` nella patch v4, operazioni in TypeScript e Python con i casi condivisi, MCP. Da fare: lo scivolamento nel worklet, la barra delle scene, le scene nei brani. Viene da una discussione del 20 novembre 2026 rimasta senza documento, ripresa nel [concept](../concepts/concept-d-musica.html) #Scene della patch.
 
 Patch diverse servono per mondi sonori diversi; dentro lo stesso mondo si usa una patch sola con delle scene. Una scena è un insieme di valori di manopole con un nome; richiamarla fa scivolare le manopole nel tempo scelto, mentre quelle a scatti, come la scala, cambiano alla battuta successiva. Con le sub-patch le scene restano piccole: tengono i valori delle manopole esposte, non quelli di ogni modulo interno.
 
@@ -9,13 +9,13 @@ Patch diverse servono per mondi sonori diversi; dentro lo stesso mondo si usa un
 - `scenes` (assente quando non ce ne sono) mappa un id (minuscole ASCII) a una scena: `name` (al più 60 caratteri) e `values`, che mappa `"<modulo>.<parametro>"` a un valore. I moduli sono quelli della patch, istanze di sub-patch comprese (il parametro è allora una manopola esposta); mai i moduli dentro una definizione.
 - `tempo` facoltativo: `{clock, beats_per_bar}`, il Pendolo che dà la battuta (un modulo `clock` della patch, o un id srotolato dentro una sub-patch, `struttura-1/pendolo-1`) e quante battute ha la misura (4 se manca). Senza, la pagina usa il primo Pendolo per id srotolato.
 - Al più 32 scene per patch e 256 valori per scena. Ogni valore sta nell'intervallo del suo parametro.
-- Togliere un modulo toglie i suoi valori dalle scene, nella stessa operazione; l'inverso li rimette.
 
 ## Operazioni
 
 - `set_scene {id, scene}` crea o sostituisce una scena, `remove_scene {id}` la toglie, come le cornici.
 - `recall_scene {id, morph_s}`: porta ogni parametro della scena al suo valore, come un gruppo di `set_param`; l'inverso rimette i valori di prima, senza scivolamento. `morph_s` (da 0 a 60, 0 se manca) non cambia la patch: dice a chi suona come arrivarci. La patch dopo il richiamo è la stessa con qualunque `morph_s`, quindi annulla, cronologia e salvataggi non dipendono dal tempo.
-- `set_tempo {tempo}` imposta o toglie (`null`) il riferimento della battuta.
+- `set_tempo {tempo}` imposta il riferimento della battuta; senza `tempo` lo toglie (un campo assente, mai `null`, come `set_label` con `""`).
+- Dopo ogni operazione le scene tengono solo valori di manopole che la patch ha ancora, e `tempo` solo un Pendolo che c'è ancora: togliere un modulo toglie i suoi valori e, se era il Pendolo, il tempo, nella stessa operazione; l'inverso li rimette dopo il modulo.
 - "Salva la scena" nella pagina è un `set_scene` con i valori attuali dei parametri scelti (di default, tutte le manopole esposte e i parametri dei moduli fuori dalle sub-patch che differiscono dal default).
 
 ## Come suona un richiamo

@@ -15,10 +15,12 @@ from app.patch.operation_models import (
     Disconnect,
     MoveModule,
     Operation,
+    RecallScene,
     RemoveDefinition,
     RemoveFrame,
     RemoveMacro,
     RemoveModule,
+    RemoveScene,
     ReplacePatch,
     SetAmount,
     SetDefinition,
@@ -26,6 +28,8 @@ from app.patch.operation_models import (
     SetLabel,
     SetMacro,
     SetParam,
+    SetScene,
+    SetTempo,
 )
 from app.patch.schema import SUB_PREFIX, Patch, Position, cable_key, patch_catalog
 from app.patch.unroll import unroll_patch
@@ -142,6 +146,10 @@ def patch_summary(patch: Patch, catalog: Catalog) -> list[str]:
     lines += [
         f"cable {c.from_.module}.{c.from_.port} -> {c.to.module}.{c.to.port}" for c in patch.cables
     ]
+    for scene_id, scene in (patch.scenes or {}).items():
+        lines.append(f'scene {scene_id} "{scene.name}": {len(scene.values)} knobs')
+    if patch.tempo is not None:
+        lines.append(f"bars of {patch.tempo.beats_per_bar} beats from clock {patch.tempo.clock}")
     # What plays is the unrolled patch: an output or a clock inside a sub-patch counts.
     sound = unroll_patch(patch, catalog).sound["modules"]
     specs = [catalog.module(m["type"]) for m in sound]
@@ -196,6 +204,14 @@ def _summary(op: Operation) -> str:
             return f'set_macro {op.macro.id} "{op.macro.label}"'
         case RemoveMacro():
             return f"remove_macro {op.id}"
+        case SetScene():
+            return f'set_scene {op.id} "{op.scene.name}"'
+        case RemoveScene():
+            return f"remove_scene {op.id}"
+        case RecallScene():
+            return f"recall_scene {op.id} over {op.morph_s or 0:g} s"
+        case SetTempo():
+            return f"set_tempo {op.tempo.clock if op.tempo else 'none'}"
         case SetDefinition():
             return f"set_definition {op.id} ({op.definition.name})"
         case RemoveDefinition():

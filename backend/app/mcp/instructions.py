@@ -101,6 +101,13 @@ over its own range: give a sub-patch the few knobs that matter, so a song or a s
 those instead of every module inside. In renders and automation an inner module is \
 `<instance>/<module>`.
 
+Scenes are named sets of knob values of the patch (`scenes`, keys "<module>.<param>"; a \
+sub-patch's exposed knob is "<instance>.<knob>"): one patch, several moods. `set_scene` saves \
+one, `recall_scene` sets its knobs, and the page glides there over `morph_s` seconds, with \
+choices (a scale, a waveform) switching on the next bar of the clock in `tempo` \
+(`set_tempo`). Change the character of a patch with scenes before writing a curve for every \
+knob.
+
 To deliver music, make a song: tracks over a beat grid at one tempo (a beat is a quarter \
 note), each with its own copy of a patch, gain, pan, clips of notes and automation curves. \
 `create_song` takes the whole arrangement in one call; `set_track`, `remove_track` and \

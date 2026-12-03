@@ -37,9 +37,25 @@ def test_the_tempo_that_puts_the_accents_on_the_beat() -> None:
     assert best["tempo_bpm"] == 120.0 and best["worst_ms"] == 0
     assert best["accent_beats"] == [1.0, 3.0, 6.0]
     assert all(r["worst_ms"] >= best["worst_ms"] for r in rest)
+    assert best["phase_beats"] == 0
     # On sixteenths more tempos fit; the best is still exact.
     assert fit_tempo(sheet, low_bpm=100, high_bpm=140, subdivision=4)[0]["worst_ms"] == 0
     assert fit_tempo(CueSheet(fps=30, frames=10, cues=[])) == []
+
+
+def test_the_grid_may_start_off_the_first_beat() -> None:
+    # Accents at 0.3, 1.3 and 2.3 s: on the beat at 60 BPM only if the grid moves by 0.3.
+    sheet = CueSheet.model_validate(
+        {
+            "fps": 10,
+            "frames": 30,
+            "cues": [{"frame": f, "kind": "accent"} for f in (3, 13, 23)],
+        }
+    )
+    shifted = fit_tempo(sheet, low_bpm=59, high_bpm=61)[0]
+    assert (shifted["tempo_bpm"], shifted["phase_beats"], shifted["worst_ms"]) == (60.0, 0.3, 0)
+    on_zero = fit_tempo(sheet, low_bpm=59, high_bpm=61, free_phase=False)
+    assert all(fit["worst_ms"] > 100 for fit in on_zero)
 
 
 def test_onsets_against_the_cues() -> None:

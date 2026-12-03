@@ -15,6 +15,8 @@ ACCENT = "accent"
 # The tempos fit_tempo tries, and its step.
 TEMPO_RANGE = (60.0, 180.0)
 TEMPO_STEP = 0.1
+# How finely fit_tempo shifts the grid, in steps of a grid unit.
+PHASE_STEPS = 100
 
 
 class Cue(BaseModel):
@@ -103,28 +105,40 @@ def fit_tempo(
     low_bpm: float = TEMPO_RANGE[0],
     high_bpm: float = TEMPO_RANGE[1],
     subdivision: int = 1,
+    free_phase: bool = True,
     best: int = 5,
 ) -> list[dict[str, Any]]:
-    """The tempos that put the accents closest to a beat (or to a 1/subdivision of a beat),
-    with the beat counted from time 0 as a song counts it: the worst accent's distance in ms
-    first, then the mean. Each comes with the position of every accent in beats."""
+    """The tempos that put the accents closest to a beat (or to a 1/subdivision of a beat): the
+    worst accent's distance in ms first, then the mean. A song counts beats from 0, but its notes
+    may sit anywhere: with `free_phase` the grid may be shifted by `phase_beats` (write the
+    music at phase_beats + k), which is what lets a tempo fit accents that do not start on 0.
+    Each comes with the position of every accent in beats from the song's start."""
     accents = [sheet.seconds(c.frame) for c in sheet.cues if c.kind == ACCENT]
     if not accents:
         return []
     found = []
+    phases = [i / PHASE_STEPS for i in range(PHASE_STEPS)] if free_phase else [0.0]
     steps = round((high_bpm - low_bpm) / TEMPO_STEP)
     for i in range(steps + 1):
         bpm = round(low_bpm + i * TEMPO_STEP, 1)
-        grid_s = 60.0 / bpm / subdivision
-        misses = [abs(t - round(t / grid_s) * grid_s) * 1000.0 for t in accents]
-        found.append((max(misses), sum(misses) / len(misses), bpm))
+        units = [t * bpm / 60.0 * subdivision for t in accents]
+        grid_ms = 60_000.0 / bpm / subdivision
+        best_fit: tuple[float, float, float] | None = None
+        for phase in phases:
+            misses = [abs(u - phase - round(u - phase)) * grid_ms for u in units]
+            fit = (max(misses), sum(misses) / len(misses), phase)
+            if best_fit is None or fit < best_fit:
+                best_fit = fit
+        assert best_fit is not None
+        found.append((best_fit[0], best_fit[1], bpm, best_fit[2] / subdivision))
     found.sort()
     return [
         {
             "tempo_bpm": bpm,
+            "phase_beats": round(phase, 3),
             "worst_ms": round(worst, 1),
             "mean_ms": round(mean, 1),
             "accent_beats": [round(t * bpm / 60.0, 3) for t in accents],
         }
-        for worst, mean, bpm in found[:best]
+        for worst, mean, bpm, phase in found[:best]
     ]

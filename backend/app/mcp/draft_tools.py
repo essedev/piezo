@@ -223,11 +223,19 @@ async def fit_tempo_tool(
         int,
         Field(ge=1, le=8, description="1 puts accents on beats, 2 on eighths, 4 on sixteenths."),
     ] = 1,
+    free_phase: Annotated[
+        bool,
+        Field(
+            description="Let the grid start off beat 0 (phase_beats): the music then sits at "
+            "phase_beats + k. False keeps the grid on the song's beat 0."
+        ),
+    ] = True,
 ) -> str:
-    """The tempos that put a video's accent cues on the beat of a song (counted from 0, as a
-    song counts): the best five, with how far the worst accent falls from the grid (ms) and
-    each accent's position in beats. Pick one before writing drafts on cues, so the accents
-    are notes on the grid instead of fractions of a beat."""
+    """The tempos that put a video's accent cues on the beat: the best five, with the phase
+    of the grid (phase_beats: write the music at phase_beats + k beats from the song's start),
+    how far the worst accent falls from the grid (ms) and each accent's position in beats from
+    the start. Pick one before writing drafts on cues, so the accents are notes on the grid
+    instead of fractions of a beat."""
     call = current_call(scopes.READ)
     if (cues is None) == (round_id is None):
         raise ToolError("Pass either cues or round_id.")
@@ -244,7 +252,13 @@ async def fit_tempo_tool(
             raise ToolError("This round has no cues.")
         sheet = CueSheet.model_validate(row.cues)
     assert sheet is not None
-    fits = fit_tempo(sheet, low_bpm=low_bpm, high_bpm=high_bpm, subdivision=subdivision)
+    fits = fit_tempo(
+        sheet,
+        low_bpm=low_bpm,
+        high_bpm=high_bpm,
+        subdivision=subdivision,
+        free_phase=free_phase,
+    )
     if not fits:
         raise ToolError("No accent cue to fit: the cues need kind 'accent'.")
     return as_text({"duration_s": round(sheet.duration_s(), 4), "tempos": fits})

@@ -2,6 +2,31 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 11: ondata 2, la struttura delle patch (M9)
+
+**Obiettivo**: smettere di cablare a mano patch enormi: chiudere un gruppo di moduli in una sub-patch con poche manopole esposte, cambiare carattere a una patch con le scene invece che con una curva per manopola, e comporre da una libreria di voci già giudicate; da provare rifacendo un brano vero.
+
+**Fatto**:
+
+- S1, sub-patch ([features/subpatch.md](features/subpatch.md)): patch v4 con le definizioni copiate nella patch e il legame alla patch d'origine, istanze di tipo `sub:<id>`, prese Ingresso e Uscita, nomi dei moduli; un catalogo della patch dà a ogni definizione la sua voce. Srotolamento in TypeScript e in Python con i casi in `contracts/unroll/`, nella pagina (`AudioEngine.sync`) e prima di ogni render del backend: una sub-patch suona bit per bit come la stessa patch scritta per esteso. Migrazione dei dati alla v4 e ritorno.
+- Operazioni con `definition` per lavorare dentro una sub-patch, `set_definition`, `remove_definition`, `set_label`, con il riallineamento delle istanze quando cambia la faccia di una definizione; nell'MCP `add_module` con `sub:<id>` e `get_patch` con `definition`. Nel canvas entrare con doppio clic, uscire con Esc, creare una sub-patch da una selezione in un passo di annulla.
+- S2, manopole esposte: `set_macro` e `remove_macro`, una manopola che muove uno o più parametri interni nel suo intervallo, anche logaritmico o a passi; un cavo verso una manopola esposta arriva a ogni bersaglio con la profondità scalata. Logaritmo ed esponenziale con le sole quattro operazioni.
+- S3, scene della patch ([features/scenes.md](features/scenes.md)): `set_scene`, `remove_scene`, `recall_scene` con `morph_s`, `set_tempo`; scivolamento nel worklet a gradini condivisi con il backend (`contracts/glide/`), parametri a scatti sulla battuta successiva del Pendolo; la barra delle scene nella pagina, funzione "Scene".
+- S4, scene nei brani: eventi `{beat, scene, morph_beats}` sulle tracce, scivolamento sulla griglia del brano, su una manopola comanda chi è partito per ultimo fra curva ed evento; i brani senza eventi suonano identici.
+- S5, libreria delle voci: una voce è una patch salvata con un'Uscita e senza sub-patch; inserirla, aggiornarla dalla libreria e salvare una sub-patch come voce, nella pagina ("Voce dalla libreria…", funzione "Voci") e via MCP (`list_voices`, `get_voice`, `add_voice`, `refresh_voice`, `save_voice`), con i casi in `contracts/voices/`. Il gusto di una voce viene dai giudizi dei momenti e dei brani che l'hanno usata.
+- Correzione: le frecce muovono le manopole logaritmiche a passi interi della corsa (sul taglio del filtro non si muovevano).
+- Prova (`experiments/patch-test-voices/compose.py`): il brano Berlin minimal letto dalla produzione in sola lettura, rifatto due volte sullo stack di sviluppo via OAuth e MCP veri: tracce piatte con le sue curve, e voci della libreria con eventi scena. Le quattro tracce senza scene identiche bit per bit, il lead entro 0,0 dB per battuta, il riser entro 1,8 dB; 32 punti di curva diventano 10 eventi scena, 54 moduli diventano 16 in cima alle tracce. La prova doveva rifare la patch salvata Patch Test (76 moduli), che un client MCP in sola lettura non legge senza aprirla ([BACKLOG.md](BACKLOG.md) #MCP per agenti che producono musica). I due mix in `out/` per l'ascolto.
+
+**Decisioni** (tutte in [ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave):
+
+- Sub-patch come definizioni copiate nella patch con il legame all'origine, istanze di tipo `sub:<id>` lette da un catalogo della patch; scartati il riferimento alla patch salvata e il tipo generico `subpatch` con un campo `definition`.
+- Il motore non conosce le sub-patch: pagina e backend le srotolano con id `<istanza>/<modulo>` e gli stessi numeri, logaritmo ed esponenziale a quattro operazioni.
+- Una scena porta la patch ai valori di arrivo, `morph_s` dice solo come arrivarci: annulla, cronologia e salvataggi non dipendono dallo scivolamento.
+- In un brano una scena è un evento su una traccia; su una manopola mossa da una curva e da una scena comanda chi è partito per ultimo.
+- Il gusto di una voce si ricava dai giudizi dei momenti e dei brani che l'hanno usata; scartata una tabella di giudizi delle voci.
+
+**Prossimo passo**: ascoltare i due mix della prova. Poi chiudere l'ondata 1 con l'orecchio dell'utente (le tre bozze del teaser, G1, la soglia di novità) e aprire l'ondata 3, partendo da P1 (clip ripetute nei brani). Nel BACKLOG la lettura di una patch salvata senza aprirla, che serve anche a rifare Patch Test.
+
 ## Ciclo 10: ondata 1, il gusto (G2-G5 e M1)
 
 **Obiettivo**: dopo la diagnosi del 3 dicembre ([concept](concepts/concept-d-musica.html)), dare a piezo il modo di scegliere cosa produrre: misure nel tempo, brani giudicabili, giri di bozze con impegni, un vincolo di novità e il ponte con Motio, da provare rifacendo il teaser di Motio.

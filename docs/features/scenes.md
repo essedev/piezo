@@ -1,6 +1,6 @@
 # Scene
 
-Stato: in corso in M9 (S3 scene della patch, S4 scene nei brani, vedi [ROADMAP](../ROADMAP.md)). Fatti: scene e `tempo` nella patch v4, operazioni in TypeScript e Python con i casi condivisi, MCP, scivolamento nel worklet, barra delle scene (S3); eventi scena nelle tracce dei brani, nel render del backend (S4). La pagina li suonerà con i brani (M8b). Viene da una discussione del 20 novembre 2026 rimasta senza documento, ripresa nel [concept](../concepts/concept-d-musica.html) #Scene della patch.
+Stato: fatto in M9 (S3 scene della patch, S4 scene nei brani, storia in [CYCLES](../CYCLES.md) #Ciclo 11). Fatti: scene e `tempo` nella patch v4, operazioni in TypeScript e Python con i casi condivisi, MCP, scivolamento nel worklet, barra delle scene (S3); eventi scena nelle tracce dei brani, nel render del backend (S4). La pagina li suonerà con i brani (M8b). Viene da una discussione del 20 novembre 2026 rimasta senza documento, ripresa nel [concept](../concepts/concept-d-musica.html) #Scene della patch.
 
 Patch diverse servono per mondi sonori diversi; dentro lo stesso mondo si usa una patch sola con delle scene. Una scena è un insieme di valori di manopole con un nome; richiamarla fa scivolare le manopole nel tempo scelto, mentre quelle a scatti, come la scala, cambiano alla battuta successiva. Con le sub-patch le scene restano piccole: tengono i valori delle manopole esposte, non quelli di ogni modulo interno.
 

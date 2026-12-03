@@ -1,9 +1,10 @@
 """HTTP endpoints of the user's songs for the page, under /api/songs (cookie session, CSRF guard).
 
-Songs are written by MCP clients (app/mcp/song_tools.py); the page lists them, plays the mix of
-their renders and records the user's judgments, which only this API creates. Judging a render
-keeps it (app/songs/taste.py). Another user's song and a deleted one answer 404; problems the
-user can fix answer 409 or 422 with a readable `detail` in Italian.
+Songs are written by MCP clients (app/mcp/song_tools.py) and by hand in the page, which reads
+and saves the whole document (docs/features/songs.md #La pagina); the page also lists songs,
+plays the mix of their renders and records the user's judgments, which only this API creates.
+Judging a render keeps it (app/songs/taste.py). Another user's song and a deleted one answer
+404; problems the user can fix answer 409 or 422 with a readable `detail` in Italian.
 """
 
 import uuid
@@ -11,25 +12,40 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.engine.catalog import Catalog, get_catalog
+from app.library.names import InvalidName, checked_name
 from app.moments.text import clean_note, clean_words
 from app.moments.views import AnnotationView, NewAnnotation
 from app.songs import taste
 from app.songs.models import SavedSong, SongRender
-from app.songs.schema import Song
-from app.songs.service import SongNotFound, delete_song, get_song, list_songs
+from app.songs.schema import InvalidSong, Song
+from app.songs.service import (
+    MAX_SONGS_PER_USER,
+    SongConflict,
+    SongLimit,
+    SongNotFound,
+    change_song,
+    create_song,
+    delete_song,
+    get_song,
+    list_songs,
+)
 
 router = APIRouter(prefix="/api/songs", tags=["songs"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 
 NOT_FOUND = "Brano non trovato."
 RENDER_NOT_FOUND = "Render non trovato, o scaduto: chiedi di nuovo il render del brano."
 RENDER_NOT_DONE = "Il render non è ancora finito, o è fallito: non c'è audio da giudicare."
 JUDGMENT_NOT_FOUND = "Giudizio non trovato."
+SONG_LIMIT = f"Hai già {MAX_SONGS_PER_USER} brani: eliminane qualcuno."
+SONG_CONFLICT = "Il brano è cambiato nel frattempo (un agente o un'altra pagina): ricaricalo."
 JUDGMENT_EMPTY = "un giudizio vuoto: dai valenza, attivazione, parole o una nota"
 # The renders of a song the page shows, newest first.
 MAX_RENDERS_SHOWN = 10
@@ -103,6 +119,48 @@ class SimilarSong(BaseModel):
     id: uuid.UUID
     title: str
     similarity: float
+
+
+class NewSong(BaseModel):
+    """A song the page starts: a title, and a document if it brings one (empty otherwise)."""
+
+    title: str = Field(max_length=480)
+    document: dict[str, Any] | None = None
+
+
+class SongDocument(BaseModel):
+    """A song whole, as the page edits it: the document and the version it was read at."""
+
+    id: uuid.UUID
+    title: str
+    version: int
+    document: dict[str, Any]
+
+
+class SongEdit(BaseModel):
+    """The document the page saves over a song, and the version it edited."""
+
+    document: dict[str, Any]
+    expected_version: int = Field(ge=1)
+    title: str | None = Field(default=None, max_length=480)
+
+
+def _document(data: dict[str, Any] | None) -> Song:
+    try:
+        return Song.model_validate(data or {})
+    except ValidationError as error:
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in e['loc']) or 'brano'}: {e['msg']}"
+            for e in error.errors()
+        )
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problems) from None
+
+
+def _title(title: str) -> str:
+    try:
+        return checked_name(title)
+    except InvalidName as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Titolo: {error}.") from None
 
 
 def judged_view(judged: taste.Judged) -> SongJudgmentView:
@@ -278,3 +336,56 @@ async def similar(
         session, user.id, list(row.audio_embedding), exclude=[row.id], limit=limit
     )
     return [SimilarSong(id=f.song.id, title=f.song.title, similarity=f.similarity) for f in found]
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def post_song(
+    body: NewSong, user: CurrentUser, session: SessionDep, catalog: CatalogDep
+) -> SongDocument:
+    """A new song of the user, empty or from a document; 409 when the library is full."""
+    title = _title(body.title)
+    song = _document(body.document)
+    try:
+        row = await create_song(session, user.id, title, song, catalog)
+    except InvalidSong as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    except SongLimit:
+        raise HTTPException(status.HTTP_409_CONFLICT, SONG_LIMIT) from None
+    await session.commit()
+    return SongDocument(id=row.id, title=row.title, version=row.version, document=row.document)
+
+
+@router.get("/{song_id}/document")
+async def get_document(song_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> SongDocument:
+    """A song whole, its patches brought to the current schema."""
+    row = await _song(session, user, song_id)
+    document = Song.model_validate(row.document).to_json()
+    return SongDocument(id=row.id, title=row.title, version=row.version, document=document)
+
+
+@router.put("/{song_id}/document")
+async def put_document(
+    song_id: uuid.UUID,
+    body: SongEdit,
+    user: CurrentUser,
+    session: SessionDep,
+    catalog: CatalogDep,
+) -> SongDocument:
+    """Saves the document over a song, one version on; 409 when it changed since the page read
+    it, 422 with every problem when the document is not valid."""
+    song = _document(body.document)
+    title = None if body.title is None else _title(body.title)
+    try:
+        row = await get_song(session, user.id, song_id, for_update=True)
+    except SongNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+    try:
+        await change_song(
+            session, row, song, catalog, title=title, expected_version=body.expected_version
+        )
+    except SongConflict:
+        raise HTTPException(status.HTTP_409_CONFLICT, SONG_CONFLICT) from None
+    except InvalidSong as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    await session.commit()
+    return SongDocument(id=row.id, title=row.title, version=row.version, document=row.document)

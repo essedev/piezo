@@ -18,10 +18,10 @@ Restano da fare a mano la prova di M5 in produzione ([features/moments.md](featu
   - [ ] G1: trenta momenti giudicati all'orecchio dall'utente, dalle demo, dalle patch generative e dal kit del teaser (lavoro dell'utente, con la lista dei candidati preparata)
   - [ ] La prova, composta (`experiments/teaser-round/compose.py`, accenti verificati anche da Motio): l'ascolto delle tre bozze contro la musica del generatore di Motio, la scelta e il giudizio nella pagina, la taratura della soglia di novità (oggi 0,12, mai tarata)
 - [ ] **Ondata 2, la struttura delle patch: M9**. Sub-patch ([features/subpatch.md](features/subpatch.md)), manopole esposte, scene ([features/scenes.md](features/scenes.md)). Si chiude rifacendo Patch Test (76 moduli, 30 solo per contare il tempo) con una manciata di sub-patch. In ordine:
-  - [ ] S1: sub-patch: definizioni copiate nella patch con il legame alla patch d'origine, prese Ingresso e Uscita, srotolamento con id stabili in TypeScript e in Python, patch v4; nel canvas entrare e uscire, creare da una selezione
-  - [ ] S2: manopole esposte: parametri di una sub-patch che muovono uno o più parametri interni, ciascuno con il suo intervallo
-  - [ ] S3: scene della patch: valori di manopole con un nome, richiamo con scivolamento, i parametri a scatti alla battuta successiva; barra delle scene nella pagina
-  - [ ] S4: scene nei brani: un evento scena al battito su una traccia, al posto delle curve scritte a mano
+  - [x] S1: sub-patch: definizioni copiate nella patch con il legame alla patch d'origine, prese Ingresso e Uscita, srotolamento con id stabili in TypeScript e in Python, patch v4; nel canvas entrare e uscire, creare da una selezione
+  - [x] S2: manopole esposte: parametri di una sub-patch che muovono uno o più parametri interni, ciascuno con il suo intervallo
+  - [x] S3: scene della patch: valori di manopole con un nome, richiamo con scivolamento, i parametri a scatti alla battuta successiva; barra delle scene nella pagina
+  - [x] S4: scene nei brani: un evento scena al battito su una traccia, al posto delle curve scritte a mano
   - [ ] S5: libreria delle voci: sub-patch salvate e giudicate, da cui l'agente compone
 - [ ] **Ondata 3, la comodità di produzione**. Si chiude con un brano scritto a mano nella pagina. In ordine:
   - [ ] P1: clip ripetute nei brani

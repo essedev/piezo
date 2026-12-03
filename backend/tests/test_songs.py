@@ -70,7 +70,7 @@ def test_a_curve_holds_ramps_in_steps_and_jumps() -> None:
     ]
     curve = {"module": "cristallo-1", "param": "tune", "points": points}
     made = song(automation=[curve])
-    steps = track_params(made, made.tracks[0], 10.0)
+    steps = track_params(made, made.tracks[0], 10.0, get_catalog())
     values = [(round(c["time_s"], 4), round(c["value"], 4)) for c in steps]
     # Held from the start, flat until beat 4 (2 s), a ramp to beat 6 (3 s), then a jump.
     assert values[0] == (0.0, 400)
@@ -78,7 +78,7 @@ def test_a_curve_holds_ramps_in_steps_and_jumps() -> None:
     assert len(ramp) == round(1.0 / AUTOMATION_STEP_S)
     assert ramp[0][0] == pytest.approx(2.0 + AUTOMATION_STEP_S) and ramp[-1] == (3.0, 800)
     assert values[-1] == (3.0, 200)
-    assert all(c["time_s"] < 2.5 for c in track_params(made, made.tracks[0], 2.5))
+    assert all(c["time_s"] < 2.5 for c in track_params(made, made.tracks[0], 2.5, get_catalog()))
 
 
 def test_the_mix_scales_by_gain_and_balance() -> None:

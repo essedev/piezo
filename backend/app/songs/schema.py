@@ -23,6 +23,8 @@ MAX_CLIPS = 256
 MAX_SONG_NOTES = 20000
 MAX_CURVES = 32
 MAX_POINTS = 2000
+MAX_SCENE_EVENTS = 256
+MAX_MORPH_BEATS = 256.0
 MAX_TRACK_NAME = 60
 GAIN_DB_RANGE = (-60.0, 12.0)
 # Without an explicit length, a song lasts until its last note ends plus this release.
@@ -105,6 +107,18 @@ class Automation(SongModel):
         return self
 
 
+class SceneEvent(SongModel):
+    """A scene of the track's patch recalled at a beat (docs/features/scenes.md #Brani): its
+    knobs glide to the scene's values over morph_beats, its choices change on the next bar."""
+
+    beat: Annotated[float, Field(ge=0, description="When the recall starts.")]
+    scene: Annotated[str, Field(description="The id of a scene of the track's patch.")]
+    morph_beats: Annotated[
+        float,
+        Field(ge=0, le=MAX_MORPH_BEATS, description="How long the knobs glide; 0 jumps."),
+    ] = 0.0
+
+
 class Track(SongModel):
     """A part of the song: a patch, how loud and where it sits, and what it plays."""
 
@@ -118,6 +132,14 @@ class Track(SongModel):
     muted: bool = False
     clips: Annotated[list[Clip], Field(max_length=MAX_CLIPS)] = []
     automation: Annotated[list[Automation], Field(max_length=MAX_CURVES)] = []
+    scenes: Annotated[list[SceneEvent], Field(max_length=MAX_SCENE_EVENTS)] = []
+
+    @model_validator(mode="after")
+    def _scenes_in_order(self) -> Track:
+        beats = [e.beat for e in self.scenes]
+        if beats != sorted(beats):
+            raise ValueError("gli eventi scena vanno in ordine di battito")
+        return self
 
 
 class Song(SongModel):
@@ -178,6 +200,10 @@ def song_errors(song: Song, catalog: Catalog) -> list[str]:
             for p in a.points
         ]
         errors += [f"{where}: {e}" for e in param_errors(track.patch, changes, catalog)]
+        known = track.patch.scenes or {}
+        missing = sorted({e.scene for e in track.scenes if e.scene not in known})
+        if missing:
+            errors.append(f"{where}: la patch non ha le scene {', '.join(missing)}")
         curves = [(a.module, a.param) for a in track.automation]
         if len(curves) != len(set(curves)):
             errors.append(f"{where}: due curve sullo stesso parametro")

@@ -44,6 +44,7 @@ from app.audio.service import (
 from app.clap import EMBEDDING_MODEL
 from app.clap.runtime import get_clap
 from app.engine import host
+from app.engine.catalog import get_catalog
 from app.moments.sequence import notes_sound
 from app.render.curve import beat_segments, curve, levels
 from app.render.embedding import audio_embedding, embed_flac
@@ -259,7 +260,7 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
             duration,
             keyboard_hears=notes_sound(patch),
             tempo_bpm=song.tempo_bpm,
-            params=track_params(song, track, duration),
+            params=track_params(song, track, duration, get_catalog()),
         )
         if rendered.engine_version != engine:
             raise SongFailed("il motore è cambiato durante il render: rifallo")

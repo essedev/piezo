@@ -106,7 +106,8 @@ sub-patch's exposed knob is "<instance>.<knob>"): one patch, several moods. `set
 one, `recall_scene` sets its knobs, and the page glides there over `morph_s` seconds, with \
 choices (a scale, a waveform) switching on the next bar of the clock in `tempo` \
 (`set_tempo`). Change the character of a patch with scenes before writing a curve for every \
-knob.
+knob: in a song, a track's `scenes` are events {beat, scene, morph_beats} that recall a scene \
+of its patch, choices switching on the next bar of the song.
 
 To deliver music, make a song: tracks over a beat grid at one tempo (a beat is a quarter \
 note), each with its own copy of a patch, gain, pan, clips of notes and automation curves. \

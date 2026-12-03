@@ -51,6 +51,7 @@ from app.songs.schema import (
     Clip,
     InvalidSong,
     Meter,
+    SceneEvent,
     Song,
     Track,
 )
@@ -124,6 +125,15 @@ class TrackInput(BaseModel):
             "jump."
         ),
     ] = None
+    scenes: Annotated[
+        list[SceneEvent] | None,
+        Field(
+            description="Replaces all the scene events: {beat, scene (an id in the patch's "
+            "scenes), morph_beats}, in order of beat; from the event the scene's knobs glide "
+            "to its values over morph_beats, its choices change on the next bar. On a knob a "
+            "curve also moves, whichever started last holds it."
+        ),
+    ] = None
 
 
 SongId = Annotated[uuid.UUID, Field(description="The id of a song, from list_songs.")]
@@ -181,6 +191,7 @@ async def _track(call: McpCall, given: TrackInput, existing: Track | None) -> Tr
             "muted": given.muted,
             "clips": given.clips,
             "automation": given.automation,
+            "scenes": given.scenes,
         }.items()
         if value is not None
     }
@@ -227,6 +238,7 @@ def _summary(row: SavedSong, song: Song) -> dict[str, Any]:
                 "clips": len(t.clips),
                 "notes": sum(len(c.notes) for c in t.clips),
                 "automation": [f"{a.module}.{a.param}" for a in t.automation],
+                "scene_events": len(t.scenes),
                 "from_saved_patch": str(t.source_patch_id) if t.source_patch_id else None,
                 "patch": patch_summary(t.patch, catalog),
             }
@@ -574,6 +586,7 @@ async def get_song_tool(
         for track, summary in zip(song.tracks, data["tracks"], strict=True):
             summary["clips_detail"] = [c.model_dump() for c in track.clips]
             summary["automation_detail"] = [a.model_dump() for a in track.automation]
+            summary["scenes_detail"] = [e.model_dump() for e in track.scenes]
     return as_text(data)
 
 

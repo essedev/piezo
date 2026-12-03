@@ -1,6 +1,6 @@
 # Scene
 
-Stato: in corso in M9 (S3 scene della patch, S4 scene nei brani, vedi [ROADMAP](../ROADMAP.md)). Fatti: scene e `tempo` nella patch v4, operazioni in TypeScript e Python con i casi condivisi, MCP, scivolamento nel worklet, barra delle scene (S3). Da fare: le scene nei brani (S4). Viene da una discussione del 20 novembre 2026 rimasta senza documento, ripresa nel [concept](../concepts/concept-d-musica.html) #Scene della patch.
+Stato: in corso in M9 (S3 scene della patch, S4 scene nei brani, vedi [ROADMAP](../ROADMAP.md)). Fatti: scene e `tempo` nella patch v4, operazioni in TypeScript e Python con i casi condivisi, MCP, scivolamento nel worklet, barra delle scene (S3); eventi scena nelle tracce dei brani, nel render del backend (S4). La pagina li suonerà con i brani (M8b). Viene da una discussione del 20 novembre 2026 rimasta senza documento, ripresa nel [concept](../concepts/concept-d-musica.html) #Scene della patch.
 
 Patch diverse servono per mondi sonori diversi; dentro lo stesso mondo si usa una patch sola con delle scene. Una scena è un insieme di valori di manopole con un nome; richiamarla fa scivolare le manopole nel tempo scelto, mentre quelle a scatti, come la scala, cambiano alla battuta successiva. Con le sub-patch le scene restano piccole: tengono i valori delle manopole esposte, non quelli di ogni modulo interno.
 
@@ -32,7 +32,13 @@ La barra delle scene, una funzione spegnibile in `FEATURES` ("Scene"), in basso 
 
 ## Brani (S4)
 
-Una traccia ha `scenes`, eventi `{beat, scene, morph_beats}` in ordine di battito, al posto delle curve scritte a mano per ogni manopola. Nel render (`backend/app/songs/timeline.py`) un evento diventa cambi di parametro: lo scivolamento in gradini ogni 10 ms lungo `morph_beats` battiti, i parametri a scatti sul primo battito della battuta successiva della griglia del brano (o sul battito dell'evento se cade già su una battuta). Una curva e una scena sullo stesso parametro: vince l'evento che arriva dopo nel tempo. Un cue di Motio diventa un cambio di scena ([concept](../concepts/concept-d-musica.html) #Il ponte con Motio).
+Una traccia ha `scenes`, eventi `{beat, scene, morph_beats}` in ordine di battito (al più 256, `morph_beats` da 0 a 256, 0 se manca), al posto delle curve scritte a mano per ogni manopola; la scena deve esistere nella patch della traccia. Nel render (`backend/app/songs/timeline.py`) un evento diventa cambi di parametro sulla patch srotolata, come un richiamo nella pagina:
+
+- i parametri continui scivolano con `glide_steps` dal valore che hanno in quell'istante al valore della scena in `morph_beats` battiti; una manopola esposta scivola nei parametri che muove;
+- i parametri a scatti cambiano sul primo battito della battuta successiva della griglia del brano (`meter`), o sul battito dell'evento se apre già una battuta;
+- ogni parametro è tenuto da quello che è partito per ultimo: un tratto di curva (da un battito con punti fino al successivo, o la tenuta dopo l'ultimo punto) o un evento scena (dal suo inizio, o dalla battuta per i parametri a scatti). Un evento che arriva mentre ne scivola un altro riparte dal valore raggiunto; un punto di curva dopo l'evento si riprende la manopola; sullo stesso istante vince la scena.
+
+Senza eventi scena le curve restano cambi sulle manopole della patch, come prima: i brani già scritti suonano identici. Un cue di Motio diventa un cambio di scena ([concept](../concepts/concept-d-musica.html) #Il ponte con Motio).
 
 ## MCP
 
@@ -45,5 +51,5 @@ Una traccia ha `scenes`, eventi `{beat, scene, morph_beats}` in ordine di battit
 - `contracts/operations/`: le operazioni sulle scene, il richiamo e il suo inverso, i valori tolti con un modulo.
 - `contracts/glide/`: i gradini dello scivolamento (rette, passi interi, durata zero, scala logaritmica), in Vitest e in pytest.
 - Worklet (Vitest con il motore vero): lo scivolamento arriva al valore in `morph_s`, i parametri a scatti cambiano sul battito giusto di un Pendolo.
-- Backend: un brano con eventi scena renderizzato uguale allo stesso brano con le curve equivalenti scritte a mano.
+- Backend (`backend/tests/test_song_scenes.py`): scivolamento, scelte sulla battuta, manopole esposte, richiamo durante uno scivolamento, curva contro scena, errori; un brano con eventi scena renderizzato identico allo stesso brano con le curve equivalenti scritte a mano; con Postgres e token veri un agente scrive gli eventi con `create_song` e `set_track` e renderizza.
 - E2E: salvare due scene, richiamarle con scivolamento, annullare.

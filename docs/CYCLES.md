@@ -14,7 +14,7 @@ Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicl
 - G4, bozze ([features/drafts.md](features/drafts.md)): il giro raccoglie le bozze di un intento, ognuna un brano con i suoi impegni e uno stato (proposta, scartata con il motivo, scelta). Tool `start_round`, `create_song` con `round_id`, `discard_draft`, `list_rounds`, `get_round`; le istruzioni del server chiedono bozze invece di un brano solo e nominano i luoghi comuni. Nella pagina la funzione Bozze elenca i giri, fa ascoltare ogni bozza e registra la scelta con un giudizio.
 - G5, novità: 1 meno la somiglianza più alta, audio contro audio, fra il mix di una bozza e i brani già fatti; sotto la soglia dell'utente (0,12 finché non la tara nella pagina del giro) la bozza si scarta da sola con il brano a cui somiglia.
 - M1, ponte con Motio: un giro prende il foglio dei cue di un video; `fit_tempo` trova tempo e fase della griglia che mettono gli accenti sul battito (sul teaser 112,4 BPM, i tre accenti entro 5 ms, dove senza fase il migliore mancava di 211 ms); ogni render riporta come gli attacchi cadono sui cue, accenti entro mezzo fotogramma. Dal lato di Motio, l'esportazione del foglio dei cue e il controllo degli accenti di una colonna sonora.
-- Prova: `experiments/teaser-round/compose.py` compone il teaser come giro di tre bozze (dub minimal, pulsazione half-time scura, 2-step) sui cue, via OAuth e MCP veri sullo stack di sviluppo, e scrive i mix in `out/` per il confronto. Non ancora eseguita.
+- Prova: `experiments/teaser-round/compose.py` compone il teaser come giro di tre bozze (dub minimal, pulsazione half-time scura, 2-step) sui cue, via OAuth e MCP veri sullo stack di sviluppo, e scrive i mix in `out/` per il confronto. Eseguita il 3 dicembre sull'account locale `demo@piezo.local`: tre bozze renderizzate, accenti presi entro 13 ms con la misura di piezo e entro 5 ms con quella di Motio (`check-accents.ts`), mix molto scuri (baricentro fra 88 e 123 Hz). Novità vuota: in quell'account non c'erano brani fatti con cui confrontare.
 
 **Decisioni**:
 
@@ -22,7 +22,7 @@ Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicl
 - Una sola tabella di giudizi per momenti e render di brani; scartata una tabella a parte per i brani ([features/drafts.md](features/drafts.md) #Brani giudicabili (G3)).
 - Novità e somiglianza fra brani si misurano audio contro audio; la vicinanza a un intento scritto resta un indizio ([features/drafts.md](features/drafts.md) #Brani giudicabili (G3)).
 
-**Prossimo passo**: chiudere l'ondata 1 con la prova vera: eseguire `compose.py`, confrontare all'orecchio i tre mix con la musica del generatore di Motio, passarli al controllo degli accenti di Motio e tarare la soglia di novità. In parallelo G1, i trenta momenti giudicati dall'utente. Poi l'ondata 2, sub-patch e scene (M9).
+**Prossimo passo**: chiudere l'ondata 1 con l'orecchio dell'utente: ascoltare le tre bozze (pagina Bozze dello stack locale, o i FLAC in `experiments/teaser-round/out/`) contro `teaser.wav` del generatore di Motio, sceglierne e giudicarne una, tarare la soglia di novità. In parallelo G1, i trenta momenti giudicati dall'utente. Poi l'ondata 2, sub-patch e scene (M9).
 
 ## Ciclo 9: ascolto dei livelli, funzioni per account e il brano senza UI (M8a)
 

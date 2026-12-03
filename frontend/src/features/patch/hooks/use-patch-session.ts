@@ -13,6 +13,7 @@ import {
   receive,
   request,
   shownDocument,
+  type Glide,
   type LiveContext,
   type LiveDocument,
   type Step,
@@ -52,6 +53,8 @@ export interface PatchSession {
   arrange: () => Promise<string | null>;
   // Tells the server whether the audio runs and which notes are held (for MCP clients).
   presence: (audio: boolean, notes: number[]) => void;
+  // The newest scene recalled with a glide: the engine glides to it.
+  glide: Glide | null;
 }
 
 /** The session once the first snapshot arrived; before that, what the page is waiting for. */
@@ -168,6 +171,7 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
       onTestNote: requests.onTestNote,
       arrange: requests.arrange,
       presence: requests.presence,
+      glide: state.glide,
     },
   };
 }

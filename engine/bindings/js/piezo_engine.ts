@@ -386,6 +386,14 @@ export class PiezoEngine {
     return new Float32Array(this.wasm.memory.buffer, pointer, size).slice();
   }
 
+  // A view on a module's output, by engine slot and output index: its last internal block, the
+  // first voice first. Valid until the engine's memory grows (memoryBuffer() changes) or the
+  // module goes: allocates a view, so the audio thread keeps it.
+  outputView(slot: number, output: number): Float32Array {
+    const pointer = this.wasm.piezo_module_output(slot, output);
+    return new Float32Array(this.wasm.memory.buffer, pointer, this.wasm.piezo_block());
+  }
+
   // A view on what a display module shows, by engine slot; null for any other module. Valid
   // until the engine's memory grows (memoryBuffer() changes) or the module goes: allocates a
   // view, so the audio thread keeps it and checks memoryBuffer() before each use.

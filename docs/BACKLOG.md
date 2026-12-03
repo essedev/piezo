@@ -44,6 +44,7 @@ Emerso da una composizione via MCP del 2026-11-27: un brano techno fatto dentro 
 
 - Sub-patch dentro sub-patch: la patch v4 ne ammette un livello solo ([features/subpatch.md](features/subpatch.md) #Limiti)
 - Dentro una sub-patch il cavo che parte da un Ingresso ha il colore dell'audio anche quando porta altezza o gate: il colore viene dal tipo generico `inlet`, non da cosa riceve l'istanza. Va dato il segnale ricavato (quello della presa dell'istanza) al disegno dei cavi e degli anelli dell'Ingresso
+- Lo scivolamento di una scena in battute quando c'è un `tempo`, oltre che in secondi; e la battuta contata dalla nascita del Pendolo nel motore, non da quando la pagina lo vede la prima volta (dopo un ricaricamento della pagina il conteggio riparte)
 - Griglia di clip lanciati per scene (era M8c), sopra le clip della timeline di M8b e le scene della patch
 
 ## Emozioni

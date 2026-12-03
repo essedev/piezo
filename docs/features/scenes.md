@@ -1,6 +1,6 @@
 # Scene
 
-Stato: in corso in M9 (S3 scene della patch, S4 scene nei brani, vedi [ROADMAP](../ROADMAP.md)). Fatti: scene e `tempo` nella patch v4, operazioni in TypeScript e Python con i casi condivisi, MCP. Da fare: lo scivolamento nel worklet, la barra delle scene, le scene nei brani. Viene da una discussione del 20 novembre 2026 rimasta senza documento, ripresa nel [concept](../concepts/concept-d-musica.html) #Scene della patch.
+Stato: in corso in M9 (S3 scene della patch, S4 scene nei brani, vedi [ROADMAP](../ROADMAP.md)). Fatti: scene e `tempo` nella patch v4, operazioni in TypeScript e Python con i casi condivisi, MCP, scivolamento nel worklet, barra delle scene (S3). Da fare: le scene nei brani (S4). Viene da una discussione del 20 novembre 2026 rimasta senza documento, ripresa nel [concept](../concepts/concept-d-musica.html) #Scene della patch.
 
 Patch diverse servono per mondi sonori diversi; dentro lo stesso mondo si usa una patch sola con delle scene. Una scena è un insieme di valori di manopole con un nome; richiamarla fa scivolare le manopole nel tempo scelto, mentre quelle a scatti, come la scala, cambiano alla battuta successiva. Con le sub-patch le scene restano piccole: tengono i valori delle manopole esposte, non quelli di ogni modulo interno.
 
@@ -20,15 +20,15 @@ Patch diverse servono per mondi sonori diversi; dentro lo stesso mondo si usa un
 
 ## Come suona un richiamo
 
-- **Parametri continui**: scivolano dal valore che hanno al valore della scena in `morph_s` secondi, in linea retta nella corsa della manopola, a gradini ogni 10 ms che il motore ammorbidisce, come le curve dei brani ([songs](songs.md) #Dai battiti al motore). Lo fa il worklet, blocco per blocco, con la funzione condivisa che genera i gradini (`glideSteps` in TypeScript, `glide_steps` in Python, casi in `contracts/glide/`): nessun DSP in JavaScript, solo eventi di parametro. Un parametro a passi interi scivola a passi.
+- **Parametri continui**: scivolano dal valore che hanno al valore della scena in `morph_s` secondi, in linea retta nella corsa della manopola, a gradini ogni 10 ms che il motore ammorbidisce, come le curve dei brani ([songs](songs.md) #Dai battiti al motore). Lo fa il worklet, blocco per blocco (`frontend/src/audio/knob-motion.ts`), con la funzione condivisa che genera i gradini (`glideSteps` in `engine/bindings/js/glide.ts`, `glide_steps` in `backend/app/patch/glide.py`, casi in `contracts/glide/`): nessun DSP in JavaScript, solo eventi di parametro, e i gradini si calcolano all'arrivo del messaggio, mai mentre il motore suona. Un parametro a passi interi scivola a passi. Lo scivolamento vale sui parametri della patch srotolata: una manopola esposta scivola nei parametri che muove.
 - **Parametri a scatti**: quelli con una scelta con nome (`options` nel catalogo: la scala del Pentagramma, la forma di un oscillatore) non scivolano: cambiano sul primo battito della battuta successiva. Il worklet conta i battiti del Pendolo del `tempo` (i fronti di salita della sua uscita, divisi per la suddivisione) da quando il modulo è nato nel motore: il primo battito di ogni gruppo di `beats_per_bar` è l'inizio di una battuta. Senza Pendolo, cambiano alla fine dello scivolamento.
 - **Annullare** un richiamo torna ai valori di prima subito, senza scivolare.
 - Un richiamo mentre ne scivola un altro riparte dai valori che i parametri hanno in quell'istante.
-- Il motore dal vivo non ha bisogno di saperlo: riceve cambi di parametro come da una manopola. La patch confermata ha già i valori di arrivo; la pagina riceve `recall_scene` nella `change` (o lo applica lei stessa) e chiede al worklet lo scivolamento.
+- Il motore dal vivo non ha bisogno di saperlo: riceve cambi di parametro come da una manopola. La patch confermata ha già i valori di arrivo; la sessione dal vivo della pagina segna `glide` quando applica un `recall_scene` con `morph_s` (suo o di un altro client: la conferma del proprio non lo ripete), e `AudioEngine.sync` manda al worklet lo scivolamento al posto dei cambi immediati. Il Pendolo del `tempo` arriva al worklet a ogni cambio di struttura o di battuta.
 
 ## Pagina
 
-La barra delle scene, una funzione spegnibile in `FEATURES` ("Scene"): sopra il canvas, un bottone per scena con il nome, "Salva scena", il tempo di scivolamento (0, 1, 2, 4, 8 s o battute se c'è un `tempo`). Clic su una scena la richiama; il menu della scena la rinomina, la riscrive con i valori attuali o la toglie. La scena richiamata per ultima resta accesa finché un suo parametro non cambia.
+La barra delle scene, una funzione spegnibile in `FEATURES` ("Scene"), in basso al centro del canvas della patch, fra i controlli dello zoom e la minimappa (non dentro una sub-patch né nella vista immersiva): un bottone per scena con il nome, "Salva scena", il tempo di scivolamento ("subito", 1, 2, 4 o 8 s) e "Battute da", il Pendolo del `tempo` fra quelli della patch e delle sue sub-patch. Clic su una scena la richiama; il tasto destro apre rinomina, "Riscrivi con le manopole di adesso" ed elimina. "Salva scena" tiene ogni manopola esposta delle sub-patch e ogni altra manopola lontana dal suo default, fuori le voci della Tastiera. È accesa la scena su cui stanno tutte le manopole che tiene: non c'è uno stato a parte, si ricava dalla patch (`frontend/src/features/scenes/`).
 
 ## Brani (S4)
 

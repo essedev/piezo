@@ -5,6 +5,7 @@ import type { PatchSound, PortRef } from "@engine/patch";
 import { ANALYSIS } from "./analysis";
 import { displaySlots } from "./displays";
 import { EventKind, EventRingReader, Telemetry, telemetryViews } from "./event-ring";
+import { KnobMotion, type GlideMove } from "./knob-motion";
 
 // AudioWorkletGlobalScope is not in the TypeScript DOM lib.
 declare const sampleRate: number;
@@ -29,7 +30,19 @@ export type ToProcessor =
   // The screensaver shows the analysis of the output: on while it does, off otherwise.
   | { type: "analysis"; on: boolean }
   // What the user isolates while listening: muted cable keys and an output played alone.
-  | { type: "listen"; muted: string[]; probe: PortRef | null };
+  | { type: "listen"; muted: string[]; probe: PortRef | null }
+  // A scene recalled over some time: knobs that glide (by module index in the patch of the
+  // generation), and choices that switch on the next bar of the tempo's clock, or at the end.
+  | {
+      type: "glide";
+      generation: number;
+      frames: number;
+      moves: GlideMove[];
+      switches: { index: number; param: number; value: number }[];
+    }
+  // The clock whose bars a recall waits for (its index in the patch of the generation), and
+  // how many of its pulses make a bar; index -1 for none.
+  | { type: "tempo"; generation: number; index: number; pulsesPerBar: number };
 
 export type FromProcessor = { type: "ready" } | { type: "error"; message: string };
 
@@ -56,6 +69,8 @@ class EngineProcessor extends AudioWorkletProcessor {
   private readonly analysis: Float32Array;
   private analysing = false;
   private analysisView: Float32Array | null = null;
+  // A recalled scene's knobs gliding and its choices waiting for the bar.
+  private readonly motion = new KnobMotion();
 
   constructor(options: { processorOptions: ProcessorOptions }) {
     super();
@@ -103,6 +118,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     }
 
     const frames = out[0].length;
+    this.motion.beforeBlock(engine, now, frames);
     const rendered = engine.render(frames);
     if (typeof rendered === "number") {
       this.fail(`render failed with code ${rendered}`);
@@ -121,6 +137,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       if (channel < 2) this.peaks[channel] = peak;
     }
     this.publishDisplays(engine);
+    this.motion.afterBlock(engine, now + frames);
     if (this.analysing) {
       // A new view only after the engine's memory grew, never per block.
       if (this.analysisView?.buffer !== engine.memoryBuffer()) {
@@ -150,6 +167,19 @@ class EngineProcessor extends AudioWorkletProcessor {
     if (message.type === "analysis") {
       this.engine.setAnalysis(message.on);
       this.analysing = message.on;
+      return;
+    }
+    if (message.type === "glide") {
+      if (message.generation === this.generation) {
+        this.motion.start(message, this.slots, this.engine.now(), sampleRate);
+      }
+      return;
+    }
+    if (message.type === "tempo") {
+      if (message.generation === this.generation) {
+        const slot = message.index < 0 ? -1 : this.slots[message.index];
+        this.motion.follow(slot, message.pulsesPerBar);
+      }
       return;
     }
     if (message.type === "listen") {

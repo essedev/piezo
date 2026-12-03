@@ -52,7 +52,7 @@ export function SessionShell({ engine, account }: Props) {
 function Session({ engine, account, session }: Props & { session: PatchSession }) {
   const { catalog } = engine;
   const { view, item, go, openMoment, openRound } = useView();
-  const playback = usePlayback(engine, session.patch, session.version);
+  const playback = usePlayback(engine, session.patch, session.version, session.glide);
   const { recorder } = playback;
   const remote = useRemoteNotices(session, playback.player, playback.running !== null);
   const demos = useDemos(catalog);

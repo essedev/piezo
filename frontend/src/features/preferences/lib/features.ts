@@ -23,6 +23,11 @@ export const FEATURES = [
     description: "Registrare quello che suoni, riascoltarlo e giudicarlo in I miei momenti.",
   },
   {
+    id: "scenes",
+    label: "Scene",
+    description: "Valori delle manopole con un nome, da richiamare facendo scivolare le manopole.",
+  },
+  {
     id: "drafts",
     label: "Bozze",
     description:

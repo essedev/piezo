@@ -328,3 +328,38 @@ describe("sameJson", () => {
     expect(sameJson({ a: 1 }, { a: 1, b: undefined })).toBe(false);
   });
 });
+
+describe("glides", () => {
+  const scene: Operation[] = [
+    {
+      op: "set_scene",
+      id: "chiara",
+      scene: { name: "Chiara", values: { "prisma-1.cutoff": 4000 } },
+    },
+  ];
+  const recall = (morph_s?: number): Operation[] => [{ op: "recall_scene", id: "chiara", morph_s }];
+
+  it("a recall with a glide here asks the engine to glide, once per recall", () => {
+    const saved = edit(online(), "a", scene, 0).state;
+    expect(saved.glide).toBeNull();
+    const now = edit(saved, "b", recall(), 1000).state;
+    expect(now.glide).toBeNull();
+    const glided = edit(now, "c", recall(4), 2000).state;
+    expect(glided.glide).toEqual({ seq: 1, morphS: 4 });
+    // Our own change confirmed does not glide again; another client's recall does.
+    const confirmed = receive(
+      glided,
+      change(1, scene, { client: "page:me", id: "a" }),
+      context(),
+      3000,
+    ).state;
+    expect(confirmed.glide).toEqual({ seq: 1, morphS: 4 });
+    const theirs = receive(
+      confirmed,
+      change(2, recall(2), { client: "page:other", id: "x" }),
+      context(),
+      4000,
+    ).state;
+    expect(theirs.glide).toEqual({ seq: 2, morphS: 2 });
+  });
+});

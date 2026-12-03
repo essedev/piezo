@@ -62,11 +62,13 @@ function exp2(x: number): number {
   return n >= 0 ? sum * scale : sum / scale;
 }
 
-function travel(scale: "linear" | "log", value: number): number {
+/** A knob's value in its travel: itself, or octaves on a logarithmic knob. */
+export function travel(scale: "linear" | "log", value: number): number {
   return scale === "log" ? log2(value) : value;
 }
 
-function fromTravel(scale: "linear" | "log", x: number): number {
+/** A point of a knob's travel as its value. */
+export function fromTravel(scale: "linear" | "log", x: number): number {
   return scale === "log" ? exp2(x) : x;
 }
 

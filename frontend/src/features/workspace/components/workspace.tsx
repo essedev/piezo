@@ -17,6 +17,7 @@ import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { StudyPanel } from "../../study/components/study-panel";
 import { CreateSubPatchDialog } from "../../subpatch/components/create-subpatch-dialog";
 import { ScopeBar } from "../../subpatch/components/scope-bar";
+import { SceneBar } from "../../scenes/components/scene-bar";
 import { useCanvasScope } from "../../subpatch/hooks/use-scope";
 import { useAddModule } from "../hooks/use-add-module";
 import { useImmersive } from "../hooks/use-immersive";
@@ -79,6 +80,7 @@ export function Workspace(props: Props) {
     layers: features.on("layers"),
     moments: features.on("moments"),
     screensaver: features.on("screensaver"),
+    scenes: features.on("scenes"),
   };
   const [layersOpen, setLayersOpen] = useStoredFlag("piezo.layers", false);
   // Layers read the patch's own modules, sub-patch instances included.
@@ -174,6 +176,9 @@ export function Workspace(props: Props) {
           silenced={inside ? undefined : listen.silenced}
         />
       </DisplayContext>
+      {!inside && available.scenes && !immersive && (
+        <SceneBar patch={patch} catalog={catalog} apply={apply} />
+      )}
       {inside && (
         <ScopeBar
           name={patch.definitions?.[inside.definition]?.name ?? inside.definition}

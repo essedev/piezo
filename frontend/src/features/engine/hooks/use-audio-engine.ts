@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Patch } from "@engine/patch";
 import { AudioEngine } from "../../../audio/audio-engine";
 import type { EngineModule } from "../../../audio/engine-module";
+import type { Glide } from "../../patch/lib/live-session";
 
 export type AudioState =
   | { status: "idle" }
@@ -9,16 +10,20 @@ export type AudioState =
   | { status: "running"; audio: AudioEngine }
   | { status: "error"; message: string };
 
-// Audio starts on a user gesture with the patch of that moment, then follows every change.
-export function useAudioEngine(engine: EngineModule, patch: Patch) {
+// Audio starts on a user gesture with the patch of that moment, then follows every change; a
+// scene recalled with a glide reaches the engine as a glide, once.
+export function useAudioEngine(engine: EngineModule, patch: Patch, glide: Glide | null = null) {
   const [state, setState] = useState<AudioState>({ status: "idle" });
   const audioRef = useRef<AudioEngine | null>(null);
   const patchRef = useRef(patch);
+  const glidedRef = useRef(glide?.seq ?? 0);
 
   useEffect(() => {
     patchRef.current = patch;
-    audioRef.current?.sync(patch);
-  }, [patch]);
+    const fresh = glide !== null && glide.seq !== glidedRef.current;
+    if (glide) glidedRef.current = glide.seq;
+    audioRef.current?.sync(patch, fresh ? glide.morphS : 0);
+  }, [patch, glide]);
 
   // Resolves to the running engine, or null when it could not start.
   const start = useCallback(async (): Promise<AudioEngine | null> => {

@@ -65,26 +65,28 @@ def _exp2(x: float) -> float:
     return total * scale if n >= 0 else total / scale
 
 
-def _travel(scale: Literal["linear", "log"], value: float) -> float:
+def travel(scale: Literal["linear", "log"], value: float) -> float:
+    """A knob's value in its travel: itself, or octaves on a logarithmic knob."""
     return _log2(value) if scale == "log" else value
 
 
-def _from_travel(scale: Literal["linear", "log"], x: float) -> float:
+def from_travel(scale: Literal["linear", "log"], x: float) -> float:
+    """A point of a knob's travel as its value."""
     return _exp2(x) if scale == "log" else x
 
 
 def macro_position(macro: Macro, value: float) -> float:
     """Where a value of an exposed knob sits in its travel, from 0 (min) to 1 (max)."""
     v = min(macro.max, max(macro.min, value))
-    low = _travel(macro.scale, macro.min)
-    return (_travel(macro.scale, v) - low) / (_travel(macro.scale, macro.max) - low)
+    low = travel(macro.scale, macro.min)
+    return (travel(macro.scale, v) - low) / (travel(macro.scale, macro.max) - low)
 
 
 def target_value(param: ParamSpec, target: MacroTarget, position: float) -> float:
     """The value a target takes at a position of its exposed knob, on its parameter's steps."""
-    low = _travel(param.scale, target.min)
-    high = _travel(param.scale, target.max)
-    value = _from_travel(param.scale, low + position * (high - low))
+    low = travel(param.scale, target.min)
+    high = travel(param.scale, target.max)
+    value = from_travel(param.scale, low + position * (high - low))
     if param.step > 0:
         value = param.min + math.floor((value - param.min) / param.step + 0.5) * param.step
     return min(param.max, max(param.min, value))
@@ -93,8 +95,8 @@ def target_value(param: ParamSpec, target: MacroTarget, position: float) -> floa
 def target_share(param: ParamSpec, target: MacroTarget) -> float:
     """The share of its parameter's travel a target covers: a cable into the knob moves it by
     this."""
-    whole = _travel(param.scale, param.max) - _travel(param.scale, param.min)
-    return (_travel(param.scale, target.max) - _travel(param.scale, target.min)) / whole
+    whole = travel(param.scale, param.max) - travel(param.scale, param.min)
+    return (travel(param.scale, target.max) - travel(param.scale, target.min)) / whole
 
 
 def _target_param(inside: InnerPatch, catalog: Catalog, target: MacroTarget) -> ParamSpec | None:

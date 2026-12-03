@@ -101,6 +101,21 @@ export interface LiveState {
   document: LiveDocument;
   // Grows with every "document" message: the library changed on the server.
   documentEvents: number;
+  // The newest scene recalled with a glide, here or by another client: the engine glides to it.
+  glide: Glide | null;
+}
+
+/** A recall to glide to: seq tells one recall from the next, morphS how long it takes. */
+export interface Glide {
+  seq: number;
+  morphS: number;
+}
+
+// The glide a group of operations asks for, if it recalls a scene over some time.
+function glideOf(previous: Glide | null, ops: Operation[]): Glide | null {
+  const recall = ops.findLast((op) => op.op === "recall_scene");
+  if (!recall || recall.op !== "recall_scene" || !recall.morph_s) return previous;
+  return { seq: (previous?.seq ?? 0) + 1, morphS: recall.morph_s };
 }
 
 /** The next state and what to send; resync asks for a new socket, clearStored for the I/O. */
@@ -139,6 +154,7 @@ export function initialLiveState(): LiveState {
     remote: null,
     document: { id: null, name: null, dirty: false },
     documentEvents: 0,
+    glide: null,
   };
 }
 
@@ -184,6 +200,7 @@ export function localApply(
     if (!(error instanceof OperationError)) throw error;
     return { state: { ...state, error: error.message }, send: [] };
   }
+  state = { ...state, glide: glideOf(state.glide, edit.ops) };
   const tail = state.pending.at(-1);
   const key = edit.coalesceKey;
   // A held group with the same key only sets values: the newest ones replace it.
@@ -329,6 +346,8 @@ function receiveChange(
           message.actor === "llm"
             ? remoteNotice(state.remote, state.confirmed, message, catalog)
             : state.remote,
+        // Our own recall glides already, from when it was applied here.
+        glide: own ? state.glide : glideOf(state.glide, message.ops),
       },
       catalog,
     ),

@@ -59,6 +59,8 @@ export class AudioEngine {
   private unrolled: Unrolled;
   // What the user isolates, on the cables they see: mapped again after every structural change.
   private listened: { muted: string[]; probe: PortRef | null } = { muted: [], probe: null };
+  // The clock and bar last sent to the worklet, to send them again only when they change.
+  private tempoKey = "";
   private generation = 0;
   private droppedEvents = 0;
 
@@ -183,7 +185,7 @@ export class AudioEngine {
 
   // Brings the engine to the patch, its sub-patches unrolled: a message for structural changes,
   // ring events otherwise.
-  sync(patch: Patch): void {
+  sync(patch: Patch, morphS = 0): void {
     const previous = this.unrolled.sound;
     this.patch = patch;
     this.unrolled = unrollPatch(patch, this.catalog);
@@ -194,18 +196,57 @@ export class AudioEngine {
       const message: ToProcessor = { type: "patch", generation: this.generation, patch: sound };
       this.node.port.postMessage(message);
       if (this.listened.muted.length > 0 || this.listened.probe) this.sendListening();
+      this.followTempo(true);
       return;
     }
+    // A recall with a glide: knobs glide in the worklet, choices wait for the next bar.
+    const glide: Extract<ToProcessor, { type: "glide" }> = {
+      type: "glide",
+      generation: this.generation,
+      frames: Math.round(morphS * this.context.sampleRate),
+      moves: [],
+      switches: [],
+    };
     sound.modules.forEach((module, index) => {
       const before = previous.modules[index].params;
       const spec = this.catalog.modules.find((m) => m.type === module.type);
       spec?.params.forEach((param, paramIndex) => {
         const value = module.params[param.id];
-        if (value !== before[param.id]) {
-          this.send(EventKind.SetParam, index, paramIndex, value);
+        if (value === before[param.id]) return;
+        if (morphS <= 0) this.send(EventKind.SetParam, index, paramIndex, value);
+        else if (param.options.length > 0) {
+          glide.switches.push({ index, param: paramIndex, value });
+        } else {
+          glide.moves.push({
+            index,
+            param: paramIndex,
+            from: before[param.id],
+            to: value,
+            spec: { min: param.min, max: param.max, step: param.step, scale: param.scale },
+          });
         }
       });
     });
+    if (glide.moves.length + glide.switches.length > 0) this.node.port.postMessage(glide);
+    this.followTempo(false);
+  }
+
+  // The clock of the patch's tempo for the worklet: sent again when it or its bar changes.
+  private followTempo(always: boolean): void {
+    const tempo = this.patch.tempo;
+    const index = tempo ? this.unrolled.sound.modules.findIndex((m) => m.id === tempo.clock) : -1;
+    const clock = index >= 0 ? this.unrolled.sound.modules[index] : null;
+    const pulsesPerBar = clock && tempo ? tempo.beats_per_bar * (clock.params.division ?? 1) : 0;
+    const key = `${index}:${pulsesPerBar}`;
+    if (!always && key === this.tempoKey) return;
+    this.tempoKey = key;
+    const message: ToProcessor = {
+      type: "tempo",
+      generation: this.generation,
+      index,
+      pulsesPerBar,
+    };
+    this.node.port.postMessage(message);
   }
 
   // Ramps the playback volume to a level, resolving when the ramp is over.

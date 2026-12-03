@@ -7,6 +7,7 @@ import { JudgmentForm } from "../../moments/components/judgment-form";
 import { RenderPlayer } from "../../moments/components/render-player";
 import { featureTags } from "../../moments/lib/describe";
 import { judgmentSummary } from "../../moments/lib/judgment";
+import { useNoveltyThreshold } from "../../preferences/hooks/use-features";
 import { useChooseDraft, useDeleteRound, useRound } from "../hooks/use-drafts";
 import { playable, type Draft, type DraftStatus, type RoundDetail } from "../lib/api";
 
@@ -18,6 +19,7 @@ interface Props {
 }
 
 const one = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
+const two = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // Drafts arrive while an agent works on the round: the page looks again now and then.
 const REFRESH_MS = 10_000;
@@ -87,6 +89,7 @@ function Round({ round, onHome }: { round: RoundDetail; onHome: () => void }) {
           <DialogButton onClick={() => setDeleting(true)}>Elimina il giro</DialogButton>
         </div>
         <p className="text-[13.5px] leading-relaxed text-ink-muted">{round.intent}</p>
+        <NoveltyThreshold fallback={round.novelty_threshold} />
         {round.avoid.length > 0 && (
           <ul aria-label="Da evitare" className="flex flex-wrap gap-1.5">
             {round.avoid.map((line) => (
@@ -168,6 +171,39 @@ function Round({ round, onHome }: { round: RoundDetail; onHome: () => void }) {
   );
 }
 
+// The user tunes it listening to the drafts it discards: it applies to the next measures.
+function NoveltyThreshold({ fallback }: { fallback: number }) {
+  const threshold = useNoveltyThreshold(fallback);
+  const [text, setText] = useState(two.format(threshold.value));
+  const save = () => {
+    const value = Number(text.replace(",", "."));
+    if (Number.isFinite(value) && value >= 0 && value <= 1) threshold.set(value);
+    else setText(two.format(threshold.value));
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
+      <label htmlFor="novelty-threshold">Soglia di novità</label>
+      <input
+        id="novelty-threshold"
+        inputMode="decimal"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={save}
+        onKeyDown={(event) => event.key === "Enter" && save()}
+        className="w-16 rounded-block border border-line-strong bg-surface px-2 py-1 text-[12.5px] text-ink outline-none focus:border-accent"
+      />
+      <span>
+        sotto questa novità una bozza si scarta da sola. Vale per le misure dei prossimi render.
+      </span>
+      {threshold.error && (
+        <span role="alert" className="text-danger">
+          Soglia non salvata: {errorMessage(threshold.error)}.
+        </span>
+      )}
+    </div>
+  );
+}
+
 function DraftCard({
   draft,
   picked,
@@ -197,6 +233,12 @@ function DraftCard({
       </ul>
       {draft.discard_reason && (
         <p className="text-[12px] text-danger">Scartata: {draft.discard_reason}</p>
+      )}
+      {draft.novelty !== null && (
+        <p className="text-[12px] text-ink-muted">
+          Novità {two.format(draft.novelty)}
+          {draft.nearest_title && ` rispetto a «${draft.nearest_title}», il brano più vicino`}
+        </p>
       )}
       <p className="flex flex-wrap gap-x-3 text-[11.5px] text-ink-faint">
         <span>{one.format(draft.tempo_bpm)} BPM</span>

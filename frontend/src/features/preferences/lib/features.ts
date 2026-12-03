@@ -38,9 +38,11 @@ export const FEATURES = [
 /** The id of an optional feature. */
 export type FeatureId = (typeof FEATURES)[number]["id"];
 
-/** What the user changed, by feature id: what the server keeps. */
+/** What the user changed (features by id, the drafts' novelty threshold): the server keeps it. */
 export interface Preferences {
   features: Partial<Record<string, boolean>>;
+  // Below it a draft is discarded when its render is measured; the server's default if absent.
+  novelty_threshold?: number;
 }
 
 /** Whether a feature is on: what the user chose, else on. */

@@ -108,6 +108,11 @@ class SavedSong(Entity):
     commitments: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     draft_status: Mapped[str | None] = mapped_column(Text)
     discard_reason: Mapped[str | None] = mapped_column(Text)
+    # How far a draft's sound is from the songs already made (1 minus the highest likeness),
+    # the closest of them, and the version measured (docs/features/drafts.md#Novità (G5)).
+    novelty: Mapped[float | None] = mapped_column(Double)
+    nearest_song_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("song.id"))
+    novelty_version: Mapped[int | None] = mapped_column(Integer)
 
 
 class SongRender(Record):

@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audio.models import AudioFile
@@ -20,7 +20,6 @@ from app.audio.service import unexpired
 from app.clap import EMBEDDING_MODEL
 from app.moments.models import Annotation
 from app.songs.models import SavedSong, SongRender
-from app.songs.render import keep_render
 
 # Kept renders per user: each is a few MB of FLAC in the database.
 MAX_KEPT_PER_USER = 400
@@ -200,10 +199,13 @@ async def similar_songs(
     *,
     exclude: Sequence[uuid.UUID] = (),
     limit: int = 10,
+    made_outside: uuid.UUID | None = None,
 ) -> list[Likeness]:
     """The user's active songs that sound most like an embedding, closest first.
 
-    Only songs with an embedding of the current model; an exact scan, as for moments.
+    Only songs with an embedding of the current model; an exact scan, as for moments. With
+    `made_outside` (a round), only the songs already made: outside any round or chosen in one,
+    never a draft of that round.
     """
     distance = SavedSong.audio_embedding.cosine_distance(embedding)
     query = (
@@ -218,5 +220,23 @@ async def similar_songs(
     )
     if exclude:
         query = query.where(SavedSong.id.not_in(exclude))
+    if made_outside is not None:
+        query = query.where(
+            or_(SavedSong.round_id.is_(None), SavedSong.draft_status == "chosen"),
+            SavedSong.round_id.is_distinct_from(made_outside),
+        )
     rows = await session.execute(query)
     return [Likeness(song, round(1.0 - float(d), 4)) for song, d in rows]
+
+
+async def keep_render(session: AsyncSession, row: SongRender) -> None:
+    """Keeps a done render and the file of its mix from expiring: judged, or chosen.
+
+    The stems keep their expiry: a kept render is its mix, the sound the user heard.
+    """
+    row.expires_at = None
+    await session.execute(
+        update(AudioFile)
+        .where(AudioFile.song_render_id == row.id, AudioFile.track_id.is_(None))
+        .values(expires_at=None)
+    )

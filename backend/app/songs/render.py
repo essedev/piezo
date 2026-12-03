@@ -58,6 +58,7 @@ from app.render.engine import (
 )
 from app.render.features import measure
 from app.songs.models import SavedSong, SongRender
+from app.songs.novelty import measure_novelty
 from app.songs.schema import Song
 from app.songs.service import get_song
 from app.songs.timeline import track_notes, track_params
@@ -403,6 +404,7 @@ async def _sound_of_song(
         song.audio_embedding = embedding
         song.embedding_model = EMBEDDING_MODEL
         song.embedding_version = row.song_version
+        await measure_novelty(session, song)
 
 
 async def embed_missing_songs(sessions: async_sessionmaker[AsyncSession]) -> int:
@@ -444,19 +446,6 @@ async def embed_missing_songs(sessions: async_sessionmaker[AsyncSession]) -> int
 def _embedded(vector: NDArray[np.float32], row: SongRender) -> None:
     row.audio_embedding = vector
     row.embedding_model = EMBEDDING_MODEL
-
-
-async def keep_render(session: AsyncSession, row: SongRender) -> None:
-    """Keeps a done render and the file of its mix from expiring: judged, or chosen.
-
-    The stems keep their expiry: a kept render is its mix, the sound the user heard.
-    """
-    row.expires_at = None
-    await session.execute(
-        update(AudioFile)
-        .where(AudioFile.song_render_id == row.id, AudioFile.track_id.is_(None))
-        .values(expires_at=None)
-    )
 
 
 async def _update(

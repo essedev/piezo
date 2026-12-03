@@ -9,6 +9,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
@@ -16,7 +17,8 @@ from app.core.db import get_session
 from app.moments.text import clean_note, clean_words
 from app.moments.views import NewAnnotation
 from app.songs import drafts, taste
-from app.songs.models import SongRound
+from app.songs.models import SavedSong, SongRound
+from app.songs.novelty import threshold_of
 from app.songs.router import (
     JUDGMENT_EMPTY,
     SongJudgmentView,
@@ -54,6 +56,9 @@ class DraftView(SongSummary):
     commitments: list[str]
     status: str
     discard_reason: str | None
+    # 1 minus the likeness to the closest song already made, and that song's title.
+    novelty: float | None
+    nearest_title: str | None
 
 
 class RoundDetail(RoundSummary):
@@ -61,6 +66,8 @@ class RoundDetail(RoundSummary):
 
     cues: dict[str, Any] | None
     drafts: list[DraftView]
+    # Below it a draft is discarded when its render is measured: the user's preference.
+    novelty_threshold: float
 
 
 class Choice(NewAnnotation):
@@ -109,15 +116,23 @@ async def get_one(round_id: uuid.UUID, user: CurrentUser, session: SessionDep) -
     ids = [s.id for s in songs]
     renders = await taste.listenable_renders(session, ids)
     judged = await taste.judgments_of(session, ids)
+    nearest_ids = [s.nearest_song_id for s in songs if s.nearest_song_id]
+    nearest = {
+        song.id: song.title
+        for song in await session.scalars(select(SavedSong).where(SavedSong.id.in_(nearest_ids)))
+    }
     return RoundDetail(
         **_summary(row, songs),
         cues=row.cues,
+        novelty_threshold=threshold_of(user),
         drafts=[
             DraftView(
                 **song_summary(s, renders.get(s.id, []), judged.get(s.id, [])),
                 commitments=s.commitments,
                 status=s.draft_status or "proposed",
                 discard_reason=s.discard_reason,
+                novelty=s.novelty,
+                nearest_title=nearest.get(s.nearest_song_id) if s.nearest_song_id else None,
             )
             for s in songs
         ],

@@ -18,7 +18,9 @@ from app.oauth import scopes
 from app.songs import drafts, taste
 from app.songs.cues import CueSheet
 from app.songs.models import MAX_INTENT, SavedSong, SongRound
+from app.songs.novelty import DEFAULT_THRESHOLD, threshold_of
 from app.songs.service import SongNotFound, document_of, get_song
+from app.users.models import User
 
 RoundId = Annotated[uuid.UUID, Field(description="The round, from start_round or list_rounds.")]
 
@@ -46,6 +48,8 @@ def _draft(song: SavedSong, renders: list[Any], judged: list[taste.Judged]) -> d
         "status": song.draft_status,
         "discard_reason": song.discard_reason,
         "commitments": song.commitments,
+        "novelty": song.novelty,
+        "nearest_song_id": str(song.nearest_song_id) if song.nearest_song_id else None,
         "tempo_bpm": document.tempo_bpm,
         "duration_s": round(document.duration_s(), 3),
         "tracks": [t.id for t in document.tracks],
@@ -146,8 +150,10 @@ async def list_rounds_tool() -> str:
 
 async def get_round_tool(round_id: RoundId) -> str:
     """One round: its intent, what to avoid, its cues, and every draft with its commitments,
-    status (proposed, discarded with the reason, chosen), its latest render's measures and the
-    user's judgments. Read it after the user chose, to learn what they liked and why."""
+    status (proposed, discarded with the reason, chosen), its latest render's measures, its
+    novelty (1 minus the likeness of its sound to the closest song already made; a draft below
+    the user's threshold is discarded by itself when its render is measured) and the user's
+    judgments. Read it after the user chose, to learn what they liked and why."""
     call = current_call(scopes.READ)
     async with call.sessions() as session:
         try:
@@ -158,9 +164,12 @@ async def get_round_tool(round_id: RoundId) -> str:
         ids = [s.id for s in songs]
         renders = await taste.listenable_renders(session, ids)
         judged = await taste.judgments_of(session, ids)
+        user = await session.get(User, call.access.user_id)
+        threshold = threshold_of(user) if user else DEFAULT_THRESHOLD
     return as_text(
         {
             **_round_head(row),
+            "novelty_threshold": threshold,
             "drafts": [_draft(s, renders.get(s.id, []), judged.get(s.id, [])) for s in songs],
         }
     )

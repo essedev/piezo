@@ -1,6 +1,6 @@
 # Bozze e gusto (M7 ridotto)
 
-Stato: in corso, ondata 1 della [ROADMAP](../ROADMAP.md): G3 (brani giudicabili) e G4 (bozze con impegni) fatti; G5 (vincolo di novità) e M1 (ponte con Motio) da fare. Il perché nel [concept](../concepts/concept-d-musica.html) #Diagnosi e #Il ciclo che manca: il primo brano del teaser di Motio, giudicato "sounds like Claude", aveva campanelli e arpeggi con eco, una palette maggiore e brillante, un riser su ogni taglio, tutto sulla griglia. Si è sbloccato con tre bozze, ognuna impegnata in un genere, e con la scelta dell'utente. È questo il processo che piezo tiene.
+Stato: in corso, ondata 1 della [ROADMAP](../ROADMAP.md): G3 (brani giudicabili), G4 (bozze con impegni) e G5 (vincolo di novità) fatti; M1 (ponte con Motio) da fare. Il perché nel [concept](../concepts/concept-d-musica.html) #Diagnosi e #Il ciclo che manca: il primo brano del teaser di Motio, giudicato "sounds like Claude", aveva campanelli e arpeggi con eco, una palette maggiore e brillante, un riser su ogni taglio, tutto sulla griglia. Si è sbloccato con tre bozze, ognuna impegnata in un genere, e con la scelta dell'utente. È questo il processo che piezo tiene.
 
 Compone un client MCP (Claude Code); piezo salva bozze, impegni, giudizi e misure, e scarta da solo quello che somiglia troppo al già fatto. Un LLM dentro piezo arriva solo quando la pagina dovrà proporre bozze senza un agente collegato ([BACKLOG](../BACKLOG.md) #Creazione con l'LLM).
 
@@ -33,7 +33,9 @@ Compone un client MCP (Claude Code); piezo salva bozze, impegni, giudizi e misur
 
 ## Novità (G5)
 
-La novità di una bozza è 1 meno la somiglianza più alta fra il suo mix e i brani già fatti fuori dal suo giro (quelli con un embedding). Sotto la soglia la bozza si scarta, con il brano a cui somiglia e quanto. La soglia è dell'utente (preferenza dell'account, 0,12 se non l'ha cambiata): la tara ascoltando le bozze scartate.
+La novità di una bozza è 1 meno la somiglianza più alta fra il suo mix e i brani già fatti: quelli fuori dai giri e le bozze scelte, mai le sorelle del suo giro né le bozze che nessuno ha scelto, sempre fra embedding dello stesso modello. Si misura quando il render della versione più recente finisce (`backend/app/songs/novelty.py`, chiamato da `render.py`), e resta sul brano con il brano più vicino e la versione misurata. Sotto la soglia una bozza ancora proposta si scarta da sola, con il motivo ("somiglia troppo a «Bordone» (somiglianza 0,93)"); senza brani fatti la novità resta vuota.
+
+La soglia è dell'utente: `novelty_threshold` nelle preferenze dell'account (`PUT /api/me/preferences`), 0,12 se non l'ha cambiata. La tara nella pagina del giro ascoltando le bozze scartate; vale per le misure dei render successivi, non riapre né scarta quelle già misurate. `get_round` la riporta, con la novità e il brano più vicino di ogni bozza.
 
 ## Ponte con Motio (M1)
 

@@ -28,7 +28,7 @@ Chi usa piezo. La registrazione è chiusa: gli account si creano con un comando.
 | email | TEXT | in minuscolo (vincolo `CHECK`), unica fra gli utenti non cancellati |
 | password_hash | TEXT | argon2 |
 | display_name | TEXT | |
-| preferences | JSONB | `{"features": {id: bool}}`: le funzioni opzionali della pagina che l'utente ha acceso o spento, scritte da `PUT /api/me/preferences` (`backend/app/users/preferences.py`). Vuoto finché non cambia niente: elenco delle funzioni e default stanno nella pagina (`frontend/src/features/preferences/lib/features.ts`), e una funzione che manca resta accesa |
+| preferences | JSONB | `{"features": {id: bool}}`: le funzioni opzionali della pagina che l'utente ha acceso o spento, scritte da `PUT /api/me/preferences` (`backend/app/users/preferences.py`). Vuoto finché non cambia niente: elenco delle funzioni e default stanno nella pagina (`frontend/src/features/preferences/lib/features.ts`), e una funzione che manca resta accesa. `novelty_threshold`, facoltativo, è la soglia di novità delle bozze, che legge anche il backend (`backend/app/songs/novelty.py`, 0,12 se manca) |
 
 ### web_session
 
@@ -320,6 +320,9 @@ Un brano dell'utente: il documento con le tracce, ognuna con la sua patch dentro
 | commitments | TEXT[] | su cosa si impegna la bozza, una frase per voce, al più 8; vuoto per un brano fuori dai giri |
 | draft_status | TEXT | nullable: `proposed`, `discarded` o `chosen` (vincolo `CHECK`); pieno se e solo se c'è `round_id` (vincolo `CHECK`) |
 | discard_reason | TEXT | nullable, al più 300 caratteri (vincolo `CHECK`): perché la bozza è stata scartata |
+| novelty | DOUBLE PRECISION | nullable: 1 meno la somiglianza più alta fra il suo mix e i brani già fatti ([features/drafts.md](features/drafts.md) #Novità (G5)); vuota per un brano fuori dai giri o senza niente da confrontare |
+| nearest_song_id | UUID | nullable, FK song: il brano già fatto più vicino |
+| novelty_version | INT | nullable: la versione della bozza misurata |
 
 ### song_round
 

@@ -125,6 +125,14 @@ test("an agent proposes drafts, the user listens, chooses one and judges it", as
   await expect(grave).toContainText("cupa");
   await picture(page, "bozze-scelta");
 
+  // The novelty threshold is the user's: it stays after a reload.
+  const threshold = page.getByLabel("Soglia di novità");
+  await expect(threshold).toHaveValue("0,12");
+  await threshold.fill("0,05");
+  await threshold.press("Enter");
+  await page.reload();
+  await expect(page.getByLabel("Soglia di novità")).toHaveValue("0,05");
+
   const seen = await callTool(request, token, "get_round", { round_id: roundId });
   expect((seen.data as { chosen_song_id: string }).chosen_song_id).toBe(songs[0]);
 

@@ -57,6 +57,9 @@ export interface Draft extends SongSummary {
   commitments: string[];
   status: DraftStatus;
   discard_reason: string | null;
+  // 1 minus the likeness to the closest song already made, and that song's title.
+  novelty: number | null;
+  nearest_title: string | null;
 }
 
 /** A round in the list. */
@@ -76,6 +79,8 @@ export interface RoundSummary {
 export interface RoundDetail extends RoundSummary {
   cues: unknown;
   drafts: Draft[];
+  // Below it a draft is discarded when its render is measured.
+  novelty_threshold: number;
 }
 
 /** The render of a song as the shared player plays it. */

@@ -13,7 +13,8 @@ export interface Features {
   error: Error | null;
 }
 
-export function useFeatures(): Features {
+/** The user's preferences and the way to change some of them, shown at once. */
+function usePreferences() {
   const client = useQueryClient();
   // Until the answer comes, and if it never does, every feature is on, as for a new user.
   const query = useQuery({ queryKey: PREFERENCES_KEY, queryFn: fetchPreferences });
@@ -30,12 +31,32 @@ export function useFeatures(): Features {
     },
     onSuccess: (stored) => client.setQueryData(PREFERENCES_KEY, stored),
   });
+  // The whole preferences go back to the server: what is not changed stays as it is.
+  const update = (change: (current: Preferences) => Preferences) =>
+    mutation.mutate(change(client.getQueryData<Preferences>(PREFERENCES_KEY) ?? { features: {} }));
+  return { data: query.data, update, error: mutation.error };
+}
+
+export function useFeatures(): Features {
+  const preferences = usePreferences();
   return {
-    on: (id) => featureOn(query.data, id),
-    set: (id, on) => {
-      const current = client.getQueryData<Preferences>(PREFERENCES_KEY) ?? { features: {} };
-      mutation.mutate({ features: { ...current.features, [id]: on } });
-    },
-    error: mutation.error,
+    on: (id) => featureOn(preferences.data, id),
+    set: (id, on) =>
+      preferences.update((current) => ({
+        ...current,
+        features: { ...current.features, [id]: on },
+      })),
+    error: preferences.error,
+  };
+}
+
+/** The user's novelty threshold of drafts, once known, and the way to change it. */
+export function useNoveltyThreshold(fallback: number) {
+  const preferences = usePreferences();
+  return {
+    value: preferences.data?.novelty_threshold ?? fallback,
+    set: (value: number) =>
+      preferences.update((current) => ({ ...current, novelty_threshold: value })),
+    error: preferences.error,
   };
 }

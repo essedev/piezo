@@ -2,6 +2,28 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 10: ondata 1, il gusto (G2-G5 e M1)
+
+**Obiettivo**: dopo la diagnosi del 3 dicembre ([concept](concepts/concept-d-musica.html)), dare a piezo il modo di scegliere cosa produrre: misure nel tempo, brani giudicabili, giri di bozze con impegni, un vincolo di novità e il ponte con Motio, da provare rifacendo il teaser di Motio.
+
+**Fatto**:
+
+- Piano: perimetro del prodotto (musica elettronica strumentale con un agente) e tre ondate in ROADMAP; schede di [sub-patch](features/subpatch.md) e [scene](features/scenes.md) scritte prima del codice dell'ondata 2.
+- G2, misure nel tempo ([features/moments.md](features/moments.md) #Misure nel tempo): feature versione 2 con gli istanti degli attacchi, entro 5 ms dalla salita e anche sul primo campione; `render_patch` misura una finestra e una curva per segmento in secondi o battiti, il render di un brano una curva per battuta del mix e un livello per battuta di ogni traccia. `refresh-features` (e `make terra-refresh-features`) rimisura i render di una versione vecchia dal loro audio.
+- G3, brani giudicabili: un giudizio va su un momento o su un render di brano, nella stessa tabella; giudicare conserva il render e il FLAC del mix; ogni render di brano porta l'embedding CLAP del mix e il brano tiene l'ultimo. `search_songs` cerca per descrizione o per somiglianza, `list_songs` e `get_song` riportano i giudizi; la pagina ha `/api/songs`, e player e modulo del giudizio prendono qualunque suono.
+- G4, bozze ([features/drafts.md](features/drafts.md)): il giro raccoglie le bozze di un intento, ognuna un brano con i suoi impegni e uno stato (proposta, scartata con il motivo, scelta). Tool `start_round`, `create_song` con `round_id`, `discard_draft`, `list_rounds`, `get_round`; le istruzioni del server chiedono bozze invece di un brano solo e nominano i luoghi comuni. Nella pagina la funzione Bozze elenca i giri, fa ascoltare ogni bozza e registra la scelta con un giudizio.
+- G5, novità: 1 meno la somiglianza più alta, audio contro audio, fra il mix di una bozza e i brani già fatti; sotto la soglia dell'utente (0,12 finché non la tara nella pagina del giro) la bozza si scarta da sola con il brano a cui somiglia.
+- M1, ponte con Motio: un giro prende il foglio dei cue di un video; `fit_tempo` trova tempo e fase della griglia che mettono gli accenti sul battito (sul teaser 112,4 BPM, i tre accenti entro 5 ms, dove senza fase il migliore mancava di 211 ms); ogni render riporta come gli attacchi cadono sui cue, accenti entro mezzo fotogramma. Dal lato di Motio, l'esportazione del foglio dei cue e il controllo degli accenti di una colonna sonora.
+- Prova: `experiments/teaser-round/compose.py` compone il teaser come giro di tre bozze (dub minimal, pulsazione half-time scura, 2-step) sui cue, via OAuth e MCP veri sullo stack di sviluppo, e scrive i mix in `out/` per il confronto. Non ancora eseguita.
+
+**Decisioni**:
+
+- Il gusto si costruisce per giri di bozze con impegni diversi dichiarati e scelte dall'utente, composte da un client MCP; scartati il brano unico per richiesta e un LLM dentro piezo da subito ([ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave).
+- Una sola tabella di giudizi per momenti e render di brani; scartata una tabella a parte per i brani ([features/drafts.md](features/drafts.md) #Brani giudicabili (G3)).
+- Novità e somiglianza fra brani si misurano audio contro audio; la vicinanza a un intento scritto resta un indizio ([features/drafts.md](features/drafts.md) #Brani giudicabili (G3)).
+
+**Prossimo passo**: chiudere l'ondata 1 con la prova vera: eseguire `compose.py`, confrontare all'orecchio i tre mix con la musica del generatore di Motio, passarli al controllo degli accenti di Motio e tarare la soglia di novità. In parallelo G1, i trenta momenti giudicati dall'utente. Poi l'ondata 2, sub-patch e scene (M9).
+
 ## Ciclo 9: ascolto dei livelli, funzioni per account e il brano senza UI (M8a)
 
 **Obiettivo**: ascoltare una patch a pezzi mentre suona, rendere spegnibile ogni funzione opzionale, poi aprire M8 con il brano: un documento che i client MCP arrangiano e renderizzano, senza toccare la patch dal vivo.

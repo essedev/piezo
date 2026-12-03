@@ -22,6 +22,7 @@ Tutto ciò che non è nella ROADMAP, per area e senza ordine.
 - Controllo parziale: l'utente decide quali manopole l'LLM può toccare
 - Primo caso di test: ricreare il momento "il protagonista scopre che tutto è una bugia" (pad lento, filtro che si apre, cambio armonico inatteso)
 - Bozze proposte dalla pagina senza un agente collegato, con un LLM via OpenRouter dentro piezo: in M7 compone un client MCP e piezo salva bozze, impegni e giudizi
+- Nella pagina del giro, la mappa della somiglianza (brani già fatti e bozze proiettati dagli embedding CLAP, con la soglia di novità) e la vicinanza di ogni bozza all'intento scritto: nel mock del [concept](concepts/concept-d-musica.html), non costruite nell'ondata 1
 
 ## MCP per agenti che producono musica
 
@@ -46,6 +47,7 @@ Emerso da una composizione via MCP del 2026-11-27: un brano techno fatto dentro 
 
 ## Emozioni
 
+- Feature misurate mappate su valenza e attivazione, come prevede [ARCHITECTURE](ARCHITECTURE.md) #Decisioni chiave (Emozioni senza fine-tuning): era nel perimetro di M7, rimasta fuori dall'ondata 1
 - Baseline con i modelli di mood di Essentia (addestrati su brani interi: su suoni isolati sbagliano spesso)
 - Modello personale piccolo addestrato sulle etichette, quando ce ne sono qualche centinaio
 - LLM con audio in input per un ascolto diretto dei render (verificare i modelli disponibili su OpenRouter)

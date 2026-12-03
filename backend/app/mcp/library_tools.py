@@ -270,7 +270,7 @@ async def _save_given(
             ) from None
         if folder is not None:
             await _file(session, user_id, row.id, folder)
-    await _tell_pages(call, user_id)
+    await tell_pages(call, user_id)
     data: dict[str, Any] = {"saved": True, "patch_id": str(row.id), "name": row.name}
     if folder is not None:
         data["folder"] = " ".join(folder.split())
@@ -309,7 +309,7 @@ async def move_patches_tool(
         except PatchNotFound as error:
             raise ToolError(f"No saved patch {error}: see list_patches. Nothing moved.") from None
         name = None if target is None else target.name
-    await _tell_pages(call, user_id)
+    await tell_pages(call, user_id)
     return as_text({"moved": len(set(patch_ids)), "folder": name})
 
 
@@ -329,7 +329,7 @@ async def _file(
     await move_patches(session, user_id, [patch_id], target.id)
 
 
-async def _tell_pages(call: McpCall, user_id: uuid.UUID) -> None:
+async def tell_pages(call: McpCall, user_id: uuid.UUID) -> None:
     """The user's pages read the library again on a `document` message."""
     async with call.sessions() as session:
         live = await find_live_patch(session, user_id)

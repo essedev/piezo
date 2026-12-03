@@ -23,7 +23,7 @@ from app.library.service import (
 from app.library.voices import Taste, Voice, face, list_voices
 from app.mcp.context import McpCall, current_call
 from app.mcp.describe import free_position
-from app.mcp.library_tools import _tell_pages
+from app.mcp.library_tools import tell_pages
 from app.mcp.live import earlier_change
 from app.mcp.read_tools import as_text
 from app.mcp.write_tools import ExpectedVersion, IdempotencyKey, Note, already, result, write
@@ -266,5 +266,5 @@ async def save_voice_tool(
         voice_id = row.id
     linked = found.model_copy(update={"source_patch_id": str(voice_id)})
     outcome = await write(call, [SetDefinition(id=definition, definition=linked)], None, None, note)
-    await _tell_pages(call, user_id)
+    await tell_pages(call, user_id)
     return result(outcome, voice_id=str(voice_id), name=cleaned)

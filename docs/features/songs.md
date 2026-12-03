@@ -18,7 +18,7 @@ Limiti: 5 minuti, 20000 note suonate (le ripetizioni dei giri contano), 256 clip
 
 ## Dai battiti al motore
 
-Ogni traccia diventa un momento lungo quanto il brano (`timeline.py`), e da lì vale la regola dei momenti ([moments](moments.md) #Il render): un battito dura `60 / tempo_bpm` secondi, le note delle clip diventano note in secondi, le curve diventano cambi di parametro a gradini ogni 10 ms lungo le rampe (un solo gradino nei tratti piatti e nei salti), che i moduli ammorbidiscono come una manopola girata a mano. Gli eventi scena diventano scivolamenti con la stessa cadenza ([scenes](scenes.md) #Brani (S4)). La pagina, quando suonerà i brani (M8b), deve usare la stessa conversione: oggi la tiene solo Python, e prima di suonare un brano nella pagina serve un caso condiviso come per le operazioni.
+Ogni traccia diventa un momento lungo quanto il brano (`timeline.py`), e da lì vale la regola dei momenti ([moments](moments.md) #Il render): un battito dura `60 / tempo_bpm` secondi, le note delle clip diventano note in secondi, le curve diventano cambi di parametro a gradini ogni 10 ms lungo le rampe (un solo gradino nei tratti piatti e nei salti), che i moduli ammorbidiscono come una manopola girata a mano. Gli eventi scena diventano scivolamenti con la stessa cadenza ([scenes](scenes.md) #Brani (S4)). La stessa conversione esiste in TypeScript per la pagina (`engine/bindings/js/song.ts`: note, cambi di parametro con le scene, gradini del livello, durata), con i casi condivisi in `contracts/songs/` che girano in Vitest e in pytest: pagina e backend danno al motore gli stessi eventi, numero per numero.
 
 ## Mix (P3)
 

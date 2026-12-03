@@ -112,8 +112,10 @@ class TrackInput(BaseModel):
         list[Clip] | None,
         Field(
             description="Replaces all the clips: {start_beat, length_beats, notes: [{beat "
-            "(from the clip's start), note (MIDI), velocity (0 to 1), length_beats}]}. A beat "
-            "is a quarter note; a note held past its clip's end is cut."
+            "(from the clip's start), note (MIDI), velocity (0 to 1), length_beats}], "
+            "loop_beats}. A beat is a quarter note; a note held past its clip's end is cut. "
+            "With loop_beats the notes are a pattern that long, repeated until the clip ends: "
+            "a kick on every beat of 24 bars is one note, loop_beats 1, length_beats 96."
         ),
     ] = None
     automation: Annotated[
@@ -236,7 +238,7 @@ def _summary(row: SavedSong, song: Song) -> dict[str, Any]:
                 "pan": t.pan,
                 "muted": t.muted,
                 "clips": len(t.clips),
-                "notes": sum(len(c.notes) for c in t.clips),
+                "notes": sum(len(c.played()) for c in t.clips),
                 "automation": [f"{a.module}.{a.param}" for a in t.automation],
                 "scene_events": len(t.scenes),
                 "from_saved_patch": str(t.source_patch_id) if t.source_patch_id else None,

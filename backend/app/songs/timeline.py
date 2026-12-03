@@ -33,10 +33,10 @@ def track_notes(song: Song, track: Track) -> list[dict[str, Any]]:
             "time_s": song.seconds(clip.start_beat + n.beat),
             "note": n.note,
             "velocity": n.velocity,
-            "duration_s": song.seconds(min(n.length_beats, clip.length_beats - n.beat)),
+            "duration_s": song.seconds(n.length_beats),
         }
         for clip in track.clips
-        for n in clip.notes
+        for n in clip.played()
     ]
     return sorted(notes, key=lambda n: n["time_s"])
 

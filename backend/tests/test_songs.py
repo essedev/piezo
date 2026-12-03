@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.engine.catalog import get_catalog
 from app.library.service import create_patch
 from app.patch.models import LivePatch
+from app.render.engine import render
 from app.songs.models import SongRender
 from app.songs.render import INTERRUPTED, fail_interrupted, track_gains
 from app.songs.schema import Song, song_errors
@@ -59,6 +60,50 @@ def test_clips_become_notes_in_seconds_cut_at_the_clip_end() -> None:
     # The last note ends at 4 s, then the release tail.
     assert made.duration_s() == 6.0
     assert song(length_beats=16).duration_s() == 8.0
+
+
+def test_a_loop_repeats_its_notes_until_the_clip_ends() -> None:
+    looped = {**clip(4, [(0, 60, 0.5), (0.5, 64, 1.0)], length=3.5), "loop_beats": 1}
+    made = song(clips=[looped])
+    played = [(n["time_s"], n["note"], n["duration_s"]) for n in track_notes(made, made.tracks[0])]
+    # Four turns of a beat from beat 4 (2 s); the held note is cut at its turn's end, the last
+    # turn at the clip's end, half a beat in: its second note never starts.
+    assert played == [
+        (2.0, 60, 0.25),
+        (2.25, 64, 0.25),
+        (2.5, 60, 0.25),
+        (2.75, 64, 0.25),
+        (3.0, 60, 0.25),
+        (3.25, 64, 0.25),
+        (3.5, 60, 0.25),
+    ]
+    assert made.duration_s() == 3.75 + 2.0
+    with pytest.raises(ValueError, match="dopo la fine del giro"):
+        song(clips=[{**clip(0, [(1.5, 60, 0.5)]), "loop_beats": 1}])
+    with pytest.raises(ValueError, match="più lungo della clip"):
+        song(clips=[{**clip(0, [(0, 60, 0.5)], length=2), "loop_beats": 4}])
+    # Notes are counted as played: a short loop over a long clip can be too many.
+    many = song(clips=[{**clip(0, [(0, 60, 0.01)], length=8000), "loop_beats": 0.25}])
+    assert any("note, al più" in e for e in song_errors(many, get_catalog()))
+
+
+def test_a_loop_sounds_as_the_notes_written_out() -> None:
+    pattern = [(0, 57, 0.25), (0.5, 60, 0.25), (0.75, 64, 0.5)]
+    written = [(b + turn, n, ln) for turn in range(8) for b, n, ln in pattern]
+    looped = song(length_beats=10, clips=[{**clip(1, pattern, length=8), "loop_beats": 1}])
+    out = song(length_beats=10, clips=[clip(1, written, length=8)])
+    renders = [
+        render(
+            s.tracks[0].patch.to_json(),
+            track_notes(s, s.tracks[0]),
+            s.duration_s(),
+            keyboard_hears=True,
+            tempo_bpm=120,
+        )
+        for s in (looped, out)
+    ]
+    assert renders[0].samples_sha256 == renders[1].samples_sha256
+    assert renders[0].left.any()
 
 
 def test_a_curve_holds_ramps_in_steps_and_jumps() -> None:

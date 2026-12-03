@@ -18,7 +18,7 @@ Restano da fare a mano la prova di M5 in produzione ([features/moments.md](featu
   - [ ] G1: trenta momenti giudicati all'orecchio dall'utente, dalle demo, dalle patch generative e dal kit del teaser (lavoro dell'utente, con la lista dei candidati preparata)
   - [ ] La prova, composta (`experiments/teaser-round/compose.py`, accenti verificati anche da Motio): l'ascolto delle tre bozze contro la musica del generatore di Motio, la scelta e il giudizio nella pagina, la taratura della soglia di novità (oggi 0,12, mai tarata)
 - [ ] **Ondata 3, la comodità di produzione**. Si chiude con un brano scritto a mano nella pagina. In ordine:
-  - [ ] P1: clip ripetute nei brani
+  - [x] P1: clip ripetute nei brani
   - [ ] P2: instradamento per nota, per un kit di batteria su una traccia sola
   - [ ] P3: livello della traccia automatizzabile e limitatore sul mix
   - [ ] P4: sequencer da 16 passi con accento, durata e probabilità per passo

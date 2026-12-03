@@ -6,6 +6,7 @@ so a song keeps sounding the same when the saved patch it came from changes. Val
 is the shape; song_errors checks the rest against the catalog and the limits.
 """
 
+import math
 import uuid
 from typing import Annotated, Any, Literal
 
@@ -65,20 +66,48 @@ class ClipNote(SongModel):
 
 
 class Clip(SongModel):
-    """A stretch of a track with its notes; a note held past the clip's end is cut by it."""
+    """A stretch of a track with its notes; a note held past the clip's end is cut by it.
+
+    With loop_beats the notes are a pattern that long, played again and again until the clip
+    ends: each time is a clip of its own, cutting the notes held past it, and the last one is
+    cut by the clip's end.
+    """
 
     start_beat: Annotated[float, Field(ge=0, description="Where it starts in the song.")]
     length_beats: Annotated[float, Field(gt=0, description="How long it lasts.")]
     notes: Annotated[list[ClipNote], Field(max_length=MAX_SONG_NOTES)]
+    loop_beats: Annotated[
+        float | None,
+        Field(gt=0, description="Repeat the notes every this many beats until the clip ends."),
+    ] = None
 
     @model_validator(mode="after")
     def _notes_inside(self) -> Clip:
-        late = [n for n in self.notes if n.beat >= self.length_beats]
+        span = self.loop_beats if self.loop_beats is not None else self.length_beats
+        late = [n for n in self.notes if n.beat >= span]
         if late:
-            raise ValueError(
-                f"{len(late)} note iniziano dopo la fine della clip ({self.length_beats:g} battiti)"
-            )
+            where = "del giro" if self.loop_beats is not None else "della clip"
+            raise ValueError(f"{len(late)} note iniziano dopo la fine {where} ({span:g} battiti)")
+        if self.loop_beats is not None and self.loop_beats > self.length_beats:
+            raise ValueError("il giro è più lungo della clip")
         return self
+
+    def played(self) -> list[ClipNote]:
+        """Every note the clip plays, from its start, each cut where its time ends: the clip's
+        end, or the end of its turn of the loop."""
+        span = self.loop_beats if self.loop_beats is not None else self.length_beats
+        turns = math.ceil(self.length_beats / span - 1e-9)
+        played: list[ClipNote] = []
+        for turn in range(turns):
+            start = turn * span
+            end = min(start + span, self.length_beats)
+            for n in self.notes:
+                beat = start + n.beat
+                if beat >= end:
+                    continue
+                length = min(n.length_beats, end - beat)
+                played.append(n.model_copy(update={"beat": beat, "length_beats": length}))
+        return played
 
 
 class AutomationPoint(SongModel):
@@ -163,12 +192,7 @@ class Song(SongModel):
         """
         if self.length_beats is not None:
             return self.seconds(self.length_beats)
-        ends = [
-            clip.start_beat + min(n.beat + n.length_beats, clip.length_beats)
-            for track in self.tracks
-            for clip in track.clips
-            for n in clip.notes
-        ]
+        ends = [end for track in self.tracks for clip in track.clips for end in _ends(clip)]
         if not ends:
             return 0.0
         return self.seconds(max(ends)) + DEFAULT_TAIL_S
@@ -180,6 +204,15 @@ class Song(SongModel):
     def track(self, track_id: str) -> Track | None:
         """The track with this id, if any."""
         return next((t for t in self.tracks if t.id == track_id), None)
+
+
+def _ends(clip: Clip) -> list[float]:
+    # Without a loop, the arithmetic of the first songs: their length must not move by a sample.
+    if clip.loop_beats is None:
+        return [
+            clip.start_beat + min(n.beat + n.length_beats, clip.length_beats) for n in clip.notes
+        ]
+    return [clip.start_beat + n.beat + n.length_beats for n in clip.played()]
 
 
 def song_errors(song: Song, catalog: Catalog) -> list[str]:
@@ -210,12 +243,12 @@ def song_errors(song: Song, catalog: Catalog) -> list[str]:
         short = [
             n
             for clip in track.clips
-            for n in clip.notes
-            if song.seconds(min(n.length_beats, clip.length_beats - n.beat)) < MIN_NOTE_S
+            for n in clip.played()
+            if song.seconds(n.length_beats) < MIN_NOTE_S
         ]
         if short:
             errors.append(f"{where}: {len(short)} note durano meno di {MIN_NOTE_S * 1000:g} ms")
-    notes = sum(len(c.notes) for t in song.tracks for c in t.clips)
+    notes = sum(len(c.played()) for t in song.tracks for c in t.clips)
     if notes > MAX_SONG_NOTES:
         errors.append(f"il brano ha {notes} note, al più {MAX_SONG_NOTES}")
     if song.duration_s() > MAX_SONG_S:

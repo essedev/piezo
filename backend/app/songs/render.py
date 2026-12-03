@@ -22,20 +22,31 @@ import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any, cast
 
 import numpy as np
 import soundfile
 from numpy.typing import NDArray
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.applications import Starlette
 
 from app.audio.models import AudioFile
-from app.audio.service import LINK_LIFETIME, AudioLink, AudioQuota, file_name, store_audio
+from app.audio.service import (
+    LINK_LIFETIME,
+    AudioLink,
+    AudioQuota,
+    file_name,
+    store_audio,
+    unexpired,
+)
+from app.clap import EMBEDDING_MODEL
+from app.clap.runtime import get_clap
 from app.engine import host
 from app.moments.sequence import notes_sound
 from app.render.curve import beat_segments, curve, levels
+from app.render.embedding import audio_embedding, embed_flac
 from app.render.engine import (
     AUDIO_MEDIA_TYPE,
     RENDER_SAMPLE_RATE,
@@ -56,6 +67,8 @@ logger = logging.getLogger(__name__)
 # Renders waiting or running for one user at once: each one is minutes of CPU.
 MAX_PENDING_PER_USER = 3
 PENDING = ("queued", "rendering")
+# Renders embedded per query by embed_missing_songs.
+EMBED_BATCH = 20
 INTERRUPTED = "interrotto da un riavvio del server: rifai il render"
 
 
@@ -105,7 +118,7 @@ async def request_render(
             SongRender.song_version == song.version,
             SongRender.engine_version == engine,
             SongRender.status != "failed",
-            SongRender.expires_at > now,
+            unexpired(SongRender.expires_at, now),
         )
         if stems:
             query = query.where(SongRender.stems.is_(True))
@@ -152,7 +165,8 @@ async def render_files(session: AsyncSession, render_id: uuid.UUID) -> dict[str 
     """The unexpired files of a render by track id, the mix under None."""
     rows = await session.execute(
         select(AudioFile).where(
-            AudioFile.song_render_id == render_id, AudioFile.expires_at > datetime.now(UTC)
+            AudioFile.song_render_id == render_id,
+            unexpired(AudioFile.expires_at, datetime.now(UTC)),
         )
     )
     return {row.track_id: AudioLink.of(row) for row in rows.scalars()}
@@ -165,11 +179,11 @@ async def mix_samples(
 
     16-bit samples: measures on them differ from the float render's by the rounding only.
     """
-    content = await session.scalar(
+    content: bytes | None = await session.scalar(
         select(AudioFile.content).where(
             AudioFile.song_render_id == render_id,
             AudioFile.track_id.is_(None),
-            AudioFile.expires_at > datetime.now(UTC),
+            unexpired(AudioFile.expires_at, datetime.now(UTC)),
         )
     )
     if content is None:
@@ -213,7 +227,9 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
             return
         row.status = "rendering"
         title = await session.scalar(select(SavedSong.title).where(SavedSong.id == row.song_id))
-        user_id, expires_at, stems = row.user_id, row.expires_at, row.stems
+        user_id, stems = row.user_id, row.stems
+        # A render is kept only once done: while it renders it has an expiry.
+        expires_at = row.expires_at or datetime.now(UTC) + LINK_LIFETIME
         engine = row.engine_version
         song = Song.model_validate(row.document)
     duration = song.duration_s()
@@ -297,6 +313,7 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
         engine,
         expires_at,
     )
+    embedding = await audio_embedding(flac)
     report = {
         "duration_s": round(duration, 3),
         "sample_rate": RENDER_SAMPLE_RATE,
@@ -304,7 +321,7 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
         "tracks": tracks,
         "muted": [t.id for t in song.tracks if t.muted],
     }
-    await _finish(sessions, render_id, status="done", report=report)
+    await _finish(sessions, render_id, status="done", report=report, embedding=embedding)
 
 
 async def _store(
@@ -349,6 +366,7 @@ async def _finish(
     status: str,
     error: str | None = None,
     report: dict[str, Any] | None = None,
+    embedding: NDArray[np.float32] | None = None,
 ) -> None:
     def finish(row: SongRender) -> None:
         row.status = status
@@ -357,8 +375,88 @@ async def _finish(
         row.finished_at = datetime.now(UTC)
         if status == "done":
             row.progress = 1.0
+        if embedding is not None:
+            row.audio_embedding = embedding
+            row.embedding_model = EMBEDDING_MODEL
 
     await _update(sessions, render_id, finish)
+    if embedding is not None:
+        await _sound_of_song(sessions, render_id, embedding)
+
+
+async def _sound_of_song(
+    sessions: async_sessionmaker[AsyncSession],
+    render_id: uuid.UUID,
+    embedding: NDArray[np.float32],
+) -> None:
+    """Gives the song the embedding of this render, unless it has one of a later version."""
+    async with sessions() as session, session.begin():
+        row = await session.get(SongRender, render_id)
+        if row is None:
+            return
+        song = await session.get(SavedSong, row.song_id, with_for_update=True)
+        if song is None:
+            return
+        same_model = song.embedding_model == EMBEDDING_MODEL
+        if same_model and (song.embedding_version or 0) > row.song_version:
+            return
+        song.audio_embedding = embedding
+        song.embedding_model = EMBEDDING_MODEL
+        song.embedding_version = row.song_version
+
+
+async def embed_missing_songs(sessions: async_sessionmaker[AsyncSession]) -> int:
+    """Embeds the mix of every done render that has no embedding of the current model and still
+    has its mix, and gives its song the embedding when it is the latest; how many it embedded.
+
+    Renders made while the backend ran without CLAP; ClapUnavailable before anything changes.
+    """
+    get_clap()
+    done = 0
+    while True:
+        async with sessions() as session:
+            rows = (
+                await session.execute(
+                    select(SongRender.id, AudioFile.content)
+                    .join(AudioFile, AudioFile.song_render_id == SongRender.id)
+                    .where(
+                        AudioFile.track_id.is_(None),
+                        unexpired(AudioFile.expires_at, datetime.now(UTC)),
+                        SongRender.status == "done",
+                        or_(
+                            SongRender.embedding_model.is_(None),
+                            SongRender.embedding_model != EMBEDDING_MODEL,
+                        ),
+                    )
+                    .order_by(SongRender.created_at, SongRender.id)
+                    .limit(EMBED_BATCH)
+                )
+            ).all()
+        if not rows:
+            return done
+        for render_id, flac in rows:
+            vector = await one_at_a_time(partial(embed_flac, flac))
+            await _update(sessions, render_id, partial(_embedded, vector))
+            await _sound_of_song(sessions, render_id, vector)
+            done += 1
+
+
+def _embedded(vector: NDArray[np.float32], row: SongRender) -> None:
+    row.audio_embedding = vector
+    row.embedding_model = EMBEDDING_MODEL
+
+
+async def keep_render(session: AsyncSession, row: SongRender) -> None:
+    """Keeps a done render and the file of its mix from expiring: judged, or chosen.
+
+    The stems keep their expiry: a kept render is its mix, the sound the user heard.
+    """
+    row.expires_at = None
+    await session.execute(
+        update(AudioFile)
+        .where(AudioFile.song_render_id == row.id, AudioFile.track_id.is_(None))
+        .values(expires_at=None)
+    )
 
 
 async def _update(

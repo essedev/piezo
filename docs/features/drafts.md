@@ -1,0 +1,36 @@
+# Bozze e gusto (M7 ridotto)
+
+Stato: in corso, ondata 1 della [ROADMAP](../ROADMAP.md): G3 (brani giudicabili) fatto; G4 (bozze con impegni), G5 (vincolo di novità) e M1 (ponte con Motio) da fare. Il perché nel [concept](../concepts/concept-d-musica.html) #Diagnosi e #Il ciclo che manca: il primo brano del teaser di Motio, giudicato "sounds like Claude", aveva campanelli e arpeggi con eco, una palette maggiore e brillante, un riser su ogni taglio, tutto sulla griglia. Si è sbloccato con tre bozze, ognuna impegnata in un genere, e con la scelta dell'utente. È questo il processo che piezo tiene.
+
+Compone un client MCP (Claude Code); piezo salva bozze, impegni, giudizi e misure, e scarta da solo quello che somiglia troppo al già fatto. Un LLM dentro piezo arriva solo quando la pagina dovrà proporre bozze senza un agente collegato ([BACKLOG](../BACKLOG.md) #Creazione con l'LLM).
+
+## Il ciclo
+
+1. L'utente dà un intento: cosa serve (durata, cue di un video, carattere) e cosa evitare.
+2. L'agente apre un giro e propone più bozze, ognuna con impegni diversi dichiarati (un genere, un tempo, una palette, una regola), così divergono per costruzione e non per caso.
+3. piezo renderizza ogni bozza, ne misura feature, curva per battuta ed embedding, e la confronta con i brani già fatti: sotto la soglia di novità la bozza si scarta da sola, con il motivo.
+4. L'utente ascolta le bozze rimaste nella pagina, ne sceglie una e la giudica sul piano (valenza e attivazione, parole). Il giudizio entra nella libreria del gusto, e il render giudicato si conserva.
+5. Al giro dopo l'agente legge giudizi e brani passati (`list_songs`, `search_songs`, `list_moments`) prima di proporre.
+
+## Brani giudicabili (G3)
+
+- **Giudizio.** Lo stesso giudizio dei momenti (valenza, attivazione, parole, nota), dato dalla pagina su un render di un brano. Un client MCP lo legge e non lo scrive: è il gesto dell'utente, come per i momenti.
+- **Il render giudicato si conserva.** I render dei brani scadono in un giorno; uno giudicato (o scelto in un giro) diventa conservato: niente scadenza per la riga e per il FLAC del mix, che restano finché il brano non si cancella. Le tracce separate scadono comunque. Il giudizio vale per l'audio sentito, come per i momenti.
+- **Embedding.** Ogni render finito porta l'embedding CLAP del mix, calcolato come quello di un momento (finestre da 10 s mediate). Il brano tiene l'embedding del suo render più recente con la versione da cui viene, così la somiglianza con i brani già fatti regge anche dopo che il render è scaduto.
+- **Dove.** `backend/app/songs/taste.py` (giudizi, render conservati, somiglianza), `router.py` (API della pagina, [songs](songs.md) #API della pagina), l'embedding a fine render in `render.py`; `search_songs` e i giudizi in `list_songs` e `get_song` per i client MCP.
+- **Una tabella di giudizi sola.** `annotation` giudica un momento o un render di brano (esattamente uno dei due): il gusto dell'utente è uno, e un agente che cerca esempi lo legge in un posto solo, con la stessa forma. Scartata una tabella a parte per i brani, che avrebbe duplicato forma, pulizia delle parole e vincoli.
+- **Somiglianza.** Fra audio e audio, non fra testo e audio: la similarità CLAP con un testo dipende molto da come è scritto (lo stesso suono misura 0,13 come "cinematic impact hit" e 0,31 come "crash cymbal and bass drum hit"). La vicinanza a un intento scritto resta un indizio.
+
+## Bozze (G4)
+
+- Un **giro** raccoglie le bozze proposte insieme per lo stesso intento: titolo, intento in parole, vincoli (cosa evitare), cue facoltativi (M1), la bozza scelta.
+- Una **bozza** è un brano con il giro a cui appartiene e i suoi impegni, frasi brevi che dicono su cosa si impegna ("filter house a 122 BPM, niente melodia sopra il basso"). Una bozza scelta resta un brano come gli altri; le sorelle restano nel giro.
+- Stati: proposta, scartata (con il motivo: dalla novità o dall'agente), scelta.
+
+## Novità (G5)
+
+La novità di una bozza è 1 meno la somiglianza più alta fra il suo mix e i brani già fatti fuori dal suo giro (quelli con un embedding). Sotto la soglia la bozza si scarta, con il brano a cui somiglia e quanto. La soglia è dell'utente (preferenza dell'account, 0,12 se non l'ha cambiata): la tara ascoltando le bozze scartate.
+
+## Ponte con Motio (M1)
+
+Motio esporta i cue di una composizione (fotogrammi, tipo, etichetta, fps, durata) in un formato suo e generico; piezo li prende come intento di un giro, sceglie un tempo che metta gli accenti sul battito, e dopo il render misura gli attacchi del mix contro i cue: per ogni cue di accento l'attacco più vicino e lo scarto in millisecondi. Motio usa il FLAC e ha un test che fallisce se un accento sfora la tolleranza.

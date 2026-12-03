@@ -44,4 +44,5 @@ class AudioFile(Record):
     # SHA-256 of the float32 samples (left then right) and of the engine.wasm that made them.
     samples_sha256: Mapped[str] = mapped_column(Text)
     engine_version: Mapped[str] = mapped_column(Text)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # None for the mix of a kept song render, which stays with its render.
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

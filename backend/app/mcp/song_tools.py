@@ -14,6 +14,8 @@ from typing import Annotated, Any
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.clap.encoder import ClapUnavailable
+from app.clap.runtime import text_embedding
 from app.engine.catalog import get_catalog
 from app.library.given import given_patch
 from app.library.names import InvalidName, checked_name
@@ -21,8 +23,10 @@ from app.library.service import InvalidPatch, PatchNotFound, get_patch
 from app.mcp.context import McpCall, current_call
 from app.mcp.describe import patch_summary
 from app.mcp.hearing import FEATURE_GUIDE, digest, hearing
+from app.mcp.moment_tools import DESCRIPTION_HINT, MAX_DESCRIPTION, NO_CLAP
 from app.mcp.read_tools import as_text
 from app.moments.models import TEMPO_RANGE_BPM
+from app.moments.search import SIMILARITY_SCALE
 from app.oauth import scopes
 from app.patch.schema import Patch
 from app.patch.service import find_live_patch
@@ -60,6 +64,7 @@ from app.songs.service import (
     get_song,
     list_songs,
 )
+from app.songs.taste import Judged, judgments_of, similar_songs
 
 MAX_WAIT_S = 50
 DEFAULT_WAIT_S = 20
@@ -390,14 +395,32 @@ async def delete_song_tool(song_id: SongId) -> str:
     return as_text({"deleted": True, "song_id": str(song_id)})
 
 
+def _judgment(judged: Judged) -> dict[str, Any]:
+    annotation = judged.annotation
+    return {
+        "valence": annotation.valence,
+        "arousal": annotation.arousal,
+        "words": annotation.words,
+        "note": annotation.note,
+        "song_version": judged.song_version,
+        "render_id": str(annotation.song_render_id),
+        "at": annotation.created_at.isoformat(),
+    }
+
+
 async def list_songs_tool() -> str:
-    """The user's songs, last changed first: id, title, version, tempo, length and tracks."""
+    """The user's songs, last changed first: id, title, version, tempo, length, tracks and the
+    user's latest judgment (valence -1 unpleasant to 1 pleasant, arousal -1 calm to 1
+    agitated, free words). Those judgments say what the user feels a song conveys and which
+    songs they liked: read them before proposing new music."""
     call = current_call(scopes.READ)
     async with call.sessions() as session:
         rows = await list_songs(session, call.access.user_id)
+        judged = await judgments_of(session, [row.id for row in rows])
     songs = []
     for row in rows:
         song = document_of(row)
+        mine = judged.get(row.id, [])
         songs.append(
             {
                 "song_id": str(row.id),
@@ -407,9 +430,70 @@ async def list_songs_tool() -> str:
                 "tempo_bpm": song.tempo_bpm,
                 "duration_s": round(song.duration_s(), 3),
                 "tracks": [t.id for t in song.tracks],
+                "judgment": _judgment(mine[0]) if mine else None,
+                "judgments": len(mine),
             }
         )
     return as_text({"songs": songs})
+
+
+async def search_songs_tool(
+    description: Annotated[
+        str | None,
+        Field(
+            min_length=1,
+            max_length=MAX_DESCRIPTION,
+            description="The music to look for. " + DESCRIPTION_HINT,
+        ),
+    ] = None,
+    like_song_id: Annotated[
+        uuid.UUID | None,
+        Field(description="Instead of a description: the songs that sound like this one."),
+    ] = None,
+    limit: Annotated[int, Field(ge=1, le=20, description="How many, closest first.")] = 5,
+) -> str:
+    """Searches the user's songs by what they sound like (the CLAP embedding of the mix of
+    each song's latest render): by a description, or by likeness to another song. Closest
+    first, with how close and the user's latest judgment. Use like_song_id to see whether a
+    new song repeats what was already made: audio against audio is a firmer measure than text
+    against audio. Songs never rendered with the model are left out."""
+    call = current_call(scopes.READ)
+    if (description is None) == (like_song_id is None):
+        raise ToolError("Pass either description or like_song_id.")
+    async with call.sessions() as session:
+        if like_song_id is not None:
+            try:
+                row = await get_song(session, call.access.user_id, like_song_id)
+            except SongNotFound:
+                raise ToolError("No song with this id: see list_songs.") from None
+            if row.audio_embedding is None:
+                raise ToolError("That song has no measured render yet: render_song first.")
+            wanted = list(row.audio_embedding)
+            exclude = [row.id]
+        else:
+            assert description is not None
+            try:
+                wanted = list(await text_embedding(description))
+            except ClapUnavailable:
+                raise ToolError(f"{NO_CLAP} Browse with list_songs instead.") from None
+            exclude = []
+        found = await similar_songs(
+            session, call.access.user_id, wanted, exclude=exclude, limit=limit
+        )
+        judged = await judgments_of(session, [f.song.id for f in found])
+    songs = []
+    for match in found:
+        mine = judged.get(match.song.id, [])
+        songs.append(
+            {
+                "song_id": str(match.song.id),
+                "title": match.song.title,
+                "similarity": match.similarity,
+                "measured_version": match.song.embedding_version,
+                "judgment": _judgment(mine[0]) if mine else None,
+            }
+        )
+    return as_text({"songs": songs, "scale": SIMILARITY_SCALE})
 
 
 async def get_song_tool(
@@ -419,17 +503,19 @@ async def get_song_tool(
         Field(description="The full document, each track's patch JSON included; it is long."),
     ] = False,
 ) -> str:
-    """One song: tempo, meter, length and each track with a readable summary of its patch,
-    its clips count, notes and curves. With include_patches, the whole document as JSON, to
-    edit clips and curves exactly."""
+    """One song: tempo, meter, length, each track with a readable summary of its patch, its
+    clips count, notes and curves, and every judgment the user gave its renders. With
+    include_patches, the whole document as JSON, to edit clips and curves exactly."""
     call = current_call(scopes.READ)
     async with call.sessions() as session:
         try:
             row = await get_song(session, call.access.user_id, song_id)
         except SongNotFound:
             raise ToolError("No song with this id: see list_songs.") from None
+        judged = (await judgments_of(session, [row.id])).get(row.id, [])
     song = document_of(row)
     data = _summary(row, song)
+    data["judgments"] = [_judgment(j) for j in judged]
     if include_patches:
         data["document"] = song.to_json()
     else:
@@ -496,7 +582,8 @@ async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
         "progress": row.progress,
         "stems": row.stems,
         "engine_version": row.engine_version,
-        "expires_at": row.expires_at.isoformat(),
+        "expires_at": None if row.expires_at is None else row.expires_at.isoformat(),
+        "kept": row.expires_at is None,
     }
     if row.status == "failed":
         data["error"] = row.error

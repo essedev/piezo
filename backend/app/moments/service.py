@@ -164,7 +164,8 @@ async def annotations_of(
     )
     result: dict[uuid.UUID, list[Annotation]] = defaultdict(list)
     for row in rows:
-        result[row.moment_id].append(row)
+        if row.moment_id is not None:  # always, by the query: a judgment of a moment
+            result[row.moment_id].append(row)
     return result
 
 

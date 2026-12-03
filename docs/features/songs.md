@@ -37,15 +37,29 @@ Il motore in wasmtime renderizza le patch polifoniche circa in tempo reale (un p
 - Stati: `queued`, `rendering` (con `progress` da 0 a 1, una traccia alla volta più il mix), `done`, `failed` (con il motivo in italiano: brano senza note e senza durata, tutte le tracce mute, motore cambiato a metà, riavvio del server).
 - Le tracce passano dal lucchetto dei render, una alla volta, come i momenti: fra una traccia e l'altra un render di un momento può passare avanti.
 - Un render per versione del brano, motore e tracce separate: chiederlo di nuovo restituisce lo stesso (anche mentre gira). Al più 3 render in attesa o in corso per utente.
+- Conservato: un render giudicato dall'utente non scade più, lui e il FLAC del suo mix ([drafts](drafts.md) #Brani giudicabili (G3)). Ogni render finito porta l'embedding CLAP del mix, e il brano tiene quello del suo render più recente.
 - Fatto: il link al FLAC del mix e, con `stems`, uno per traccia (`audio_file`, [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #audio_file), l'hash dei campioni di ognuno, tutte le misure del mix e le misure principali di ogni traccia. Nel tempo ([moments](moments.md) #Misure nel tempo): il mix ha un punto per battuta (`curve`, con battito e numero di battuta contati da 1) e gli istanti degli attacchi, ogni traccia il suo livello per battuta (`levels_dbfs`). `render_song` e `get_song_render` con `window` (`start_beat`, `end_beat`) misurano anche un tratto del mix da solo, decodificato dal FLAC finché il file non scade. Render e file scadono dopo 24 ore e si cancellano davvero: sono rifacibili bit per bit dal documento con lo stesso motore.
 - Il backend è un processo solo: i lavori vivono in `app.state`, e all'avvio i render rimasti in attesa o in corso diventano `failed` (`fail_interrupted`).
 
 ## Tool MCP
 
-Lettura (`patch:read`): `list_songs`, `get_song` (le clip e le curve per esteso, le patch riassunte; con `include_patches` il documento intero), `render_song`, `get_song_render`. Scrittura (`patch:write`): `create_song` (titolo, tempo, metro, durata e tutte le tracce in una chiamata), `update_song` (titolo, tempo, metro, durata; `length_beats` 0 torna alla durata automatica), `set_track` (un id nuovo aggiunge la traccia, uno esistente cambia solo i campi passati; clip e curve si sostituiscono intere), `remove_track`, `delete_song` (soft delete). La patch di una traccia arriva da una di tre fonti: `patch` in JSON (completata come in `render_patch`), `patch_id` (una patch salvata) o `from_live` (la patch dal vivo com'è ora). Ogni cambio rilegge il brano intero e lo rivalida: se non va, non cambia niente e l'errore elenca i problemi. `expected_version` rifiuta il cambio se il brano non è più alla versione letta.
+Lettura (`patch:read`): `list_songs` (con l'ultimo giudizio), `get_song` (le clip e le curve per esteso, le patch riassunte, i giudizi; con `include_patches` il documento intero), `search_songs` (per descrizione o per somiglianza a un altro brano, sull'embedding del mix), `render_song`, `get_song_render`. Scrittura (`patch:write`): `create_song` (titolo, tempo, metro, durata e tutte le tracce in una chiamata), `update_song` (titolo, tempo, metro, durata; `length_beats` 0 torna alla durata automatica), `set_track` (un id nuovo aggiunge la traccia, uno esistente cambia solo i campi passati; clip e curve si sostituiscono intere), `remove_track`, `delete_song` (soft delete). La patch di una traccia arriva da una di tre fonti: `patch` in JSON (completata come in `render_patch`), `patch_id` (una patch salvata) o `from_live` (la patch dal vivo com'è ora). Ogni cambio rilegge il brano intero e lo rivalida: se non va, non cambia niente e l'errore elenca i problemi. `expected_version` rifiuta il cambio se il brano non è più alla versione letta.
 
 I cambi di un brano non hanno annulla né cronologia, a differenza della patch dal vivo: i tool che sostituiscono (`update_song`, `set_track`, `remove_track`, `delete_song`) sono dichiarati distruttivi, così un client può chiedere conferma. I brani non toccano mai la patch dal vivo.
 
+## API della pagina
+
+Sotto `/api/songs`, con il cookie di sessione e il controllo dell'Origin (`backend/app/songs/router.py`). I brani li scrivono i client MCP; la pagina li elenca, ascolta i mix e registra i giudizi.
+
+- `GET /api/songs`: i brani, l'ultimo cambiato prima, ognuno con tempo, metro, durata, tracce, l'ultimo render che si può ascoltare (misure, curva per battuta, `audio_url`, `kept`) e l'ultimo giudizio.
+- `GET /api/songs/{id}`: lo stesso, con le tracce (senza patch), i render ascoltabili (al più 10) e tutti i giudizi.
+- `GET /api/songs/{id}/renders/{render_id}/audio`: il FLAC del mix; 404 se il render è scaduto, 409 se non è finito.
+- `POST /api/songs/{id}/renders/{render_id}/annotations`: un giudizio come quello dei momenti; conserva il render. 422 per un giudizio vuoto, 409 oltre i 400 render conservati.
+- `DELETE /api/songs/{id}/annotations/{annotation_id}`: cancellazione soft; il render resta conservato.
+- `GET /api/songs/{id}/similar?limit=`: gli altri brani che suonano più come questo; 409 se il brano non ha ancora un embedding.
+
 ## Test
+
+`backend/tests/test_song_taste.py`: con Postgres e CLAP veri, l'embedding del render e del brano, l'API della pagina (lista, ascolto, giudizio, render conservato dopo la scadenza degli altri, somiglianza, cancellazione), i giudizi letti dall'MCP e `search_songs`, `embed-missing` sui brani renderizzati senza il modello.
 
 `backend/tests/test_songs.py`: clip in secondi tagliate alla fine, gradini, salti e tenute delle curve, la legge del mix, gli errori del documento; con Postgres e token veri un agente crea un brano da una patch in JSON e una salvata, lo renderizza con le tracce separate (il mix è la somma delle tracce scaricate per guadagno e bilanciamento, entro i passi dei 16 bit), ritrova lo stesso render, cambia una traccia con e senza `expected_version`, la silenzia e rifà il render, cambia tempo e titolo, toglie una traccia e cancella il brano; un brano che non può suonare fallisce col motivo; leggere e renderizzare bastano con `patch:read`; un riavvio fa fallire i render interrotti.

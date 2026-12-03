@@ -1,13 +1,15 @@
 """Tables of the songs: the document (song) and its renders, mix and tracks (song_render).
 
 A song is a document of the user's library, edited by MCP clients for now; a render is work
-done on request and expires with its audio files (app/audio/models.py).
+done on request and expires with its audio files (app/audio/models.py), unless it is kept
+because the user judged it.
 """
 
 import uuid
 from datetime import datetime
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -21,6 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clap import DIMENSIONS
 from app.core.db import Entity, Record
 
 MAX_TITLE = 120
@@ -39,6 +42,11 @@ class SavedSong(Entity):
             postgresql_where=text("deleted_at IS NULL"),
         ),
         CheckConstraint(f"char_length(title) <= {MAX_TITLE}", name="title_length"),
+        CheckConstraint(
+            "(audio_embedding IS NULL) = (embedding_model IS NULL) "
+            "AND (audio_embedding IS NULL) = (embedding_version IS NULL)",
+            name="embedding_with_its_model",
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
@@ -48,6 +56,11 @@ class SavedSong(Entity):
     schema_version: Mapped[int] = mapped_column(Integer)
     # 1 when created, one more at every change: what expected_version is checked against.
     version: Mapped[int] = mapped_column(Integer)
+    # The CLAP embedding of the mix of its latest render, and the version it was rendered at:
+    # what the song sounds like, kept after the render expires (docs/features/drafts.md).
+    audio_embedding: Mapped[Any | None] = mapped_column(Vector(DIMENSIONS), nullable=True)
+    embedding_model: Mapped[str | None] = mapped_column(Text)
+    embedding_version: Mapped[int | None] = mapped_column(Integer)
 
 
 class SongRender(Record):
@@ -62,6 +75,10 @@ class SongRender(Record):
             "status IN (" + ", ".join(f"'{s}'" for s in RENDER_STATUSES) + ")", name="status"
         ),
         CheckConstraint("progress BETWEEN 0 AND 1", name="progress"),
+        CheckConstraint(
+            "(audio_embedding IS NULL) = (embedding_model IS NULL)",
+            name="embedding_with_its_model",
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
@@ -79,4 +96,8 @@ class SongRender(Record):
     # The measures of the mix and of each track, once done (app/songs/render.py).
     report: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # None once kept: judged, or chosen among drafts. A kept render and its mix never expire.
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The CLAP embedding of the mix, once done (None without the model).
+    audio_embedding: Mapped[Any | None] = mapped_column(Vector(DIMENSIONS), nullable=True)
+    embedding_model: Mapped[str | None] = mapped_column(Text)

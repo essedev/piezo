@@ -82,12 +82,22 @@ class Annotation(Entity):
             "OR note IS NOT NULL",
             name="not_empty",
         ),
+        Index(
+            "ix_annotation_song_render_id_active",
+            "song_render_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        # A judgment is of a moment or of a song's render, never both.
+        CheckConstraint("(moment_id IS NULL) <> (song_render_id IS NULL)", name="one_target"),
     )
 
-    moment_id: Mapped[uuid.UUID]
+    # The moment judged; None for a judgment of a song (song_render_id).
+    moment_id: Mapped[uuid.UUID | None]
     user_id: Mapped[uuid.UUID]
     # The render the user heard; None only if it was never rendered (not via the API).
     render_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("render.id"))
+    # The song render the user heard, for a judgment of a song: kept from then on.
+    song_render_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("song_render.id"))
     valence: Mapped[float | None] = mapped_column(Double)
     arousal: Mapped[float | None] = mapped_column(Double)
     words: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")

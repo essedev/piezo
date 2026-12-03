@@ -55,6 +55,7 @@ _READ: list[tuple[str, str, Callable[..., Any]]] = [
     ("search_moments", "Search saved moments by sound", moment_tools.search_moments_tool),
     ("list_songs", "The user's songs", song_tools.list_songs_tool),
     ("get_song", "One song", song_tools.get_song_tool),
+    ("search_songs", "Search songs by sound", song_tools.search_songs_tool),
     ("render_song", "Render a song: mix and tracks", song_tools.render_song_tool),
     ("get_song_render", "Follow a song render", song_tools.get_song_render_tool),
 ]

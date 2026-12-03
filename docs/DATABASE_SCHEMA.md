@@ -299,7 +299,7 @@ Un file FLAC dietro un link temporaneo, per i client MCP: il render di `render_a
 | frames | INT | campioni per canale |
 | samples_sha256 | TEXT | SHA-256 dei campioni float32, come in `render` |
 | engine_version | TEXT | SHA-256 di `engine.wasm` |
-| expires_at | TIMESTAMPTZ | indice con `user_id` per la quota, e da solo per la pulizia |
+| expires_at | TIMESTAMPTZ | nullable, indice con `user_id` per la quota, e da solo per la pulizia: nullo per il mix di un render di brano conservato, che resta con il suo render e non conta nella quota |
 
 ### song
 
@@ -313,10 +313,13 @@ Un brano dell'utente: il documento con le tracce, ognuna con la sua patch dentro
 | document | JSONB | il documento di `backend/app/songs/schema.py`; le patch delle tracce si migrano alla lettura come ogni patch |
 | schema_version | INT | versione dello schema del brano, oggi 1 |
 | version | INT | 1 alla creazione, uno in più a ogni cambio: il confronto di `expected_version` |
+| audio_embedding | VECTOR(512) | nullable: l'embedding CLAP del mix del suo render più recente, il suono del brano anche dopo che il render è scaduto ([features/drafts.md](features/drafts.md) #Brani giudicabili (G3)) |
+| embedding_model | TEXT | nullable: il modello che l'ha calcolato |
+| embedding_version | INT | nullable: la versione del brano da cui viene. Un vincolo `CHECK` vuole i tre nulli o pieni insieme |
 
 ### song_render
 
-Un render di una versione di un brano: mix e, a richiesta, tracce separate, i cui file stanno in `audio_file`. È lavoro fatto su richiesta: niente `deleted_at`, scade con `expires_at` (24 ore) e le righe scadute si cancellano davvero, con i loro file, quando si chiede un render nuovo.
+Un render di una versione di un brano: mix e, a richiesta, tracce separate, i cui file stanno in `audio_file`. È lavoro fatto su richiesta: niente `deleted_at`, scade con `expires_at` (24 ore) e le righe scadute si cancellano davvero, con i loro file, quando si chiede un render nuovo. Un render giudicato dall'utente si conserva: `expires_at` nullo, per lui e per il file del suo mix (al più 400 per utente).
 
 | Campo | Tipo | Note |
 |-------|------|------|
@@ -332,18 +335,21 @@ Un render di una versione di un brano: mix e, a richiesta, tracce separate, i cu
 | error | TEXT | nullable: perché è fallito, in italiano |
 | report | JSONB | nullable, a render fatto: durata, hash e feature del mix, e per ogni traccia id, nome, guadagno, pan, hash e feature; le tracce mute |
 | finished_at | TIMESTAMPTZ | nullable |
-| expires_at | TIMESTAMPTZ | indice, per la pulizia |
+| expires_at | TIMESTAMPTZ | nullable, indice, per la pulizia: nullo per un render conservato |
+| audio_embedding | VECTOR(512) | nullable: l'embedding CLAP del mix, a render fatto; nullo senza il modello, finché `embed-missing` non lo calcola |
+| embedding_model | TEXT | nullable, pieno o nullo con `audio_embedding` (vincolo `CHECK`) |
 
 ### annotation
 
-Il giudizio dell'utente su un momento, dopo averne ascoltato un render: il gesto su cui lavora M7. Nasce solo dalla pagina (`POST /api/moments/{id}/annotations`).
+Il giudizio dell'utente su un momento o sul render di un brano, dopo averlo ascoltato: il gesto su cui lavora M7. Nasce solo dalla pagina (`POST /api/moments/{id}/annotations`, `POST /api/songs/{id}/renders/{render_id}/annotations`).
 
 | Campo | Tipo | Note |
 |-------|------|------|
 | id | UUID | PK |
-| moment_id | UUID | FK composta (`moment_id`, `user_id`) verso `moment`: il giudizio è del proprietario del momento. Indice fra i giudizi non cancellati |
-| user_id | UUID | il proprietario del momento |
-| render_id | UUID | FK render, nullable: il render ascoltato; senza, la pagina intende l'ultimo |
+| moment_id | UUID | nullable, FK composta (`moment_id`, `user_id`) verso `moment`: il giudizio è del proprietario del momento. Indice fra i giudizi non cancellati |
+| user_id | UUID | il proprietario del momento o del brano |
+| render_id | UUID | FK render, nullable: il render del momento ascoltato; senza, la pagina intende l'ultimo |
+| song_render_id | UUID | nullable, FK song_render, indice fra i giudizi non cancellati: il render di brano ascoltato, che da lì si conserva. Un vincolo `CHECK` vuole pieno esattamente uno fra `moment_id` e `song_render_id` |
 | valence | DOUBLE PRECISION | nullable, da -1 (spiacevole, triste) a 1 (piacevole) (vincolo `CHECK`) |
 | arousal | DOUBLE PRECISION | nullable, da -1 (calmo) a 1 (agitato) (vincolo `CHECK`) |
 | words | TEXT[] | parole libere, in minuscolo e senza ripetizioni; al più 12, di 40 caratteri |

@@ -214,6 +214,7 @@ async def test_tool_schemas_refuse_unknown_arguments(
             "search_moments",
             "list_songs",
             "get_song",
+            "search_songs",
             "render_song",
             "get_song_render",
             "create_song",

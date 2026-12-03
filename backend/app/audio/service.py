@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import QueryableAttribute
 
 from app.audio.models import AudioFile
 from app.core.config import get_settings
@@ -35,7 +36,8 @@ class AudioLink:
     url: str
     filename: str
     byte_size: int
-    expires_at: datetime
+    # None for a file that does not expire: the mix of a kept song render.
+    expires_at: datetime | None
     samples_sha256: str
 
     @classmethod
@@ -55,7 +57,7 @@ class AudioLink:
             "url": self.url,
             "filename": self.filename,
             "bytes": self.byte_size,
-            "expires_at": self.expires_at.isoformat(),
+            "expires_at": None if self.expires_at is None else self.expires_at.isoformat(),
             "samples_sha256": self.samples_sha256,
         }
 
@@ -65,6 +67,11 @@ def file_name(name: str) -> str:
     printable = "".join(c for c in name if ord(c) >= 32)
     cleaned = printable.replace("/", "-").replace("\\", "-").strip(" .")
     return f"{cleaned[:MAX_FILENAME] or 'piezo'}.flac"
+
+
+def unexpired(column: QueryableAttribute[datetime | None], now: datetime) -> ColumnElement[bool]:
+    """Rows of a column of expiry times still valid at `now`: later, or never expiring (None)."""
+    return or_(column.is_(None), column > now)
 
 
 async def purge_expired(session: AsyncSession, now: datetime | None = None) -> None:
@@ -122,6 +129,8 @@ async def store_audio(
 async def find_audio(session: AsyncSession, token: str) -> AudioFile | None:
     """The unexpired file behind a token, if any."""
     row: AudioFile | None = await session.scalar(
-        select(AudioFile).where(AudioFile.token == token, AudioFile.expires_at > datetime.now(UTC))
+        select(AudioFile).where(
+            AudioFile.token == token, unexpired(AudioFile.expires_at, datetime.now(UTC))
+        )
     )
     return row

@@ -1,52 +1,53 @@
 import { useState } from "react";
 import { errorMessage } from "../../../lib/api-client";
 import { DialogButton } from "../../documents/components/dialog";
-import { useMomentMutations } from "../hooks/use-moments";
-import type { Annotation, Render } from "../lib/api";
+import type { Judgment } from "../lib/api";
 import { describePoint, type Point } from "../lib/judgment";
 import { JudgmentPlane } from "./judgment-plane";
 import { WordChips } from "./word-chips";
 
 interface Props {
-  momentId: string;
-  // The render the user listens to: the judgment is about it.
-  render: Render;
-  past: Annotation[];
+  // Past judgments of the same sound: their points stay faint on the plane.
+  past: Pick<Judgment, "valence" | "arousal">[];
+  // Saves the judgment of the render the user listens to.
+  onSave: (judgment: Judgment) => Promise<unknown>;
+  // The label of the button, "Salva giudizio" when left out.
+  saveLabel?: string;
 }
 
 /** The user's judgment after listening: a point on the plane, words, a note. */
-export function JudgmentForm({ momentId, render, past }: Props) {
-  const { annotate } = useMomentMutations();
+export function JudgmentForm({ past, onSave, saveLabel = "Salva giudizio" }: Props) {
   const [point, setPoint] = useState<Point | null>(null);
   const [words, setWords] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const empty = point === null && words.length === 0 && note.trim() === "";
   const pastPoints = past.flatMap((a) =>
     a.valence !== null && a.arousal !== null ? [{ valence: a.valence, arousal: a.arousal }] : [],
   );
 
-  const submit = () =>
-    annotate.mutate(
-      {
-        id: momentId,
-        annotation: {
-          render_id: render.id,
-          valence: point?.valence ?? null,
-          arousal: point?.arousal ?? null,
-          words,
-          note: note.trim() || null,
-        },
-      },
-      {
-        onSuccess: () => {
-          setPoint(null);
-          setWords([]);
-          setNote("");
-          setSaved(true);
-        },
-      },
-    );
+  const submit = async () => {
+    setPending(true);
+    setFailed(null);
+    try {
+      await onSave({
+        valence: point?.valence ?? null,
+        arousal: point?.arousal ?? null,
+        words,
+        note: note.trim() || null,
+      });
+      setPoint(null);
+      setWords([]);
+      setNote("");
+      setSaved(true);
+    } catch (error) {
+      setFailed(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  };
 
   return (
     <form
@@ -54,7 +55,7 @@ export function JudgmentForm({ momentId, render, past }: Props) {
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!empty) submit();
+        if (!empty) void submit();
       }}
     >
       <p className="text-[12.5px] leading-relaxed text-ink-muted">
@@ -102,13 +103,13 @@ export function JudgmentForm({ momentId, render, past }: Props) {
                 Giudizio salvato.
               </span>
             )}
-            {annotate.isError && (
+            {failed && (
               <span role="alert" className="text-[12px] text-danger">
-                Giudizio non salvato: {errorMessage(annotate.error)}.
+                Giudizio non salvato: {failed}.
               </span>
             )}
-            <DialogButton tone="main" type="submit" disabled={empty || annotate.isPending}>
-              Salva giudizio
+            <DialogButton tone="main" type="submit" disabled={empty || pending}>
+              {saveLabel}
             </DialogButton>
           </div>
         </div>

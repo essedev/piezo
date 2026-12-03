@@ -98,14 +98,21 @@ export interface NewMoment {
   live_version?: number;
 }
 
-/** A judgment to record, on the render the user listened to. */
-export interface NewAnnotation {
-  render_id: string;
+/** What the user says of a sound: valence and arousal from -1 to 1, words, a note. */
+export interface Judgment {
   valence: number | null;
   arousal: number | null;
   words: string[];
   note: string | null;
 }
+
+/** A judgment of the render the user listened to. */
+export interface NewAnnotation extends Judgment {
+  render_id: string;
+}
+
+/** Anything the shared player plays: a render's audio, its length and an id. */
+export type Playable = Pick<Render, "id" | "audio_url" | "frames" | "sample_rate">;
 
 export const PAGE_SIZE = 20;
 

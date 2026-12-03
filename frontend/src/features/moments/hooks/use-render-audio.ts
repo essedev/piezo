@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { fetchAudio, type Render } from "../lib/api";
+import { fetchAudio, type Playable } from "../lib/api";
 import { waveform, type Slice } from "../lib/waveform";
 
 const SLICES = 160;
@@ -15,7 +15,7 @@ async function decode(url: string): Promise<{ buffer: AudioBuffer; slices: Slice
 }
 
 /** The query of a render's decoded audio and outline: a render never changes, nor does it. */
-export function renderAudioQuery(render: Render) {
+export function renderAudioQuery(render: Playable) {
   return queryOptions({
     queryKey: ["render-audio", render.audio_url],
     queryFn: () => decode(render.audio_url),
@@ -25,6 +25,6 @@ export function renderAudioQuery(render: Render) {
 }
 
 /** A render's audio, decoded, and its outline; fetched now only when `eager`. */
-export function useRenderAudio(render: Render, eager: boolean) {
+export function useRenderAudio(render: Playable, eager: boolean) {
   return useQuery({ ...renderAudioQuery(render), enabled: eager });
 }

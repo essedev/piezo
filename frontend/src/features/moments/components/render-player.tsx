@@ -3,11 +3,11 @@ import { useState } from "react";
 import { errorMessage } from "../../../lib/api-client";
 import { useListening } from "../hooks/listening";
 import { renderAudioQuery, useRenderAudio } from "../hooks/use-render-audio";
-import type { Render } from "../lib/api";
+import type { Playable } from "../lib/api";
 import type { Slice } from "../lib/waveform";
 
 interface Props {
-  render: Render;
+  render: Playable;
   label: string;
   // The library row: a small button, the audio fetched only when asked for.
   compact?: boolean;

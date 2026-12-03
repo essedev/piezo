@@ -1,11 +1,11 @@
 import { createContext, useContext } from "react";
-import type { Render } from "../lib/api";
+import type { Playable } from "../lib/api";
 
 /** What is playing: which render, and where it is. */
 export interface Listening {
   playing: string | null;
   position: number;
-  play: (render: Render, buffer: AudioBuffer) => Promise<void>;
+  play: (render: Playable, buffer: AudioBuffer) => Promise<void>;
   stop: () => void;
   // Set when the audio could not start: the user sees why.
   error: string | null;

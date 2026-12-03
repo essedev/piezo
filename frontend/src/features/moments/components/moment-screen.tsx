@@ -75,9 +75,10 @@ function Detail({
   onHome: () => void;
   onOpenPatch: (moment: MomentDetail) => void;
 }) {
-  const { remove } = useMomentMutations();
+  const { remove, annotate } = useMomentMutations();
   const [deleting, setDeleting] = useState(false);
   const name = momentName(moment);
+  const { render } = moment;
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -101,14 +102,18 @@ function Detail({
           <RenderPanel moment={moment} name={name} />
         </div>
       </Section>
-      {moment.render && (
+      {render && (
         <Section title="Il tuo giudizio">
           <div className="p-4">
             <JudgmentForm
-              key={moment.render.id}
-              momentId={moment.id}
-              render={moment.render}
+              key={render.id}
               past={moment.annotations}
+              onSave={(judgment) =>
+                annotate.mutateAsync({
+                  id: moment.id,
+                  annotation: { ...judgment, render_id: render.id },
+                })
+              }
             />
           </div>
         </Section>

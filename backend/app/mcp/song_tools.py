@@ -26,10 +26,13 @@ from app.moments.models import TEMPO_RANGE_BPM
 from app.oauth import scopes
 from app.patch.schema import Patch
 from app.patch.service import find_live_patch
+from app.render.curve import InvalidWindow, window_features
+from app.render.engine import RENDER_SAMPLE_RATE, one_at_a_time
 from app.songs.models import SavedSong, SongRender
 from app.songs.render import (
     MAX_PENDING_PER_USER,
     TooManyRenders,
+    mix_samples,
     render_files,
     request_render,
     wait_render,
@@ -436,6 +439,54 @@ async def get_song_tool(
     return as_text(data)
 
 
+class BeatWindow(BaseModel):
+    """A stretch of a song in beats, to measure on its own."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_beat: float = Field(ge=0, description="Where the stretch starts, in beats.")
+    end_beat: float | None = Field(
+        default=None, gt=0, description="Where it ends; the end of the song if left out."
+    )
+
+
+SongWindow = Annotated[
+    BeatWindow | None,
+    Field(
+        description="Once the render is done, measure also this stretch of the mix on its own "
+        "(features and hearing), for instance the bars after a drop."
+    ),
+]
+
+
+async def _window(call: McpCall, row: SongRender, window: BeatWindow) -> dict[str, Any]:
+    """The features of a stretch of a done render's mix."""
+    song = Song.model_validate(row.document)
+    async with call.sessions() as session:
+        samples = await mix_samples(session, row.id)
+    if samples is None:
+        raise ToolError("The mix of this render expired: render the song again.")
+    left, right = samples
+    start_s = song.seconds(window.start_beat)
+    end_s = len(left) / RENDER_SAMPLE_RATE
+    if window.end_beat is not None:
+        end_s = min(end_s, song.seconds(window.end_beat))
+    try:
+        features = await one_at_a_time(
+            lambda: window_features(
+                left, right, RENDER_SAMPLE_RATE, start_s, end_s, tempo_bpm=song.tempo_bpm
+            )
+        )
+    except InvalidWindow as error:
+        raise ToolError(f"{error}.") from None
+    return {
+        "start_beat": window.start_beat,
+        "end_beat": round(end_s * song.tempo_bpm / 60.0, 4),
+        "hearing": hearing(features),
+        "features": features,
+    }
+
+
 async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
     data: dict[str, Any] = {
         "render_id": str(row.id),
@@ -464,6 +515,7 @@ async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
         "samples_sha256": mix["samples_sha256"],
         "hearing": hearing(mix["features"]),
         "features": mix["features"],
+        "curve": mix.get("curve"),
     }
     tracks = []
     for track in report["tracks"]:
@@ -476,6 +528,7 @@ async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
                 "samples_sha256": track["samples_sha256"],
                 "hearing": hearing(track["features"]),
                 "measures": digest(track["features"]),
+                "levels_dbfs": track.get("levels_dbfs"),
             }
         )
     data["tracks"] = tracks
@@ -490,14 +543,17 @@ async def render_song_tool(
         bool, Field(description="Also a FLAC of each track, as heard in the mix but alone.")
     ] = False,
     wait_s: Wait = DEFAULT_WAIT_S,
+    window: SongWindow = None,
 ) -> str:
     """Renders a song's current version with the engine the browser runs: every unmuted track
     on its own, summed into a stereo mix with its gain and balance. When done: a FLAC link for
     the mix (and each track with stems), downloadable without login for a day, the measures
-    of the mix (clipping included) and of each track. Polyphonic patches render at about real
-    time, so a long song takes minutes: this waits up to wait_s seconds, then answers with
-    the progress; follow it with get_song_render. The same version is rendered once: asking
-    again returns the same render."""
+    of the mix (clipping included) and of each track, and over time: mix.curve has a point per
+    bar (level, peak, brightness, onsets), each track its levels_dbfs per bar, and
+    mix.features.attack.onset_times_s when each sound starts. Polyphonic patches render at
+    about real time, so a long song takes minutes: this waits up to wait_s seconds, then
+    answers with the progress; follow it with get_song_render. The same version is rendered
+    once: asking again returns the same render."""
     call = current_call(scopes.READ)
     try:
         row, _ = await request_render(
@@ -510,23 +566,30 @@ async def render_song_tool(
             f"{MAX_PENDING_PER_USER} renders of this user are already running: wait for them "
             "with get_song_render."
         ) from None
-    return await _follow(call, row.id, wait_s)
+    return await _follow(call, row.id, wait_s, window)
 
 
 async def get_song_render_tool(
     render_id: Annotated[uuid.UUID, Field(description="The render_id from render_song.")],
     wait_s: Wait = DEFAULT_WAIT_S,
+    window: SongWindow = None,
 ) -> str:
     """The state of a song render: its progress while it runs (waiting up to wait_s seconds
-    for it to end), its links and measures when done, why it failed otherwise."""
+    for it to end), its links and measures when done (with a point per bar), why it failed
+    otherwise."""
     call = current_call(scopes.READ)
-    return await _follow(call, render_id, wait_s)
+    return await _follow(call, render_id, wait_s, window)
 
 
-async def _follow(call: McpCall, render_id: uuid.UUID, wait_s: int) -> str:
+async def _follow(
+    call: McpCall, render_id: uuid.UUID, wait_s: int, window: BeatWindow | None = None
+) -> str:
     await wait_render(call.app, render_id, wait_s)
     async with call.sessions() as session:
         row = await session.get(SongRender, render_id)
     if row is None or row.user_id != call.access.user_id:
         raise ToolError("No render with this id, or it expired: render the song again.")
-    return as_text(await _render_state(call, row))
+    data = await _render_state(call, row)
+    if window is not None and row.status == "done":
+        data["window"] = await _window(call, row, window)
+    return as_text(data)

@@ -16,7 +16,7 @@ export interface Features {
   };
   brightness: { centroid_hz: number | null; rolloff_hz: number | null };
   roughness: { value: number | null; flatness: number | null };
-  attack: { attack_ms: number | null; onsets: number };
+  attack: { attack_ms: number | null; onsets: number; onset_times_s?: number[] };
   register: {
     pitch_hz: number | null;
     pitch_midi: number | null;

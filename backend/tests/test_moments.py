@@ -19,6 +19,7 @@ from app.library.service import create_patch
 from app.moments.models import Moment
 from app.patch.models import LivePatch
 from app.patch.schema import Patch
+from app.render.features import FEATURES_VERSION
 from app.users.models import User
 from tests.moment_support import phrase, played_patch
 from tests.test_library import act_as, logged_in
@@ -173,7 +174,7 @@ async def test_list_rename_delete_and_ownership(
     ]
     page = (await client.get("/api/moments?limit=2")).json()
     assert [m["title"] for m in page["moments"]] == ["tre", "due"]
-    assert page["moments"][0]["render"]["features"]["version"] == 1
+    assert page["moments"][0]["render"]["features"]["version"] == FEATURES_VERSION
     rest = (await client.get(f"/api/moments?limit=2&before={page['next_before']}")).json()
     assert ([m["title"] for m in rest["moments"]], rest["next_before"]) == (["uno"], None)
 

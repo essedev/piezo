@@ -122,7 +122,7 @@ PROD := docker compose -p piezo-prod -f docker-compose.prod.yml -f deploy/docker
 	--env-file deploy/smoke.env
 TERRA_APP := cd ~/apps/piezo && docker compose
 .PHONY: prod-build prod-up prod-down prod-logs prod-user-create prod-smoke terra-logs \
-	terra-user-create terra-embed-missing
+	terra-user-create terra-embed-missing terra-refresh-features
 
 prod-build:
 	$(PROD) build
@@ -160,3 +160,7 @@ terra-user-create:
 # again there, and the running backend keeps its own.
 terra-embed-missing:
 	ssh terra '$(TERRA_APP) run --rm --no-deps backend python -m app.render.cli embed-missing'
+
+# Features measured again from the stored audio, for the renders of an older FEATURES_VERSION.
+terra-refresh-features:
+	ssh terra '$(TERRA_APP) run --rm --no-deps backend python -m app.render.cli refresh-features'

@@ -25,7 +25,8 @@ from app.render.spectrum import (
     short_spectra,
 )
 
-FEATURES_VERSION = 1
+# 2: attack.onset_times_s, where each sound starts.
+FEATURES_VERSION = 2
 # The output module clips at full scale: a sample this close to it was clipped.
 CLIP_LEVEL = 0.999
 ROLLOFF_SHARE = 0.85

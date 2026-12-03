@@ -17,6 +17,7 @@ renders it interrupts (fail_interrupted).
 """
 
 import asyncio
+import io
 import logging
 import uuid
 from collections.abc import Callable
@@ -24,6 +25,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 
 import numpy as np
+import soundfile
 from numpy.typing import NDArray
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -33,6 +35,7 @@ from app.audio.models import AudioFile
 from app.audio.service import LINK_LIFETIME, AudioLink, AudioQuota, file_name, store_audio
 from app.engine import host
 from app.moments.sequence import notes_sound
+from app.render.curve import beat_segments, curve, levels
 from app.render.engine import (
     AUDIO_MEDIA_TYPE,
     RENDER_SAMPLE_RATE,
@@ -155,6 +158,26 @@ async def render_files(session: AsyncSession, render_id: uuid.UUID) -> dict[str 
     return {row.track_id: AudioLink.of(row) for row in rows.scalars()}
 
 
+async def mix_samples(
+    session: AsyncSession, render_id: uuid.UUID
+) -> tuple[NDArray[np.float32], NDArray[np.float32]] | None:
+    """The samples of a render's mix, decoded from its FLAC; None once the file expired.
+
+    16-bit samples: measures on them differ from the float render's by the rounding only.
+    """
+    content = await session.scalar(
+        select(AudioFile.content).where(
+            AudioFile.song_render_id == render_id,
+            AudioFile.track_id.is_(None),
+            AudioFile.expires_at > datetime.now(UTC),
+        )
+    )
+    if content is None:
+        return None
+    data, _ = soundfile.read(io.BytesIO(content), dtype="float32", always_2d=True)
+    return np.ascontiguousarray(data[:, 0]), np.ascontiguousarray(data[:, 1])
+
+
 async def fail_interrupted(sessions: async_sessionmaker[AsyncSession]) -> None:
     """Fails the renders a previous process left waiting or running: no task runs them now."""
     async with sessions() as session, session.begin():
@@ -203,6 +226,14 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
     left: NDArray[np.float32] | None = None
     right: NDArray[np.float32] | None = None
     tracks: list[dict[str, Any]] = []
+    # One point per bar, the unit a structure is read in.
+    bars = beat_segments(
+        0.0,
+        duration * song.tempo_bpm / 60.0,
+        song.meter.bar_beats(),
+        song.tempo_bpm,
+        song.meter.bar_beats(),
+    )
     for index, track in enumerate(playing):
         patch = track.patch.to_json()
         rendered = await render_in_worker(
@@ -228,6 +259,7 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
                 "pan": track.pan,
                 "samples_sha256": rendered.samples_sha256,
                 "features": rendered.features,
+                "levels_dbfs": levels(rendered.left, rendered.right, RENDER_SAMPLE_RATE, bars),
             }
         )
         if stems:
@@ -250,6 +282,7 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
     features = await one_at_a_time(
         lambda: measure(mix_left, mix_right, RENDER_SAMPLE_RATE, tempo_bpm=song.tempo_bpm)
     )
+    bar_curve = await one_at_a_time(lambda: curve(mix_left, mix_right, RENDER_SAMPLE_RATE, bars))
     flac = await one_at_a_time(lambda: flac_of(mix_left, mix_right, RENDER_SAMPLE_RATE))
     digest_mix = samples_sha256(mix_left, mix_right)
     await _store(
@@ -267,7 +300,7 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
     report = {
         "duration_s": round(duration, 3),
         "sample_rate": RENDER_SAMPLE_RATE,
-        "mix": {"samples_sha256": digest_mix, "features": features},
+        "mix": {"samples_sha256": digest_mix, "features": features, "curve": bar_curve},
         "tracks": tracks,
         "muted": [t.id for t in song.tracks if t.muted],
     }

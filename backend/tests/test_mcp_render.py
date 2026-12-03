@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import numpy as np
+import pytest
 import soundfile
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -101,6 +102,53 @@ async def test_automation_turns_a_knob_while_the_patch_plays(
             client, token, "render_patch", {**args, "automation": wrong}
         )
         assert failed and "Invalid automation" in error and "nope" in error
+
+
+async def test_a_window_and_a_curve_show_the_render_over_time(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, _ = await access_token(app, sessions, scopes=["patch:read"])
+        # Silence for a second, then four notes half a second apart.
+        notes = [
+            {"time_s": 1 + i * 0.5, "note": 60, "velocity": 1, "duration_s": 0.2} for i in range(4)
+        ]
+        args = {"patch": bare_patch(), "notes": notes, "duration_s": 3.5}
+        failed, heard = await call_tool(
+            client,
+            token,
+            "render_patch",
+            {**args, "window": {"start_s": 1.0, "end_s": 3.0}, "curve_every_s": 1.0},
+        )
+        assert not failed, heard
+        assert heard["features"]["attack"]["onset_times_s"] == pytest.approx(
+            [1.0, 1.5, 2.0, 2.5], abs=0.02
+        )
+        window = heard["window"]
+        assert (window["start_s"], window["end_s"]) == (1.0, 3.0)
+        assert (
+            window["features"]["level"]["sounding_ratio"]
+            > heard["features"]["level"]["sounding_ratio"]
+        )
+        assert window["hearing"]
+        assert [p["index"] for p in heard["curve"]] == [0, 1]
+        assert [p["onsets"] for p in heard["curve"]] == [2, 2]
+
+        failed, by_beat = await call_tool(
+            client, token, "render_patch", {**args, "tempo_bpm": 120, "curve_every_beats": 2}
+        )
+        assert not failed, by_beat
+        assert [p["bar"] for p in by_beat["curve"]] == [1, 1, 2, 2]
+        assert by_beat["curve"][0]["onsets"] == 0 and by_beat["curve"][1]["onsets"] == 2
+
+        failed, error = await call_tool(
+            client, token, "render_patch", {**args, "curve_every_beats": 2}
+        )
+        assert failed and "needs tempo_bpm" in error
+        failed, error = await call_tool(
+            client, token, "render_patch", {**args, "window": {"start_s": 9}}
+        )
+        assert failed and "after the end" in error
 
 
 async def test_render_audio_hands_over_a_flac_until_it_expires(

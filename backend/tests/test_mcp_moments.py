@@ -13,6 +13,7 @@ from app.moments import service
 from app.moments.sequence import Note
 from app.patch.models import LivePatch
 from app.patch.schema import Patch
+from app.render.features import FEATURES_VERSION
 from app.render.service import ensure_render
 from app.users.models import User
 from tests.mcp_support import access_token, browser, call_tool, mcp_app
@@ -154,7 +155,9 @@ async def test_list_and_get_moments(sessions: async_sessionmaker[AsyncSession]) 
         assert len(full["patch"]["modules"]) == 5
         assert any("keyboard" in line for line in full["summary"])
         (render,) = full["renders"]
-        assert render["current_engine"] is True and render["features"]["version"] == 1
+        assert (
+            render["current_engine"] is True and render["features"]["version"] == FEATURES_VERSION
+        )
         assert full["judgments"][0]["valence"] == -0.6
 
         stranger, _ = await access_token(app, sessions, scopes=["patch:read"])

@@ -1,11 +1,15 @@
 """Render maintenance from the terminal.
 
     uv run python -m app.render.cli embed-missing
+    uv run python -m app.render.cli refresh-features
 
 embed-missing computes the CLAP embedding of every render that has none, or one of an older
 model: after the backend ran without the model files, or when the model changes. It loads its
 own copy of the model (about 700 MB). Exit code 0 when every render has its embedding, 1 if CLAP
 is unavailable or some embeddings failed.
+
+refresh-features measures again, from the stored audio, the renders whose features are of an
+older FEATURES_VERSION (app/render/features.py).
 """
 
 import argparse
@@ -19,12 +23,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.clap.encoder import ClapUnavailable
 from app.core.db import get_engine, get_sessionmaker
 from app.render.embedding import embed_missing
+from app.render.service import refresh_features
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="app.render.cli", description="Render di piezo.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("embed-missing", help="calcola gli embedding CLAP che mancano")
+    commands.add_parser(
+        "refresh-features", help="rifà le feature di una versione vecchia dall'audio salvato"
+    )
     return parser
 
 
@@ -32,7 +40,10 @@ async def run(
     argv: list[str], sessions: async_sessionmaker[AsyncSession], stdout: TextIO = sys.stdout
 ) -> int:
     """Runs one command against the database of the given session factory; the exit code."""
-    _parser().parse_args(argv)
+    command = _parser().parse_args(argv).command
+    if command == "refresh-features":
+        print(f"feature ricalcolate: {await refresh_features(sessions)}", file=stdout)
+        return 0
     try:
         done = await embed_missing(sessions)
     except ClapUnavailable as error:

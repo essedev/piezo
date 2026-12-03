@@ -10,7 +10,7 @@ import uuid
 from typing import Annotated, Any
 
 from mcp.server.mcpserver.exceptions import ToolError
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.audio.service import MAX_FILENAME, AudioLink, AudioQuota, file_name, store_audio
 from app.clap.encoder import ClapUnavailable
@@ -39,8 +39,15 @@ from app.moments.sequence import (
 from app.oauth import scopes
 from app.patch.schema import Patch
 from app.patch.service import find_live_patch
+from app.render.curve import InvalidWindow, beat_segments, curve, even_segments, window_features
 from app.render.embedding import audio_embedding
-from app.render.engine import AUDIO_MEDIA_TYPE, Rendered, RenderFailed, render_in_worker
+from app.render.engine import (
+    AUDIO_MEDIA_TYPE,
+    Rendered,
+    RenderFailed,
+    one_at_a_time,
+    render_in_worker,
+)
 
 # Without notes: middle C held one second, then the release; a patch without a keyboard plays
 # by itself for a few seconds.
@@ -92,6 +99,44 @@ Automation = Annotated[
         description="Knobs turned while it plays: {time_s, module, param, value}, each change "
         "a step (the engine smooths it over a few ms). For a sweep, send a change every 10 to "
         "20 ms."
+    ),
+]
+
+
+class Window(BaseModel):
+    """A stretch of the render to measure on its own, in seconds from the start."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_s: float = Field(ge=0, description="Where the window starts.")
+    end_s: float | None = Field(
+        default=None, gt=0, description="Where it ends; the end of the render if left out."
+    )
+
+
+MeasuredWindow = Annotated[
+    Window | None,
+    Field(
+        description="Measure also this stretch on its own (features and hearing of the window "
+        "only), for instance the drop of a piece or the bars after a cut."
+    ),
+]
+CurveSeconds = Annotated[
+    float | None,
+    Field(
+        ge=0.05,
+        le=60,
+        description="Cut the render (or the window) into segments this many seconds long and "
+        "measure each: level, peak, brightness, onsets. Where a structure gives way shows here.",
+    ),
+]
+CurveBeats = Annotated[
+    float | None,
+    Field(
+        gt=0,
+        le=64,
+        description="As curve_every_s, in beats of tempo_bpm (needed), labelled with beat and "
+        "bar: 4 is one point per bar of 4/4.",
     ),
 ]
 
@@ -188,6 +233,9 @@ async def render_patch_tool(
     patch: GivenPatch = None,
     patch_id: SavedPatchId = None,
     automation: Automation = None,
+    window: MeasuredWindow = None,
+    curve_every_s: CurveSeconds = None,
+    curve_every_beats: CurveBeats = None,
 ) -> str:
     """Renders a patch offline, with the very engine the user's browser runs, and measures
     what it sounds like: level (and silence, clipping), brightness, roughness, attack, register
@@ -200,8 +248,14 @@ async def render_patch_tool(
     it also says how close the sound is to that description (CLAP, audio and text in one
     space): render, change, render again with the same intent and keep what moves the
     similarity up. Notes reach only keyboard modules (Tastiera); a patch with a clock plays by
-    itself. To hand over the audio itself, use render_audio."""
+    itself. Over time: attack.onset_times_s says when each sound starts; `window` measures a
+    stretch on its own, and `curve_every_s` or `curve_every_beats` give a point per segment.
+    To hand over the audio itself, use render_audio."""
     call = current_call(scopes.READ)
+    if curve_every_s is not None and curve_every_beats is not None:
+        raise ToolError("Pass either curve_every_s or curve_every_beats, not both.")
+    if curve_every_beats is not None and tempo_bpm is None:
+        raise ToolError("curve_every_beats needs tempo_bpm, the tempo the beats count at.")
     played, source = await _patch_of(call, patch, patch_id)
     rendered, summary, ignored = await _render(played, notes, duration_s, tempo_bpm, automation)
     data: dict[str, Any] = {
@@ -211,6 +265,7 @@ async def render_patch_tool(
         "features": rendered.features,
         "guide": FEATURE_GUIDE,
     }
+    data |= await _over_time(rendered, window, curve_every_s, curve_every_beats, tempo_bpm)
     if intent is not None:
         data["intent"] = await _closeness(rendered, intent)
     if ignored:
@@ -272,6 +327,53 @@ async def render_audio_tool(
     if ignored:
         data["notes_ignored"] = NOTES_IGNORED
     return as_text(data)
+
+
+async def _over_time(
+    rendered: Rendered,
+    window: Window | None,
+    every_s: float | None,
+    every_beats: float | None,
+    tempo_bpm: float | None,
+) -> dict[str, Any]:
+    """The window and the curve a render_patch call asked for, measured on the render."""
+    total_s = rendered.frames / rendered.sample_rate
+    start_s = window.start_s if window else 0.0
+    end_s = min(total_s, window.end_s) if window and window.end_s is not None else total_s
+
+    def measure_over_time() -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        if window is not None:
+            features = window_features(
+                rendered.left,
+                rendered.right,
+                rendered.sample_rate,
+                start_s,
+                end_s,
+                tempo_bpm=tempo_bpm,
+            )
+            out["window"] = {
+                "start_s": start_s,
+                "end_s": round(end_s, 3),
+                "hearing": hearing(features),
+                "features": features,
+            }
+        if every_s is not None or every_beats is not None:
+            if every_beats is not None and tempo_bpm is not None:
+                beat_s = 60.0 / tempo_bpm
+                segments = beat_segments(
+                    start_s / beat_s, end_s / beat_s, every_beats, tempo_bpm, 4
+                )
+            else:
+                assert every_s is not None
+                segments = even_segments(start_s, end_s, every_s)
+            out["curve"] = curve(rendered.left, rendered.right, rendered.sample_rate, segments)
+        return out
+
+    try:
+        return await one_at_a_time(measure_over_time)
+    except InvalidWindow as error:
+        raise ToolError(f"{error}.") from None
 
 
 async def _closeness(rendered: Rendered, intent: str) -> dict[str, Any]:

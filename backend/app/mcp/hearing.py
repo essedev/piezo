@@ -15,7 +15,8 @@ FEATURE_GUIDE = {
     "smooth, about 0.15 white noise, 0.3 to 0.5 a low sawtooth or two detuned oscillators; "
     "flatness: 0 a tone, 1 white noise.",
     "attack": "attack_ms: median time from 10% to 90% of the level after each onset; under 10 "
-    "ms is a click or a pluck, over 200 ms a swell; onsets: how many sounds start.",
+    "ms is a click or a pluck, over 200 ms a swell; onsets: how many sounds start; "
+    "onset_times_s: when each one starts, in seconds from the start of the render.",
     "register": "pitch_hz, pitch_midi and pitch_name (C4 is middle C, MIDI 60): the median "
     "pitch; low_midi and high_midi: the range of the middle 80%; voiced_ratio: share of "
     "sounding time with a clear pitch. No pitch for chords and noise.",

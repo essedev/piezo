@@ -174,8 +174,25 @@ async def test_an_agent_makes_changes_and_renders_a_song(
         assert np.abs(mix - expected).max() < 4 / 32767
         assert np.abs(bass).max() > 0.01
 
-        again = await call_tool(client, token, "render_song", {"song_id": song_id, "wait_s": 0})
+        # Over time: a point per bar of 4/4 at 120 BPM (3.5 s is two bars), levels per track.
+        assert [p["bar"] for p in rendered["mix"]["curve"]] == [1, 2]
+        assert rendered["mix"]["curve"][0]["onsets"] >= 1
+        assert len(rendered["tracks"][1]["levels_dbfs"]) == 2
+        assert rendered["mix"]["features"]["attack"]["onset_times_s"][0] == pytest.approx(
+            0, abs=0.02
+        )
+
+        again = await call_tool(
+            client,
+            token,
+            "render_song",
+            {"song_id": song_id, "wait_s": 0, "window": {"start_beat": 2, "end_beat": 4}},
+        )
         assert again[1]["render_id"] == rendered["render_id"]
+        window = again[1]["window"]
+        assert (window["start_beat"], window["end_beat"]) == (2, 4)
+        # The second note of the lead starts at beat 2, one second in.
+        assert window["features"]["attack"]["onset_times_s"][0] == pytest.approx(1.0, abs=0.02)
 
         failed, conflict = await call_tool(
             client,

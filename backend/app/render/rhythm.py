@@ -16,6 +16,8 @@ from app.render.spectrum import SILENCE_DBFS, Floats, db
 ENVELOPE_MS = 5.0
 ONSET_RISE_DB = 9.0
 ONSET_RISE_MS = 20.0
+# Where in the rise window the sound starts: the first step this far above the level before.
+ONSET_LOCATE_DB = 3.0
 MIN_ONSET_GAP_MS = 60.0
 # The longest attack worth measuring: past this the sound is a swell, reported as this.
 MAX_ATTACK_MS = 1000.0
@@ -25,6 +27,8 @@ TEMPO_RANGE_BPM = (40.0, 240.0)
 TEMPO_BIN_S = 0.01
 TEMPO_PRIOR_BPM = 120.0
 MIN_ONSETS_FOR_TEMPO = 4
+# The onset times a render reports: enough for ten minutes of sixteenths at 120 BPM.
+MAX_ONSET_TIMES = 5000
 
 
 def envelope(signal: Floats, sample_rate: float) -> tuple[Floats, float]:
@@ -39,14 +43,18 @@ def onsets(env: Floats, step: float) -> Floats:
     """The times in seconds where a sound starts."""
     level = db(env)
     lag = max(1, round(ONSET_RISE_MS / 1000 / step))
-    rise = np.zeros_like(level)
-    rise[lag:] = level[lag:] - level[:-lag]
+    # Before the render there is silence: a sound already there at the first sample starts.
+    before = np.concatenate([np.full(lag, SILENCE_DBFS), level[:-lag]])
+    rise = level - before
     candidates = np.flatnonzero((rise >= ONSET_RISE_DB) & (level > SILENCE_DBFS))
     gap = MIN_ONSET_GAP_MS / 1000 / step
     found: list[int] = []
     for index in candidates:
-        # The first step of a rise marks it; the onset is where the rise began.
+        # The first step of a rise marks it; the onset is the first step of the rise window
+        # already ONSET_LOCATE_DB above where the window began, within one envelope step.
         start = max(0, int(index) - lag)
+        above = np.flatnonzero(level[start : int(index) + 1] >= before[index] + ONSET_LOCATE_DB)
+        start += int(above[0]) if len(above) else 0
         if found and start - found[-1] < gap:
             continue
         found.append(start)
@@ -126,7 +134,11 @@ def rhythm(
     else:
         bpm, source = tempo_bpm(starts), "audio"
     return (
-        {"attack_ms": None if attack is None else round(attack, 1), "onsets": len(starts)},
+        {
+            "attack_ms": None if attack is None else round(attack, 1),
+            "onsets": len(starts),
+            "onset_times_s": [round(float(t), 3) for t in starts[:MAX_ONSET_TIMES]],
+        },
         {
             "bpm": None if bpm is None else round(float(bpm), 1),
             "source": source if bpm is not None else None,

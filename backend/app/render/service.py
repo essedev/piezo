@@ -5,22 +5,26 @@ already rendered by the current engine is not rendered again, and a render made 
 engine stays: it is the audio the user heard when they labeled the moment.
 """
 
+import io
 import uuid
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from functools import partial
+from typing import Any
 
+import soundfile
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.clap import EMBEDDING_MODEL
 from app.engine import host
 from app.moments.models import Moment
 from app.moments.sequence import notes_sound
 from app.render.embedding import audio_embedding
-from app.render.engine import AUDIO_MEDIA_TYPE, render_in_worker
-from app.render.features import FEATURES_VERSION
+from app.render.engine import AUDIO_MEDIA_TYPE, one_at_a_time, render_in_worker
+from app.render.features import FEATURES_VERSION, measure
 from app.render.models import Render, RenderAudio
 
 
@@ -143,3 +147,48 @@ async def audio_of(session: AsyncSession, render: Render) -> RenderAudio:
     if audio is None:
         raise RenderNotFound
     return audio
+
+
+# Renders whose features are refreshed per transaction.
+REFRESH_BATCH = 50
+
+
+async def refresh_features(sessions: async_sessionmaker[AsyncSession]) -> int:
+    """Measures again, from the stored audio, every render whose features are of an older
+    FEATURES_VERSION; how many it refreshed.
+
+    The stored audio is 16-bit FLAC: the new features differ from a fresh float render's by
+    the rounding only. The moment gives what the measure needs besides the audio: whether a
+    keyboard hears its notes, and its own tempo.
+    """
+    refreshed = 0
+    while True:
+        async with sessions() as session, session.begin():
+            rows = (
+                await session.execute(
+                    select(Render, RenderAudio.content, Moment)
+                    .join(RenderAudio, RenderAudio.render_id == Render.id)
+                    .join(Moment, Moment.id == Render.moment_id)
+                    .where(Render.features_version < FEATURES_VERSION)
+                    .order_by(Render.created_at, Render.id)
+                    .limit(REFRESH_BATCH)
+                )
+            ).all()
+            if not rows:
+                return refreshed
+            for render, flac, moment in rows:
+                starts = [n["time_s"] for n in moment.notes] if notes_sound(moment.patch) else None
+                render.features = await one_at_a_time(
+                    partial(_measure_flac, flac, starts, moment.tempo_bpm)
+                )
+                render.features_version = FEATURES_VERSION
+                refreshed += 1
+
+
+def _measure_flac(
+    flac: bytes, note_starts: list[float] | None, tempo_bpm: float | None
+) -> dict[str, Any]:
+    data, sample_rate = soundfile.read(io.BytesIO(flac), dtype="float32", always_2d=True)
+    return measure(
+        data[:, 0], data[:, 1], sample_rate, note_starts=note_starts, tempo_bpm=tempo_bpm
+    )

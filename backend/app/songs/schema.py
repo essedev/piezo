@@ -10,7 +10,7 @@ import math
 import uuid
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
 from app.engine.catalog import Catalog
 from app.moments.models import TEMPO_RANGE_BPM
@@ -169,6 +169,11 @@ class Track(SongModel):
     level: Annotated[list[AutomationPoint] | None, Field(min_length=1, max_length=MAX_POINTS)] = (
         None
     )
+
+    @field_serializer("patch")
+    def _patch_json(self, patch: Patch) -> dict[str, Any]:
+        # The patch as every patch is written, without empty fields: the page reads it as is.
+        return patch.to_json()
 
     @model_validator(mode="after")
     def _scenes_in_order(self) -> Track:

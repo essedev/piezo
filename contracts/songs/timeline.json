@@ -24,8 +24,7 @@
          "type": "keyboard",
          "params": {
           "voices": 1.0
-         },
-         "label": null
+         }
         },
         {
          "id": "cristallo-1",
@@ -35,8 +34,7 @@
           "shape": 0.0,
           "level": 0.8,
           "drift": 0.15
-         },
-         "label": null
+         }
         },
         {
          "id": "respiro-1",
@@ -46,24 +44,21 @@
           "decay": 0.2,
           "sustain": 0.6,
           "release": 0.3
-         },
-         "label": null
+         }
         },
         {
          "id": "valvola-1",
          "type": "vca",
          "params": {
           "gain": 1.0
-         },
-         "label": null
+         }
         },
         {
          "id": "altoparlante-1",
          "type": "output",
          "params": {
           "volume": 0.8
-         },
-         "label": null
+         }
         }
        ],
        "cables": [
@@ -75,8 +70,7 @@
          "to": {
           "module": "cristallo-1",
           "port": "pitch"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -86,8 +80,7 @@
          "to": {
           "module": "respiro-1",
           "port": "gate"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -97,8 +90,7 @@
          "to": {
           "module": "valvola-1",
           "port": "in"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -108,8 +100,7 @@
          "to": {
           "module": "valvola-1",
           "port": "cv"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -119,8 +110,7 @@
          "to": {
           "module": "altoparlante-1",
           "port": "left"
-         },
-         "amount": null
+         }
         }
        ],
        "layout": {
@@ -145,13 +135,8 @@
           "x": 1040.0,
           "y": 0.0
          }
-        },
-        "frames": null
-       },
-       "definitions": null,
-       "macros": null,
-       "scenes": null,
-       "tempo": null
+        }
+       }
       },
       "source_patch_id": null,
       "gain_db": 0.0,
@@ -300,8 +285,7 @@
          "type": "keyboard",
          "params": {
           "voices": 1.0
-         },
-         "label": null
+         }
         },
         {
          "id": "cristallo-1",
@@ -311,8 +295,7 @@
           "shape": 0.0,
           "level": 0.8,
           "drift": 0.15
-         },
-         "label": null
+         }
         },
         {
          "id": "respiro-1",
@@ -322,24 +305,21 @@
           "decay": 0.2,
           "sustain": 0.6,
           "release": 0.3
-         },
-         "label": null
+         }
         },
         {
          "id": "valvola-1",
          "type": "vca",
          "params": {
           "gain": 1.0
-         },
-         "label": null
+         }
         },
         {
          "id": "altoparlante-1",
          "type": "output",
          "params": {
           "volume": 0.8
-         },
-         "label": null
+         }
         }
        ],
        "cables": [
@@ -351,8 +331,7 @@
          "to": {
           "module": "cristallo-1",
           "port": "pitch"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -362,8 +341,7 @@
          "to": {
           "module": "respiro-1",
           "port": "gate"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -373,8 +351,7 @@
          "to": {
           "module": "valvola-1",
           "port": "in"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -384,8 +361,7 @@
          "to": {
           "module": "valvola-1",
           "port": "cv"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -395,8 +371,7 @@
          "to": {
           "module": "altoparlante-1",
           "port": "left"
-         },
-         "amount": null
+         }
         }
        ],
        "layout": {
@@ -421,19 +396,28 @@
           "x": 1040.0,
           "y": 0.0
          }
-        },
-        "frames": null
-       },
-       "definitions": null,
-       "macros": null,
-       "scenes": null,
-       "tempo": null
+        }
+       }
       },
       "source_patch_id": null,
       "gain_db": 0.0,
       "pan": 0.0,
       "muted": false,
-      "clips": [],
+      "clips": [
+       {
+        "start_beat": 0.0,
+        "length_beats": 8.0,
+        "notes": [
+         {
+          "beat": 0.0,
+          "note": 57,
+          "velocity": 0.8,
+          "length_beats": 0.5
+         }
+        ],
+        "loop_beats": 1.0
+       }
+      ],
       "automation": [
        {
         "module": "cristallo-1",
@@ -480,7 +464,56 @@
    },
    "expect": {
     "duration_s": 4.06015037593985,
-    "notes": [],
+    "notes": [
+     {
+      "time_s": 0.0,
+      "note": 57,
+      "velocity": 0.8,
+      "duration_s": 0.22556390977443608
+     },
+     {
+      "time_s": 0.45112781954887216,
+      "note": 57,
+      "velocity": 0.8,
+      "duration_s": 0.22556390977443608
+     },
+     {
+      "time_s": 0.9022556390977443,
+      "note": 57,
+      "velocity": 0.8,
+      "duration_s": 0.22556390977443608
+     },
+     {
+      "time_s": 1.3533834586466165,
+      "note": 57,
+      "velocity": 0.8,
+      "duration_s": 0.22556390977443608
+     },
+     {
+      "time_s": 1.8045112781954886,
+      "note": 57,
+      "velocity": 0.8,
+      "duration_s": 0.22556390977443608
+     },
+     {
+      "time_s": 2.255639097744361,
+      "note": 57,
+      "velocity": 0.8,
+      "duration_s": 0.22556390977443608
+     },
+     {
+      "time_s": 2.706766917293233,
+      "note": 57,
+      "velocity": 0.8,
+      "duration_s": 0.22556390977443608
+     },
+     {
+      "time_s": 3.1578947368421053,
+      "note": 57,
+      "velocity": 0.8,
+      "duration_s": 0.22556390977443608
+     }
+    ],
     "params": [
      {
       "time_s": 0.0,
@@ -2284,8 +2317,7 @@
          "type": "keyboard",
          "params": {
           "voices": 1.0
-         },
-         "label": null
+         }
         },
         {
          "id": "cristallo-1",
@@ -2295,8 +2327,7 @@
           "shape": 0.0,
           "level": 0.8,
           "drift": 0.15
-         },
-         "label": null
+         }
         },
         {
          "id": "respiro-1",
@@ -2306,24 +2337,21 @@
           "decay": 0.2,
           "sustain": 0.6,
           "release": 0.3
-         },
-         "label": null
+         }
         },
         {
          "id": "valvola-1",
          "type": "vca",
          "params": {
           "gain": 1.0
-         },
-         "label": null
+         }
         },
         {
          "id": "altoparlante-1",
          "type": "output",
          "params": {
           "volume": 0.8
-         },
-         "label": null
+         }
         },
         {
          "id": "drive-1",
@@ -2334,16 +2362,14 @@
           "tone": 6000.0,
           "mix": 1.0,
           "level": 0.8
-         },
-         "label": null
+         }
         },
         {
          "id": "livello-1",
          "type": "sub:livello",
          "params": {
           "quanto": 1.0
-         },
-         "label": null
+         }
         }
        ],
        "cables": [
@@ -2355,8 +2381,7 @@
          "to": {
           "module": "cristallo-1",
           "port": "pitch"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -2366,8 +2391,7 @@
          "to": {
           "module": "respiro-1",
           "port": "gate"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -2377,8 +2401,7 @@
          "to": {
           "module": "valvola-1",
           "port": "in"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -2388,8 +2411,7 @@
          "to": {
           "module": "valvola-1",
           "port": "cv"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -2399,8 +2421,7 @@
          "to": {
           "module": "drive-1",
           "port": "in"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -2410,8 +2431,7 @@
          "to": {
           "module": "livello-1",
           "port": "in"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -2421,8 +2441,7 @@
          "to": {
           "module": "altoparlante-1",
           "port": "left"
-         },
-         "amount": null
+         }
         }
        ],
        "layout": {
@@ -2455,20 +2474,17 @@
           "x": 300.0,
           "y": 300.0
          }
-        },
-        "frames": null
+        }
        },
        "definitions": {
         "livello": {
          "name": "Livello",
-         "source_patch_id": null,
          "patch": {
           "modules": [
            {
             "id": "in",
             "type": "inlet",
-            "params": {},
-            "label": null
+            "params": {}
            },
            {
             "id": "prisma-1",
@@ -2477,14 +2493,12 @@
              "cutoff": 18000.0,
              "resonance": 1.0,
              "cv_amount": 0.0
-            },
-            "label": null
+            }
            },
            {
             "id": "out",
             "type": "outlet",
-            "params": {},
-            "label": null
+            "params": {}
            }
           ],
           "cables": [
@@ -2496,8 +2510,7 @@
             "to": {
              "module": "prisma-1",
              "port": "in"
-            },
-            "amount": null
+            }
            },
            {
             "from": {
@@ -2507,8 +2520,7 @@
             "to": {
              "module": "out",
              "port": "in"
-            },
-            "amount": null
+            }
            }
           ],
           "layout": {
@@ -2525,8 +2537,7 @@
              "x": 520.0,
              "y": 0.0
             }
-           },
-           "frames": null
+           }
           },
           "macros": [
            {
@@ -2550,7 +2561,6 @@
          }
         }
        },
-       "macros": null,
        "scenes": {
         "calma": {
          "name": "Calma",
@@ -2568,14 +2578,33 @@
           "livello-1.quanto": 1.0
          }
         }
-       },
-       "tempo": null
+       }
       },
       "source_patch_id": null,
       "gain_db": 0.0,
       "pan": 0.0,
       "muted": false,
-      "clips": [],
+      "clips": [
+       {
+        "start_beat": 0.0,
+        "length_beats": 22.0,
+        "notes": [
+         {
+          "beat": 0.0,
+          "note": 45,
+          "velocity": 0.8,
+          "length_beats": 0.75
+         },
+         {
+          "beat": 1.0,
+          "note": 52,
+          "velocity": 0.6,
+          "length_beats": 0.5
+         }
+        ],
+        "loop_beats": 2.0
+       }
+      ],
       "automation": [
        {
         "module": "cristallo-1",
@@ -2620,7 +2649,140 @@
    },
    "expect": {
     "duration_s": 11.900826446280991,
-    "notes": [],
+    "notes": [
+     {
+      "time_s": 0.0,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 0.49586776859504134,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 0.9917355371900827,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 1.487603305785124,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 1.9834710743801653,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 2.479338842975207,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 2.975206611570248,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 3.4710743801652892,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 3.9669421487603307,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 4.462809917355372,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 4.958677685950414,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 5.454545454545454,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 5.950413223140496,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 6.446280991735537,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 6.9421487603305785,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 7.43801652892562,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 7.933884297520661,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 8.429752066115702,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 8.925619834710744,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 9.421487603305785,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     },
+     {
+      "time_s": 9.917355371900827,
+      "note": 45,
+      "velocity": 0.8,
+      "duration_s": 0.371900826446281
+     },
+     {
+      "time_s": 10.413223140495868,
+      "note": 52,
+      "velocity": 0.6,
+      "duration_s": 0.24793388429752067
+     }
+    ],
     "params": [
      {
       "time_s": 0.0,
@@ -5216,8 +5378,7 @@
          "type": "keyboard",
          "params": {
           "voices": 1.0
-         },
-         "label": null
+         }
         },
         {
          "id": "cristallo-1",
@@ -5227,8 +5388,7 @@
           "shape": 0.0,
           "level": 0.8,
           "drift": 0.15
-         },
-         "label": null
+         }
         },
         {
          "id": "respiro-1",
@@ -5238,24 +5398,21 @@
           "decay": 0.2,
           "sustain": 0.6,
           "release": 0.3
-         },
-         "label": null
+         }
         },
         {
          "id": "valvola-1",
          "type": "vca",
          "params": {
           "gain": 1.0
-         },
-         "label": null
+         }
         },
         {
          "id": "altoparlante-1",
          "type": "output",
          "params": {
           "volume": 0.8
-         },
-         "label": null
+         }
         }
        ],
        "cables": [
@@ -5267,8 +5424,7 @@
          "to": {
           "module": "cristallo-1",
           "port": "pitch"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -5278,8 +5434,7 @@
          "to": {
           "module": "respiro-1",
           "port": "gate"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -5289,8 +5444,7 @@
          "to": {
           "module": "valvola-1",
           "port": "in"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -5300,8 +5454,7 @@
          "to": {
           "module": "valvola-1",
           "port": "cv"
-         },
-         "amount": null
+         }
         },
         {
          "from": {
@@ -5311,8 +5464,7 @@
          "to": {
           "module": "altoparlante-1",
           "port": "left"
-         },
-         "amount": null
+         }
         }
        ],
        "layout": {
@@ -5337,13 +5489,8 @@
           "x": 1040.0,
           "y": 0.0
          }
-        },
-        "frames": null
-       },
-       "definitions": null,
-       "macros": null,
-       "scenes": null,
-       "tempo": null
+        }
+       }
       },
       "source_patch_id": null,
       "gain_db": 0.0,

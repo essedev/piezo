@@ -11,7 +11,7 @@ Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e c
 - `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `live`, `library`, `moments`, `render`, `songs`, `audio`, `clap`, `users`, `auth`, `oauth`, `mcp`); server MCP su `/mcp` (specifica 2026-07-28, SDK Python 2.x) con il server di autorizzazione OAuth 2.1 nello stesso backend (`docs/features/mcp.md`). In arrivo: LLM via OpenRouter
 - DB: PostgreSQL 18 + pgvector in Docker Compose (`docker-compose.yml`, credenziali in `.env.example`)
 - `contracts/`: casi di test condivisi fra TypeScript e Python (operazioni e migrazioni della patch)
-- `experiments/`: prove fuori dal prodotto, ognuna con il comando per lanciarla in testa allo script e l'output in `out/` non versionato (`video-intro`: l'intro di un video suonata da piezo, il pad e la colonna Vetro, a confronto in `ab.html`; `teaser-round`: un client MCP compone il teaser di Motio come giro di tre bozze sui suoi cue, la prova dell'ondata 1)
+- `experiments/`: prove fuori dal prodotto, ognuna con il comando per lanciarla in testa allo script e l'output in `out/` non versionato (`video-intro`: l'intro di un video suonata da piezo, il pad e la colonna Vetro, a confronto in `ab.html`; `teaser-round`: un client MCP compone il teaser di Motio come giro di tre bozze sui suoi cue, la prova dell'ondata 1; `patch-test-voices`: Berlin minimal riscritto con voci e scene accanto all'originale, la prova dell'ondata 2)
 
 Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 

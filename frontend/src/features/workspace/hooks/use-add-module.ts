@@ -1,17 +1,16 @@
 import { useCallback, useRef } from "react";
 import { useReactFlow } from "@xyflow/react";
 import type { Catalog } from "@engine/piezo_engine";
-import type { PatchSession } from "../../patch/hooks/use-patch-session";
-import { freeModuleId } from "../../patch/lib/operations";
+import type { Patch } from "@engine/patch";
+import { freeModuleId, type Operation } from "../../patch/lib/operations";
 
 /**
  * Adding a module without a pointer (from the palette): it lands in the middle of the visible
  * canvas. The ref goes on the element around the canvas, the one whose middle counts.
  */
-export function useAddModule(session: PatchSession, catalog: Catalog) {
+export function useAddModule(patch: Patch, apply: (ops: Operation[]) => void, catalog: Catalog) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const flow = useReactFlow();
-  const { patch, apply } = session;
 
   const addModule = useCallback(
     (type: string) => {

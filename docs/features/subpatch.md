@@ -1,6 +1,6 @@
 # Sub-patch e manopole esposte
 
-Stato: in corso in M9 (S1 sub-patch, S2 manopole esposte, vedi [ROADMAP](../ROADMAP.md)). Fatti: patch v4 con definizioni e nomi dei moduli, catalogo della patch, srotolamento in TypeScript e Python con i casi condivisi, motore della pagina e render del backend sulla patch srotolata, operazioni con `definition` e riallineamento delle istanze, MCP. Da fare: canvas, manopole esposte. Il perché nel [concept](../concepts/concept-d-musica.html) #Sub-patch: Patch Test ha 76 moduli, 30 solo per contare il tempo; il kit del teaser è fatto di dodici documenti separati; un agente ricabla oscillatore, inviluppo e filtro a ogni voce.
+Stato: in corso in M9 (S1 sub-patch, S2 manopole esposte, vedi [ROADMAP](../ROADMAP.md)). Fatti: patch v4 con definizioni e nomi dei moduli, catalogo della patch, srotolamento in TypeScript e Python con i casi condivisi, motore della pagina e render del backend sulla patch srotolata, operazioni con `definition` e riallineamento delle istanze, MCP, canvas (entrare, uscire, creare da una selezione). Da fare: manopole esposte. Il perché nel [concept](../concepts/concept-d-musica.html) #Sub-patch: Patch Test ha 76 moduli, 30 solo per contare il tempo; il kit del teaser è fatto di dodici documenti separati; un agente ricabla oscillatore, inviluppo e filtro a ogni voce.
 
 Una sub-patch chiude un gruppo di moduli in un modulo solo, con le sue prese e poche manopole esposte. Il motore non cambia: pagina e backend srotolano le sub-patch in moduli e cavi prima di passare la patch al motore.
 
@@ -49,10 +49,11 @@ Ogni modifica passa da un'operazione con il suo inverso, in TypeScript e in Pyth
 ## Pagina
 
 - L'istanza si disegna come ogni modulo, dalla sua voce del catalogo della patch: nome (il `label` o quello della definizione), il tipo "sub-patch", le manopole esposte, le prese; la famiglia è quella del modulo interno che suona per primo verso un'Uscita, `sound` se non c'è.
-- Doppio clic sull'istanza (o "Apri" dal menu contestuale) entra: il canvas mostra la patch interna, con un percorso in alto ("Patch / Struttura") per uscire; Esc esce. Le modifiche fatte dentro portano `definition`, e la pagina sente la patch intera mentre si lavora dentro. Oblò e Arcobaleno interni mostrano l'istanza da cui si è entrati.
+- Doppio clic sull'istanza (o "Apri la sub-patch" dal menu contestuale, o il suo tipo "sub-patch" sul pannello) entra: il canvas mostra la patch interna, con un percorso in alto ("Patch / Struttura") e "Esci dalla sub-patch"; Esc esce. Le modifiche fatte dentro portano `definition` (`frontend/src/features/subpatch/`), e la pagina sente la patch intera mentre si lavora dentro. Oblò e Arcobaleno interni mostrano l'istanza da cui si è entrati. Se l'istanza o la definizione spariscono (un annulla, un altro client) il canvas torna alla patch.
 - Dentro una sub-patch la palette ha anche Ingresso e Uscita; il menu contestuale di una manopola ha "Esponi" (crea una manopola esposta con quel bersaglio) e quello di una manopola esposta "Aggiungi bersaglio".
-- Selezionati più moduli, "Crea sub-patch" (menu contestuale e menu Modifica) fa il gruppo di operazioni sopra e chiede il nome.
-- Isolare i livelli lavora sulla patch che si vede: fuori, una sub-patch è un modulo come gli altri.
+- Selezionati più moduli (riquadro con Shift), "Crea sub-patch" nel menu contestuale della selezione, o di un modulo solo, chiede il nome e fa il gruppo di operazioni sopra; dentro una sub-patch non c'è, perché non ne contiene altre.
+- Isolare i livelli lavora sulla patch: fuori, una sub-patch è un modulo come gli altri, e il motore silenzia i cavi srotolati in cui un cavo è diventato; dentro una sub-patch il pannello Livelli non c'è.
+- La palette e il menu del canvas offrono Ingresso e Uscita solo dentro una sub-patch, e fuori le sub-patch della patch come moduli da aggiungere.
 
 ## MCP
 

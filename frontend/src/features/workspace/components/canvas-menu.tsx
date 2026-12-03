@@ -1,5 +1,5 @@
 import type { Catalog } from "@engine/piezo_engine";
-import { cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
+import { SUB_PREFIX, cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
 import { freeModuleId, type Operation } from "../../patch/lib/operations";
 import { NEW_FRAME, freeFrame } from "../../canvas/lib/frames";
 import type { CanvasTarget } from "../../canvas/components/patch-canvas";
@@ -18,11 +18,17 @@ interface Props {
   // Mute, solo and "listen here": what the user hears, never the patch; null when the user
   // turned the layers off.
   listen: LayerListening | null;
+  // What can be added here: inside a sub-patch also its jacks.
+  addable: Catalog;
+  // Opens a sub-patch instance; closes a selection in a new sub-patch.
+  onEnter: (moduleId: string) => void;
+  // Null inside a sub-patch: a sub-patch holds no other.
+  onCreateSubPatch: ((ids: string[]) => void) | null;
 }
 
 // What a right click (or a double click on the empty canvas) offers, by target.
 export function CanvasMenu(props: Props) {
-  const { target, at, patch, catalog, apply, onStudy, onClose, listen } = props;
+  const { target, at, patch, catalog, apply, onStudy, onClose, listen, addable } = props;
   const run = (ops: Operation[]) => {
     apply(ops);
     onClose();
@@ -56,7 +62,7 @@ export function CanvasMenu(props: Props) {
         >
           Cornice
         </MenuItem>
-        {catalog.modules.map((spec) => (
+        {addable.modules.map((spec) => (
           <MenuItem
             key={spec.type}
             hint="+"
@@ -81,6 +87,18 @@ export function CanvasMenu(props: Props) {
     );
   }
 
+  if (target.kind === "selection") {
+    const create = props.onCreateSubPatch;
+    if (!create) return null;
+    return (
+      <Menu at={at} title={`${target.ids.length} moduli`} label="Selezione" onClose={onClose}>
+        <MenuItem autoFocus onSelect={then(() => create(target.ids))}>
+          Crea sub-patch
+        </MenuItem>
+      </Menu>
+    );
+  }
+
   if (target.kind === "module") {
     const module = patch.modules.find((m) => m.id === target.id);
     const spec = module && moduleSpec(catalog, module.type);
@@ -90,15 +108,26 @@ export function CanvasMenu(props: Props) {
     const probe = listen?.state.probe ?? null;
     return (
       <Menu at={at} title={`${spec.label} · ${module.id}`} label="Modulo" onClose={onClose}>
-        <MenuItem
-          autoFocus
-          onSelect={() => {
-            onStudy(module.id);
-            onClose();
-          }}
-        >
-          Studio
-        </MenuItem>
+        {module.type.startsWith(SUB_PREFIX) ? (
+          <MenuItem autoFocus onSelect={then(() => props.onEnter(module.id))}>
+            Apri la sub-patch
+          </MenuItem>
+        ) : (
+          <MenuItem
+            autoFocus
+            onSelect={() => {
+              onStudy(module.id);
+              onClose();
+            }}
+          >
+            Studio
+          </MenuItem>
+        )}
+        {props.onCreateSubPatch && (
+          <MenuItem onSelect={then(() => props.onCreateSubPatch?.([module.id]))}>
+            Crea sub-patch
+          </MenuItem>
+        )}
         {sounds.map((port) => {
           const here = probe?.module === module.id && probe.port === port.id;
           const where = sounds.length > 1 ? ` · ${port.label}` : "";

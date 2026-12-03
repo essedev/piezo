@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { patchCatalog } from "@engine/patch";
 import type { EngineModule } from "../../../audio/engine-module";
 import type { User } from "../../auth/lib/api";
 import { ModulePalette } from "../../canvas/components/module-palette";
@@ -14,6 +15,9 @@ import { FeaturesDialog } from "../../preferences/components/features-dialog";
 import { useFeatures } from "../../preferences/hooks/use-features";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { StudyPanel } from "../../study/components/study-panel";
+import { CreateSubPatchDialog } from "../../subpatch/components/create-subpatch-dialog";
+import { ScopeBar } from "../../subpatch/components/scope-bar";
+import { useCanvasScope } from "../../subpatch/hooks/use-scope";
 import { useAddModule } from "../hooks/use-add-module";
 import { useImmersive } from "../hooks/use-immersive";
 import { useOverlays } from "../hooks/use-overlays";
@@ -77,9 +81,15 @@ export function Workspace(props: Props) {
     screensaver: features.on("screensaver"),
   };
   const [layersOpen, setLayersOpen] = useStoredFlag("piezo.layers", false);
-  const listen = useLayers(patch, catalog, playback.running, available.layers);
+  // Layers read the patch's own modules, sub-patch instances included.
+  const wholeCatalog = patchCatalog(catalog, patch);
+  const listen = useLayers(patch, wholeCatalog, playback.running, available.layers);
   const revealed = useReveal(immersive, menuOpen || barFocus);
-  const { canvasRef, addModule } = useAddModule(session, catalog);
+  // The canvas shows the patch, or the inside of the sub-patch the user entered.
+  const view = useCanvasScope(patch, catalog, apply);
+  const inside = view.scope;
+  const [subPatchOf, setSubPatchOf] = useState<string[] | null>(null);
+  const { canvasRef, addModule } = useAddModule(view.patch, view.apply, view.catalog);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { recorder } = playback;
@@ -114,7 +124,12 @@ export function Workspace(props: Props) {
     setHelp,
   });
 
-  const studied = patch.modules.find((m) => m.id === overlays.studying);
+  const studied = view.patch.modules.find((m) => m.id === overlays.studying);
+  // A sub-patch has no Studio page: its kind opens it instead.
+  const studyOrEnter = (id: string) =>
+    view.patch.modules.find((m) => m.id === id)?.type.startsWith("sub:")
+      ? view.enter(id)
+      : overlays.setStudying(id);
   const study =
     overlays.studying !== null ? (
       <StudyPanel
@@ -131,9 +146,10 @@ export function Workspace(props: Props) {
   const showOverview = !immersive || revealed.overview || help;
   // The display modules read their pictures from the running engine, none while it is off.
   const running = playback.running;
+  const instance = inside?.instance ?? null;
   const readDisplay = useMemo<DisplayReader | null>(
-    () => (running ? (id) => running.display(id) : null),
-    [running],
+    () => (running ? (id) => running.display(instance ? `${instance}/${id}` : id) : null),
+    [running, instance],
   );
   // data-audio lets the canvas styles follow whether the engine is playing.
   const canvas = (
@@ -144,23 +160,32 @@ export function Workspace(props: Props) {
     >
       <DisplayContext value={readDisplay}>
         <PatchCanvas
-          patch={patch}
-          catalog={catalog}
-          apply={apply}
+          key={inside ? `${inside.instance}:${inside.definition}` : "patch"}
+          patch={view.patch}
+          catalog={view.catalog}
+          apply={view.apply}
           onPaneDoubleClick={overlays.openCatalog}
           onContextMenu={overlays.openMenu}
-          onStudy={overlays.setStudying}
+          onStudy={studyOrEnter}
+          onEnter={view.enter}
           playing={playback.active.size > 0}
           onModuleClick={(id) => overlays.studying !== null && overlays.setStudying(id)}
           overview={overview || (immersive && (revealed.overview || help))}
-          silenced={listen.silenced}
+          silenced={inside ? undefined : listen.silenced}
         />
       </DisplayContext>
-      {available.layers && layersOpen && (
+      {inside && (
+        <ScopeBar
+          name={patch.definitions?.[inside.definition]?.name ?? inside.definition}
+          instance={inside.instance}
+          onExit={view.exit}
+        />
+      )}
+      {available.layers && layersOpen && !inside && (
         <LayersPanel
           listen={listen}
           patch={patch}
-          catalog={catalog}
+          catalog={wholeCatalog}
           immersive={immersive}
           onClose={() => setLayersOpen(false)}
         />
@@ -232,7 +257,10 @@ export function Workspace(props: Props) {
       {immersive ? (
         <ImmersiveLayout {...slots} showBar={revealed.bar || help} onBarFocus={setBarFocus} />
       ) : (
-        <ClassicLayout {...slots} palette={<ModulePalette catalog={catalog} onAdd={addModule} />} />
+        <ClassicLayout
+          {...slots}
+          palette={<ModulePalette catalog={view.addable} onAdd={addModule} />}
+        />
       )}
       {overlays.clientsAt && (
         <ConnectedClientsMenu at={overlays.clientsAt} onClose={overlays.closeClients} />
@@ -241,12 +269,24 @@ export function Workspace(props: Props) {
         <CanvasMenu
           target={overlays.menu.target}
           at={overlays.menu.at}
+          patch={view.patch}
+          catalog={view.catalog}
+          addable={view.addable}
+          apply={view.apply}
+          onStudy={overlays.setStudying}
+          onEnter={view.enter}
+          onCreateSubPatch={inside ? null : setSubPatchOf}
+          onClose={overlays.closeMenu}
+          listen={available.layers && !inside ? listen : null}
+        />
+      )}
+      {subPatchOf && (
+        <CreateSubPatchDialog
           patch={patch}
           catalog={catalog}
+          ids={subPatchOf}
           apply={apply}
-          onStudy={overlays.setStudying}
-          onClose={overlays.closeMenu}
-          listen={available.layers ? listen : null}
+          onClose={() => setSubPatchOf(null)}
         />
       )}
     </div>

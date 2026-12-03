@@ -49,12 +49,15 @@ interface Props {
   overview?: boolean;
   // Cables silenced while the user isolates other parts of the patch, by key.
   silenced?: ReadonlySet<string>;
+  // A double click on a sub-patch instance opens it.
+  onEnter?: (moduleId: string) => void;
 }
 
 const NOTHING_SILENCED: ReadonlySet<string> = new Set();
 
 export type CanvasTarget =
   | { kind: "pane"; flow: Position }
+  | { kind: "selection"; ids: string[] }
   | { kind: "module"; id: string }
   | { kind: "frame"; id: string }
   | { kind: "cable"; key: string };
@@ -71,6 +74,7 @@ export function PatchCanvas({
   playing = false,
   overview = true,
   silenced = NOTHING_SILENCED,
+  onEnter,
 }: Props) {
   const flow = useReactFlow();
   const elements = useFlowElements({ patch, catalog, apply, onStudy, playing, silenced });
@@ -109,16 +113,34 @@ export function PatchCanvas({
         onNodeContextMenu={(event, node) => {
           event.preventDefault();
           const frame = frameIdOf(node.id);
+          // On one of several selected modules, the menu is the selection's.
+          const selected = flow
+            .getNodes()
+            .filter((n) => n.selected && !frameIdOf(n.id))
+            .map((n) => n.id);
           const target: CanvasTarget = frame
             ? { kind: "frame", id: frame }
-            : { kind: "module", id: node.id };
+            : node.selected && selected.length > 1
+              ? { kind: "selection", ids: selected }
+              : { kind: "module", id: node.id };
           onContextMenu?.(target, { x: event.clientX, y: event.clientY });
         }}
         onEdgeContextMenu={(event, edge) => {
           event.preventDefault();
           onContextMenu?.({ kind: "cable", key: edge.id }, { x: event.clientX, y: event.clientY });
         }}
-        onSelectionContextMenu={(event) => event.preventDefault()}
+        onSelectionContextMenu={(event, nodes) => {
+          event.preventDefault();
+          const ids = nodes.filter((n) => !frameIdOf(n.id)).map((n) => n.id);
+          if (ids.length > 0) {
+            onContextMenu?.({ kind: "selection", ids }, { x: event.clientX, y: event.clientY });
+          }
+        }}
+        onNodeDoubleClick={(_event, node) => {
+          if (patch.modules.find((m) => m.id === node.id)?.type.startsWith("sub:")) {
+            onEnter?.(node.id);
+          }
+        }}
         onNodeClick={(_event, node) => !frameIdOf(node.id) && onModuleClick?.(node.id)}
         connectionLineComponent={ConnectionLine}
         connectionMode={ConnectionMode.Strict}

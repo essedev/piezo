@@ -40,6 +40,14 @@ Emerso da una composizione via MCP del 2026-11-27: un brano techno fatto dentro 
 - Risposte dei tool dei brani più corte: `set_track` e `remove_track` restituiscono il riassunto della patch di ogni traccia del brano (circa 20 KB con una traccia grande), a ogni cambio. Basterebbe la traccia cambiata più l'elenco delle altre
 - L'agente non si accorge che l'utente cambia patch nella pagina: lo scopre da una scrittura fallita. Buco ristretto: ogni scrittura (`result` in `backend/app/mcp/write_tools.py`) già riporta `document` e `version`, quindi il cambio di patch si vede nel risultato di una scrittura riuscita, ma `expected_version` rifiuta solo se la versione è cambiata, non dice che il documento è un altro. Forma più piccola: l'errore di conflitto (`conflict`) e il risultato di `render_patch` riportano anche `document`, così l'agente vede subito che il nome è cambiato
 
+## Equilibrio del mix
+
+Dopo l'ascolto del 4 dicembre 2026 (bassi troppo forti, volumi bassi) e le misure in [features/songs.md](features/songs.md) #Equilibrio del mix. Rifare l'equilibrio delle bozze del teaser con una regola fissa (`experiments/teaser-round/balance.py`) ha portato il volume a -12 LUFS e tolto un po' di bassi, ma non il suono cupo: ogni voce melodica di quelle bozze sta sotto i 500 Hz, e né il guadagno né un filtro aperto di tre ottave la schiarisce. Resta:
+
+- Comporre con voci più chiare: l'agente che compone legge gli avvisi del render e cambia le patch (forme d'onda, filtri, voci della libreria), non solo i guadagni. Va provato con un giro di bozze nuovo
+- Tarare le soglie degli avvisi (65% di bassi, 5% sopra i 500 Hz) con i giudizi dell'utente
+- Le misure di equilibrio anche in `render_patch`, per scegliere una voce prima di metterla in un brano
+
 ## Brani nella pagina
 
 Dopo la prima versione di M8b (P5, [features/songs.md](features/songs.md) #La pagina):

@@ -30,6 +30,8 @@ MAX_TRACK_NAME = 60
 GAIN_DB_RANGE = (-60.0, 12.0)
 # The ceiling of the mix's limiter, in dBFS.
 LIMITER_DB_RANGE = (-12.0, 0.0)
+# How loud a song's mix is brought, in LUFS: released music sits around -14 to -9.
+LOUDNESS_TARGET_RANGE = (-24.0, -6.0)
 # Without an explicit length, a song lasts until its last note ends plus this release.
 DEFAULT_TAIL_S = 2.0
 METER_UNITS = (1, 2, 4, 8, 16)
@@ -202,6 +204,11 @@ class Song(SongModel):
     limiter_db: Annotated[float | None, Field(ge=LIMITER_DB_RANGE[0], le=LIMITER_DB_RANGE[1])] = (
         None
     )
+    # The loudness the mix is brought to, in LUFS, before its limiter (on at -1 dBFS if the
+    # song sets none); None leaves the mix's level as the tracks sum.
+    loudness_target: Annotated[
+        float | None, Field(ge=LOUDNESS_TARGET_RANGE[0], le=LOUDNESS_TARGET_RANGE[1])
+    ] = None
 
     def seconds(self, beats: float) -> float:
         """A time in beats as seconds, at the song's tempo."""

@@ -58,7 +58,8 @@ from app.render.engine import (
     samples_sha256,
 )
 from app.render.features import measure
-from app.songs.mixing import level_envelope, limit
+from app.render.loudness import balance_warnings, band_shares, loudness_lufs
+from app.songs.mixing import level_envelope, master
 from app.songs.models import SavedSong, SongRender
 from app.songs.novelty import measure_novelty
 from app.songs.schema import Song
@@ -284,6 +285,11 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
                 "samples_sha256": rendered.samples_sha256,
                 "features": rendered.features,
                 "levels_dbfs": levels(rendered.left, rendered.right, RENDER_SAMPLE_RATE, bars),
+                # As heard in the mix: after its gain, balance and level curve.
+                "loudness_lufs": _rounded(
+                    loudness_lufs(scaled_left, scaled_right, RENDER_SAMPLE_RATE)
+                ),
+                "bands": band_shares(scaled_left, scaled_right, RENDER_SAMPLE_RATE),
             }
         )
         if stems:
@@ -302,12 +308,11 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
             )
         await _progress(sessions, render_id, (index + 1) / (len(playing) + 1))
     assert left is not None and right is not None
-    mix_left, mix_right = left, right
-    if song.limiter_db is not None:
-        ceiling = song.limiter_db
-        mix_left, mix_right = await one_at_a_time(
-            lambda: limit(left, right, ceiling, RENDER_SAMPLE_RATE)
-        )
+    mix_left, mix_right = await one_at_a_time(
+        lambda: master(left, right, RENDER_SAMPLE_RATE, song.limiter_db, song.loudness_target)
+    )
+    mix_lufs = await one_at_a_time(lambda: loudness_lufs(mix_left, mix_right, RENDER_SAMPLE_RATE))
+    mix_bands = await one_at_a_time(lambda: band_shares(mix_left, mix_right, RENDER_SAMPLE_RATE))
     features = await one_at_a_time(
         lambda: measure(mix_left, mix_right, RENDER_SAMPLE_RATE, tempo_bpm=song.tempo_bpm)
     )
@@ -330,7 +335,14 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
     report = {
         "duration_s": round(duration, 3),
         "sample_rate": RENDER_SAMPLE_RATE,
-        "mix": {"samples_sha256": digest_mix, "features": features, "curve": bar_curve},
+        "mix": {
+            "samples_sha256": digest_mix,
+            "features": features,
+            "curve": bar_curve,
+            "loudness_lufs": _rounded(mix_lufs),
+            "bands": mix_bands,
+            "balance": balance_warnings(mix_bands, mix_lufs),
+        },
         "tracks": tracks,
         "muted": [t.id for t in song.tracks if t.muted],
     }
@@ -470,3 +482,7 @@ async def _update(
         if row is not None:  # expired and deleted meanwhile: nothing left to tell
             change(row)
             row.updated_at = datetime.now(UTC)
+
+
+def _rounded(value: float | None) -> float | None:
+    return None if value is None else round(value, 1)

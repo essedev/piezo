@@ -1,5 +1,5 @@
 """The mix of a song beyond each track's fixed gain and balance (docs/features/songs.md #Mix):
-a track's level curve and the limiter on the mix.
+a track's level curve, the limiter on the mix and the loudness it is brought to.
 
 Both act on the audio after the engine, as the gain does: a stem is still the track as the
 engine played it. The level curve moves in steps every AUTOMATION_STEP_S along its ramps, in
@@ -12,6 +12,7 @@ import math
 import numpy as np
 from numpy.typing import NDArray
 
+from app.render.loudness import loudness_lufs
 from app.songs.schema import GAIN_DB_RANGE, Automation, Song, Track
 from app.songs.timeline import curve_steps
 
@@ -80,3 +81,38 @@ def limit(
         np.repeat(gains, LIMITER_BLOCK)[:frames],
     ).astype(np.float32)
     return left * per_sample, right * per_sample
+
+
+# The ceiling of the limiter a loudness target turns on when the song sets none.
+DEFAULT_CEILING_DB = -1.0
+
+
+def master(
+    left: NDArray[np.float32],
+    right: NDArray[np.float32],
+    sample_rate: int,
+    limiter_db: float | None,
+    loudness_target: float | None,
+) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+    """The mix as it leaves the song: brought to loudness_target LUFS, then limited. A target
+    always limits (at limiter_db, or DEFAULT_CEILING_DB), since raising the level raises the
+    peaks; the limiter takes a little loudness back, so the gain is measured again once on what
+    it gave and corrected. A silent mix is left as it is."""
+    ceiling = (
+        limiter_db if limiter_db is not None or loudness_target is None else DEFAULT_CEILING_DB
+    )
+    if loudness_target is None:
+        return (left, right) if ceiling is None else limit(left, right, ceiling, sample_rate)
+    assert ceiling is not None
+    measured = loudness_lufs(left, right, sample_rate)
+    if measured is None:
+        return left, right
+    gain = 10.0 ** ((loudness_target - measured) / 20.0)
+    out_left, out_right = limit(
+        left * np.float32(gain), right * np.float32(gain), ceiling, sample_rate
+    )
+    reached = loudness_lufs(out_left, out_right, sample_rate)
+    if reached is None:
+        return out_left, out_right
+    gain *= 10.0 ** ((loudness_target - reached) / 20.0)
+    return limit(left * np.float32(gain), right * np.float32(gain), ceiling, sample_rate)

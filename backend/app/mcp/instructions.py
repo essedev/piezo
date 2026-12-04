@@ -124,6 +124,11 @@ a drum kit is one track whose keyboard (with a few voices) feeds a `router` (Cro
 drum, each letting through only its note. Inside a patch, a `pattern` (Rosario) plays sixteen \
 steps with an accent, a gate length and a chance each: dynamics without logic modules. A \
 track's `level` curve fades it in and out; `limiter_db` on the song holds the mix's peaks. \
+Balance a mix before you deliver it: a render gives each track's loudness (LUFS, as heard in \
+the mix) and its share of energy in five bands, and the mix's `balance` warnings (bass \
+covering the rest, a dull mix, too quiet); fix them with the tracks' gain_db and their \
+filters, then set the song's `loudness_target` (about -12 LUFS) so it sounds as loud as \
+released music. \
 `create_song` takes the whole arrangement in one call; `set_track`, `remove_track` and \
 `update_song` change it, without undo, so change only what the user asked. `render_song` \
 renders every track and the stereo mix with the browser's engine: a long song takes \

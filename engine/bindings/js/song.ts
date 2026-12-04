@@ -77,6 +77,8 @@ export interface Song {
   length_beats: number | null;
   tracks: SongTrack[];
   limiter_db?: number | null;
+  // The loudness the backend's render brings the mix to; the page plays without it.
+  loudness_target?: number | null;
 }
 
 /** A time in beats as seconds, at the song's tempo. */

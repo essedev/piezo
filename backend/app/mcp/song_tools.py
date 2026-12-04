@@ -46,6 +46,7 @@ from app.songs.render import (
 from app.songs.schema import (
     GAIN_DB_RANGE,
     LIMITER_DB_RANGE,
+    LOUDNESS_TARGET_RANGE,
     MAX_TRACK_NAME,
     MAX_TRACKS,
     Automation,
@@ -239,6 +240,7 @@ def _summary(row: SavedSong, song: Song) -> dict[str, Any]:
         "tempo_bpm": song.tempo_bpm,
         "meter": f"{song.meter.beats}/{song.meter.unit}",
         "limiter_db": song.limiter_db,
+        "loudness_target": song.loudness_target,
         "length_beats": song.length_beats,
         "duration_s": round(song.duration_s(), 3),
         "round_id": str(row.round_id) if row.round_id else None,
@@ -315,6 +317,16 @@ async def create_song_tool(
             "usual); left out, the mix is the sum of the tracks.",
         ),
     ] = None,
+    loudness_target: Annotated[
+        float | None,
+        Field(
+            ge=LOUDNESS_TARGET_RANGE[0],
+            le=LOUDNESS_TARGET_RANGE[1],
+            description="Bring the mix to this loudness in LUFS (-14 to -9 is released music), "
+            "then limit it (at limiter_db, or -1 dBFS); left out, the mix stays as the tracks "
+            "sum.",
+        ),
+    ] = None,
     round_id: Annotated[
         uuid.UUID | None,
         Field(description="Make it a draft of this round (start_round)."),
@@ -366,6 +378,7 @@ async def create_song_tool(
             length_beats=length_beats,
             tracks=built,
             limiter_db=limiter_db,
+            loudness_target=loudness_target,
         )
     )
     async with call.sessions() as session, session.begin():
@@ -417,11 +430,24 @@ async def update_song_tool(
             "usual); left out, the mix is the sum of the tracks.",
         ),
     ] = None,
+    loudness_target: Annotated[
+        float | None,
+        Field(
+            ge=LOUDNESS_TARGET_RANGE[0],
+            le=LOUDNESS_TARGET_RANGE[1],
+            description="Bring the mix to this loudness in LUFS (-14 to -9 is released music), "
+            "then limit it (at limiter_db, or -1 dBFS); left out, the mix stays as the tracks "
+            "sum.",
+        ),
+    ] = None,
+    no_loudness_target: Annotated[
+        bool, Field(description="Leave the mix's level as the tracks sum.")
+    ] = False,
     no_limiter: Annotated[bool, Field(description="Take the limiter off the mix.")] = False,
     expected_version: ExpectedVersion = None,
 ) -> str:
-    """Changes a song's title, tempo, meter, length or limiter; what you leave out stays. Clips and
-    curves are in beats, so a new tempo moves everything with it."""
+    """Changes a song's title, tempo, meter, length, limiter or loudness; what you leave out
+    stays. Clips and curves are in beats, so a new tempo moves everything with it."""
     call = current_call(scopes.WRITE)
     name = None
     if title is not None:
@@ -444,6 +470,12 @@ async def update_song_tool(
             fields["limiter_db"] = limiter_db
         if no_limiter:
             fields["limiter_db"] = None
+        if loudness_target is not None and no_loudness_target:
+            raise ToolError("Pass loudness_target or no_loudness_target, not both.")
+        if loudness_target is not None:
+            fields["loudness_target"] = loudness_target
+        if no_loudness_target:
+            fields["loudness_target"] = None
         return song.model_copy(update=fields)
 
     return await _change(call, song_id, edit, expected_version, title=name)
@@ -712,6 +744,9 @@ async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
         "hearing": hearing(mix["features"]),
         "features": mix["features"],
         "curve": mix.get("curve"),
+        "loudness_lufs": mix.get("loudness_lufs"),
+        "bands": mix.get("bands"),
+        "balance": mix.get("balance", []),
     }
     tracks = []
     for track in report["tracks"]:
@@ -725,6 +760,8 @@ async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
                 "hearing": hearing(track["features"]),
                 "measures": digest(track["features"]),
                 "levels_dbfs": track.get("levels_dbfs"),
+                "loudness_lufs": track.get("loudness_lufs"),
+                "bands": track.get("bands"),
             }
         )
     data["tracks"] = tracks

@@ -103,3 +103,45 @@ async def test_an_agent_fades_a_track_and_limits_the_mix(
             {"song_id": made["song_id"], "limiter_db": -1, "no_limiter": True},
         )
         assert failed and "not both" in error
+
+
+async def test_an_agent_reads_the_balance_and_brings_the_mix_to_its_loudness(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, _ = await access_token(app, sessions, scopes=["patch:write"])
+        low = clip(0, [(b, 24, 1) for b in range(8)], length=8)
+        failed, made = await call_tool(
+            client,
+            token,
+            "create_song",
+            {
+                "title": "Bilancio",
+                "length_beats": 8,
+                "tracks": [{"id": "basso", "patch": bare(), "gain_db": -12, "clips": [low]}],
+            },
+        )
+        assert not failed, made
+        failed, done = await call_tool(
+            client, token, "render_song", {"song_id": made["song_id"], "wait_s": 50}
+        )
+        assert not failed and done["status"] == "done", done
+        mix = done["mix"]
+        # A low note alone, quiet: the warnings say so, with the numbers behind them.
+        assert {w["code"] for w in mix["balance"]} >= {"bass_heavy", "quiet"}
+        assert mix["bands"]["bass"] > 65 and mix["loudness_lufs"] < -16
+        track = done["tracks"][0]
+        assert track["loudness_lufs"] < -16 and track["bands"]["bass"] > 65
+
+        failed, changed = await call_tool(
+            client, token, "update_song", {"song_id": made["song_id"], "loudness_target": -12}
+        )
+        assert not failed and changed["loudness_target"] == -12, changed
+        failed, done = await call_tool(
+            client, token, "render_song", {"song_id": made["song_id"], "wait_s": 50}
+        )
+        assert not failed and done["status"] == "done", done
+        assert done["mix"]["loudness_lufs"] == pytest.approx(-12, abs=0.5)
+        assert "quiet" not in {w["code"] for w in done["mix"]["balance"]}
+        mix_audio = await download(client, done["mix"]["audio"]["url"])
+        assert np.abs(mix_audio).max() <= 10 ** (-1 / 20) + 2 / 32767

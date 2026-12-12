@@ -361,7 +361,7 @@ Un render di una versione di un brano: mix e, a richiesta, tracce separate, i cu
 | status | TEXT | `queued`, `rendering`, `done` o `failed` (vincolo `CHECK`), indice: all'avvio quelli in attesa o in corso diventano `failed` |
 | progress | DOUBLE | da 0 a 1 (vincolo `CHECK`) |
 | error | TEXT | nullable: perché è fallito, in italiano |
-| report | JSONB | nullable, a render fatto: durata, hash e feature del mix, e per ogni traccia id, nome, guadagno, pan, hash e feature; le tracce mute |
+| report | JSONB | nullable, a render fatto: durata; del mix hash, feature, curva per battuta, volume percepito (`loudness_lufs`), bande e avvisi di equilibrio (`balance`); per ogni traccia id, nome, guadagno, pan, hash, feature, livello per battuta, volume percepito e bande nel mix; le tracce mute ([features/songs.md](features/songs.md) #Il render) |
 | finished_at | TIMESTAMPTZ | nullable |
 | expires_at | TIMESTAMPTZ | nullable, indice, per la pulizia: nullo per un render conservato |
 | audio_embedding | VECTOR(512) | nullable: l'embedding CLAP del mix, a render fatto; nullo senza il modello, finché `embed-missing` non lo calcola |

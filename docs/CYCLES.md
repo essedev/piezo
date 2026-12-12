@@ -2,6 +2,24 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 13: l'equilibrio del mix misurato dal render
+
+**Obiettivo**: dare all'agente un modo per accorgersi che un mix non è equilibrato. Il primo ascolto delle bozze del teaser e di Berlin minimal, il 4 dicembre 2026, aveva trovato bassi che coprivano tutto e mix troppo piani, e il render non lo diceva.
+
+**Fatto**:
+
+- Misure di equilibrio nel report del render di un brano ([features/songs.md](features/songs.md) #Equilibrio del mix): il volume percepito in LUFS (ITU-R BS.1770-4) e la quota di energia in cinque bande, per il mix e per ogni traccia come si sente nel mix (dopo guadagno, bilanciamento e livello); sul mix gli avvisi `balance` (`bass_heavy`, `dark`, `quiet`, `loud`), ognuno con cosa fare. La pesatura K è applicata per convoluzione con la sua risposta all'impulso, senza un ciclo campione per campione in Python.
+- Volume finale: `loudness_target` sul brano (da -24 a -6 LUFS) porta il mix a quel volume prima del limitatore, che con un obiettivo è sempre acceso (al tetto di `limiter_db` o a -1 dBFS); una seconda misura dopo il limitatore corregge il guadagno. In `create_song` e `update_song` (con `no_loudness_target`), nel documento anche in TypeScript; la pagina suona senza.
+- Le istruzioni MCP chiedono di bilanciare un mix prima di consegnarlo: guadagno e filtri delle tracce finché gli avvisi spariscono, poi un `loudness_target` intorno a -12 LUFS.
+- La guida di Studio sulle famiglie nomina il Rosario (tempo) e il Crocevia (ingressi e uscite).
+- Prova (`experiments/teaser-round/balance.py`): una copia di ogni bozza del teaser bilanciata con una regola scritta, come farebbe un agente, poi portata a -12 LUFS; i mix in `out/` accanto ai primi. Il volume è a posto e un po' di bassi se ne va; il suono cupo resta, perché ogni voce melodica di quelle bozze sta sotto i 500 Hz e né il guadagno né un filtro aperto la schiarisce ([BACKLOG.md](BACKLOG.md) #Equilibrio del mix).
+
+**Decisioni** (in [ARCHITECTURE.md](ARCHITECTURE.md) #Decisioni chiave, con livello e limitatore):
+
+- Il volume finale agisce dopo il motore e solo sul mix, prima del limitatore, come livello e limitatore; la pagina non lo applica e per il volume fa fede il render.
+
+**Prossimo passo**: ascoltare le bozze bilanciate accanto alle prime. Per il suono cupo non basta il mix: va provato un giro di bozze nuovo in cui l'agente legge gli avvisi e cambia le patch (forme d'onda, filtri, voci), poi tarare le soglie degli avvisi con i giudizi. Restano gli ascolti del Ciclo 12.
+
 ## Ciclo 12: ondata 3, la comodità di produzione (P1-P5, M8b)
 
 **Obiettivo**: scrivere un brano senza i giri della patch unica: ritmi che si ripetono, un kit di batteria su una traccia, entrate e uscite delle tracce, un sequencer con la dinamica, e il brano scritto e suonato nella pagina; da provare con un brano scritto a mano nella pagina.

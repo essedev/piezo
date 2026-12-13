@@ -60,6 +60,8 @@ COPY frontend/ ./
 COPY engine/bindings/js ../engine/bindings/js
 COPY engine/modules/docs ../engine/modules/docs
 COPY patches/demos ../patches/demos
+# `tsc -b` also checks the tests, and the shared ones import the cases in contracts/.
+COPY contracts ../contracts
 COPY --from=engine /src/build/engine.wasm public/engine.wasm
 RUN pnpm build
 

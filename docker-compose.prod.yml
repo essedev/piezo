@@ -2,7 +2,7 @@
 #
 # The images come from GHCR: GitHub Actions builds them on every push to main
 # (.github/workflows/deploy.yml), the server only pulls. `~/deploy.sh piezo <sha>` copies this file
-# from the checkout (deploy/manifest), decrypts .env.prod.enc into the .env next to it and recreates
+# from the checkout (deploy/manifest), writes the .env next to it from Infisical (prod) and recreates
 # the stack (`recreate`: the live session hub lives in the memory of one backend process, so two
 # copies cannot serve together, docs/features/live-session.md).
 #
@@ -22,7 +22,7 @@ x-backend: &backend
   image: ghcr.io/essedev/piezo:${IMAGE_TAG:-latest}
 
 x-database-url: &database-url
-  # Composed here from its parts: the password has one source, the .env from .env.prod.enc.
+  # Composed here from its parts: the password has one source, the .env from Infisical.
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-piezo}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-piezo}
 
 services:

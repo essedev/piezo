@@ -39,7 +39,7 @@ make terra-embed-missing                           # embedding CLAP dei render c
 ssh terra "~/deploy.sh piezo <sha>"                # rollback a un commit con le immagini su GHCR
 ```
 
-I segreti stanno cifrati con sops in `.env.prod.enc` (oggi la sola password di Postgres); il modo di cambiarli è in `.env.example`. Il backup notturno del database lo fa terra, dichiarato in `deploy/backup.env`.
+I segreti di produzione stanno in Infisical, ambiente `prod` del progetto in `.infisical.yaml` (oggi la sola password di Postgres); il modo di cambiarli è in `.env.example`. Il backup notturno del database lo fa terra, dichiarato in `deploy/backup.env`.
 
 ## Documentazione
 

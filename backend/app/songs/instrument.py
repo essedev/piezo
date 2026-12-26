@@ -6,6 +6,7 @@ stays at half volume: six chord notes at full velocity must not clip a track bef
 fader and master, which bring the level back.
 """
 
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
@@ -148,6 +149,14 @@ def checked_knobs(macros: list[Macro], knobs: Mapping[str, float], name: str) ->
     return dict(knobs)
 
 
+def widest_chord(track: Track) -> int:
+    """The most notes that start on the same beat."""
+    starts = Counter(
+        round(clip.start_beat + n.beat, 6) for clip in track.clips for n in clip.played()
+    )
+    return max(starts.values(), default=0)
+
+
 def most_notes_at_once(track: Track) -> int:
     """The most notes a track ever holds together."""
     edges: list[tuple[float, int]] = []
@@ -177,7 +186,9 @@ def arrangement_warnings(song: Song, ranges: Mapping[str, tuple[int, int]]) -> l
     for track in song.tracks:
         if not track.clips:
             continue
-        plays, holds = polyphony_of(track.patch), most_notes_at_once(track)
+        plays = polyphony_of(track.patch)
+        # One voice at a time is a choice: a bass whose notes overlap plays them tied.
+        holds = widest_chord(track) if plays == 1 else most_notes_at_once(track)
         if plays is not None and holds > plays:
             warnings.append(
                 f'Track "{track.id}" holds up to {holds} notes but plays {plays} at once: the '

@@ -29,3 +29,6 @@ test-results/
 
 # CLAP export (backend/scripts/export_clap.py, make clap): downloaded and built, never committed
 backend/models/
+
+# What the experiments write (experiments/*/out)
+experiments/*/out/

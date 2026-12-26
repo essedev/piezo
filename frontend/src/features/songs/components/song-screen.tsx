@@ -45,6 +45,11 @@ export function SongScreen({ id, catalog, audio, message, onHome }: Props) {
   const player = useListeningTo(id);
   const editor = useSongEditor(id, player.playing || player.starting);
   const { song } = editor;
+  // What plays is the version on screen: taking the server's ends it.
+  const reload = () => {
+    player.stop();
+    editor.reload();
+  };
   const [selected, setSelected] = useState<ClipRef | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -109,7 +114,11 @@ export function SongScreen({ id, catalog, audio, message, onHome }: Props) {
                         engine.playSong(prepareSong(song, catalog, 48000), onEnded),
                       )
                 }
-                disabled={player.starting || (song.tracks.length === 0 && !player.playing)}
+                disabled={
+                  player.starting ||
+                  editor.reloading ||
+                  (song.tracks.length === 0 && !player.playing)
+                }
                 className="cursor-pointer rounded-block border border-accent px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-accent hover:text-surface disabled:cursor-default disabled:border-line disabled:text-ink-faint disabled:hover:bg-transparent"
               >
                 {player.playing ? say("Stop", "Ferma") : say("Play", "Suona")}
@@ -149,7 +158,12 @@ export function SongScreen({ id, catalog, audio, message, onHome }: Props) {
             {editor.failure && (
               <SectionNote error>
                 {say("Changes not saved:", "Modifiche non salvate:")} {editor.failure}.{" "}
-                <button type="button" onClick={editor.reload} className="cursor-pointer underline">
+                <button
+                  type="button"
+                  onClick={reload}
+                  disabled={editor.reloading}
+                  className="cursor-pointer underline"
+                >
                   {say("Reload the song", "Ricarica il brano")}
                 </button>
               </SectionNote>
@@ -161,7 +175,7 @@ export function SongScreen({ id, catalog, audio, message, onHome }: Props) {
                 disabled={
                   editor.saving || !!editor.failure || player.playing || !song.tracks.length
                 }
-                onReload={editor.reload}
+                onReload={reload}
               />
             )}
             <Timeline

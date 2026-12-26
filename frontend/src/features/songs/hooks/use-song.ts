@@ -110,13 +110,11 @@ export function useSongEditor(id: string, playing: boolean) {
 
   const reload = useMutation({
     mutationFn: () => fetchSongDocument(id),
-    onMutate: () => {
-      reloading.current = true;
-    },
     onSettled: () => {
       reloading.current = false;
     },
     onSuccess: (fresh) => {
+      if (left.current) return;
       client.setQueryData([...SONGS_KEY, "document", id], fresh);
       latest.current = fresh.document;
       version.current = fresh.version;
@@ -136,6 +134,13 @@ export function useSongEditor(id: string, playing: boolean) {
   const { refetch } = listed;
   // One document at a time, however slow, and only if it still fits when it arrives.
   const following = useRef(false);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   const held = useRef(false);
   useEffect(() => {
     const look = () => void refetch();
@@ -152,7 +157,7 @@ export function useSongEditor(id: string, playing: boolean) {
     void fetchSongDocument(id).then(
       (fresh) => {
         following.current = false;
-        if (held.current || reloading.current || latest.current !== before) return;
+        if (left.current || held.current || reloading.current || latest.current !== before) return;
         if (version.current === null || fresh.version <= version.current) return;
         latest.current = fresh.document;
         version.current = fresh.version;
@@ -173,6 +178,12 @@ export function useSongEditor(id: string, playing: boolean) {
     edit,
     saving,
     failure,
-    reload: () => reload.mutate(),
+    // One at a time: a second answer would take away what was edited after the first.
+    reload: () => {
+      if (reloading.current) return;
+      reloading.current = true;
+      reload.mutate();
+    },
+    reloading: reload.isPending,
   };
 }

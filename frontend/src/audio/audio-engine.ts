@@ -340,7 +340,10 @@ export class AudioEngine {
   /** Keeps the audio on while something gets ready to play; the function it returns ends that. */
   hold(): () => void {
     this.held++;
+    let holding = true;
     return () => {
+      if (!holding) return;
+      holding = false;
       this.held--;
       this.settle();
     };

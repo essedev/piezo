@@ -30,6 +30,8 @@ export interface ListeningSlot {
 interface Asked {
   key: string;
   playback: Playback | null;
+  // Gives up the audio it keeps on while it gets ready.
+  letGo: () => void;
 }
 
 export function useListeningSlot(ensureEngine: () => Promise<AudioEngine | null>): ListeningSlot {
@@ -44,6 +46,7 @@ export function useListeningSlot(ensureEngine: () => Promise<AudioEngine | null>
     if (key !== undefined && last?.key !== key) return;
     asked.current = null;
     last?.playback?.stop();
+    last?.letGo();
     setShown(null);
     setPosition(0);
   }, []);
@@ -51,7 +54,7 @@ export function useListeningSlot(ensureEngine: () => Promise<AudioEngine | null>
   const play = useCallback(
     async (key: string, begin: Begin) => {
       stop();
-      const mine: Asked = { key, playback: null };
+      const mine: Asked = { key, playback: null, letGo: () => {} };
       asked.current = mine;
       setError(null);
       setShown({ key, sounding: false });
@@ -62,11 +65,10 @@ export function useListeningSlot(ensureEngine: () => Promise<AudioEngine | null>
         setPosition(0);
         if (failure) setError({ key, message: failure });
       };
-      let letGo = () => {};
       try {
         const engine = await ensureEngine();
         if (!engine) return over(say("the audio did not start", "l'audio non si è avviato"));
-        letGo = engine.hold();
+        mine.letGo = engine.hold();
         const wanted = () => asked.current === mine && !engine.off;
         const playback = wanted() ? await begin(engine, { onEnded: over, wanted }) : null;
         if (!playback || !wanted()) {
@@ -79,7 +81,7 @@ export function useListeningSlot(ensureEngine: () => Promise<AudioEngine | null>
       } catch (failure) {
         over(errorMessage(failure));
       } finally {
-        letGo();
+        mine.letGo();
       }
     },
     [ensureEngine, stop],

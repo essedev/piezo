@@ -286,7 +286,8 @@ async def fit_tempo_tool(
 
     return as_text(
         {
-            "duration_s": round(sheet.duration_s(), 9),
+            # As it was given, when it was: a song lasts a whole number of samples of it.
+            "duration_s": (cues and cues.length_s) or round(sheet.duration_s(), 9),
             "fitted": named(True),
             "ignored": named(False),
             "tempos": fits,

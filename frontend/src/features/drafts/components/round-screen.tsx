@@ -7,6 +7,7 @@ import { JudgmentForm } from "../../moments/components/judgment-form";
 import { RenderPlayer } from "../../moments/components/render-player";
 import { featureTags } from "../../moments/lib/describe";
 import { judgmentSummary } from "../../moments/lib/judgment";
+import { SongRender } from "../../songs/components/song-render";
 import { useNoveltyThreshold } from "../../preferences/hooks/use-features";
 import { useChooseDraft, useDeleteRound, useRound } from "../hooks/use-drafts";
 import { playable, type Draft, type DraftStatus, type RoundDetail } from "../lib/api";
@@ -80,7 +81,7 @@ function Round({ round, onHome }: { round: RoundDetail; onHome: () => void }) {
   const choose = useChooseDraft(round.id);
   const remove = useDeleteRound();
   const draft = round.drafts.find((d) => d.id === picked) ?? null;
-  const render = draft?.render ?? null;
+  const render = draft?.render?.song_version === draft?.version ? draft?.render : null;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -214,7 +215,7 @@ function DraftCard({
   onPick: () => void;
 }) {
   const status = STATUS[draft.status];
-  const { render } = draft;
+  const render = draft.render?.song_version === draft.version ? draft.render : null;
   return (
     <li
       aria-label={`Bozza ${draft.title}`}
@@ -260,9 +261,12 @@ function DraftCard({
         <RenderPlayer render={playable(render)} label={draft.title} />
       ) : (
         <p className="text-[12px] text-ink-muted">
-          Non c'è ancora un render da ascoltare: l'agente deve renderizzare la bozza.
+          {draft.render
+            ? "Il render è di una versione precedente."
+            : "Non c'è ancora un render da ascoltare."}
         </p>
       )}
+      <SongRender id={draft.id} version={draft.version} playerRenderId={render?.id} />
       {draft.judgment && (
         <p className="text-[12px] text-ink-muted">{judgmentSummary(draft.judgment)}</p>
       )}

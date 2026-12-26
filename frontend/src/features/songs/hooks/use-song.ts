@@ -66,15 +66,16 @@ export function useSongEditor(id: string) {
         try {
           const saved = await saveSongDocument(id, next, version.current);
           version.current = saved.version;
+          client.setQueryData([...SONGS_KEY, "document", id], saved);
         } catch (error) {
           version.current = null;
           setFailure(errorMessage(error));
         } finally {
-          setSaving(false);
+          if (latest.current === next || version.current === null) setSaving(false);
         }
       });
     },
-    [id],
+    [client, id],
   );
 
   const reload = useMutation({

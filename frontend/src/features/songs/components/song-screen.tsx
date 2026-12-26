@@ -5,6 +5,7 @@ import type { Catalog } from "@engine/piezo_engine";
 import { songDuration } from "@engine/song";
 import type { AudioEngine, SongPlayback } from "../../../audio/audio-engine";
 import { errorMessage } from "../../../lib/api-client";
+import { useListening } from "../../moments/hooks/listening";
 import { SectionNote } from "../../home/components/section";
 import { Logo, Message, ToolButton } from "../../workspace/components/chrome";
 import { useSongEditor } from "../hooks/use-song";
@@ -21,6 +22,7 @@ import {
 import { prepareSong } from "../lib/song-player";
 import { AddTrackDialog } from "./add-track-dialog";
 import { PianoRoll } from "./piano-roll";
+import { SongRender } from "./song-render";
 import { Timeline, type ClipRef } from "./timeline";
 
 interface Props {
@@ -44,6 +46,7 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
   const [selected, setSelected] = useState<ClipRef | null>(null);
   const [adding, setAdding] = useState(false);
   const player = usePlayer(ensureEngine);
+  const listening = useListening();
 
   const selectedTrack = selected ? song?.tracks.find((t) => t.id === selected.trackId) : undefined;
   const selectedClip = selected ? selectedTrack?.clips[selected.index] : undefined;
@@ -93,7 +96,7 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
                     ? player.stop()
                     : void player.play(prepareSong(song, catalog, 48000))
                 }
-                disabled={song.tracks.length === 0}
+                disabled={song.tracks.length === 0 || listening.playing !== null}
                 className="cursor-pointer rounded-block border border-accent px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-accent hover:text-surface disabled:cursor-default disabled:border-line disabled:text-ink-faint disabled:hover:bg-transparent"
               >
                 {player.playing ? "Ferma" : "Suona"}
@@ -131,6 +134,16 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
                   Ricarica il brano
                 </button>
               </SectionNote>
+            )}
+            {editor.query.data && (
+              <SongRender
+                id={id}
+                version={editor.query.data.version}
+                disabled={
+                  editor.saving || !!editor.failure || player.playing || !song.tracks.length
+                }
+                onReload={editor.reload}
+              />
             )}
             <Timeline
               song={song}

@@ -125,6 +125,12 @@ test("an agent proposes drafts, the user listens, chooses one and judges it", as
   await expect(grave).toContainText("cupa");
   await picture(page, "bozze-scelta");
 
+  // A draft without an agent render can be rendered and downloaded in place.
+  await acuta.getByLabel("Tracce separate").check();
+  await acuta.getByRole("button", { name: "Crea render" }).click();
+  await expect(acuta.getByRole("link", { name: "Tracce ZIP" })).toBeVisible({ timeout: 20000 });
+  await expect(acuta.getByRole("button", { name: "Ascolta Acuta" })).toBeVisible();
+
   // The novelty threshold is the user's: it stays after a reload.
   const threshold = page.getByLabel("Soglia di novità");
   await expect(threshold).toHaveValue("0,12");

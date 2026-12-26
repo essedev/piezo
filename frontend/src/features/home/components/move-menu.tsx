@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import type { Position } from "@engine/patch";
 import type { Folder } from "../../documents/lib/api";
 import { Menu, MenuItem } from "../../workspace/components/menu";
@@ -24,8 +25,8 @@ export function MoveMenu({ at, name, current, folders, onMove, onNewFolder, onCl
     <Menu
       at={at}
       width={240}
-      title={`Sposta ${name}`}
-      label="Sposta in una cartella"
+      title={say(`Move ${name}`, `Sposta ${name}`)}
+      label={say("Move to a folder", "Sposta in una cartella")}
       onClose={onClose}
     >
       {others.map((folder, i) => (
@@ -34,10 +35,12 @@ export function MoveMenu({ at, name, current, folders, onMove, onNewFolder, onCl
         </MenuItem>
       ))}
       <MenuItem autoFocus={others.length === 0} hint="+" onSelect={choose(onNewFolder)}>
-        Nuova cartella…
+        {say("New folder…", "Nuova cartella…")}
       </MenuItem>
       {current !== null && (
-        <MenuItem onSelect={choose(() => onMove(null))}>Fuori dalle cartelle</MenuItem>
+        <MenuItem onSelect={choose(() => onMove(null))}>
+          {say("Outside the folders", "Fuori dalle cartelle")}
+        </MenuItem>
       )}
     </Menu>
   );

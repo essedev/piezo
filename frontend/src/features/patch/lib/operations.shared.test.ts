@@ -2,6 +2,7 @@
 // (backend/app/patch/operations.py). Same files, same expectations on both sides.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { setLocale } from "@engine/locale";
 import { soundErrors, type Patch } from "@engine/patch";
 import { catalog } from "../../../test/catalog";
 import { OperationError, applyOperations, freeModuleId, type Operation } from "./operations";
@@ -36,6 +37,10 @@ function loadPatch(ref: string | Patch): Patch {
     : structuredClone(ref);
 }
 
+const { english } = readJson<{ english: Record<string, string> }>(
+  new URL("messages/operations.json", contracts),
+);
+
 const files = readdirSync(new URL("operations/", contracts))
   .filter((name) => name.endsWith(".json"))
   .sort()
@@ -66,14 +71,21 @@ for (const { stem, data } of files) {
         const start = loadPatch(c.patch);
         const untouched = structuredClone(start);
         if ("error" in c.expect) {
-          let thrown: unknown;
-          try {
-            applyOperations(start, c.ops, catalog);
-          } catch (error) {
-            thrown = error;
+          // The cases hold the Italian message; its English one is in messages/operations.json.
+          for (const [locale, message] of [
+            ["it", c.expect.error],
+            ["en", english[c.expect.error]],
+          ] as const) {
+            setLocale(locale);
+            let thrown: unknown;
+            try {
+              applyOperations(start, c.ops, catalog);
+            } catch (error) {
+              thrown = error;
+            }
+            expect(thrown).toBeInstanceOf(OperationError);
+            expect((thrown as Error).message).toBe(message);
           }
-          expect(thrown).toBeInstanceOf(OperationError);
-          expect((thrown as Error).message).toBe(c.expect.error);
           expect(start).toEqual(untouched);
           return;
         }

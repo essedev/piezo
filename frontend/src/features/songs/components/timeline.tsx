@@ -1,5 +1,6 @@
 // The song laid out in time (docs/features/songs.md #The page (P5)): a row per track with its clips
 // and their notes, its curves and its scene events over a ruler of bars, and the playhead.
+import { say } from "@engine/locale";
 import { barBeats, playedNotes, type Song, type SongTrack } from "@engine/song";
 import { BEAT_PX, shownBeats } from "../lib/layout";
 
@@ -49,7 +50,10 @@ export function Timeline(props: Props) {
         </div>
         {song.tracks.length === 0 && (
           <p className="px-4 py-6 text-[12.5px] text-ink-muted">
-            Il brano non ha tracce: aggiungine una da una patch salvata.
+            {say(
+              "The song has no tracks: add one from a saved patch.",
+              "Il brano non ha tracce: aggiungine una da una patch salvata.",
+            )}
           </p>
         )}
         {song.tracks.map((track) => (
@@ -81,7 +85,11 @@ function TrackRow(props: Props & { track: SongTrack; width: number; bar: number 
         <button
           type="button"
           aria-pressed={track.muted}
-          aria-label={track.muted ? `Riaccendi ${track.name}` : `Silenzia ${track.name}`}
+          aria-label={
+            track.muted
+              ? say(`Unmute ${track.name}`, `Riaccendi ${track.name}`)
+              : say(`Mute ${track.name}`, `Silenzia ${track.name}`)
+          }
           onClick={() => props.onMute(track.id, !track.muted)}
           className={`cursor-pointer rounded-block border px-1.5 font-mono text-[10px] ${
             track.muted ? "border-danger text-danger" : "border-line text-ink-muted hover:text-ink"
@@ -91,7 +99,7 @@ function TrackRow(props: Props & { track: SongTrack; width: number; bar: number 
         </button>
         <button
           type="button"
-          aria-label={`Togli la traccia ${track.name}`}
+          aria-label={say(`Remove the track ${track.name}`, `Togli la traccia ${track.name}`)}
           onClick={() => props.onRemoveTrack(track.id)}
           className="cursor-pointer rounded-block px-1 text-[13px] text-ink-faint hover:text-danger"
         >
@@ -100,7 +108,7 @@ function TrackRow(props: Props & { track: SongTrack; width: number; bar: number 
       </div>
       <div
         role="group"
-        aria-label={`Traccia ${track.name}`}
+        aria-label={say(`Track ${track.name}`, `Traccia ${track.name}`)}
         className={`relative flex-1 cursor-copy ${track.muted ? "bg-surface" : ""}`}
         style={{ minWidth: width }}
         onClick={(event) => {
@@ -127,7 +135,10 @@ function TrackRow(props: Props & { track: SongTrack; width: number; bar: number 
             <button
               key={index}
               type="button"
-              aria-label={`Clip di ${track.name} alla battuta ${clip.start_beat / bar + 1}`}
+              aria-label={say(
+                `Clip of ${track.name} at bar ${clip.start_beat / bar + 1}`,
+                `Clip di ${track.name} alla battuta ${clip.start_beat / bar + 1}`,
+              )}
               aria-pressed={selected}
               onClick={() => props.onSelect({ trackId: track.id, index })}
               style={{
@@ -159,7 +170,10 @@ function TrackRow(props: Props & { track: SongTrack; width: number; bar: number 
         {(track.scenes ?? []).map((event, i) => (
           <span
             key={i}
-            title={`Scena ${track.patch.scenes?.[event.scene]?.name ?? event.scene}`}
+            title={say(
+              `Scene ${track.patch.scenes?.[event.scene]?.name ?? event.scene}`,
+              `Scena ${track.patch.scenes?.[event.scene]?.name ?? event.scene}`,
+            )}
             style={{ left: event.beat * BEAT_PX }}
             className="pointer-events-none absolute top-0 -translate-x-1/2 font-mono text-[9px] text-accent"
           >

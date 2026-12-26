@@ -1,3 +1,5 @@
+import { say } from "@engine/locale";
+
 /** The one characteristic that matters when choosing a patch: does it play when you press start? */
 export function MovesTag({ moves }: { moves: boolean }) {
   return (
@@ -10,7 +12,7 @@ export function MovesTag({ moves }: { moves: boolean }) {
         className={`size-1.5 rounded-full ${moves ? "bg-accent" : "border border-ink-faint"}`}
         aria-hidden
       />
-      {moves ? "suona da sola" : "da suonare"}
+      {moves ? say("plays on its own", "suona da sola") : say("for you to play", "da suonare")}
     </span>
   );
 }

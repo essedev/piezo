@@ -1,6 +1,7 @@
 // What the page says when an MCP client changes the live patch or plays a note: one short
 // sentence naming the client and what it did, with the modules' character names
 // (docs/features/mcp.md). Pure functions over the patch the change applied to.
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { moduleSpec, patchCatalog, type Patch } from "@engine/patch";
 import type { Operation } from "./operations";
@@ -29,70 +30,120 @@ function paramLabel(patch: Patch, catalog: Catalog, id: string, param: string) {
   return spec?.params.find((p) => p.id === param)?.label;
 }
 
-function joinItalian(items: string[]): string {
-  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`;
+/** What to call an MCP client that did not give its name. */
+export const unnamedClient = () => say("An MCP client", "Un client MCP");
+
+function joined(items: string[]): string {
+  if (items.length < 2) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} ${say("and", "e")} ${items.at(-1)}`;
 }
 
-/** One operation in a few Italian words, read against the patch before it. */
+/** One operation in a few words, read against the patch before it. */
 export function describeOperation(op: Operation, before: Patch, base: Catalog): string {
   const catalog = patchCatalog(base, before);
   const label = (id: string) => moduleLabel(before, catalog, id);
   if (op.op !== "set_definition" && "definition" in op && typeof op.definition === "string") {
-    return `ha cambiato la sub-patch ${before.definitions?.[op.definition]?.name ?? op.definition}`;
+    return say(
+      `changed the sub-patch ${before.definitions?.[op.definition]?.name ?? op.definition}`,
+      `ha cambiato la sub-patch ${before.definitions?.[op.definition]?.name ?? op.definition}`,
+    );
   }
   switch (op.op) {
     case "add_module":
-      return `ha aggiunto ${moduleSpec(catalog, op.type)?.label ?? op.type}`;
+      return say(
+        `added ${moduleSpec(catalog, op.type)?.label ?? op.type}`,
+        `ha aggiunto ${moduleSpec(catalog, op.type)?.label ?? op.type}`,
+      );
     case "remove_module":
-      return `ha tolto ${label(op.id)}`;
+      return say(`removed ${label(op.id)}`, `ha tolto ${label(op.id)}`);
     case "move_module":
-      return `ha spostato ${label(op.id)}`;
+      return say(`moved ${label(op.id)}`, `ha spostato ${label(op.id)}`);
     case "connect": {
       const param = paramLabel(before, catalog, op.to.module, op.to.port);
       return param
-        ? `ha collegato ${label(op.from.module)} a ${param} di ${label(op.to.module)}`
-        : `ha collegato ${label(op.from.module)} a ${label(op.to.module)}`;
+        ? say(
+            `connected ${label(op.from.module)} to ${param} of ${label(op.to.module)}`,
+            `ha collegato ${label(op.from.module)} a ${param} di ${label(op.to.module)}`,
+          )
+        : say(
+            `connected ${label(op.from.module)} to ${label(op.to.module)}`,
+            `ha collegato ${label(op.from.module)} a ${label(op.to.module)}`,
+          );
     }
     case "set_amount": {
       const param = paramLabel(before, catalog, op.to.module, op.to.port) ?? op.to.port;
-      return `ha cambiato quanto ${label(op.from.module)} muove ${param} di ${label(op.to.module)}`;
+      return say(
+        `changed how much ${label(op.from.module)} moves ${param} of ${label(op.to.module)}`,
+        `ha cambiato quanto ${label(op.from.module)} muove ${param} di ${label(op.to.module)}`,
+      );
     }
     case "disconnect":
-      return `ha scollegato ${label(op.from.module)} da ${label(op.to.module)}`;
+      return say(
+        `disconnected ${label(op.from.module)} from ${label(op.to.module)}`,
+        `ha scollegato ${label(op.from.module)} da ${label(op.to.module)}`,
+      );
     case "set_param": {
       const param = paramLabel(before, catalog, op.module, op.param) ?? op.param;
-      return `ha regolato ${param} di ${label(op.module)}`;
+      return say(
+        `set ${param} of ${label(op.module)}`,
+        `ha regolato ${param} di ${label(op.module)}`,
+      );
     }
     case "set_frame":
       return before.layout.frames?.[op.id]
-        ? `ha cambiato la cornice ${op.frame.title}`
-        : `ha aggiunto la cornice ${op.frame.title}`;
+        ? say(`changed the frame ${op.frame.title}`, `ha cambiato la cornice ${op.frame.title}`)
+        : say(`added the frame ${op.frame.title}`, `ha aggiunto la cornice ${op.frame.title}`);
     case "remove_frame":
-      return `ha tolto la cornice ${before.layout.frames?.[op.id]?.title ?? op.id}`;
+      return say(
+        `removed the frame ${before.layout.frames?.[op.id]?.title ?? op.id}`,
+        `ha tolto la cornice ${before.layout.frames?.[op.id]?.title ?? op.id}`,
+      );
     case "set_label":
-      return op.label ? `ha chiamato ${label(op.module)} «${op.label}»` : `ha tolto un nome`;
+      return op.label
+        ? say(
+            `named ${label(op.module)} “${op.label}”`,
+            `ha chiamato ${label(op.module)} «${op.label}»`,
+          )
+        : say(`removed a name`, `ha tolto un nome`);
     case "set_macro":
-      return `ha esposto la manopola ${op.macro.label}`;
+      return say(`exposed the knob ${op.macro.label}`, `ha esposto la manopola ${op.macro.label}`);
     case "remove_macro":
-      return "ha tolto una manopola esposta";
+      return say("removed an exposed knob", "ha tolto una manopola esposta");
     case "set_scene":
       return before.scenes?.[op.id]
-        ? `ha cambiato la scena ${op.scene.name}`
-        : `ha salvato la scena ${op.scene.name}`;
+        ? say(`changed the scene ${op.scene.name}`, `ha cambiato la scena ${op.scene.name}`)
+        : say(`saved the scene ${op.scene.name}`, `ha salvato la scena ${op.scene.name}`);
     case "remove_scene":
-      return `ha tolto la scena ${before.scenes?.[op.id]?.name ?? op.id}`;
+      return say(
+        `removed the scene ${before.scenes?.[op.id]?.name ?? op.id}`,
+        `ha tolto la scena ${before.scenes?.[op.id]?.name ?? op.id}`,
+      );
     case "recall_scene":
-      return `ha richiamato la scena ${before.scenes?.[op.id]?.name ?? op.id}`;
+      return say(
+        `recalled the scene ${before.scenes?.[op.id]?.name ?? op.id}`,
+        `ha richiamato la scena ${before.scenes?.[op.id]?.name ?? op.id}`,
+      );
     case "set_tempo":
-      return op.tempo ? "ha scelto il Pendolo delle battute" : "ha tolto il Pendolo delle battute";
+      return op.tempo
+        ? say("chose the Pendulum that counts the bars", "ha scelto il Pendolo delle battute")
+        : say("removed the Pendulum that counts the bars", "ha tolto il Pendolo delle battute");
     case "set_definition":
       return before.definitions?.[op.id]
-        ? `ha cambiato la sub-patch ${op.definition.name}`
-        : `ha creato la sub-patch ${op.definition.name}`;
+        ? say(
+            `changed the sub-patch ${op.definition.name}`,
+            `ha cambiato la sub-patch ${op.definition.name}`,
+          )
+        : say(
+            `made the sub-patch ${op.definition.name}`,
+            `ha creato la sub-patch ${op.definition.name}`,
+          );
     case "remove_definition":
-      return `ha tolto la sub-patch ${before.definitions?.[op.id]?.name ?? op.id}`;
+      return say(
+        `removed the sub-patch ${before.definitions?.[op.id]?.name ?? op.id}`,
+        `ha tolto la sub-patch ${before.definitions?.[op.id]?.name ?? op.id}`,
+      );
     case "replace_patch":
-      return "ha sostituito la patch";
+      return say("replaced the patch", "ha sostituito la patch");
   }
 }
 
@@ -104,23 +155,32 @@ export function changeText(
   before: Patch,
   catalog: Catalog,
 ): string {
-  if (kind === "undo") return `${client} ha annullato l'ultima modifica`;
-  if (kind === "redo") return `${client} ha ripetuto una modifica`;
+  if (kind === "undo")
+    return say(`${client} undid the last change`, `${client} ha annullato l'ultima modifica`);
+  if (kind === "redo") return say(`${client} redid a change`, `${client} ha ripetuto una modifica`);
   if (ops.length > 0 && ops.every((op) => op.op === "add_module" && !op.definition)) {
     const scope = patchCatalog(catalog, before);
     const labels = ops.map((op) =>
       op.op === "add_module" ? (moduleSpec(scope, op.type)?.label ?? op.type) : "",
     );
-    return `${client} ha aggiunto ${joinItalian(labels)}`;
+    return say(`${client} added ${joined(labels)}`, `${client} ha aggiunto ${joined(labels)}`);
   }
-  const first = ops[0] ? describeOperation(ops[0], before, catalog) : "ha modificato la patch";
+  const first = ops[0]
+    ? describeOperation(ops[0], before, catalog)
+    : say("changed the patch", "ha modificato la patch");
   const others = ops.length - 1;
   if (others <= 0) return `${client} ${first}`;
-  return `${client} ${first} e ${others === 1 ? "un'altra modifica" : `altre ${others} modifiche`}`;
+  const more =
+    others === 1
+      ? say("another change", "un'altra modifica")
+      : say(`${others} more changes`, `altre ${others} modifiche`);
+  return `${client} ${first} ${say("and", "e")} ${more}`;
 }
 
 /** The sentence for a test note; the audio may be off, and then it cannot be heard. */
 export function testNoteText(client: string, audible: boolean): string {
-  const base = `${client} suona una nota di prova`;
-  return audible ? base : `${base}: accendi l'audio per sentirla`;
+  const base = say(`${client} plays a test note`, `${client} suona una nota di prova`);
+  return audible
+    ? base
+    : say(`${base}: turn on the audio to hear it`, `${base}: accendi l'audio per sentirla`);
 }

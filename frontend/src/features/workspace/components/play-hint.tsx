@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import { noteName } from "../../../lib/notes";
 import { useStoredFlag } from "../hooks/use-stored-flag";
 
@@ -17,17 +18,19 @@ export function PlayHint({ relevant, octave }: Props) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-4">
       <p
-        aria-label="Come suonare"
+        aria-label={say("How to play", "Come suonare")}
         className="panel-in pointer-events-auto flex items-center gap-3 rounded-block bg-surface/80 py-1 pr-1 pl-3 font-mono text-[11px] text-ink-muted backdrop-blur-sm"
       >
         <span>
-          Suona con <Key>A</Key>…<Key>K</Key> da {noteName((octave + 1) * 12)}, ottava con{" "}
-          <Key>Z</Key> <Key>X</Key> · <Key>?</Key> per tutti i comandi
+          {say("Play with", "Suona con")} <Key>A</Key>…<Key>K</Key> {say("from", "da")}{" "}
+          {noteName((octave + 1) * 12)}
+          {say(", octave with", ", ottava con")} <Key>Z</Key> <Key>X</Key> · <Key>?</Key>{" "}
+          {say("for all the controls", "per tutti i comandi")}
         </span>
         <button
           type="button"
-          aria-label="Nascondi il suggerimento"
-          title="Nascondi il suggerimento"
+          aria-label={say("Hide the hint", "Nascondi il suggerimento")}
+          title={say("Hide the hint", "Nascondi il suggerimento")}
           onClick={() => setDismissed(true)}
           className="cursor-pointer rounded-block px-1.5 text-sm leading-5 text-ink-faint hover:bg-panel-head hover:text-ink"
         >

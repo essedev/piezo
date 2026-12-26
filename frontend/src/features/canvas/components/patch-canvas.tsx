@@ -8,9 +8,10 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Patch, Position } from "@engine/patch";
+import { useLocale } from "../../../lib/locale";
 import type { Operation } from "../../patch/lib/operations";
 import { useCanvasEdits } from "../hooks/use-canvas-edits";
 import { useFlowElements } from "../hooks/use-flow-elements";
@@ -18,6 +19,7 @@ import { CableRopesContext, useReplug } from "../hooks/use-replug";
 import { CableEdge, JACK_RADIUS } from "./cable-edge";
 import { ConnectionLine } from "./connection-line";
 import { isParamEnd } from "../lib/param-cables";
+import { flowLabels } from "../lib/flow-labels";
 import { frameIdOf } from "../lib/frames";
 import { FrameNode } from "./frame-node";
 import { ModuleNode } from "./module-node";
@@ -77,6 +79,9 @@ export function PatchCanvas({
   onEnter,
 }: Props) {
   const flow = useReactFlow();
+  const locale = useLocale();
+  // One object per language: React Flow takes a new one as a change.
+  const labels = useMemo(() => flowLabels(locale), [locale]);
   const elements = useFlowElements({ patch, catalog, apply, onStudy, playing, silenced });
   const edits = useCanvasEdits(patch, catalog, apply);
   const replug = useReplug(apply, (end) => isParamEnd(patch, catalog, end));
@@ -98,6 +103,7 @@ export function PatchCanvas({
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         style={MINIMAP_VARS}
+        ariaLabelConfig={labels}
         proOptions={{ hideAttribution: true }}
         onPaneClick={(event) => {
           if (event.detail !== 2 || !onPaneDoubleClick) return;

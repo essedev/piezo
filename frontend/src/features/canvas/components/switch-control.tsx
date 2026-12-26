@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import type { ParamSpec } from "@engine/piezo_engine";
 
 interface Props {
@@ -24,7 +25,7 @@ export function SwitchControl({ spec, value, onChange }: Props) {
       >
         <span className="switch-light size-2 rounded-full" />
       </button>
-      <span className="font-mono text-[9.5px] text-device-ink">{on ? "sì" : "no"}</span>
+      <span className="font-mono text-[9.5px] text-device-ink">{on ? say("yes", "sì") : "no"}</span>
     </div>
   );
 }

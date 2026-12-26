@@ -1,5 +1,6 @@
 // The patch as a JSON file, in and out, and what an older piezo kept in this browser: the live
 // patch and the copies of "My patches", both now on the server.
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { parsePatch, type Patch } from "@engine/patch";
 import type { LegacyCopy, LegacyStore } from "./saved-patches";
@@ -109,6 +110,6 @@ export async function readPatchFile(
     const parsed = parsePatch(JSON.parse(await file.text()), catalog);
     return parsed.ok ? parsed : { ok: false, error: parsed.errors.join("; ") };
   } catch {
-    return { ok: false, error: "il file non è JSON valido" };
+    return { ok: false, error: say("the file is not valid JSON", "il file non è JSON valido") };
   }
 }

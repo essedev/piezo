@@ -1,6 +1,8 @@
 import { NodeResizer, type Node, type NodeProps } from "@xyflow/react";
 import { useState } from "react";
+import { say } from "@engine/locale";
 import { FRAME_MIN, FRAME_TITLE_MAX, type Frame } from "@engine/patch";
+import { useLocale } from "../../../lib/locale";
 
 export interface FrameNodeData extends Record<string, unknown> {
   frameId: string;
@@ -14,6 +16,8 @@ export type FrameNodeType = Node<FrameNodeData, "frame">;
 // A named area behind the modules: drag it by its title bar to carry what is inside, resize it
 // from its edges when selected, double click the title to rename it.
 export function FrameNode({ data, selected }: NodeProps<FrameNodeType>) {
+  // React Flow renders a node again only when its data changes, not with the page.
+  useLocale();
   const { frameId, frame, onChange } = data;
   const [editing, setEditing] = useState(false);
   const commit = (title: string) => {
@@ -45,7 +49,7 @@ export function FrameNode({ data, selected }: NodeProps<FrameNodeType>) {
             autoFocus
             defaultValue={frame.title}
             maxLength={FRAME_TITLE_MAX}
-            aria-label="Nome della cornice"
+            aria-label={say("Frame name", "Nome della cornice")}
             className="nodrag w-full bg-transparent font-mono text-[11px] tracking-[0.14em] text-ink uppercase outline-none"
             onBlur={(event) => commit(event.currentTarget.value)}
             onKeyDown={(event) => {
@@ -58,7 +62,7 @@ export function FrameNode({ data, selected }: NodeProps<FrameNodeType>) {
           <h2
             className="frame-name cursor-text truncate font-mono text-[11px] tracking-[0.14em] uppercase"
             onDoubleClick={() => setEditing(true)}
-            title="Doppio clic per rinominare"
+            title={say("Double-click to rename", "Doppio clic per rinominare")}
           >
             {frame.title}
           </h2>

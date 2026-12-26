@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import { OpenTag, RowAction } from "./patch-row";
 
 interface Props {
@@ -37,13 +38,20 @@ export function FolderHeader(props: Props) {
       {(props.onRename || props.onDelete) && (
         <span className="flex items-center gap-0.5">
           {props.onRename && (
-            <RowAction onClick={props.onRename} label={`Rinomina la cartella ${props.name}`}>
-              Rinomina
+            <RowAction
+              onClick={props.onRename}
+              label={say(`Rename the folder ${props.name}`, `Rinomina la cartella ${props.name}`)}
+            >
+              {say("Rename", "Rinomina")}
             </RowAction>
           )}
           {props.onDelete && (
-            <RowAction onClick={props.onDelete} label={`Elimina la cartella ${props.name}`} danger>
-              Elimina
+            <RowAction
+              onClick={props.onDelete}
+              label={say(`Delete the folder ${props.name}`, `Elimina la cartella ${props.name}`)}
+              danger
+            >
+              {say("Delete", "Elimina")}
             </RowAction>
           )}
         </span>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { say } from "@engine/locale";
 import type { NotePlayer } from "../../engine/hooks/use-active-notes";
 
 export type MidiState =
@@ -30,7 +31,8 @@ export function useMidiInput(player: NotePlayer): MidiState {
       const devices: string[] = [];
       access.inputs.forEach((input) => {
         input.onmidimessage = onMessage;
-        if (input.state === "connected") devices.push(input.name ?? "Dispositivo senza nome");
+        if (input.state === "connected")
+          devices.push(input.name ?? say("Unnamed device", "Dispositivo senza nome"));
       });
       setState({ status: "ready", devices });
     };

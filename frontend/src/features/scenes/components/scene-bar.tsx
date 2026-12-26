@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Patch } from "@engine/patch";
 import { Dialog, DialogButton, DialogButtons } from "../../documents/components/dialog";
@@ -25,11 +26,11 @@ export function SceneBar({ patch, catalog, apply }: Props) {
   return (
     <div
       role="toolbar"
-      aria-label="Scene"
+      aria-label={say("Scenes", "Scene")}
       className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-30rem)] -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-block border border-line bg-panel px-2 py-1.5 text-[12px] text-ink-muted"
     >
       <span className="px-1 font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase">
-        Scene
+        {say("Scenes", "Scene")}
       </span>
       {scenes.map(([id, scene]) => (
         <button
@@ -55,10 +56,10 @@ export function SceneBar({ patch, catalog, apply }: Props) {
         onClick={() => setNaming(true)}
         className="cursor-pointer rounded-block border border-dashed border-line-strong px-2 py-0.5 text-ink-muted hover:text-ink"
       >
-        Salva scena
+        {say("Save scene", "Salva scena")}
       </button>
       <label className="ml-1 flex items-center gap-1">
-        Scivola
+        {say("Glide", "Scivola")}
         <select
           value={morph}
           onChange={(event) => setMorph(Number(event.target.value))}
@@ -66,14 +67,14 @@ export function SceneBar({ patch, catalog, apply }: Props) {
         >
           {MORPHS.map((s) => (
             <option key={s} value={s}>
-              {s === 0 ? "subito" : `${s} s`}
+              {s === 0 ? say("at once", "subito") : `${s} s`}
             </option>
           ))}
         </select>
       </label>
       {found.length > 0 && (
         <label className="flex items-center gap-1">
-          Battute da
+          {say("Bars from", "Battute da")}
           <select
             value={patch.tempo?.clock ?? ""}
             onChange={(event) =>
@@ -91,7 +92,7 @@ export function SceneBar({ patch, catalog, apply }: Props) {
             }
             className="rounded-block border border-line-strong bg-surface px-1 py-0.5 text-ink"
           >
-            <option value="">nessun Pendolo</option>
+            <option value="">{say("no Pendulum", "nessun Pendolo")}</option>
             {found.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
@@ -102,8 +103,8 @@ export function SceneBar({ patch, catalog, apply }: Props) {
       )}
       {naming && (
         <NameDialog
-          title="Salva scena"
-          initial={`Scena ${scenes.length + 1}`}
+          title={say("Save scene", "Salva scena")}
+          initial={say(`Scene ${scenes.length + 1}`, `Scena ${scenes.length + 1}`)}
           onClose={() => setNaming(false)}
           onSave={(name) => {
             const id = freeSceneId(patch, name);
@@ -154,7 +155,7 @@ function NameDialog(props: {
         }}
       >
         <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
-          Nome
+          {say("Name", "Nome")}
           <input
             autoFocus
             value={name}
@@ -165,10 +166,10 @@ function NameDialog(props: {
         </label>
         <DialogButtons>
           <DialogButton type="button" onClick={props.onClose}>
-            Annulla
+            {say("Cancel", "Annulla")}
           </DialogButton>
           <DialogButton tone="main" type="submit" disabled={!valid}>
-            Salva
+            {say("Save", "Salva")}
           </DialogButton>
         </DialogButtons>
       </form>
@@ -187,7 +188,7 @@ function SceneMenu(props: {
   if (renaming) {
     return (
       <NameDialog
-        title="Rinomina scena"
+        title={say("Rename scene", "Rinomina scena")}
         initial={props.name}
         onClose={props.onClose}
         onSave={props.onRename}
@@ -199,16 +200,16 @@ function SceneMenu(props: {
     props.onClose();
   };
   return (
-    <Dialog title={`Scena ${props.name}`} onClose={props.onClose}>
+    <Dialog title={say(`Scene ${props.name}`, `Scena ${props.name}`)} onClose={props.onClose}>
       <DialogButtons>
         <DialogButton type="button" onClick={() => setRenaming(true)}>
-          Rinomina
+          {say("Rename", "Rinomina")}
         </DialogButton>
         <DialogButton type="button" onClick={run(props.onRewrite)}>
-          Riscrivi con le manopole di adesso
+          {say("Rewrite with the knobs as they are now", "Riscrivi con le manopole di adesso")}
         </DialogButton>
         <DialogButton tone="danger" type="button" onClick={run(props.onRemove)}>
-          Elimina
+          {say("Delete", "Elimina")}
         </DialogButton>
       </DialogButtons>
     </Dialog>

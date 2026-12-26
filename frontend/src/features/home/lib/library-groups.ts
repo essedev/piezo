@@ -1,5 +1,6 @@
 // "My patches" in groups: one per folder, by name, then the patches out of every folder.
 // Pure: each group keeps the library's order, the last saved first.
+import { getLocale } from "@engine/locale";
 import type { Folder, SavedPatchSummary } from "../../documents/lib/api";
 
 /** A folder with the patches it holds. */
@@ -26,7 +27,7 @@ export function groupLibrary(patches: SavedPatchSummary[], folders: Folder[]): L
     else loose.push(patch);
   }
   const sorted = [...byId.values()].sort((a, b) =>
-    a.folder.name.localeCompare(b.folder.name, "it", { sensitivity: "base" }),
+    a.folder.name.localeCompare(b.folder.name, getLocale(), { sensitivity: "base" }),
   );
   return { folders: sorted, loose };
 }

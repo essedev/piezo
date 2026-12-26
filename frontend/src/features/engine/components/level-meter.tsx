@@ -1,7 +1,11 @@
 import { useEffect, useRef } from "react";
+import { say } from "@engine/locale";
 import type { AudioEngine } from "../../../audio/audio-engine";
 
-const CHANNELS = ["S", "D"];
+const channels = () => [
+  { id: "left", label: say("L", "S") },
+  { id: "right", label: say("R", "D") },
+];
 
 // Reads the decaying peak written by the audio thread, once per frame, without re-rendering.
 function useLevelBars(engine: AudioEngine) {
@@ -23,18 +27,22 @@ function useLevelBars(engine: AudioEngine) {
   };
 }
 
-/** The output level of both channels, labelled S and D. */
+/** The output level of both channels, left and right. */
 export function LevelMeter({ engine }: { engine: AudioEngine }) {
   const bar = useLevelBars(engine);
   return (
-    <div className="flex flex-col gap-1.5" role="group" aria-label="Livello di uscita">
-      {CHANNELS.map((label, channel) => (
-        <div key={label} className="flex items-center gap-2 font-mono text-[10px] text-ink-faint">
+    <div
+      className="flex flex-col gap-1.5"
+      role="group"
+      aria-label={say("Output level", "Livello di uscita")}
+    >
+      {channels().map(({ id, label }, channel) => (
+        <div key={id} className="flex items-center gap-2 font-mono text-[10px] text-ink-faint">
           <span className="w-2">{label}</span>
           <div className="h-1.5 flex-1 overflow-hidden bg-line">
             <div
               ref={bar(channel)}
-              data-level={label}
+              data-level={id}
               className="h-full origin-left bg-accent [transform:scaleX(0)]"
             />
           </div>
@@ -49,11 +57,11 @@ export function MiniLevelMeter({ engine }: { engine: AudioEngine }) {
   const bar = useLevelBars(engine);
   return (
     <span aria-hidden className="flex w-7 flex-col gap-[3px]">
-      {CHANNELS.map((label, channel) => (
-        <span key={label} className="block h-[2px] overflow-hidden bg-line">
+      {channels().map(({ id }, channel) => (
+        <span key={id} className="block h-[2px] overflow-hidden bg-line">
           <span
             ref={bar(channel)}
-            data-level={label}
+            data-level={id}
             className="block h-full origin-left bg-accent [transform:scaleX(0)]"
           />
         </span>

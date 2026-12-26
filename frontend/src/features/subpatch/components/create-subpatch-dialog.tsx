@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { DEFINITION_NAME_MAX, type Patch } from "@engine/patch";
 import { Dialog, DialogButton, DialogButtons } from "../../documents/components/dialog";
@@ -29,7 +30,7 @@ export function CreateSubPatchDialog({ patch, catalog, ids, apply, onClose }: Pr
   };
   const valid = name.trim().length > 0;
   return (
-    <Dialog title="Crea sub-patch" onClose={onClose}>
+    <Dialog title={say("Make a sub-patch", "Crea sub-patch")} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -39,12 +40,18 @@ export function CreateSubPatchDialog({ patch, catalog, ids, apply, onClose }: Pr
       >
         <p className="text-[12.5px] leading-relaxed text-ink-muted">
           {ids.length === 1
-            ? "Il modulo scelto diventa"
-            : `I ${ids.length} moduli scelti diventano`}{" "}
-          un modulo solo: i cavi che entrano ed escono passano dalle sue prese.
+            ? say("The module you chose becomes", "Il modulo scelto diventa")
+            : say(
+                `The ${ids.length} modules you chose become`,
+                `I ${ids.length} moduli scelti diventano`,
+              )}{" "}
+          {say(
+            "a single module: the cables that go in and out pass through its jacks.",
+            "un modulo solo: i cavi che entrano ed escono passano dalle sue prese.",
+          )}
         </p>
         <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
-          Nome
+          {say("Name", "Nome")}
           <input
             autoFocus
             value={name}
@@ -55,15 +62,15 @@ export function CreateSubPatchDialog({ patch, catalog, ids, apply, onClose }: Pr
         </label>
         {failed && (
           <p role="alert" className="text-[12px] text-danger">
-            Sub-patch non creata: {failed}.
+            {say("Sub-patch not made:", "Sub-patch non creata:")} {failed}.
           </p>
         )}
         <DialogButtons>
           <DialogButton type="button" onClick={onClose}>
-            Annulla
+            {say("Cancel", "Annulla")}
           </DialogButton>
           <DialogButton tone="main" type="submit" disabled={!valid}>
-            Crea
+            {say("Create", "Crea")}
           </DialogButton>
         </DialogButtons>
       </form>

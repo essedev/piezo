@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import type { NotePlayer } from "../../engine/hooks/use-active-notes";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
-import { testNoteText } from "../../patch/lib/remote-notice";
+import { testNoteText, unnamedClient } from "../../patch/lib/remote-notice";
 
 const CHANGE_NOTICE_MS = 6000;
 const NOTE_NOTICE_MS = 4000;
-const UNNAMED_CLIENT = "Un client MCP";
 
 /** What the workspace shows about an MCP client: a sentence, and whether undo applies to it. */
 export interface ShownNotice {
@@ -45,7 +44,7 @@ export function useRemoteNotices(session: PatchSession, player: NotePlayer, audi
         }, message.duration_ms);
         offs.set(timer, off);
       }
-      setNote(testNoteText(message.client_name ?? UNNAMED_CLIENT, audible));
+      setNote(testNoteText(message.client_name ?? unnamedClient(), audible));
       clearTimeout(noticeTimer);
       noticeTimer = setTimeout(() => setNote(null), NOTE_NOTICE_MS);
     });

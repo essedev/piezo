@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
 import { errorMessage } from "../../../lib/api-client";
 import { DialogButton } from "../../documents/components/dialog";
 import type { Judgment } from "../lib/api";
@@ -16,7 +17,11 @@ interface Props {
 }
 
 /** The user's judgment after listening: a point on the plane, words, a note. */
-export function JudgmentForm({ past, onSave, saveLabel = "Salva giudizio" }: Props) {
+export function JudgmentForm({
+  past,
+  onSave,
+  saveLabel = say("Save judgment", "Salva giudizio"),
+}: Props) {
   const [point, setPoint] = useState<Point | null>(null);
   const [words, setWords] = useState<string[]>([]);
   const [note, setNote] = useState("");
@@ -51,7 +56,7 @@ export function JudgmentForm({ past, onSave, saveLabel = "Salva giudizio" }: Pro
 
   return (
     <form
-      aria-label="Il tuo giudizio"
+      aria-label={say("Your judgment", "Il tuo giudizio")}
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -59,8 +64,10 @@ export function JudgmentForm({ past, onSave, saveLabel = "Salva giudizio" }: Pro
       }}
     >
       <p className="text-[12.5px] leading-relaxed text-ink-muted">
-        Ascolta, poi di' cosa ti trasmette: un punto sul piano, qualche parola, una nota. Serve a
-        capire cosa senti tu in un suono.
+        {say(
+          "Listen, then say what it makes you feel: a point on the plane, a few words, a note. It helps to learn what you hear in a sound.",
+          "Ascolta, poi di' cosa ti trasmette: un punto sul piano, qualche parola, una nota. Serve a capire cosa senti tu in un suono.",
+        )}
       </p>
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex flex-col gap-1">
@@ -73,7 +80,7 @@ export function JudgmentForm({ past, onSave, saveLabel = "Salva giudizio" }: Pro
             past={pastPoints}
           />
           <p className="min-h-4 text-center text-[12px] text-ink-muted">
-            {point ? describePoint(point) : "nessun punto"}
+            {point ? describePoint(point) : say("no point", "nessun punto")}
           </p>
         </div>
         <div className="flex min-w-56 flex-1 flex-col gap-3">
@@ -85,7 +92,7 @@ export function JudgmentForm({ past, onSave, saveLabel = "Salva giudizio" }: Pro
             }}
           />
           <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
-            Nota
+            {say("Note", "Nota")}
             <textarea
               value={note}
               maxLength={500}
@@ -100,12 +107,12 @@ export function JudgmentForm({ past, onSave, saveLabel = "Salva giudizio" }: Pro
           <div className="flex items-center justify-end gap-3">
             {saved && (
               <span role="status" className="text-[12px] text-ink-muted">
-                Giudizio salvato.
+                {say("Judgment saved.", "Giudizio salvato.")}
               </span>
             )}
             {failed && (
               <span role="alert" className="text-[12px] text-danger">
-                Giudizio non salvato: {failed}.
+                {say("Judgment not saved:", "Giudizio non salvato:")} {failed}.
               </span>
             )}
             <DialogButton tone="main" type="submit" disabled={empty || pending}>

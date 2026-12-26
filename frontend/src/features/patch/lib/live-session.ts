@@ -2,10 +2,12 @@
 // confirmed patch from the server, the groups sent and not yet confirmed, and the patch the page
 // shows and plays, which is the confirmed one with the pending groups applied on top. Every
 // function returns the next state and the messages to send; the hook does the I/O.
+import { getLocale, type Locale } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Patch } from "@engine/patch";
+import { localizedCatalog } from "../../catalog/lib/localized";
 import { OperationError, applyOperations, type Actor, type Operation } from "./operations";
-import { changeText, type RemoteNotice } from "./remote-notice";
+import { changeText, unnamedClient, type RemoteNotice } from "./remote-notice";
 
 /** At most one message per coalesce key in this window while a knob turns or a module moves. */
 export const THROTTLE_MS = 50;
@@ -24,7 +26,9 @@ export type ClientMessage =
   | { type: "redo" }
   | { type: "init"; patch: Patch }
   | { type: "arrange"; id: string }
-  | { type: "presence"; audio: boolean; notes: number[] };
+  | { type: "presence"; audio: boolean; notes: number[] }
+  // The language of the refusals that follow.
+  | { type: "language"; language: Locale };
 
 /** What the server sends on /ws/live. */
 export type ServerMessage =
@@ -355,8 +359,6 @@ function receiveChange(
   };
 }
 
-const UNNAMED_CLIENT = "Un client MCP";
-
 // The notice for a change of an MCP client, read against the patch it applied to.
 function remoteNotice(
   previous: RemoteNotice | null,
@@ -364,10 +366,16 @@ function remoteNotice(
   message: Extract<ServerMessage, { type: "change" }>,
   catalog: Catalog,
 ): RemoteNotice {
-  const name = message.client_name ?? UNNAMED_CLIENT;
+  const name = message.client_name ?? unnamedClient();
   return {
     id: (previous?.id ?? 0) + 1,
-    text: changeText(name, message.kind, message.ops, before, catalog),
+    text: changeText(
+      name,
+      message.kind,
+      message.ops,
+      before,
+      localizedCatalog(catalog, getLocale()),
+    ),
     note: message.note?.trim() || null,
     version: message.version,
     undoable: message.kind !== "undo",

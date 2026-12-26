@@ -1,4 +1,5 @@
 import { ReactFlowProvider } from "@xyflow/react";
+import { say } from "@engine/locale";
 import { errorMessage } from "../../../lib/api-client";
 import type { EngineModule } from "../../../audio/engine-module";
 import { DocumentDialogs } from "../../documents/components/document-dialogs";
@@ -12,7 +13,9 @@ import { MomentScreen } from "../../moments/components/moment-screen";
 import { ListeningProvider } from "../../moments/components/listening-provider";
 import { momentName } from "../../moments/lib/names";
 import { SaveMomentDialog } from "../../moments/components/save-moment-dialog";
+import { useAccountLanguage } from "../../preferences/hooks/use-features";
 import { usePatchSession, type PatchSession } from "../../patch/hooks/use-patch-session";
+import { useLocalizedCatalog } from "../../catalog/lib/localized";
 import { AudioControls } from "../../workspace/components/audio-controls";
 import type { Toast } from "../../workspace/components/undo-toast";
 import { Workspace, type Account } from "../../workspace/components/workspace";
@@ -38,7 +41,9 @@ export function SessionShell({ engine, account }: Props) {
   if (live.status === "loading") {
     return (
       <main className="flex h-screen flex-col items-center justify-center gap-4 p-6">
-        <p className="font-mono text-xs text-ink-muted">Carico la patch…</p>
+        <p className="font-mono text-xs text-ink-muted">
+          {say("Loading the patch…", "Carico la patch…")}
+        </p>
         {live.notice && <p className="font-mono text-xs text-danger">{live.notice}</p>}
       </main>
     );
@@ -51,7 +56,8 @@ export function SessionShell({ engine, account }: Props) {
 }
 
 function Session({ engine, account, session }: Props & { session: PatchSession }) {
-  const { catalog } = engine;
+  const catalog = useLocalizedCatalog(engine.catalog);
+  useAccountLanguage();
   const { view, item, go, openMoment, openRound, openSong } = useView();
   const playback = usePlayback(engine, session.patch, session.version, session.glide);
   const { recorder } = playback;
@@ -99,15 +105,15 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
   };
   const showMoments = () => {
     go("home");
-    requestAnimationFrame(() => document.getElementById("momenti")?.scrollIntoView());
+    requestAnimationFrame(() => document.getElementById("moments")?.scrollIntoView());
   };
   const showSongs = () => {
     go("home");
-    requestAnimationFrame(() => document.getElementById("brani")?.scrollIntoView());
+    requestAnimationFrame(() => document.getElementById("songs")?.scrollIntoView());
   };
   const showDrafts = () => {
     go("home");
-    requestAnimationFrame(() => document.getElementById("bozze")?.scrollIntoView());
+    requestAnimationFrame(() => document.getElementById("drafts")?.scrollIntoView());
   };
 
   return (
@@ -157,9 +163,16 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           onOpenSong={openSong}
           onDuplicate={(saved) =>
             library.duplicate.mutate(saved.id, {
-              onSuccess: (copy) => actions.report(`Creata ${copy.name}.`),
+              onSuccess: (copy) =>
+                actions.report(say(`Created ${copy.name}.`, `Creata ${copy.name}.`)),
               onError: (error) =>
-                actions.report(`Patch non duplicata: ${errorMessage(error)}.`, true),
+                actions.report(
+                  say(
+                    `Patch not duplicated: ${errorMessage(error)}.`,
+                    `Patch non duplicata: ${errorMessage(error)}.`,
+                  ),
+                  true,
+                ),
             })
           }
           onLogout={account.onLogout}
@@ -186,7 +199,12 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           onClose={recorder.discard}
           onSaved={(title) => {
             recorder.discard();
-            actions.report(`Salvato ${title}: lo trovi in I miei momenti.`);
+            actions.report(
+              say(
+                `Saved ${title}: you will find it in My moments.`,
+                `Salvato ${title}: lo trovi in I miei momenti.`,
+              ),
+            );
           }}
         />
       )}
@@ -196,7 +214,13 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           library.remove
             .mutateAsync(id)
             .catch((error: unknown) =>
-              actions.report(`Patch non eliminata: ${errorMessage(error)}.`, true),
+              actions.report(
+                say(
+                  `Patch not deleted: ${errorMessage(error)}.`,
+                  `Patch non eliminata: ${errorMessage(error)}.`,
+                ),
+                true,
+              ),
             )
         }
       />

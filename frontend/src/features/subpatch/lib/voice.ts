@@ -1,6 +1,7 @@
 // Voices (docs/features/subpatch.md #Voice library (S5)): saved patches with the face of a
 // sub-patch, copied into a patch as a definition that keeps the link to where it came from.
 // The TypeScript twin of backend/app/patch/voice.py; contracts/voices keeps the two aligned.
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import {
   DEFINITION_NAME_MAX,
@@ -26,14 +27,25 @@ export function isVoice(patch: Patch): boolean {
 /** A saved patch as a definition: its modules, cables, layout and exposed knobs, its name, and
  * the link to it. Scenes and tempo stay behind: they belong to a patch that plays. */
 export function voiceDefinition(patch: Patch, name: string, sourcePatchId: string): Definition {
-  if (patch.definitions) throw new NotAVoice("contiene sub-patch, e le sub-patch non si annidano");
+  if (patch.definitions)
+    throw new NotAVoice(
+      say(
+        "holds sub-patches, and sub-patches do not nest",
+        "contiene sub-patch, e le sub-patch non si annidano",
+      ),
+    );
   if (!patch.modules.some((m) => m.type === OUTLET)) {
-    throw new NotAVoice("non ha Uscite: dentro un'altra patch non si sentirebbe");
+    throw new NotAVoice(
+      say(
+        "has no Outlets: inside another patch it would not be heard",
+        "non ha Uscite: dentro un'altra patch non si sentirebbe",
+      ),
+    );
   }
   const inside: InnerPatch = { modules: patch.modules, cables: patch.cables, layout: patch.layout };
   if (patch.macros) inside.macros = patch.macros;
   return {
-    name: name.trim().slice(0, DEFINITION_NAME_MAX) || "Voce",
+    name: name.trim().slice(0, DEFINITION_NAME_MAX) || say("Voice", "Voce"),
     source_patch_id: sourcePatchId,
     patch: inside,
   };
@@ -74,7 +86,10 @@ export function insertVoiceOps(
  * name stays the one the patch gave it. */
 export function refreshVoiceOps(patch: Patch, definitionId: string, voice: Patch): Operation[] {
   const definition = patch.definitions?.[definitionId];
-  if (!definition?.source_patch_id) throw new NotAVoice("la sub-patch non viene dalla libreria");
+  if (!definition?.source_patch_id)
+    throw new NotAVoice(
+      say("the sub-patch does not come from the library", "la sub-patch non viene dalla libreria"),
+    );
   const fresh = voiceDefinition(voice, definition.name, definition.source_patch_id);
   return [{ op: "set_definition", id: definitionId, definition: fresh }];
 }

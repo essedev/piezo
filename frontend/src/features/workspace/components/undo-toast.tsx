@@ -1,3 +1,5 @@
+import { say } from "@engine/locale";
+
 /** A short notice: what just happened, why (an MCP client's note), and the way back. */
 export interface Toast {
   message: string;
@@ -40,7 +42,7 @@ export function UndoToast({ toast, minimal = false }: Props) {
           </span>
           {note && (
             <span className={`${minimal ? "text-[11px]" : "text-[12px]"} text-ink-faint`}>
-              Perché: <span className="text-ink-muted">{note}</span>
+              {say("Why:", "Perché:")} <span className="text-ink-muted">{note}</span>
             </span>
           )}
         </span>
@@ -50,14 +52,14 @@ export function UndoToast({ toast, minimal = false }: Props) {
             onClick={onUndo}
             className="shrink-0 cursor-pointer rounded-block px-2 py-1 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-panel-head"
           >
-            Annulla
+            {say("Undo", "Annulla")}
           </button>
         )}
         {!minimal && (
           <button
             type="button"
             onClick={onClose}
-            aria-label="Chiudi"
+            aria-label={say("Close", "Chiudi")}
             className="shrink-0 cursor-pointer rounded-block px-1.5 py-0.5 font-mono text-sm text-ink-muted hover:bg-panel-head hover:text-ink"
           >
             ×

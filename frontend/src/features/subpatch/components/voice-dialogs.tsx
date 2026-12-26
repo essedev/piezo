@@ -1,6 +1,7 @@
 // The library of voices in the page (docs/features/subpatch.md #Voice library (S5)): choosing
 // a voice to put in the patch, bringing a copy up to date, saving a sub-patch as a voice.
 import { useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { DEFINITION_NAME_MAX, type Patch, type Position } from "@engine/patch";
 import { errorMessage } from "../../../lib/api-client";
@@ -47,21 +48,22 @@ function InsertVoice({ patch, catalog, apply, onClose, at }: Props & { at: Posit
     }
   };
   return (
-    <Dialog title="Voci dalla libreria" onClose={onClose}>
+    <Dialog title={say("Voices from the library", "Voci dalla libreria")} onClose={onClose}>
       <p className="text-[12.5px] leading-relaxed text-ink-muted">
-        Entrano nella patch come sub-patch: le voci di piezo, pronte da suonare, e le tue patch
-        salvate con almeno un&apos;Uscita. Prima quelle dei momenti e dei brani che ti sono
-        piaciuti.
+        {say(
+          "They enter the patch as sub-patches: piezo's voices, ready to play, and your saved patches with at least one Outlet. The ones in the moments and songs you liked come first.",
+          "Entrano nella patch come sub-patch: le voci di piezo, pronte da suonare, e le tue patch salvate con almeno un'Uscita. Prima quelle dei momenti e dei brani che ti sono piaciuti.",
+        )}
       </p>
       <VoiceList onChoose={insert} />
       {failed && (
         <p role="alert" className="text-[12px] text-danger">
-          Voce non inserita: {failed}.
+          {say("Voice not added:", "Voce non inserita:")} {failed}.
         </p>
       )}
       <DialogButtons>
         <DialogButton type="button" onClick={onClose}>
-          Chiudi
+          {say("Close", "Chiudi")}
         </DialogButton>
       </DialogButtons>
     </Dialog>
@@ -84,33 +86,49 @@ function RefreshVoice({ patch, apply, onClose, definition }: Props & { definitio
     }
   };
   return (
-    <Dialog title="Aggiorna dalla libreria" onClose={onClose}>
+    <Dialog title={say("Update from the library", "Aggiorna dalla libreria")} onClose={onClose}>
       <p className="text-[12.5px] leading-relaxed text-ink-muted">
-        «{held?.name ?? definition}» prende la versione salvata in libreria
-        {source ? ` («${source.name}»)` : ""}: cambiano tutte le sue istanze. Si può annullare.
+        {say("“", "«")}
+        {held?.name ?? definition}
+        {say(
+          "” takes the version saved in the library",
+          "» prende la versione salvata in libreria",
+        )}
+        {source ? ` («${source.name}»)` : ""}
+        {say(
+          ": all its instances change. You can undo it.",
+          ": cambiano tutte le sue istanze. Si può annullare.",
+        )}
       </p>
-      {voices.isPending && <p className="text-[12.5px] text-ink-muted">Carico la libreria…</p>}
+      {voices.isPending && (
+        <p className="text-[12.5px] text-ink-muted">
+          {say("Loading the library…", "Carico la libreria…")}
+        </p>
+      )}
       {voices.isError && (
         <p role="alert" className="text-[12px] text-danger">
-          Libreria non caricata: {errorMessage(voices.error)}.
+          {say("Library not loaded:", "Libreria non caricata:")} {errorMessage(voices.error)}.
         </p>
       )}
       {voices.data && !source && (
         <p role="alert" className="text-[12px] text-danger">
-          La voce da cui viene non è più in libreria.
+          {say(
+            "The voice it comes from is no longer in the library.",
+            "La voce da cui viene non è più in libreria.",
+          )}
         </p>
       )}
       {failed && (
         <p role="alert" className="text-[12px] text-danger">
-          Non aggiornata: {failed}.
+          {say("Not updated:", "Non aggiornata:")} {failed}.
         </p>
       )}
       <DialogButtons>
         <DialogButton type="button" onClick={onClose}>
-          Annulla
+          {say("Cancel", "Annulla")}
         </DialogButton>
         <DialogButton tone="main" type="button" disabled={!source} onClick={refresh}>
-          Aggiorna
+          {say("Update", "Aggiorna")}
         </DialogButton>
       </DialogButtons>
     </Dialog>
@@ -119,7 +137,7 @@ function RefreshVoice({ patch, apply, onClose, definition }: Props & { definitio
 
 function SaveVoice({ patch, apply, onClose, definition }: Props & { definition: string }) {
   const held = patch.definitions?.[definition];
-  const [name, setName] = useState(held?.name ?? "Voce");
+  const [name, setName] = useState(held?.name ?? say("Voice", "Voce"));
   const save = useSaveVoice();
   const valid = name.trim().length > 0 && held !== undefined;
   const submit = () => {
@@ -142,7 +160,7 @@ function SaveVoice({ patch, apply, onClose, definition }: Props & { definition: 
     );
   };
   return (
-    <Dialog title="Salva come voce" onClose={onClose}>
+    <Dialog title={say("Save as a voice", "Salva come voce")} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -151,11 +169,13 @@ function SaveVoice({ patch, apply, onClose, definition }: Props & { definition: 
         }}
       >
         <p className="text-[12.5px] leading-relaxed text-ink-muted">
-          La sub-patch entra in libreria come patch salvata, da mettere in altre patch e nei brani.
-          Questa copia resta legata alla voce.
+          {say(
+            "The sub-patch enters the library as a saved patch, to put in other patches and in songs. This copy stays linked to the voice.",
+            "La sub-patch entra in libreria come patch salvata, da mettere in altre patch e nei brani. Questa copia resta legata alla voce.",
+          )}
         </p>
         <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
-          Nome
+          {say("Name", "Nome")}
           <input
             autoFocus
             value={name}
@@ -166,15 +186,15 @@ function SaveVoice({ patch, apply, onClose, definition }: Props & { definition: 
         </label>
         {save.isError && (
           <p role="alert" className="text-[12px] text-danger">
-            Voce non salvata: {errorMessage(save.error)}.
+            {say("Voice not saved:", "Voce non salvata:")} {errorMessage(save.error)}.
           </p>
         )}
         <DialogButtons>
           <DialogButton type="button" onClick={onClose}>
-            Annulla
+            {say("Cancel", "Annulla")}
           </DialogButton>
           <DialogButton tone="main" type="submit" disabled={!valid || save.isPending}>
-            {save.isPending ? "Salvo…" : "Salva"}
+            {save.isPending ? say("Saving…", "Salvo…") : say("Save", "Salva")}
           </DialogButton>
         </DialogButtons>
       </form>

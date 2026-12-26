@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { errorMessage } from "../../../lib/api-client";
 import { uploadLegacyCopies } from "../../patch/lib/saved-patches";
@@ -86,11 +87,20 @@ export function useLegacyMigration(catalog: Catalog): string | null {
       (report) => {
         if (report.invalid === 0) return null;
         return report.invalid === 1
-          ? "Una copia salvata in questo browser non era una patch valida: non è in Le mie patch."
-          : `${report.invalid} copie salvate in questo browser non erano patch valide: non sono in Le mie patch.`;
+          ? say(
+              "A copy saved in this browser was not a valid patch: it is not in My patches.",
+              "Una copia salvata in questo browser non era una patch valida: non è in Le mie patch.",
+            )
+          : say(
+              `${report.invalid} copies saved in this browser were not valid patches: they are not in My patches.`,
+              `${report.invalid} copie salvate in questo browser non erano patch valide: non sono in Le mie patch.`,
+            );
       },
       (error: unknown) =>
-        `Le copie salvate in questo browser non sono ancora in Le mie patch (${errorMessage(error)}): riprovo alla prossima apertura.`,
+        say(
+          `The copies saved in this browser are not in My patches yet (${errorMessage(error)}): I will try again next time you open the page.`,
+          `Le copie salvate in questo browser non sono ancora in Le mie patch (${errorMessage(error)}): riprovo alla prossima apertura.`,
+        ),
     );
     void migration.then((message) => {
       if (cancelled) return;

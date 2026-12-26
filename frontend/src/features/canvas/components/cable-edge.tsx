@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { Edge, EdgeProps } from "@xyflow/react";
+import { say } from "@engine/locale";
 import type { SignalKind } from "@engine/piezo_engine";
+import { useLocale } from "../../../lib/locale";
 import { useCableRopes } from "../hooks/use-replug";
 import { AMOUNT_DRAG_PX, clampAmount, formatAmount } from "../lib/param-cables";
 import type { Rope, Point } from "../lib/rope";
@@ -36,6 +38,8 @@ export function CableEdge({
   selected,
   data,
 }: EdgeProps<CableEdgeType>) {
+  // React Flow renders an edge again only when its data changes, not with the page.
+  useLocale();
   const ropes = useCableRopes();
   const a: Point = { x: sourceX, y: sourceY - JACK_RADIUS };
   const b: Point = { x: targetX, y: targetY - JACK_RADIUS };
@@ -96,7 +100,7 @@ function AmountLabel({
       className="amount-label nodrag nopan"
       role="slider"
       tabIndex={0}
-      aria-label="Profondità della modulazione"
+      aria-label={say("Modulation depth", "Profondità della modulazione")}
       aria-valuemin={-1}
       aria-valuemax={1}
       aria-valuenow={amount}
@@ -116,7 +120,7 @@ function AmountLabel({
         onChange(clampAmount(amount + step * (event.shiftKey ? 10 : 1)));
       }}
     >
-      <title>Profondità: trascina in su o in giù</title>
+      <title>{say("Depth: drag up or down", "Profondità: trascina in su o in giù")}</title>
       <rect width={LABEL_WIDTH} height={LABEL_HEIGHT} rx={3} className="amount-label-plate" />
       <text x={LABEL_WIDTH / 2} y={LABEL_HEIGHT / 2} className="amount-label-text">
         {formatAmount(amount)}

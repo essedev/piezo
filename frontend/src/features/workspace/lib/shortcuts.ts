@@ -1,5 +1,6 @@
 // Keyboard shortcuts of the workspace: how they read in the menus (the platform's own symbols)
 // and whether a key press is one of them. Used by the menu bar and useShortcuts.
+import { say } from "@engine/locale";
 
 /** A shortcut: a physical key (code) or a character (key), with Cmd/Ctrl and Shift. */
 export interface Shortcut {
@@ -14,12 +15,15 @@ export const IS_MAC =
   typeof navigator !== "undefined" &&
   /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-const NAMES: Record<string, string> = { Delete: "Canc", Escape: "Esc", Backspace: "⌫" };
-
 function keyName(shortcut: Shortcut): string {
-  if (shortcut.key) return NAMES[shortcut.key] ?? shortcut.key.toUpperCase();
+  const names: Record<string, string> = {
+    Delete: say("Del", "Canc"),
+    Escape: "Esc",
+    Backspace: "⌫",
+  };
+  if (shortcut.key) return names[shortcut.key] ?? shortcut.key.toUpperCase();
   const code = shortcut.code ?? "";
-  return NAMES[code] ?? code.replace(/^Key|^Digit/, "");
+  return names[code] ?? code.replace(/^Key|^Digit/, "");
 }
 
 /** The shortcut as the menus show it: ⇧⌘S on a Mac, Ctrl+Shift+S elsewhere. */

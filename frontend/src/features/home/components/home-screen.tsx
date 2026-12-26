@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Patch } from "@engine/patch";
 import type { DocumentActions } from "../../documents/hooks/use-document-actions";
@@ -48,12 +49,12 @@ export function HomeScreen(props: Props) {
       <header className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-1.5">
         <Logo />
         <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink-faint uppercase">
-          Menu principale
+          {say("Main menu", "Menu principale")}
         </span>
         <div className="ml-auto flex items-center gap-4">
           {props.audio}
           <span className="hidden text-[12px] text-ink-faint sm:inline">{props.email}</span>
-          <ToolButton onClick={props.onLogout}>Esci dall'account</ToolButton>
+          <ToolButton onClick={props.onLogout}>{say("Log out", "Esci dall'account")}</ToolButton>
         </div>
       </header>
       {props.message && (

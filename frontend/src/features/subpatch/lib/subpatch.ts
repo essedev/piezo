@@ -1,6 +1,7 @@
 // Sub-patches in the page (docs/features/subpatch.md #Page): the inside of a definition shown
 // as a patch of its own, operations bound to a definition, and a sub-patch made from a
 // selection of modules as one group of operations.
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import {
   INLET,
@@ -146,9 +147,12 @@ export function subPatchFromSelection(
 ): { ops: Operation[]; definition: string; instance: string } {
   const chosen = new Set(ids);
   const modules = patch.modules.filter((m) => chosen.has(m.id));
-  if (modules.length === 0) throw new SelectionError("scegli almeno un modulo");
+  if (modules.length === 0)
+    throw new SelectionError(say("choose at least one module", "scegli almeno un modulo"));
   if (modules.some((m) => m.type.startsWith(SUB_PREFIX))) {
-    throw new SelectionError("una sub-patch non ne contiene altre");
+    throw new SelectionError(
+      say("a sub-patch cannot hold others", "una sub-patch non ne contiene altre"),
+    );
   }
   const scope = patchCatalog(catalog, patch);
   const positions = modules.map((m) => patch.layout.modules[m.id] ?? { x: 0, y: 0 });

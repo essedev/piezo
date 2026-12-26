@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { OUTLET, SUB_PREFIX, cableKey, moduleSpec, type Patch, type Position } from "@engine/patch";
 import { freeModuleId, type Operation } from "../../patch/lib/operations";
@@ -53,7 +54,12 @@ export function CanvasMenu(props: Props) {
   if (target.kind === "pane") {
     const frame = freeFrame(patch);
     return (
-      <Menu at={at} title="Aggiungi modulo" label="Aggiungi modulo" onClose={onClose}>
+      <Menu
+        at={at}
+        title={say("Add module", "Aggiungi modulo")}
+        label={say("Add module", "Aggiungi modulo")}
+        onClose={onClose}
+      >
         <MenuItem
           autoFocus
           hint="▭"
@@ -72,7 +78,7 @@ export function CanvasMenu(props: Props) {
             ])
           }
         >
-          Cornice
+          {say("Frame", "Cornice")}
         </MenuItem>
         {props.voices && (
           <MenuItem
@@ -84,7 +90,7 @@ export function CanvasMenu(props: Props) {
               }),
             )}
           >
-            Voce dalla libreria…
+            {say("Voice from the library…", "Voce dalla libreria…")}
           </MenuItem>
         )}
         {addable.modules.map((spec) => (
@@ -116,9 +122,14 @@ export function CanvasMenu(props: Props) {
     const create = props.onCreateSubPatch;
     if (!create) return null;
     return (
-      <Menu at={at} title={`${target.ids.length} moduli`} label="Selezione" onClose={onClose}>
+      <Menu
+        at={at}
+        title={say(`${target.ids.length} modules`, `${target.ids.length} moduli`)}
+        label={say("Selection", "Selezione")}
+        onClose={onClose}
+      >
         <MenuItem autoFocus onSelect={then(() => create(target.ids))}>
-          Crea sub-patch
+          {say("Make a sub-patch", "Crea sub-patch")}
         </MenuItem>
       </Menu>
     );
@@ -132,10 +143,15 @@ export function CanvasMenu(props: Props) {
     const sounds = listen ? spec.outputs.filter((p) => p.signal === "audio") : [];
     const probe = listen?.state.probe ?? null;
     return (
-      <Menu at={at} title={`${spec.label} · ${module.id}`} label="Modulo" onClose={onClose}>
+      <Menu
+        at={at}
+        title={`${spec.label} · ${module.id}`}
+        label={say("Module", "Modulo")}
+        onClose={onClose}
+      >
         {module.type.startsWith(SUB_PREFIX) ? (
           <MenuItem autoFocus onSelect={then(() => props.onEnter(module.id))}>
-            Apri la sub-patch
+            {say("Open the sub-patch", "Apri la sub-patch")}
           </MenuItem>
         ) : (
           <MenuItem
@@ -150,7 +166,7 @@ export function CanvasMenu(props: Props) {
         )}
         {props.onCreateSubPatch && (
           <MenuItem onSelect={then(() => props.onCreateSubPatch?.([module.id]))}>
-            Crea sub-patch
+            {say("Make a sub-patch", "Crea sub-patch")}
           </MenuItem>
         )}
         {voiceItems(props.voices, patch, module.type, then)}
@@ -162,7 +178,9 @@ export function CanvasMenu(props: Props) {
               key={port.id}
               onSelect={then(() => listen?.toggleProbe({ module: module.id, port: port.id }))}
             >
-              {here ? `Smetti di ascoltare qui${where}` : `Ascolta qui${where}`}
+              {here
+                ? say(`Stop listening here${where}`, `Smetti di ascoltare qui${where}`)
+                : say(`Listen here${where}`, `Ascolta qui${where}`)}
             </MenuItem>
           );
         })}
@@ -179,7 +197,7 @@ export function CanvasMenu(props: Props) {
             ])
           }
         >
-          Duplica
+          {say("Duplicate", "Duplica")}
         </MenuItem>
         <MenuItem
           onSelect={() =>
@@ -193,7 +211,7 @@ export function CanvasMenu(props: Props) {
             )
           }
         >
-          Ripristina valori
+          {say("Reset values", "Ripristina valori")}
         </MenuItem>
         {props.inside &&
           spec.params.map((p) => {
@@ -201,18 +219,22 @@ export function CanvasMenu(props: Props) {
             const expose = exposeOp(patch, catalog, module.id, p.id);
             return knob ? (
               <MenuItem key={p.id} onSelect={() => run([{ op: "remove_macro", id: knob.id }])}>
-                Togli la manopola esposta {knob.label}
+                {say("Remove the exposed knob", "Togli la manopola esposta")} {knob.label}
               </MenuItem>
             ) : (
               expose && (
                 <MenuItem key={p.id} onSelect={() => run([expose])}>
-                  Esponi {p.label}
+                  {say("Expose", "Esponi")} {p.label}
                 </MenuItem>
               )
             );
           })}
-        <MenuItem danger hint="Canc" onSelect={() => run([{ op: "remove_module", id: module.id }])}>
-          Elimina
+        <MenuItem
+          danger
+          hint={say("Del", "Canc")}
+          onSelect={() => run([{ op: "remove_module", id: module.id }])}
+        >
+          {say("Delete", "Elimina")}
         </MenuItem>
       </Menu>
     );
@@ -222,14 +244,19 @@ export function CanvasMenu(props: Props) {
     const frame = patch.layout.frames?.[target.id];
     if (!frame) return null;
     return (
-      <Menu at={at} title={`Cornice · ${frame.title}`} label="Cornice" onClose={onClose}>
+      <Menu
+        at={at}
+        title={say(`Frame · ${frame.title}`, `Cornice · ${frame.title}`)}
+        label={say("Frame", "Cornice")}
+        onClose={onClose}
+      >
         <MenuItem
           autoFocus
           danger
-          hint="Canc"
+          hint={say("Del", "Canc")}
           onSelect={() => run([{ op: "remove_frame", id: target.id }])}
         >
-          Elimina cornice
+          {say("Delete frame", "Elimina cornice")}
         </MenuItem>
       </Menu>
     );
@@ -242,27 +269,32 @@ export function CanvasMenu(props: Props) {
   return (
     <Menu
       at={at}
-      title={`Cavo ${cable.from.module} → ${cable.to.module}`}
-      label="Cavo"
+      title={say(
+        `Cable ${cable.from.module} → ${cable.to.module}`,
+        `Cavo ${cable.from.module} → ${cable.to.module}`,
+      )}
+      label={say("Cable", "Cavo")}
       onClose={onClose}
     >
       {listen && (
         <MenuItem autoFocus onSelect={then(() => listen.toggleMute([key]))}>
-          {listen.state.muted.has(key) ? "Togli il muto" : "Muto"}
+          {listen.state.muted.has(key) ? say("Unmute", "Togli il muto") : say("Mute", "Muto")}
         </MenuItem>
       )}
       {listen && layer && (
         <MenuItem onSelect={then(() => listen.toggleSolo(layer.id))}>
-          {listen.state.soloed.has(layer.id) ? "Togli il solo" : `Solo: ${layer.title}`}
+          {listen.state.soloed.has(layer.id)
+            ? say("Unsolo", "Togli il solo")
+            : `Solo: ${layer.title}`}
         </MenuItem>
       )}
       <MenuItem
         autoFocus={!listen}
         danger
-        hint="Canc"
+        hint={say("Del", "Canc")}
         onSelect={() => run([{ op: "disconnect", from: cable.from, to: cable.to }])}
       >
-        Scollega
+        {say("Disconnect", "Scollega")}
       </MenuItem>
     </Menu>
   );
@@ -283,10 +315,14 @@ function voiceItems(
   return (
     <>
       {definition.source_patch_id && (
-        <MenuItem onSelect={then(() => voices.onRefresh(id))}>Aggiorna dalla libreria</MenuItem>
+        <MenuItem onSelect={then(() => voices.onRefresh(id))}>
+          {say("Update from the library", "Aggiorna dalla libreria")}
+        </MenuItem>
       )}
       {definition.patch.modules.some((m) => m.type === OUTLET) && (
-        <MenuItem onSelect={then(() => voices.onSave(id))}>Salva come voce</MenuItem>
+        <MenuItem onSelect={then(() => voices.onSave(id))}>
+          {say("Save as a voice", "Salva come voce")}
+        </MenuItem>
       )}
     </>
   );

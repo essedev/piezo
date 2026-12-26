@@ -1,4 +1,5 @@
 import { useReactFlow, useStore } from "@xyflow/react";
+import { say } from "@engine/locale";
 import type { DocumentActions } from "../../documents/hooks/use-document-actions";
 import type { PatchSession } from "../../patch/hooks/use-patch-session";
 import { downloadPatch } from "../../patch/lib/storage";
@@ -101,7 +102,7 @@ export function useWorkspaceCommands(deps: Deps): TopMenu[] {
     arrange: () =>
       void session.arrange().then((refused) => {
         if (refused) return actions.report(capitalized(refused));
-        actions.report("Moduli disposti.");
+        actions.report(say("Modules arranged.", "Moduli disposti."));
         requestAnimationFrame(() => void flow.fitView(FIT));
       }),
     overview: deps.overview,

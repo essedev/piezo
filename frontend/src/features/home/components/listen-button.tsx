@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import type { AudioState } from "../../engine/hooks/use-audio-engine";
 
 /** The audio as the main menu needs it: its state, and the way to start and stop it. */
@@ -20,32 +21,36 @@ export function ListenButton({ audio, start, stop }: Listen) {
       return (
         <button
           type="button"
-          aria-label="Ferma l'audio"
+          aria-label={say("Stop the audio", "Ferma l'audio")}
           onClick={stop}
           className={`${BUTTON} border-line-strong text-ink hover:border-ink-muted`}
         >
           <span aria-hidden className="size-2 bg-ink" />
-          Ferma
+          {say("Stop", "Ferma")}
         </button>
       );
     case "loading":
       return (
         <button type="button" disabled className={`${BUTTON} border-line text-ink-muted`}>
-          Avvio…
+          {say("Starting…", "Avvio…")}
         </button>
       );
     default:
       return (
         <button
           type="button"
-          aria-label={audio.status === "error" ? "Riprova ad avviare l'audio" : undefined}
+          aria-label={
+            audio.status === "error"
+              ? say("Try to start the audio again", "Riprova ad avviare l'audio")
+              : undefined
+          }
           onClick={start}
           className={`${BUTTON} border-line-strong text-ink hover:border-accent hover:text-accent`}
         >
           <svg aria-hidden viewBox="0 0 8 8" className="size-2 fill-accent">
             <path d="M1 0l7 4-7 4z" />
           </svg>
-          {audio.status === "error" ? "Riprova" : "Ascolta"}
+          {audio.status === "error" ? say("Try again", "Riprova") : say("Listen", "Ascolta")}
         </button>
       );
   }

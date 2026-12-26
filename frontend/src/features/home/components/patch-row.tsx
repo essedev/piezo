@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import type { Position } from "@engine/patch";
 import { MovesTag } from "../../documents/components/moves-tag";
 import type { SavedPatchSummary } from "../../documents/lib/api";
@@ -28,7 +29,7 @@ export function PatchRow(props: Props) {
       <button
         type="button"
         onClick={props.onOpen}
-        aria-label={`Apri ${saved.name}`}
+        aria-label={say(`Open ${saved.name}`, `Apri ${saved.name}`)}
         className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 text-left focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <span className="flex max-w-full items-center gap-2">
@@ -36,29 +37,41 @@ export function PatchRow(props: Props) {
           {props.open && <OpenTag dirty={props.dirty} />}
         </span>
         <span className="flex items-center gap-3 text-[11.5px] text-ink-faint">
-          <span>Modificata {formatModified(saved.updated_at)}</span>
-          {saved.origin === "llm" && <span>dall'assistente</span>}
+          <span>
+            {say("Edited", "Modificata")} {formatModified(saved.updated_at)}
+          </span>
+          {saved.origin === "llm" && <span>{say("by the assistant", "dall'assistente")}</span>}
           <MovesTag moves={props.moves} />
         </span>
       </button>
       <span className="flex items-center gap-0.5">
-        <RowAction onClick={props.onRename} label={`Rinomina ${saved.name}`}>
-          Rinomina
+        <RowAction
+          onClick={props.onRename}
+          label={say(`Rename ${saved.name}`, `Rinomina ${saved.name}`)}
+        >
+          {say("Rename", "Rinomina")}
         </RowAction>
-        <RowAction onClick={props.onDuplicate} label={`Duplica ${saved.name}`}>
-          Duplica
+        <RowAction
+          onClick={props.onDuplicate}
+          label={say(`Duplicate ${saved.name}`, `Duplica ${saved.name}`)}
+        >
+          {say("Duplicate", "Duplica")}
         </RowAction>
         <RowAction
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
             props.onMove({ x: box.left, y: box.bottom + 4 });
           }}
-          label={`Sposta ${saved.name}`}
+          label={say(`Move ${saved.name}`, `Sposta ${saved.name}`)}
         >
-          Sposta
+          {say("Move", "Sposta")}
         </RowAction>
-        <RowAction onClick={props.onDelete} label={`Elimina ${saved.name}`} danger>
-          Elimina
+        <RowAction
+          onClick={props.onDelete}
+          label={say(`Delete ${saved.name}`, `Elimina ${saved.name}`)}
+          danger
+        >
+          {say("Delete", "Elimina")}
         </RowAction>
       </span>
     </li>
@@ -69,7 +82,7 @@ export function PatchRow(props: Props) {
 export function OpenTag({ dirty }: { dirty: boolean }) {
   return (
     <span className="shrink-0 rounded-[2px] bg-accent/12 px-1.5 py-px font-mono text-[9.5px] tracking-[0.08em] text-accent uppercase">
-      {dirty ? "aperta · non salvata" : "aperta"}
+      {dirty ? say("open · not saved", "aperta · non salvata") : say("open", "aperta")}
     </span>
   );
 }

@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { say } from "@engine/locale";
 import { describePoint, nudged, pointAt, type Point } from "../lib/judgment";
 
 interface Props {
@@ -23,21 +24,24 @@ export function JudgmentPlane({ value, onChange, past }: Props) {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-center font-mono text-[10px] tracking-[0.08em] text-ink-faint uppercase">
-        agitato
+        {say("agitated", "agitato")}
       </span>
       <div className="flex items-center gap-2">
         <span className="w-16 text-right font-mono text-[10px] tracking-[0.08em] text-ink-faint uppercase">
-          spiacevole
+          {say("unpleasant", "spiacevole")}
         </span>
         <div
           ref={ref}
           role="slider"
           tabIndex={0}
-          aria-label="Valenza e attivazione"
+          aria-label={say("Valence and arousal", "Valenza e attivazione")}
           aria-valuetext={
             value
-              ? `${describePoint(value)}: valenza ${value.valence}, attivazione ${value.arousal}`
-              : "nessun punto"
+              ? say(
+                  `${describePoint(value)}: valence ${value.valence}, arousal ${value.arousal}`,
+                  `${describePoint(value)}: valenza ${value.valence}, attivazione ${value.arousal}`,
+                )
+              : say("no point", "nessun punto")
           }
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -71,11 +75,11 @@ export function JudgmentPlane({ value, onChange, past }: Props) {
           )}
         </div>
         <span className="w-16 font-mono text-[10px] tracking-[0.08em] text-ink-faint uppercase">
-          piacevole
+          {say("pleasant", "piacevole")}
         </span>
       </div>
       <span className="text-center font-mono text-[10px] tracking-[0.08em] text-ink-faint uppercase">
-        calmo
+        {say("calm", "calmo")}
       </span>
     </div>
   );

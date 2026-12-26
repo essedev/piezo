@@ -1,9 +1,10 @@
 // A clip's notes on a grid of sixteenths (docs/features/songs.md #The page (P5)): a click on a step
 // puts a note there or takes it away; the clip's length in bars and its loop beside.
 import { useState } from "react";
+import { say } from "@engine/locale";
 import { barBeats, type Clip, type Song } from "@engine/song";
 import { GRID_BEATS, clipSpan } from "../lib/edit";
-import { noteName } from "../lib/layout";
+import { rollNoteName } from "../lib/layout";
 
 const ROWS = 24;
 const CELL_PX = 22;
@@ -35,10 +36,11 @@ export function PianoRoll({ song, trackName, clip, onToggle, onBars, onLoop, onR
     <section aria-label="Piano roll" className="rounded-block border border-line bg-panel">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-3 py-2">
         <h2 className="text-[13px] text-ink">
-          {trackName}, battuta {clip.start_beat / bar + 1}
+          {trackName}
+          {say(", bar", ", battuta")} {clip.start_beat / bar + 1}
         </h2>
         <label className="flex items-center gap-1.5 text-[12px] text-ink-muted">
-          Battute
+          {say("Bars", "Battute")}
           <input
             type="number"
             min={1}
@@ -52,7 +54,7 @@ export function PianoRoll({ song, trackName, clip, onToggle, onBars, onLoop, onR
           />
         </label>
         <label className="flex items-center gap-1.5 text-[12px] text-ink-muted">
-          Giro
+          {say("Loop", "Giro")}
           <select
             value={clip.loop_beats ?? ""}
             onChange={(event) =>
@@ -60,12 +62,12 @@ export function PianoRoll({ song, trackName, clip, onToggle, onBars, onLoop, onR
             }
             className="rounded-block border border-line-strong bg-surface px-1.5 py-0.5 text-[12.5px] text-ink"
           >
-            <option value="">tutta la clip</option>
+            <option value="">{say("the whole clip", "tutta la clip")}</option>
             {[1, 2, 4, 8, 16]
               .filter((b) => b <= clip.length_beats)
               .map((b) => (
                 <option key={b} value={b}>
-                  {b === 1 ? "1 battito" : `${b} battiti`}
+                  {b === 1 ? say("1 beat", "1 battito") : say(`${b} beats`, `${b} battiti`)}
                 </option>
               ))}
           </select>
@@ -76,14 +78,14 @@ export function PianoRoll({ song, trackName, clip, onToggle, onBars, onLoop, onR
             onClick={() => setLow((l) => Math.max(0, l - 12))}
             className="cursor-pointer rounded-block border border-line px-1.5 py-0.5 text-[11.5px] text-ink-muted hover:text-ink"
           >
-            Ottava giù
+            {say("Octave down", "Ottava giù")}
           </button>
           <button
             type="button"
             onClick={() => setLow((l) => Math.min(127 - ROWS, l + 12))}
             className="cursor-pointer rounded-block border border-line px-1.5 py-0.5 text-[11.5px] text-ink-muted hover:text-ink"
           >
-            Ottava su
+            {say("Octave up", "Ottava su")}
           </button>
         </span>
         <button
@@ -91,7 +93,7 @@ export function PianoRoll({ song, trackName, clip, onToggle, onBars, onLoop, onR
           onClick={onRemove}
           className="ml-auto cursor-pointer rounded-block px-1.5 py-0.5 text-[11.5px] text-ink-muted hover:text-danger"
         >
-          Elimina la clip
+          {say("Delete the clip", "Elimina la clip")}
         </button>
       </div>
       <div className="overflow-x-auto p-2">
@@ -105,7 +107,7 @@ export function PianoRoll({ song, trackName, clip, onToggle, onBars, onLoop, onR
                     note % 12 === 0 ? "text-ink-muted" : "text-ink-faint"
                   }`}
                 >
-                  {noteName(note)}
+                  {rollNoteName(note)}
                 </th>
                 {Array.from({ length: steps }, (_, step) => {
                   const beat = step * GRID_BEATS;
@@ -115,7 +117,10 @@ export function PianoRoll({ song, trackName, clip, onToggle, onBars, onLoop, onR
                     <td key={step} className="p-0">
                       <button
                         type="button"
-                        aria-label={`${noteName(note)} al passo ${step + 1}`}
+                        aria-label={say(
+                          `${rollNoteName(note)} at step ${step + 1}`,
+                          `${rollNoteName(note)} al passo ${step + 1}`,
+                        )}
                         aria-pressed={head}
                         onClick={() => onToggle(beat, note)}
                         style={{ width: CELL_PX, height: 14 }}

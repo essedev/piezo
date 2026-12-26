@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { say } from "@engine/locale";
 import type { AudioEngine, BufferPlayback } from "../../../audio/audio-engine";
 import { ListeningContext } from "../hooks/listening";
 import type { Playable } from "../lib/api";
@@ -26,7 +27,7 @@ export function ListeningProvider({
     async (render: Playable, buffer: AudioBuffer) => {
       current.current?.stop();
       const engine = await ensureEngine();
-      if (!engine) return setError("l'audio non si è avviato");
+      if (!engine) return setError(say("the audio did not start", "l'audio non si è avviato"));
       setError(null);
       const playback = engine.playBuffer(buffer, () => {
         if (current.current !== playback) return;

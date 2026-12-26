@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import { useEngineHealth } from "../../engine/hooks/use-engine-health";
 import type { AudioState } from "../../engine/hooks/use-audio-engine";
 import { audioStatus } from "../../engine/lib/audio-status";
@@ -44,32 +45,36 @@ function Toggle({ audio, start, stop }: Omit<Props, "midi" | "toggle">) {
       return (
         <button
           type="button"
-          aria-label="Ferma l'audio"
+          aria-label={say("Stop the audio", "Ferma l'audio")}
           onClick={stop}
           className={`${BUTTON} border-line-strong text-ink hover:border-ink-muted`}
         >
           <span aria-hidden className="size-2 bg-ink" />
-          Ferma
+          {say("Stop", "Ferma")}
         </button>
       );
     case "loading":
       return (
         <button type="button" disabled className={`${BUTTON} border-line text-ink-muted`}>
-          Avvio…
+          {say("Starting…", "Avvio…")}
         </button>
       );
     default:
       return (
         <button
           type="button"
-          aria-label={audio.status === "error" ? "Riprova ad avviare l'audio" : "Avvia l'audio"}
+          aria-label={
+            audio.status === "error"
+              ? say("Try to start the audio again", "Riprova ad avviare l'audio")
+              : say("Start the audio", "Avvia l'audio")
+          }
           onClick={start}
           className={`${BUTTON} border-accent text-accent hover:bg-accent hover:text-surface`}
         >
           <svg aria-hidden viewBox="0 0 8 8" className="size-2 fill-current">
             <path d="M1 0l7 4-7 4z" />
           </svg>
-          {audio.status === "error" ? "Riprova" : "Avvia"}
+          {audio.status === "error" ? say("Try again", "Riprova") : say("Start", "Avvia")}
         </button>
       );
   }

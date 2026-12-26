@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Patch } from "@engine/patch";
 import { defaultPatch } from "../lib/default-patch";
@@ -21,7 +22,7 @@ import {
 import type { Operation } from "../lib/operations";
 import type { RemoteNotice } from "../lib/remote-notice";
 import { clearStoredPatch, storedPatch } from "../lib/storage";
-import { OFFLINE, useLiveRequests, type TestNoteListener } from "./use-live-requests";
+import { offline, useLiveRequests, type TestNoteListener } from "./use-live-requests";
 import { RESYNC, useLiveSocket, type LiveSocketHandlers } from "./use-live-socket";
 
 // Where the live patch lives and how edits reach it. The canvas and the menus only read
@@ -61,7 +62,8 @@ export interface PatchSession {
 export type PatchSessionState =
   { status: "ready"; session: PatchSession } | { status: "loading"; notice: string | null };
 
-const UNREACHABLE = "Il server non risponde, riprovo…";
+const unreachable = () =>
+  say("The server does not answer, trying again…", "Il server non risponde, riprovo…");
 
 /** The live patch on /ws/live; onSessionEnded runs when the server says the login is over. */
 export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): PatchSessionState {
@@ -145,7 +147,7 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
   const redo = useCallback(() => run(request(stateRef.current, "redo", Date.now())), [run]);
 
   if (!state.view) {
-    return { status: "loading", notice: failed ? UNREACHABLE : null };
+    return { status: "loading", notice: failed ? unreachable() : null };
   }
   return {
     status: "ready",
@@ -155,7 +157,7 @@ export function usePatchSession(catalog: Catalog, onSessionEnded: () => void): P
       document: shownDocument(state),
       documentEvents: state.documentEvents,
       error: state.error,
-      notice: state.online ? null : OFFLINE,
+      notice: state.online ? null : offline(),
       canUndo: canUndo(state),
       canRedo: canRedo(state),
       remote: state.remote && {

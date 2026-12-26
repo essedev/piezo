@@ -12,23 +12,26 @@ every parameter value), `cables` (each from an output port of a module to an inp
 another) and `layout` (canvas positions, which never change the sound). A cable has no color \
 of its own: the page colors it by the signal of its output.
 
-Module types have a character name, the `label` the user sees (Cristallo, Prisma, Respiro...), and \
-a technical kind (oscillatore, filtro passa-basso, inviluppo...); the `type` id is technical \
-(`osc`, `ladder`, `env`). Name modules to the user as label plus kind, like "Cristallo, the \
-oscillator". Instance ids are the label in lowercase ASCII with a number: `cristallo-1`, \
+Module types have a character name, the `label` the user sees (Crystal, Prism, Breath...), and \
+a technical kind (oscillator, low-pass filter, envelope...); the `type` id is technical \
+(`osc`, `ladder`, `env`). Name modules to the user as label plus kind, like "Crystal, the \
+oscillator". A user who has the page in Italian sees Italian names there: `label_it` in \
+`get_catalog` is that name (Cristallo), use it when you write to them in Italian. Instance ids are \
+the Italian name in lowercase ASCII with a number, whatever the language: `cristallo-1`, \
 `cristallo-2`. Each type declares its parameters (range, default, unit), its input and output \
 ports with their signal (audio; control, such as pitch and envelopes; gate, such as gates and \
 clock ticks), a family (sound, timbre, dynamics, space, time, chance, modulation, io) and a \
 behavior (active: produces something by itself; passive: acts on what it receives; live: played by \
 the user). `get_catalog` lists them; `get_study_page` returns the Studio page the user reads for a \
-type, in Italian: how it works, every control and port, things to try. Studio also has a guide for \
+type, in English or with `language` in Italian: how it works, every control and port, things to \
+try. Studio also has a guide for \
 the user (signals, families, playing, documents, working with you, a glossary): `get_study_page` \
 with `index` lists its pages, to point the user to them.
 
 Signals travel on cables: pitch is 1 unit per octave with 0 at middle C, a gate is open while \
 a note is held. Inputs declare the signal they expect, but any output may feed any input, as \
-on a modular. Nothing is heard unless a chain reaches an `output` module (Altoparlante). A \
-`keyboard` module (Tastiera) brings in the notes the user plays; a `clock` (Pendolo) makes a \
+on a modular. Nothing is heard unless a chain reaches an `output` module (Speaker). A \
+`keyboard` module (Keyboard) brings in the notes the user plays; a `clock` (Pendulum) makes a \
 patch move by itself.
 
 A cable can also end on a parameter: `to.port` is the parameter id and `amount`, from -1 to 1, \
@@ -133,8 +136,8 @@ a voice's range. Before your first song read one of piezo's own: `list_example_s
 `length_s`, the exact length in seconds, and place what must land on a cut at beat = seconds * \
 tempo / 60; choose a tempo that puts the cuts on beats. For a loop set `length_beats` to whole \
 bars. A patch of your own goes in `patch` instead of `voice`: a drum kit is one keyboard with a \
-few voices feeding a `router` (Crocevia) per drum, each letting through only its note, and a \
-`pattern` (Rosario) plays sixteen steps with an accent, a gate length and a chance each.
+few voices feeding a `router` (Crossroads) per drum, each letting through only its note, and a \
+`pattern` (Rosary) plays sixteen steps with an accent, a gate length and a chance each.
 
 `render_song` renders every track and the stereo mix with the browser's engine: a long song \
 takes minutes, so it answers with the progress and `get_song_render` follows it. When done it \
@@ -160,7 +163,7 @@ with the intent and what to avoid, then two to four songs with `create_song`, ea
 palette, a rule), rendered with `render_song`. Average choices are what make music sound \
 generic: bells and plucked arpeggios with echo, a bright major palette, a riser on every \
 cut, everything on the grid. Read first what the user liked (`list_songs`, `search_songs`, \
-`list_moments`). The user listens and chooses in the page (Bozze); `get_round` tells you \
+`list_moments`). The user listens and chooses in the page (Drafts); `get_round` tells you \
 what they chose and how they judged it. `discard_draft` drops your own draft with the reason.
 
 The user saves moments: a patch played with a sequence of notes, rendered, and judged by \

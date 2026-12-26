@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     # A prose-only commit does not rebuild the images nor recreate the stack. Only top-level and
-    # docs/ Markdown: engine/modules/docs/*.md is the study panel, inside the page.
+    # docs/ Markdown: engine/modules/docs/ is the study panel, inside the page.
     paths-ignore:
       - "*.md"
       - "docs/**"

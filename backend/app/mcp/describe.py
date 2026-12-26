@@ -8,6 +8,7 @@ by an MCP client lands beside its neighbour instead of on top of it.
 from typing import Any
 
 from app.engine.catalog import Catalog, ModuleSpec
+from app.engine.labels import in_english
 from app.patch.footprint import Footprint, footprint
 from app.patch.operation_models import (
     AddModule,
@@ -95,17 +96,24 @@ def free_position(
     return Position(x=round(x), y=round(y))
 
 
+def module_names(spec: ModuleSpec) -> dict[str, str]:
+    """What a module type is called: its English label and kind, and the label the page shows
+    when the user has it in Italian."""
+    english = in_english(spec)
+    return {"label": english.label, "label_it": spec.label, "kind": english.kind}
+
+
 def catalog_entry(spec: ModuleSpec) -> dict[str, Any]:
-    """A module type as get_catalog shows it."""
+    """A module type as get_catalog shows it, named in English."""
+    english = in_english(spec)
     return {
         "type": spec.type,
-        "label": spec.label,
-        "kind": spec.kind,
+        **module_names(spec),
         "jargon": spec.jargon,
         "family": spec.family,
         "behavior": spec.behavior,
-        "inputs": [{"id": p.id, "label": p.label, "signal": p.signal} for p in spec.inputs],
-        "outputs": [{"id": p.id, "label": p.label, "signal": p.signal} for p in spec.outputs],
+        "inputs": [{"id": p.id, "label": p.label, "signal": p.signal} for p in english.inputs],
+        "outputs": [{"id": p.id, "label": p.label, "signal": p.signal} for p in english.outputs],
         "params": [
             {
                 "id": p.id,
@@ -118,15 +126,19 @@ def catalog_entry(spec: ModuleSpec) -> dict[str, Any]:
                 "scale": p.scale,
                 "options": list(p.options),
             }
-            for p in spec.params
+            for p in english.params
         ],
+        # Measured on the Italian names, as arrange and free_position do.
         "footprint": footprint(spec).to_json(),
     }
 
 
 def _name(catalog: Catalog, module_type: str) -> str:
     spec = catalog.module(module_type)
-    return f"{spec.label} ({spec.kind})" if spec else module_type
+    if spec is None:
+        return module_type
+    english = in_english(spec)
+    return f"{english.label} ({english.kind})"
 
 
 def patch_summary(patch: Patch, catalog: Catalog) -> list[str]:
@@ -156,7 +168,7 @@ def patch_summary(patch: Patch, catalog: Catalog) -> list[str]:
     if not patch.modules:
         lines.append("The patch is empty.")
     elif not any(s and s.type == "output" for s in specs):
-        lines.append("No output module (Altoparlante): nothing can be heard.")
+        lines.append("No output module (Speaker): nothing can be heard.")
     if any(s and s.family == "time" and s.behavior == "active" for s in specs):
         lines.append("It moves by itself: it has an active time module, a clock.")
     elif any(s and s.behavior == "live" for s in specs):

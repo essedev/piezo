@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.engine.catalog import Catalog, ModuleSpec
+from app.engine.labels import in_english
 from app.patch.schema import Patch, cable_key, patch_catalog
 
 type Severity = Literal["error", "warning", "info"]
@@ -47,7 +48,10 @@ class Finding:
 
 
 def _name(spec: ModuleSpec | None, module_id: str) -> str:
-    return f"{module_id} ({spec.label}, {spec.kind})" if spec else module_id
+    if spec is None:
+        return module_id
+    english = in_english(spec)
+    return f"{module_id} ({english.label}, {english.kind})"
 
 
 def check_patch(patch: Patch, catalog: Catalog, *, pages_open: int) -> list[Finding]:
@@ -134,7 +138,7 @@ def _output_findings(
                 "error",
                 "empty_patch",
                 "The patch is empty.",
-                "Add a sound source (Cristallo, the oscillator) and an output (Altoparlante).",
+                "Add a sound source (Crystal, the oscillator) and an output (Speaker).",
             )
         ]
     if not outputs:
@@ -142,7 +146,7 @@ def _output_findings(
             Finding(
                 "error",
                 "no_output",
-                "There is no output module (Altoparlante): nothing can be heard.",
+                "There is no output module (Speaker): nothing can be heard.",
                 "Add an output module and connect the end of the chain to its inputs.",
             )
         ]
@@ -154,7 +158,7 @@ def _output_findings(
                     "error",
                     "output_unconnected",
                     f"{_name(specs[output], output)} has nothing connected to its inputs.",
-                    "Connect the last module of the chain (often Valvola, the amplifier) to "
+                    "Connect the last module of the chain (often Valve, the amplifier) to "
                     "its left and right inputs.",
                     [output],
                 )
@@ -166,7 +170,7 @@ def _output_findings(
             Finding(
                 "error",
                 "no_sound_source",
-                "No chain from a sound source (a module of the sound family, like Cristallo) "
+                "No chain from a sound source (a module of the sound family, like Crystal) "
                 "reaches the output: what arrives there is not sound.",
                 "Put an oscillator at the start of the chain that ends in the output.",
                 sorted(outputs),
@@ -204,7 +208,7 @@ def _path_findings(
                         [module_id],
                     )
                 )
-        for port in spec.inputs:
+        for port in in_english(spec).inputs:
             if (spec.type, port.id) in CLOSING_INPUTS and (module_id, port.id) not in inputs_used:
                 findings.append(
                     Finding(
@@ -213,7 +217,7 @@ def _path_findings(
                         f"{_name(spec, module_id)} multiplies its signal by its {port.label} "
                         f"input ({port.id}), which has nothing connected: it lets nothing "
                         "through.",
-                        f"Connect an envelope or a gate to {module_id}.{port.id} (Respiro, the "
+                        f"Connect an envelope or a gate to {module_id}.{port.id} (Breath, the "
                         "envelope, for notes that start and stop).",
                         [module_id],
                     )

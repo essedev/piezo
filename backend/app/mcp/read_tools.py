@@ -23,7 +23,7 @@ from app.mcp.describe import (
     patch_summary,
 )
 from app.mcp.live import kind_of
-from app.mcp.study import guide_ids, study_page
+from app.mcp.study import Language, guide_ids, study_page
 from app.oauth import scopes
 from app.oauth.clients import metadata_of
 from app.oauth.models import OAuthClient
@@ -70,12 +70,12 @@ def as_text(data: Any) -> str:
 
 
 async def get_catalog_tool() -> str:
-    """Every module type piezo has: character name (label) and technical kind, the usual
-    jargon, family and behavior, parameters with range, default and unit, input and output
-    ports with the signal each carries or expects (audio, control, gate), and the footprint:
-    the module's size on the canvas and where its jacks are. Use the `type` ids in
-    operations, and the label and kind when you talk to the user. The catalog does not change
-    while you work: read it once."""
+    """Every module type piezo has: character name (label) and technical kind, the name the
+    page shows when the user has it in Italian (label_it), the usual jargon, family and
+    behavior, parameters with range, default and unit, input and output ports with the signal
+    each carries or expects (audio, control, gate), and the footprint: the module's size on the
+    canvas and where its jacks are. Use the `type` ids in operations, and the label and kind
+    when you talk to the user. The catalog does not change while you work: read it once."""
     current_call(scopes.READ)
     catalog = get_catalog()
     return as_text(
@@ -185,16 +185,21 @@ async def get_study_page_tool(
             "(introduzione, segnali...), or index for the list of every page."
         ),
     ],
+    language: Annotated[
+        Language,
+        Field(description="The language of the page: en (default) or it. Ids do not change."),
+    ] = "en",
 ) -> str:
-    """A page of Studio, in Italian Markdown, the same the user reads in the page. A module
-    type's page says what the module is, how it works, every control and port, things to try;
+    """A page of Studio in Markdown, the same the user reads in the page, in English or, with
+    `language` it, in Italian: read it in the language you talk to the user in. A module type's
+    page says what the module is, how it works, every control and port, things to try;
     the guide pages explain piezo in general (signals, families, playing, documents, working
     with you, a glossary). `index` lists every page with its id. Read a module's page before
     using a module you do not know, and quote or link the pages when you explain to the user.
-    Links inside a page, like [I segnali](segnali), point to other page ids."""
+    Links inside a page, like [Signals](segnali), point to other page ids."""
     current_call(scopes.READ)
     catalog = get_catalog()
-    source = study_page(page, catalog)
+    source = study_page(page, catalog, language)
     if source is None:
         known = ", ".join([*guide_ids(), *(spec.type for spec in catalog.modules)])
         raise ToolError(f'Unknown page "{page}". The pages are: index, {known}.')

@@ -212,7 +212,7 @@ async def _render(
 
 
 NOTES_IGNORED = (
-    "No keyboard module (Tastiera) with a cable out: the notes reached nothing, this is what "
+    "No keyboard module (Keyboard) with a cable out: the notes reached nothing, this is what "
     "the patch does by itself."
 )
 
@@ -247,7 +247,7 @@ async def render_patch_tool(
     to listen: a silent result, clipping, a pitch or a mode you did not intend. With `intent`,
     it also says how close the sound is to that description (CLAP, audio and text in one
     space): render, change, render again with the same intent and keep what moves the
-    similarity up. Notes reach only keyboard modules (Tastiera); a patch with a clock plays by
+    similarity up. Notes reach only keyboard modules (Keyboard); a patch with a clock plays by
     itself. Over time: attack.onset_times_s says when each sound starts; `window` measures a
     stretch on its own, and `curve_every_s` or `curve_every_beats` give a point per segment.
     To hand over the audio itself, use render_audio."""

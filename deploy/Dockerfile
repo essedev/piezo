@@ -67,6 +67,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 COPY frontend/ ./
 COPY engine/bindings/js ../engine/bindings/js
 COPY engine/modules/docs ../engine/modules/docs
+COPY engine/modules/labels.en.json ../engine/modules/labels.en.json
 COPY patches/demos ../patches/demos
 # `tsc -b` also checks the tests, and the shared ones import the cases in contracts/.
 COPY contracts ../contracts
@@ -121,8 +122,9 @@ COPY backend/alembic.ini ./
 COPY backend/alembic alembic
 COPY backend/app app
 COPY engine/bindings/python engine/bindings/python
-# The Studio pages: the MCP server hands them to the LLM (get_study_page).
+# The Studio pages and the English names of the modules: the MCP server hands them to the LLM.
 COPY engine/modules/docs engine/modules/docs
+COPY engine/modules/labels.en.json engine/modules/labels.en.json
 # The demos the page and the MCP server list and open (patches/demos, shared with the page), and
 # the voices and songs piezo comes with.
 COPY patches/demos patches/demos
@@ -135,6 +137,7 @@ ENV PATH=/app/.venv/bin:${PATH} \
     ENGINE_WASM=/app/engine/engine.wasm \
     ENGINE_BINDINGS=/app/engine/bindings/python \
     MODULE_DOCS=/app/engine/modules/docs \
+    MODULE_LABELS=/app/engine/modules/labels.en.json \
     DEMOS_DIR=/app/patches/demos \
     VOICES_DIR=/app/patches/voices \
     SONGS_DIR=/app/patches/songs \

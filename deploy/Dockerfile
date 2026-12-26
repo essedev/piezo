@@ -3,7 +3,7 @@
 # locally by docker-compose.prod.yml with deploy/docker-compose.local.yml), the self-hosted ones by
 # .github/workflows/release.yml or, without a release, by compose.selfhost.yml on the spot:
 #   proxy    Caddy with the built page (static files, COOP/COEP) in front of the backend, plain
-#            HTTP on 4695 behind terra's Caddy, or on a localhost port when self-hosted
+#            HTTP on 4695 behind the server's shared proxy, or on a localhost port when self-hosted
 #   backend  FastAPI + uvicorn, also used one-shot for `alembic upgrade head`; with the CLAP model
 #            by default (BACKEND_VARIANT=clap), without its 620 MB with BACKEND_VARIANT=slim
 # Both take engine.wasm from the same `engine` stage: browser and backend must run the very

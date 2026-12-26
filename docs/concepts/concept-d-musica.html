@@ -5,16 +5,16 @@
   Non è un concept a varianti: è una pagina che spiega, con mock di interfacce che ancora non
   esistono. Una decisione sola la attraversa: su cosa puntare dopo M8a, sulla produzione
   (M8b, comodità di scrittura) o sul gusto (M7, bozze divergenti, libreria dei giudizi,
-  vincolo di novità), e come si aggancia Motio.
+  vincolo di novità), e come si aggancia il tool video.
 
   Dati veri (letti il 3/12/2026 da produzione via MCP e dal repo):
   - il brano "Patch Test, Berlin minimal": tracce, clip, note, curve (la timeline lo disegna
     dal documento, compresse a regole dove le note si ripetono);
   - la patch "Patch Test": 76 moduli, di cui 16 Bivio, 8 Soglia, 6 Abaco;
-  - 17 patch salvate, 12 delle quali "motio teaser - ...", 0 momenti, 1 brano;
+  - 17 patch salvate, 12 delle quali "teaser video - ...", 0 momenti, 1 brano;
   - circa 48 tipi di modulo (8 nativi, 40 in Faust), le feature di features.py;
-  - il teaser Motio: scene e tagli da promo/src/teaser/Teaser.tsx, 121,2 BPM, accenti su
-    mark, speed ed end da promo/music/generate.ts, lo scarto di 47 ms da DECISIONS di Motio.
+  - il teaser del tool video: scene e tagli da promo/src/teaser/Teaser.tsx, 121,2 BPM, accenti su
+    mark, speed ed end da promo/music/generate.ts, lo scarto di 47 ms da DECISIONS del tool video.
   Inventati, e dichiarati nella pagina: i valori di novità e di vicinanza all'intento delle
   bozze, le posizioni sulle mappe del gusto, il formato del cue sheet, le stime in ore.
 
@@ -392,7 +392,7 @@
   input[type="range"] { accent-color: var(--accent); width: 200px; }
   .map-out { font-size: 13px; color: var(--text); min-height: 40px; }
 
-  /* Ponte con Motio */
+  /* Ponte con il tool video */
   #bridge { width: 100%; display: block; }
   .bridge-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 14px; margin-top: 14px; }
   @media (max-width: 1200px) { .bridge-grid { grid-template-columns: 1fr; } }
@@ -546,7 +546,7 @@
         <li><a href="#gusto">Mock: il gusto</a></li>
         <li><a href="#subpatch">Sub-patch</a></li>
         <li><a href="#scene">Scene della patch</a></li>
-        <li><a href="#motio">Il ponte con Motio</a></li>
+        <li><a href="#video">Il ponte con il tool video</a></li>
         <li><a href="#piano">Le modifiche</a></li>
         <li><a href="#domande">Domande aperte</a></li>
       </ol>
@@ -572,7 +572,7 @@
     <section id="breve">
       <div class="eyebrow">01 · In breve</div>
       <h1>piezo sa produrre un brano. Non sa ancora cosa ti piace.</h1>
-      <p class="lede">Dopo il teaser di Motio, piezo ha imparato in quattro giorni a renderizzare, arrangiare e automatizzare (M8a). La parte che evita la musica generica, cioè giudizi, confronto con l'intento e novità, ha l'infrastruttura pronta da M5 ma nessun dato, e il ciclo che la userebbe (M7) non è iniziato. Il prossimo lavoro che conta è lì, non nella timeline. Subito dopo, la struttura delle patch: sub-patch e scene, perché brani veri non stiano in 76 moduli cablati a mano. In fondo, <a href="#piano">l'elenco delle modifiche</a> in tre ondate.</p>
+      <p class="lede">Dopo il teaser del tool video, piezo ha imparato in quattro giorni a renderizzare, arrangiare e automatizzare (M8a). La parte che evita la musica generica, cioè giudizi, confronto con l'intento e novità, ha l'infrastruttura pronta da M5 ma nessun dato, e il ciclo che la userebbe (M7) non è iniziato. Il prossimo lavoro che conta è lì, non nella timeline. Subito dopo, la struttura delle patch: sub-patch e scene, perché brani veri non stiano in 76 moduli cablati a mano. In fondo, <a href="#piano">l'elenco delle modifiche</a> in tre ondate.</p>
 
       <div class="stats">
         <div class="stat"><b>48</b><span>tipi di modulo, 8 nativi e 40 in Faust</span></div>
@@ -663,14 +663,14 @@
       <h2>Ogni prova ha aperto lavoro, e il lavoro è arrivato</h2>
       <div class="two">
         <div class="card story">
-          <div class="when">24 novembre · teaser di Motio</div>
+          <div class="when">24 novembre · teaser del tool video</div>
           <h3>12 patch, un kit da suonare a mano</h3>
           <p>Un agente compone via MCP la musica del teaser: kick, clap, snare, hat, basso, keys, pad, pluck, campana, whoosh, riser, impatto. Mancano l'audio in uscita dall'MCP, le prove fuori dalla patch dal vivo, l'arrangiamento e l'automazione. <b>Stesso giorno</b>: <code>render_audio</code>, <code>render_patch</code> su patch non aperte, M8a.</p>
-          <p class="muted">La versione scelta per il teaser alla fine non è quella di piezo ma il generatore in <code>promo/music</code> di Motio, dopo che il primo brano era stato giudicato «sounds like Claude».</p>
+          <p class="muted">La versione scelta per il teaser alla fine non è quella di piezo ma il generatore in <code>promo/music</code> del tool video, dopo che il primo brano era stato giudicato «sounds like Claude».</p>
           <div class="constraints" style="margin-top:14px">
             <span class="chip">kick</span><span class="chip">clap</span><span class="chip">snare</span><span class="chip">hat</span><span class="chip">bass</span><span class="chip">keys</span><span class="chip">pad</span><span class="chip">pluck</span><span class="chip">bell</span><span class="chip">whoosh</span><span class="chip">riser</span><span class="chip">impact</span>
           </div>
-          <p class="note" style="margin-top:12px">Le 12 patch «motio teaser - …» sono ancora nella libreria: un suono per patch, ognuna con la sua Tastiera, perché manca l'instradamento per nota. Il kit si suona solo traccia per traccia.</p>
+          <p class="note" style="margin-top:12px">Le 12 patch «teaser video - …» sono ancora nella libreria: un suono per patch, ognuna con la sua Tastiera, perché manca l'instradamento per nota. Il kit si suona solo traccia per traccia.</p>
           <div class="stats" style="grid-template-columns:repeat(3,1fr)">
             <div class="stat"><b>12</b><span>patch, una per suono</span></div>
             <div class="stat"><b>4</b><span>lacune chiuse in M8a</span></div>
@@ -694,7 +694,7 @@
       <table>
         <thead><tr><th>Lacuna ancora aperta</th><th>Cosa costa oggi</th><th>Tipo</th><th>Dove è scritta</th></tr></thead>
         <tbody>
-          <tr><td>Misure nel tempo</td><td>Un numero solo per tutto il pezzo: non si vede dove la struttura cede, né se un attacco cade sul cue del video.</td><td><span class="tag both">abilita M7 e Motio</span></td><td class="mono faint">BACKLOG · MCP per agenti</td></tr>
+          <tr><td>Misure nel tempo</td><td>Un numero solo per tutto il pezzo: non si vede dove la struttura cede, né se un attacco cade sul cue del video.</td><td><span class="tag both">abilita M7 e il ponte video</span></td><td class="mono faint">BACKLOG · MCP per agenti</td></tr>
           <tr><td>Giudizi ed embedding dei brani</td><td>Il gusto si registra solo sui momenti; un brano non si può giudicare né confrontare coi precedenti.</td><td><span class="tag cause">causa</span></td><td class="mono faint">non scritta</td></tr>
           <tr><td>Clip ripetute</td><td>96 note di kick in una chiamata; pattern illeggibili nel futuro piano roll.</td><td><span class="tag sym">comodità</span></td><td class="mono faint">BACKLOG</td></tr>
           <tr><td>Instradamento per nota</td><td>Una traccia con la sua patch per ogni suono del kit di batteria.</td><td><span class="tag sym">comodità</span></td><td class="mono faint">BACKLOG</td></tr>
@@ -748,7 +748,7 @@
 
       <div class="app">
         <div class="app-bar">
-          <b>piezo</b><span class="doc">Brano · motio teaser, bozze</span>
+          <b>piezo</b><span class="doc">Brano · teaser video, bozze</span>
           <span class="sp"></span>
           <span class="menu"><span>Patch</span><span>Brani</span><span>Visualizza</span></span>
           <span class="pill"><span class="dot ok"></span>audio 48 kHz · 11 ms</span>
@@ -769,7 +769,7 @@
           <div class="drawer">
             <div class="drawer-head">
               <span class="lbl">Intento</span>
-              <div class="intent"><q>Musica per il teaser di Motio, 21,8 s, accenti sul marchio, sul taglio della velocità e sulla chiusura.</q></div>
+              <div class="intent"><q>Musica per il teaser del tool video, 21,8 s, accenti sul marchio, sul taglio della velocità e sulla chiusura.</q></div>
               <div class="constraints">
                 <span class="chip">21,8 s · 654 fotogrammi</span>
                 <span class="chip">3 cue di accento</span>
@@ -909,7 +909,7 @@
       <div class="split">
         <div class="card" style="padding:16px 18px;display:grid;gap:10px;align-content:start">
           <h3>Nei brani e nei video</h3>
-          <p style="margin:0;font-size:14px">Con le scene, un brano non ha più bisogno di una curva per ogni manopola: una traccia dice "notte al battito 56". E un cue di Motio può diventare un cambio di scena. Sotto, il teaser con una scena per parte.</p>
+          <p style="margin:0;font-size:14px">Con le scene, un brano non ha più bisogno di una curva per ogni manopola: una traccia dice "notte al battito 56". E un cue del tool video può diventare un cambio di scena. Sotto, il teaser con una scena per parte.</p>
           <svg id="sceneLane" role="img" aria-label="Scene di piezo sulle parti del teaser"></svg>
         </div>
         <div class="card" style="padding:16px 18px;display:grid;gap:10px;align-content:start">
@@ -930,16 +930,16 @@
     </section>
 
     <!-- 11 -->
-    <section id="motio">
-      <div class="eyebrow">11 · Il ponte con Motio</div>
+    <section id="video">
+      <div class="eyebrow">11 · Il ponte con il tool video</div>
       <h2>Il video dà i tempi, piezo la musica</h2>
-      <p>Niente musica dentro Motio, niente progetto nuovo: un contratto stretto. Motio esporta i suoi cue, piezo compone tenendone conto, Motio usa il FLAC e controlla che gli attacchi cadano dove devono. Sotto, il teaser vero: le scene di <code>Teaser.tsx</code>, la griglia a 121,2 BPM che fa cadere sul battito sia il taglio della velocità sia la chiusura.</p>
+      <p>Niente musica dentro il tool video, niente progetto nuovo: un contratto stretto. Il tool video esporta i suoi cue, piezo compone tenendone conto; il tool video usa il FLAC e controlla che gli attacchi cadano dove devono. Sotto, il teaser vero: le scene di <code>Teaser.tsx</code>, la griglia a 121,2 BPM che fa cadere sul battito sia il taglio della velocità sia la chiusura.</p>
 
       <div class="flow">
-        <div class="card"><div class="who">Motio</div><h3>Esporta i cue</h3><p>Tagli, accenti, durata, fps. Formato generico, suo, senza riferimenti a piezo: Motio è pubblico.</p></div>
+        <div class="card"><div class="who">Tool video</div><h3>Esporta i cue</h3><p>Tagli, accenti, durata, fps. Formato generico, suo, senza riferimenti a piezo: è un progetto a parte.</p></div>
         <div class="card"><div class="who">piezo</div><h3>Compone sui cue</h3><p>Sceglie un tempo che metta gli accenti sul battito, mette le sezioni fra i tagli, passa dalle bozze di M7.</p></div>
         <div class="card"><div class="who">piezo</div><h3>Misura gli attacchi</h3><p>Con le misure nel tempo: istante di ogni attacco, scarto dal cue più vicino.</p></div>
-        <div class="card"><div class="who">Motio</div><h3>Usa e verifica</h3><p><code>&lt;Audio&gt;</code> col FLAC, e un test che fallisce se un accento sfora la tolleranza.</p></div>
+        <div class="card"><div class="who">Tool video</div><h3>Usa e verifica</h3><p><code>&lt;Audio&gt;</code> col FLAC, e un test che fallisce se un accento sfora la tolleranza.</p></div>
       </div>
 
       <div class="card" style="padding:16px 18px;margin-top:14px">
@@ -955,9 +955,9 @@
       </div>
       <div class="bridge-grid">
         <div class="card" style="padding:16px 18px;display:grid;gap:12px;align-content:start">
-          <h3>Cosa resta di Motio e cosa passa a piezo</h3>
+          <h3>Cosa resta del tool video e cosa passa a piezo</h3>
           <table style="margin-top:0">
-            <thead><tr><th>Oggi in Motio</th><th>Con il ponte</th></tr></thead>
+            <thead><tr><th>Oggi nel tool video</th><th>Con il ponte</th></tr></thead>
             <tbody>
               <tr><td><code>promo/music/generate.ts</code>, 325 righe, e <code>dsp.ts</code>, 468: un sintetizzatore scritto apposta</td><td>Un brano di piezo, con le sue tracce e patch, rifacibile bit per bit dal documento</td></tr>
               <tr><td>MARK, SPEED, END calcolati a mano dai fotogrammi dei tagli</td><td>Il cue sheet, esportato dalla composizione</td></tr>
@@ -969,7 +969,7 @@
         </div>
         <div class="card" style="padding:16px 18px;display:grid;gap:10px;align-content:start">
           <h3>Cue sheet <span class="invented">formato proposto</span></h3>
-<pre><span class="c">// motio cues Teaser --out cues.json</span>
+<pre><span class="c">// video cues Teaser --out cues.json</span>
 {
   <span class="k">"fps"</span>: <span class="n">30</span>, <span class="k">"frames"</span>: <span class="n">654</span>,
   <span class="k">"cues"</span>: [
@@ -991,7 +991,7 @@
     <section id="piano">
       <div class="eyebrow">12 · Le modifiche a piezo</div>
       <h2>Tre ondate, in quest'ordine</h2>
-      <p>Tutto quello che la pagina propone, come elenco di modifiche. Ogni ondata si chiude con una prova vera: la prima sul teaser di Motio, la seconda rifacendo Patch Test, la terza scrivendo un brano a mano nella pagina. Le ore sono ore-ingegnere con l'agente, una congettura senza aver letto il codice di ogni punto. Passa su una modifica per vedere da cosa dipende.</p>
+      <p>Tutto quello che la pagina propone, come elenco di modifiche. Ogni ondata si chiude con una prova vera: la prima sul teaser del tool video, la seconda rifacendo Patch Test, la terza scrivendo un brano a mano nella pagina. Le ore sono ore-ingegnere con l'agente, una congettura senza aver letto il codice di ogni punto. Passa su una modifica per vedere da cosa dipende.</p>
       <div class="filters toggle" role="group" aria-label="Filone" id="chgFilters" style="display:inline-flex"></div>
       <div id="changes"></div>
     </section>
@@ -1333,7 +1333,7 @@
     s.setAttribute("viewBox", `0 0 ${VW} 250`); s.setAttribute("height", 250); s.style.width = "100%"; s.style.display = "block";
     const L = 80, R = VW - 12, x = (f) => L + (f / FRAMES) * (R - L), xs = (t) => x(t * FPS);
     const lab = (xx, y, t, o = {}) => { const e = el("text", { x: xx, y, fill: css("--ink-faint"), "font-size": 11, "font-family": "Geist Mono", ...o }, s); e.textContent = t; return e; };
-    lab(0, 46, "Motio"); lab(0, 150, "musica"); lab(0, 205, "attacchi");
+    lab(0, 46, "Video"); lab(0, 150, "musica"); lab(0, 205, "attacchi");
     SC.forEach(([n, a, b], i) => {
       el("rect", { x: x(a), y: i % 2 ? 40 : 22, width: x(b) - x(a), height: 26, rx: 3, fill: css("--panel-head"), stroke: css("--line-strong") }, s);
       lab(x(a) + 5, (i % 2 ? 40 : 22) + 17, n, { fill: css("--ink-muted") });
@@ -1361,7 +1361,7 @@
       }
     });
     document.getElementById("bridgeOut").textContent = bridgeMode === "bug"
-      ? `Il caso vero di Motio: un port sbagliato dello spring metteva gli accenti 47 ms prima del taglio. Con le misure degli attacchi e la tolleranza di 10 ms, il test lo dice al primo render invece che all'orecchio.`
+      ? `Il caso vero del tool video: un port sbagliato dello spring metteva gli accenti 47 ms prima del taglio. Con le misure degli attacchi e la tolleranza di 10 ms, il test lo dice al primo render invece che all'orecchio.`
       : `Scarto massimo sugli accenti: ${worst} ms. Il taglio della velocità e la chiusura cadono sul battito per costruzione: il tempo nasce dai cue.`;
   }
   document.querySelectorAll("[data-bridge]").forEach((b) => b.addEventListener("click", () => {
@@ -1519,7 +1519,7 @@
     s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.setAttribute("height", H);
     const x = (f) => L + (f / F) * (R - L);
     const lab = (xx, y, t, o = {}) => { const e = el("text", { x: xx, y, fill: css("--ink-faint"), "font-size": 10.5, "font-family": "Geist Mono", ...o }, s); e.textContent = t; };
-    lab(0, 30, "Motio"); lab(0, 92, "scena");
+    lab(0, 30, "Video"); lab(0, 92, "scena");
     [["intro", 0, 60], ["pitch", 44, 119], ["code", 103, 253], ["reasons", 237, 372], ["speed", 356, 461], ["install", 445, 580], ["end", 564, 654]].forEach(([n, a, b], i) => {
       el("rect", { x: x(a), y: i % 2 ? 26 : 12, width: x(b) - x(a), height: 20, rx: 3, fill: css("--panel-head"), stroke: css("--line-strong") }, s);
       if (x(b) - x(a) > 40) lab(x(a) + 4, (i % 2 ? 26 : 12) + 14, n, { fill: css("--ink-muted") });
@@ -1548,11 +1548,11 @@
     { c: "G3", w: 1, f: "gusto", t: "Brani giudicabili", d: "Giudizio ed embedding CLAP anche per il render di un brano, e somiglianza fra brani.", touch: ["DB", "backend", "MCP"], dep: [], tag: "cause", h: [3, 4] },
     { c: "G4", w: 1, f: "gusto", t: "M7: bozze con impegni", d: "La bozza come oggetto: un brano, i suoi impegni dichiarati, le sorelle dello stesso giro. Pannello Bozze con ascolto, scelta e giudizio.", touch: ["DB", "backend", "MCP", "pagina"], dep: ["G2", "G3"], tag: "cause", h: [10, 14] },
     { c: "G5", w: 1, f: "gusto", t: "Vincolo di novità", d: "Distanza audio fra la bozza e i brani già fatti; sotto la soglia la bozza si scarta con il motivo. La soglia la tari tu.", touch: ["backend", "MCP", "pagina"], dep: ["G3"], tag: "cause", h: [3, 5] },
-    { c: "M1", w: 1, f: "motio", t: "Ponte con Motio, prova sul teaser", d: "In Motio un comando che esporta i cue, generico; in piezo un brano creato dai cue; in Motio un test sugli attacchi. Si confronta con il generatore di promo/music.", touch: ["Motio", "backend", "MCP"], dep: ["G2", "G4"], tag: "both", h: [6, 9] },
+    { c: "M1", w: 1, f: "video", t: "Ponte con il tool video, prova sul teaser", d: "Nel tool video un comando che esporta i cue, generico; in piezo un brano creato dai cue; nel tool video un test sugli attacchi. Si confronta con il generatore di promo/music.", touch: ["Video", "backend", "MCP"], dep: ["G2", "G4"], tag: "both", h: [6, 9] },
     { c: "S1", w: 2, f: "struttura", t: "Sub-patch", d: "Modulo subpatch e definizioni nella patch (copia con legame), prese Ingresso e Uscita, srotolamento con id stabili in TypeScript e in Python, patch v4. Canvas: entrare e uscire, creare da una selezione.", touch: ["contratti", "backend", "pagina", "MCP", "DB"], dep: [], tag: "sym", h: [20, 30] },
     { c: "S2", w: 2, f: "struttura", t: "Manopole esposte", d: "Parametri di una sub-patch che muovono uno o più parametri interni, ciascuno con il suo intervallo; un cavo verso una manopola esposta arriva a tutti i suoi parametri.", touch: ["contratti", "backend", "pagina"], dep: ["S1"], tag: "sym", h: [6, 9] },
     { c: "S3", w: 2, f: "struttura", t: "Scene della patch", d: "Scene con nome, save_scene e recall_scene con il tempo di scivolamento; i parametri a scatti cambiano alla battuta. Nella pagina la barra delle scene.", touch: ["contratti", "backend", "pagina", "MCP"], dep: ["S2"], tag: "both", h: [10, 15] },
-    { c: "S4", w: 2, f: "struttura", t: "Scene nei brani", d: "Un evento «scena» su una traccia, al battito, al posto delle curve scritte a mano; un cue di Motio diventa un cambio di scena.", touch: ["backend", "MCP"], dep: ["S3", "M1"], tag: "sym", h: [4, 6] },
+    { c: "S4", w: 2, f: "struttura", t: "Scene nei brani", d: "Un evento «scena» su una traccia, al battito, al posto delle curve scritte a mano; un cue del tool video diventa un cambio di scena.", touch: ["backend", "MCP"], dep: ["S3", "M1"], tag: "sym", h: [4, 6] },
     { c: "S5", w: 2, f: "struttura", t: "Libreria delle voci", d: "Le sub-patch salvate e giudicate come voci: l'agente compone con blocchi che ti sono già piaciuti invece di ricablare da zero.", touch: ["backend", "MCP", "pagina"], dep: ["S1", "G3"], tag: "cause", h: [4, 6] },
     { c: "P1", w: 3, f: "produzione", t: "Clip ripetute", d: "Un pattern di una battuta ripetuto, invece di 96 note di cassa in una chiamata.", touch: ["backend", "MCP"], dep: [], tag: "sym", h: [2, 3] },
     { c: "P2", w: 3, f: "produzione", t: "Instradamento per nota", d: "Note diverse a voci diverse, per un kit di batteria su una traccia sola; con le sub-patch, una voce per nota.", touch: ["motore", "contratti", "backend"], dep: ["S1"], tag: "sym", h: [4, 6] },
@@ -1560,11 +1560,11 @@
     { c: "P4", w: 3, f: "produzione", t: "Sequencer da 16 passi", d: "Accento, durata e probabilità per passo: la dinamica senza porte logiche.", touch: ["motore", "pagina"], dep: [], tag: "sym", h: [4, 6] },
     { c: "P5", w: 3, f: "produzione", t: "M8b: il brano nella pagina", d: "Play del documento nel worklet, conversione da battiti a secondi condivisa, timeline e piano roll con le curve e le scene.", touch: ["motore", "contratti", "pagina"], dep: ["S4"], tag: "sym", h: [25, 40] },
   ];
-  const WAVES = { 1: ["Ondata 1 · il gusto", "chiude con il teaser di Motio rifatto con piezo"], 2: ["Ondata 2 · la struttura delle patch", "chiude con Patch Test rifatta da 76 moduli a una manciata"], 3: ["Ondata 3 · la comodità di produzione", "chiude con un brano scritto a mano nella pagina"] };
+  const WAVES = { 1: ["Ondata 1 · il gusto", "chiude con il teaser del tool video rifatto con piezo"], 2: ["Ondata 2 · la struttura delle patch", "chiude con Patch Test rifatta da 76 moduli a una manciata"], 3: ["Ondata 3 · la comodità di produzione", "chiude con un brano scritto a mano nella pagina"] };
   const TAGS = { cause: ["cause", "causa"], both: ["both", "abilita"], sym: ["sym", "comodità"] };
   let chgFilter = "tutte";
   const filtersEl = document.getElementById("chgFilters");
-  filtersEl.innerHTML = ["tutte", "gusto", "struttura", "motio", "produzione"].map((k) => `<button type="button" data-chg="${k}" aria-pressed="${k === chgFilter}">${k}</button>`).join("");
+  filtersEl.innerHTML = ["tutte", "gusto", "struttura", "video", "produzione"].map((k) => `<button type="button" data-chg="${k}" aria-pressed="${k === chgFilter}">${k}</button>`).join("");
   function drawChanges() {
     const out = [];
     for (const w of [1, 2, 3]) {

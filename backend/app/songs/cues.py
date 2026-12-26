@@ -1,6 +1,6 @@
-"""The cue sheet of a video (the bridge with Motio, docs/features/drafts.md): where its cuts and
-accents fall, in frames at a frame rate. Motio exports it in its own generic format; piezo takes
-it as part of a round's intent and checks a render's onsets against it.
+"""The cue sheet of a video (the bridge with a video tool, docs/features/drafts.md): where
+its cuts and accents fall, in frames at a frame rate. The tool exports it in a generic format;
+piezo takes it as part of a round's intent and checks a render's onsets against it.
 """
 
 import math
@@ -21,7 +21,7 @@ PHASE_STEPS = 100
 
 class Cue(BaseModel):
     """A point of the video: its frame, what it is (an accent the music should hit, a cut
-    between scenes, or anything else Motio names) and a label."""
+    between scenes, or anything else the tool names) and a label."""
 
     model_config = ConfigDict(extra="forbid")
 

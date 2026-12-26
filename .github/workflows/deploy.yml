@@ -1,8 +1,8 @@
 name: verify build deploy
 
-# The round of server-ops docs/NEW-APP.md: `make check` is the gate, then the two production images
-# go to GHCR, then terra runs `~/deploy.sh piezo <sha>`, which aligns ~/apps/piezo to deploy/manifest
-# at that commit and recreates the stack.
+# `make check` is the gate, then the two production images go to GHCR, then the production server
+# (`terra`) runs `~/deploy.sh piezo <sha>`, which aligns ~/apps/piezo to deploy/manifest at that
+# commit and recreates the stack.
 on:
   push:
     branches: [main]
@@ -25,7 +25,7 @@ env:
   # One repository for both images: `<sha>` is the backend, `<sha>-proxy` the page and its Caddy.
   # deploy.sh prunes the superseded tags of one repository per app.
   IMAGE: ghcr.io/essedev/piezo
-  # The formatter decides what `format-check` accepts: the same version as on the Mac.
+  # The formatter decides what `format-check` accepts: the same version as in development.
   CLANG_FORMAT_VERSION: 23.1.5
 
 jobs:
@@ -175,7 +175,7 @@ jobs:
           context: .
           file: deploy/Dockerfile
           target: backend
-          platforms: linux/amd64 # terra is x86, the Mac is ARM: the build happens here
+          platforms: linux/amd64 # what the production server runs
           push: true
           # Two tags: sha for deploy and rollback, latest for a pull by hand.
           tags: |
@@ -207,7 +207,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: deploy to terra
+      - name: deploy to the production server
         env:
           KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |

@@ -1,11 +1,12 @@
-"""Wave 1 proof (docs/features/drafts.md): an MCP client composes the Motio teaser as a round of
+"""Wave 1 proof (docs/features/drafts.md): an MCP client composes a video's teaser as a round of
 three drafts on its cue sheet, renders them, reads back accents and novelty, and writes each mix
-to out/ for the comparison with Motio's own track.
+to out/ for the comparison with the track the video was made with.
 
 Runs the piezo backend in process on the dev database (Postgres up, migrated, CLAP installed),
 logs in as a local account without its password (a web session made by the backend), goes
 through the real OAuth flow and calls the MCP tools. Reads the cue sheet and the kit of the
-first teaser from a Motio checkout (MOTIO, default ~/Development/Projects/motio). From backend/:
+first teaser from a checkout of Motio, the video tool, which the environment variable MOTIO
+points to. From backend/:
 
     PYTHONPATH=. uv run python ../experiments/teaser-round/compose.py [email]
 

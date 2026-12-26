@@ -1,4 +1,4 @@
-# Production stack on terra (server-ops: docs/NEW-APP.md), at ~/apps/piezo/docker-compose.yml.
+# Production stack, at ~/apps/piezo/docker-compose.yml on the production server (`terra`).
 #
 # The images come from GHCR: GitHub Actions builds them on every push to main
 # (.github/workflows/deploy.yml), the server only pulls. `~/deploy.sh piezo <sha>` copies this file
@@ -6,10 +6,10 @@
 # the stack (`recreate`: the live session hub lives in the memory of one backend process, so two
 # copies cannot serve together, docs/features/live-session.md).
 #
-# Terra's shared Caddy (~/infra) owns TLS, the Cloudflare allowlist and the origin secret, and
-# reaches the `proxy` service on the external network `web` through the alias `piezo`: no port is
-# published here. Locally `make prod-smoke` adds deploy/docker-compose.local.yml, which builds the
-# images and puts a stand-in for terra's Caddy in front.
+# The server's shared proxy owns TLS, the Cloudflare allowlist and the origin secret, and reaches the
+# `proxy` service on the external network `web` through the alias `piezo`: no port is published
+# here. Locally `make prod-smoke` adds deploy/docker-compose.local.yml, which builds the images and
+# puts a stand-in for that proxy in front.
 
 # The project name fixes the container prefix (piezo-db-1, named in deploy/backup.env) and the
 # volume (piezo_db-data). Local runs pass their own (-p piezo-smoke), away from the dev compose.
@@ -27,9 +27,9 @@ x-database-url: &database-url
 
 services:
   db:
-    # pgvector on PostgreSQL 18, the major of every database on terra and of the nightly restore
-    # check on luna (pgvector/pgvector:pg18): pg_restore refuses dumps from a newer major. Fixed
-    # major, raised by hand together with luna's image.
+    # pgvector on PostgreSQL 18, the major of the nightly restore check of the backups
+    # (pgvector/pgvector:pg18): pg_restore refuses dumps from a newer major. Fixed major, raised by
+    # hand together with the check's image.
     image: pgvector/pgvector:pg18
     restart: unless-stopped
     environment:
@@ -71,14 +71,14 @@ services:
   backend:
     <<: *backend
     restart: unless-stopped
-    # Secrets that are not the database's (the LLM key, from M3) arrive here. Optional so that a
-    # local run without a .env still starts; on terra deploy.sh always writes it.
+    # Secrets that are not the database's would arrive here; there are none today. Optional so that
+    # a local run without a .env still starts; on the server deploy.sh always writes it.
     env_file:
       - path: .env
         required: false
     environment:
       <<: *database-url
-      # The public origin (terra's Caddy block in server-ops): OAuth issuer and MCP resource, and
+      # The public origin (the shared proxy's block): OAuth issuer and MCP resource, and
       # the only page allowed past the CSRF check on unsafe requests and the WebSocket handshake.
       PUBLIC_URL: https://${PUBLIC_HOST:-synth.esse.dev}
       ALLOWED_ORIGINS: '["https://${PUBLIC_HOST:-synth.esse.dev}"]'
@@ -91,7 +91,7 @@ services:
         condition: service_completed_successfully
       db:
         condition: service_healthy
-    # edge for the proxy and the way out (LLM, OAuth client metadata from M4), db for Postgres.
+    # edge for the proxy and the way out (OAuth client metadata), db for Postgres.
     networks: [edge, db]
     # Long enough for uvicorn's 10 s graceful shutdown of open WebSockets.
     stop_grace_period: 15s
@@ -132,7 +132,7 @@ networks:
   # Backend, migrations and Postgres; no route outside.
   db:
     internal: true
-  # Terra's Caddy and the apps it serves.
+  # The server's shared proxy and the apps it serves.
   web:
     external: true
 

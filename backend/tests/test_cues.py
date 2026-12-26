@@ -1,6 +1,6 @@
-"""The cue sheet of a video (M1, the bridge with Motio): tempos that put accents on the beat, the
-onsets of a render against the cues, and a round on cues whose drafts report how their accents
-land (real Postgres, real renders)."""
+"""The cue sheet of a video (M1, the bridge with a video tool): tempos that put accents on the
+beat, the onsets of a render against the cues, and a round on cues whose drafts report how their
+accents land (real Postgres, real renders)."""
 
 from typing import Any
 

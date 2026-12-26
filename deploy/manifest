@@ -1,8 +1,8 @@
-# What has to be in ~/apps/piezo/ on terra, and where it comes from.
+# What has to be in ~/apps/piezo/ on the production server (`terra`), and where it comes from.
 #
-# `~/deploy.sh piezo <sha>` reads it (server-ops, servers/terra/deploy.sh) at every deploy: it moves
-# the read-only checkout ~/repos/piezo to that commit, stages these files, writes .env from
-# the prod environment in Infisical (.infisical.yaml), pulls the images and only then puts files and images into service.
+# The server's `~/deploy.sh piezo <sha>` reads it at every deploy: it moves the read-only checkout
+# ~/repos/piezo to that commit, stages these files, writes .env from the prod environment in
+# Infisical (.infisical.yaml), pulls the images and only then puts files and images into service.
 #
 # Format: <path in the repository> <file name in the app directory>. The destination is a name,
 # never a path. Empty lines and lines starting with # are skipped.

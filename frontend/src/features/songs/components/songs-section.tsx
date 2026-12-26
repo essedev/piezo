@@ -5,6 +5,7 @@ import { errorMessage } from "../../../lib/api-client";
 import { Section, SectionNote } from "../../home/components/section";
 import { formatModified } from "../../home/lib/dates";
 import { useCreateSong, useSongs } from "../hooks/use-song";
+import { newSongTitle } from "../lib/new-title";
 import { ExampleSongs } from "./example-songs";
 
 const seconds = (value: number) => formatNumber(value, { maximumFractionDigits: 0 });
@@ -17,8 +18,7 @@ export function SongsSection({ onOpen }: { onOpen: (id: string) => void }) {
   const songs = query.data;
   const start = () => {
     setFailed(null);
-    const title = say(`Song ${(songs?.length ?? 0) + 1}`, `Brano ${(songs?.length ?? 0) + 1}`);
-    create.mutate(title, {
+    create.mutate(newSongTitle(songs?.map((song) => song.title) ?? []), {
       onSuccess: (made) => onOpen(made.id),
       onError: (error) => setFailed(errorMessage(error)),
     });
@@ -30,7 +30,8 @@ export function SongsSection({ onOpen }: { onOpen: (id: string) => void }) {
           <button
             type="button"
             onClick={start}
-            disabled={create.isPending}
+            // Until the list is here the number of the new song is not known.
+            disabled={create.isPending || query.isPending}
             className="cursor-pointer rounded-block border border-accent px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-accent hover:text-surface disabled:cursor-default disabled:border-line disabled:text-ink-faint disabled:hover:bg-transparent"
           >
             {say("New song", "Nuovo brano")}

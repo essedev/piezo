@@ -72,6 +72,20 @@ test("a song written by hand in the page: a track, a clip, notes, played and kep
   expect(errors).toEqual([]);
 });
 
+test("a new song waits for the list, which its number comes from", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/songs", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  const create = page.getByRole("button", { name: "Nuovo brano" });
+  await expect(create).toBeDisabled();
+  release();
+  await expect(create).toBeEnabled();
+});
+
 test("a factory voice becomes a track that plays, with nothing saved before", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Nuovo brano" }).click();

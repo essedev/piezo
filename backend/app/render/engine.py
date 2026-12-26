@@ -17,6 +17,7 @@ import numpy as np
 import soundfile
 from numpy.typing import NDArray
 
+from app.core.locale import Text, read
 from app.engine import host
 from app.engine.catalog import get_catalog
 from app.patch.schema import Patch
@@ -27,11 +28,16 @@ from app.render.features import measure
 RENDER_SAMPLE_RATE = 48000
 AUDIO_MEDIA_TYPE = "audio/flac"
 
+TOO_MANY_NOTES = Text(
+    "too many notes at the same instant: the engine cannot hold them",
+    "troppe note nello stesso istante: il motore non le contiene",
+)
+
 _one_at_a_time = asyncio.Lock()
 
 
 class RenderFailed(Exception):
-    """The engine refused the moment (too many notes at one instant), said for the user."""
+    """The engine refused the moment (too many notes at one instant)."""
 
 
 @dataclass(frozen=True)
@@ -91,7 +97,7 @@ def play(
     try:
         left_array, right_array = engine.render_moment(sound, notes, duration_s, changes)
     except RuntimeError as error:  # EngineError: the queue cannot hold one instant's events
-        raise RenderFailed("troppe note nello stesso istante: il motore non le contiene") from error
+        raise RenderFailed(read(TOO_MANY_NOTES)) from error
     left = np.frombuffer(left_array, dtype=np.float32)
     right = np.frombuffer(right_array, dtype=np.float32)
     return left, right, version

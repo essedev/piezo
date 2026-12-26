@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { usePanelWidth } from "../hooks/use-panel-width";
 import { rememberedPage, useStudyHistory } from "../hooks/use-study-history";
@@ -67,7 +68,11 @@ export function StudyPanel({ catalog, request, onClose }: Props) {
 
   return (
     <aside
-      aria-label={isModule ? `Come funziona: ${page.title}` : `Studio: ${page.title}`}
+      aria-label={
+        isModule
+          ? say(`How it works: ${page.title}`, `Come funziona: ${page.title}`)
+          : `Studio: ${page.title}`
+      }
       style={{ width }}
       className="panel-in relative flex h-full max-w-full shrink-0 flex-col border-l border-line bg-panel"
     >
@@ -88,14 +93,14 @@ export function StudyPanel({ catalog, request, onClose }: Props) {
               indexOpen ? "bg-panel-head text-ink" : "text-ink-muted"
             }`}
           >
-            Indice
+            {say("Index", "Indice")}
           </button>
           <button
             type="button"
             onClick={nav.back}
             disabled={!nav.canBack}
-            aria-label="Pagina precedente"
-            title="Pagina precedente"
+            aria-label={say("Previous page", "Pagina precedente")}
+            title={say("Previous page", "Pagina precedente")}
             className={ICON_BUTTON}
           >
             ←
@@ -104,8 +109,8 @@ export function StudyPanel({ catalog, request, onClose }: Props) {
             type="button"
             onClick={nav.forward}
             disabled={!nav.canForward}
-            aria-label="Pagina successiva"
-            title="Pagina successiva"
+            aria-label={say("Next page", "Pagina successiva")}
+            title={say("Next page", "Pagina successiva")}
             className={ICON_BUTTON}
           >
             →
@@ -113,8 +118,8 @@ export function StudyPanel({ catalog, request, onClose }: Props) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Chiudi"
-            title="Chiudi (Esc)"
+            aria-label={say("Close", "Chiudi")}
+            title={say("Close (Esc)", "Chiudi (Esc)")}
             className={ICON_BUTTON}
           >
             ×

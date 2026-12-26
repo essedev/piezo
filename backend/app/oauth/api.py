@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.core.locale import Text, read, say
 from app.oauth.authorization import (
     InvalidChoice,
     RequestNotFound,
@@ -29,7 +30,10 @@ router = APIRouter(prefix="/api/oauth")
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
-REQUEST_GONE = "richiesta di accesso scaduta o già decisa: riparti dal client"
+REQUEST_GONE = Text(
+    "this access request has expired or was already decided: start again from the client",
+    "richiesta di accesso scaduta o già decisa: riparti dal client",
+)
 
 
 class ConsentRequest(BaseModel):
@@ -77,7 +81,7 @@ async def get_request(request_id: str, user: CurrentUser, session: SessionDep) -
     try:
         pending = await pending_request(session, request_id, datetime.now(UTC))
     except RequestNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, REQUEST_GONE) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(REQUEST_GONE)) from None
     return ConsentRequest(
         client_name=pending.client_name,
         client_id=pending.client_id,
@@ -98,10 +102,14 @@ async def post_approve(
     try:
         target = await approve(session, request_id, user.id, approval.scopes, datetime.now(UTC))
     except RequestNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, REQUEST_GONE) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(REQUEST_GONE)) from None
     except InvalidChoice:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "scegli almeno uno dei permessi richiesti"
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            say(
+                "choose at least one of the permissions asked for",
+                "scegli almeno uno dei permessi richiesti",
+            ),
         ) from None
     await session.commit()
     return Decision(redirect_to=target)
@@ -113,7 +121,7 @@ async def post_deny(request_id: str, user: CurrentUser, session: SessionDep) -> 
     try:
         target = await deny(session, request_id, datetime.now(UTC))
     except RequestNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, REQUEST_GONE) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(REQUEST_GONE)) from None
     await session.commit()
     return Decision(redirect_to=target)
 
@@ -140,5 +148,8 @@ async def get_grants(user: CurrentUser, session: SessionDep) -> list[ConnectedCl
 async def post_revoke_grant(grant_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> None:
     """Disconnects a client: its access and refresh tokens stop working at once."""
     if not await revoke_user_grant(session, user.id, grant_id, datetime.now(UTC)):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "client collegato non trovato")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            say("connected client not found", "client collegato non trovato"),
+        )
     await session.commit()

@@ -1,5 +1,7 @@
 """Names of saved patches, cleaned and checked the same way by the page's API and the MCP tools."""
 
+from app.core.locale import say
+
 MAX_NAME_LENGTH = 120
 
 
@@ -11,9 +13,14 @@ def checked_name(name: str) -> str:
     """The name with its spaces collapsed; InvalidName when empty or too long."""
     cleaned = " ".join(name.split())
     if not cleaned:
-        raise InvalidName("il nome non può essere vuoto")
+        raise InvalidName(say("the name cannot be empty", "il nome non può essere vuoto"))
     if len(cleaned) > MAX_NAME_LENGTH:
-        raise InvalidName(f"il nome supera i {MAX_NAME_LENGTH} caratteri")
+        raise InvalidName(
+            say(
+                f"the name is longer than {MAX_NAME_LENGTH} characters",
+                f"il nome supera i {MAX_NAME_LENGTH} caratteri",
+            )
+        )
     return cleaned
 
 

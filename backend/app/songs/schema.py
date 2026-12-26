@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
+from app.core.locale import say
 from app.engine.catalog import Catalog
 from app.moments.models import TEMPO_RANGE_BPM
 from app.moments.sequence import MIN_NOTE_S, param_errors
@@ -90,10 +91,21 @@ class Clip(SongModel):
         span = self.loop_beats if self.loop_beats is not None else self.length_beats
         late = [n for n in self.notes if n.beat >= span]
         if late:
-            where = "del giro" if self.loop_beats is not None else "della clip"
-            raise ValueError(f"{len(late)} note iniziano dopo la fine {where} ({span:g} battiti)")
+            where = (
+                say("of the loop", "del giro")
+                if self.loop_beats is not None
+                else say("of the clip", "della clip")
+            )
+            raise ValueError(
+                say(
+                    f"{len(late)} notes start after the end {where} ({span:g} beats)",
+                    f"{len(late)} note iniziano dopo la fine {where} ({span:g} battiti)",
+                )
+            )
         if self.loop_beats is not None and self.loop_beats > self.length_beats:
-            raise ValueError("il giro è più lungo della clip")
+            raise ValueError(
+                say("the loop is longer than the clip", "il giro è più lungo della clip")
+            )
         return self
 
     def played(self) -> list[ClipNote]:
@@ -136,7 +148,12 @@ class Automation(SongModel):
     def _in_order(self) -> Automation:
         beats = [p.beat for p in self.points]
         if beats != sorted(beats):
-            raise ValueError(f"i punti di {self.module}.{self.param} vanno in ordine di battito")
+            raise ValueError(
+                say(
+                    f"the points of {self.module}.{self.param} go in order of beat",
+                    f"i punti di {self.module}.{self.param} vanno in ordine di battito",
+                )
+            )
         return self
 
 
@@ -181,13 +198,28 @@ class Track(SongModel):
     def _scenes_in_order(self) -> Track:
         beats = [e.beat for e in self.scenes]
         if beats != sorted(beats):
-            raise ValueError("gli eventi scena vanno in ordine di battito")
+            raise ValueError(
+                say(
+                    "the scene events go in order of beat",
+                    "gli eventi scena vanno in ordine di battito",
+                )
+            )
         level = [p.beat for p in self.level or []]
         if level != sorted(level):
-            raise ValueError("i punti del livello vanno in ordine di battito")
+            raise ValueError(
+                say(
+                    "the points of the level go in order of beat",
+                    "i punti del livello vanno in ordine di battito",
+                )
+            )
         low, high = GAIN_DB_RANGE
         if any(not low <= p.value <= high for p in self.level or []):
-            raise ValueError(f"il livello va da {low:g} a {high:g} dB")
+            raise ValueError(
+                say(
+                    f"the level goes from {low:g} to {high:g} dB",
+                    f"il livello va da {low:g} a {high:g} dB",
+                )
+            )
         return self
 
 
@@ -253,11 +285,16 @@ def song_errors(song: Song, catalog: Catalog) -> list[str]:
     errors: list[str] = []
     seen: set[str] = set()
     for track in song.tracks:
-        where = f'traccia "{track.id}"'
+        where = say(f'track "{track.id}"', f'traccia "{track.id}"')
         if not MODULE_ID.fullmatch(track.id):
-            errors.append(f"{where}: id non valido (minuscole ASCII, cifre, - e _)")
+            errors.append(
+                say(
+                    f"{where}: invalid id (lowercase ASCII, digits, - and _)",
+                    f"{where}: id non valido (minuscole ASCII, cifre, - e _)",
+                )
+            )
         if track.id in seen:
-            errors.append(f"{where}: id ripetuto")
+            errors.append(say(f"{where}: repeated id", f"{where}: id ripetuto"))
         seen.add(track.id)
         errors += [f"{where}: {e}" for e in patch_errors(track.patch, catalog)]
         changes = [
@@ -269,10 +306,20 @@ def song_errors(song: Song, catalog: Catalog) -> list[str]:
         known = track.patch.scenes or {}
         missing = sorted({e.scene for e in track.scenes if e.scene not in known})
         if missing:
-            errors.append(f"{where}: la patch non ha le scene {', '.join(missing)}")
+            errors.append(
+                say(
+                    f"{where}: the patch has no scenes {', '.join(missing)}",
+                    f"{where}: la patch non ha le scene {', '.join(missing)}",
+                )
+            )
         curves = [(a.module, a.param) for a in track.automation]
         if len(curves) != len(set(curves)):
-            errors.append(f"{where}: due curve sullo stesso parametro")
+            errors.append(
+                say(
+                    f"{where}: two curves on the same parameter",
+                    f"{where}: due curve sullo stesso parametro",
+                )
+            )
         short = [
             n
             for clip in track.clips
@@ -280,14 +327,28 @@ def song_errors(song: Song, catalog: Catalog) -> list[str]:
             if song.seconds(n.length_beats) < MIN_NOTE_S
         ]
         if short:
-            errors.append(f"{where}: {len(short)} note durano meno di {MIN_NOTE_S * 1000:g} ms")
+            errors.append(
+                say(
+                    f"{where}: {len(short)} notes are shorter than {MIN_NOTE_S * 1000:g} ms",
+                    f"{where}: {len(short)} note durano meno di {MIN_NOTE_S * 1000:g} ms",
+                )
+            )
     notes = sum(len(c.played()) for t in song.tracks for c in t.clips)
     if notes > MAX_SONG_NOTES:
-        errors.append(f"il brano ha {notes} note, al più {MAX_SONG_NOTES}")
+        errors.append(
+            say(
+                f"the song has {notes} notes, at most {MAX_SONG_NOTES}",
+                f"il brano ha {notes} note, al più {MAX_SONG_NOTES}",
+            )
+        )
     if song.duration_s() > MAX_SONG_S:
         errors.append(
-            f"il brano dura {song.duration_s():.1f} s, al più {MAX_SONG_S:g} "
-            "(accorcia length_beats o le clip)"
+            say(
+                f"the song lasts {song.duration_s():.1f} s, at most {MAX_SONG_S:g} "
+                "(shorten length_beats or the clips)",
+                f"il brano dura {song.duration_s():.1f} s, al più {MAX_SONG_S:g} "
+                "(accorcia length_beats o le clip)",
+            )
         )
     return errors
 

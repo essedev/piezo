@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { say } from "@engine/locale";
 import type { AudioEngine } from "../../../audio/audio-engine";
 import { useScreensaver } from "../hooks/use-screensaver";
 
@@ -52,7 +53,12 @@ function Scenes({ engine }: { engine: AudioEngine }) {
 
   return (
     <div className="screensaver fixed inset-0 z-50 cursor-none bg-black">
-      <canvas ref={canvas} role="img" aria-label="Salvaschermo" className="block h-full w-full" />
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label={say("Screensaver", "Salvaschermo")}
+        className="block h-full w-full"
+      />
     </div>
   );
 }

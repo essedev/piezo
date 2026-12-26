@@ -1,6 +1,7 @@
 // The health of the audio in a word and a color, for the status dot of the bar, and the MIDI
 // state in words for the audio panel.
 
+import { say } from "@engine/locale";
 import type { MidiState } from "../../input/hooks/use-midi-input";
 
 /** The color of the status dot: off, running, running with a problem, failed. */
@@ -20,34 +21,53 @@ export type EngineState = "idle" | "loading" | "error" | { lost: number };
  * without one the computer keyboard still plays, but the dot turns amber to say so.
  */
 export function audioStatus(engine: EngineState, midi: MidiState): AudioStatus {
-  if (engine === "idle") return { tone: "idle", label: "spento" };
-  if (engine === "loading") return { tone: "idle", label: "in avvio" };
-  if (engine === "error") return { tone: "danger", label: "errore" };
+  if (engine === "idle") return { tone: "idle", label: say("off", "spento") };
+  if (engine === "loading") return { tone: "idle", label: say("starting", "in avvio") };
+  if (engine === "error") return { tone: "danger", label: say("error", "errore") };
   if (midi.status === "denied" || midi.status === "unsupported") {
-    return { tone: "warn", label: "in funzione, MIDI non disponibile" };
+    return {
+      tone: "warn",
+      label: say("running, MIDI not available", "in funzione, MIDI non disponibile"),
+    };
   }
-  if (engine.lost > 0) return { tone: "warn", label: "in funzione, eventi persi" };
+  if (engine.lost > 0)
+    return { tone: "warn", label: say("running, events lost", "in funzione, eventi persi") };
   if (midi.status === "pending") {
-    return { tone: "warn", label: "in funzione, MIDI in attesa del permesso" };
+    return {
+      tone: "warn",
+      label: say(
+        "running, MIDI waiting for permission",
+        "in funzione, MIDI in attesa del permesso",
+      ),
+    };
   }
   if (midi.devices.length === 0) {
-    return { tone: "warn", label: "in funzione, nessuna tastiera MIDI collegata" };
+    return {
+      tone: "warn",
+      label: say(
+        "running, no MIDI keyboard connected",
+        "in funzione, nessuna tastiera MIDI collegata",
+      ),
+    };
   }
-  return { tone: "ok", label: "in funzione" };
+  return { tone: "ok", label: say("running", "in funzione") };
 }
 
 /** The MIDI state in words, as the audio panel shows it. */
 export function midiText(midi: MidiState): string {
   switch (midi.status) {
     case "pending":
-      return "in attesa del permesso";
+      return say("waiting for permission", "in attesa del permesso");
     case "unsupported":
-      return "non disponibile in questo browser: usa Chrome";
+      return say(
+        "not available in this browser: use Chrome",
+        "non disponibile in questo browser: usa Chrome",
+      );
     case "denied":
-      return "permesso negato";
+      return say("permission denied", "permesso negato");
     case "ready":
       return midi.devices.length === 0
-        ? "nessuna tastiera MIDI collegata"
+        ? say("no MIDI keyboard connected", "nessuna tastiera MIDI collegata")
         : midi.devices.join(", ");
   }
 }

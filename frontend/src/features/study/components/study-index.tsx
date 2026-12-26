@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { FAMILY_INK } from "../lib/family-ink";
 import { searchPages } from "../lib/search";
@@ -58,8 +59,8 @@ export function StudyIndex({ catalog, current, onOpen }: Props) {
               listRef.current?.querySelector<HTMLElement>("button")?.focus();
             }
           }}
-          aria-label="Cerca in Studio"
-          placeholder="Cerca una pagina o una parola"
+          aria-label={say("Search Studio", "Cerca in Studio")}
+          placeholder={say("Search for a page or a word", "Cerca una pagina o una parola")}
           className="h-8 w-full rounded-block border border-line bg-surface px-2.5 text-[13px] text-ink placeholder:text-ink-faint focus:border-line-strong focus:outline-none"
         />
       </div>
@@ -78,9 +79,11 @@ export function StudyIndex({ catalog, current, onOpen }: Props) {
         }}
       >
         {searching ? (
-          <section aria-label="Risultati">
+          <section aria-label={say("Results", "Risultati")}>
             {hits.length === 0 ? (
-              <p className="px-4 py-3 text-[13px] text-ink-muted">Nessuna pagina trovata.</p>
+              <p className="px-4 py-3 text-[13px] text-ink-muted">
+                {say("No pages found.", "Nessuna pagina trovata.")}
+              </p>
             ) : (
               <ul className="pt-2">
                 {hits.map((hit) => entry(hit.page, hit.snippet ?? hit.page.summary))}
@@ -89,12 +92,12 @@ export function StudyIndex({ catalog, current, onOpen }: Props) {
           </section>
         ) : (
           <>
-            <section aria-label="Guida">
-              <h3 className={HEADING}>Guida</h3>
+            <section aria-label={say("Guide", "Guida")}>
+              <h3 className={HEADING}>{say("Guide", "Guida")}</h3>
               <ul>{guidePages().map((page) => entry(page, page.summary))}</ul>
             </section>
-            <section aria-label="Moduli">
-              <h3 className={`${HEADING} mt-2`}>Moduli</h3>
+            <section aria-label={say("Modules", "Moduli")}>
+              <h3 className={`${HEADING} mt-2`}>{say("Modules", "Moduli")}</h3>
               {modulesByFamily(catalog).map((group) => (
                 <div key={group.family} className="pt-1">
                   <h4

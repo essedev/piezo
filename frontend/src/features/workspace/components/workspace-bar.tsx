@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import type { TopMenu } from "../lib/menu-model";
 import { Wordmark } from "./chrome";
 import { HeldNotes } from "./held-notes";
@@ -38,8 +39,8 @@ export function WorkspaceBar({
       <button
         type="button"
         onClick={onHome}
-        title="Menu principale"
-        aria-label="Menu principale"
+        title={say("Main menu", "Menu principale")}
+        aria-label={say("Main menu", "Menu principale")}
         className="flex shrink-0 cursor-pointer rounded-block focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <Wordmark className="h-6 w-auto" />
@@ -48,15 +49,15 @@ export function WorkspaceBar({
         <MenuBar menus={menus} onOpenChange={onMenuOpenChange} />
       </div>
       <p
-        aria-label="Patch aperta"
-        title={dirty ? `${name}, non salvata` : name}
+        aria-label={say("Open patch", "Patch aperta")}
+        title={dirty ? say(`${name}, not saved`, `${name}, non salvata`) : name}
         className="flex min-w-0 items-center gap-2 border-l border-line pl-4 text-[12.5px]"
       >
         <span className="truncate text-ink">{name}</span>
         {dirty && (
           <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-ink-faint">
             <span aria-hidden className="size-1.5 rounded-full bg-accent" />
-            <span className="max-lg:sr-only">non salvata</span>
+            <span className="max-lg:sr-only">{say("not saved", "non salvata")}</span>
           </span>
         )}
       </p>
@@ -78,7 +79,8 @@ export function ExitImmersive({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="cursor-pointer rounded-block px-2 py-1 font-mono text-[11px] tracking-[0.06em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink"
     >
-      Esci dalla vista immersiva <kbd className="ml-1 text-ink-faint">Esc</kbd>
+      {say("Leave the immersive view", "Esci dalla vista immersiva")}{" "}
+      <kbd className="ml-1 text-ink-faint">Esc</kbd>
     </button>
   );
 }
@@ -99,17 +101,17 @@ export function Isolating({
       <button
         type="button"
         onClick={onShow}
-        title="Mostra i livelli"
+        title={say("Show the layers", "Mostra i livelli")}
         className="cursor-pointer px-2 py-1 text-accent hover:bg-panel-head"
       >
-        Ascolto isolato
+        {say("Listening to one part", "Ascolto isolato")}
       </button>
       <button
         type="button"
         onClick={onListenAll}
         className="cursor-pointer border-l border-accent px-2 py-1 text-ink-muted hover:bg-panel-head hover:text-ink"
       >
-        Ascolta tutto
+        {say("Listen to everything", "Ascolta tutto")}
       </button>
     </span>
   );

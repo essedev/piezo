@@ -1,8 +1,10 @@
 // A song in the page (docs/features/songs.md #The page (P5)): its timeline and the piano roll of
 // the clip chosen, written by hand and saved at each change, played by the page's engine.
 import { useEffect, useRef, useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { songDuration } from "@engine/song";
+import { formatNumber } from "../../../lib/locale";
 import type { AudioEngine, SongPlayback } from "../../../audio/audio-engine";
 import { errorMessage } from "../../../lib/api-client";
 import { useListening } from "../../moments/hooks/listening";
@@ -34,10 +36,11 @@ interface Props {
   onHome: () => void;
 }
 
-const seconds = new Intl.NumberFormat("it-IT", {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
+const seconds = (value: number) =>
+  formatNumber(value, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
 
 /** A song, to write and play. */
 export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }: Props) {
@@ -57,32 +60,43 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
         <button
           type="button"
           onClick={onHome}
-          aria-label="Menu principale"
+          aria-label={say("Main menu", "Menu principale")}
           className="flex cursor-pointer rounded-block focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <Logo />
         </button>
         <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink-faint uppercase">
-          Brano
+          {say("Song", "Brano")}
         </span>
         <h1 className="truncate text-[13.5px] text-ink">{editor.title}</h1>
         <div className="ml-auto flex items-center gap-4">
           {audio}
-          <ToolButton onClick={onHome}>Tutti i brani</ToolButton>
+          <ToolButton onClick={onHome}>{say("All songs", "Tutti i brani")}</ToolButton>
         </div>
       </header>
       {(message || player.error) && (
         <div className="border-b border-line bg-surface px-4 py-1.5">
-          <Message text={message ?? `Il brano non suona: ${player.error}.`} />
+          <Message
+            text={
+              message ??
+              say(
+                `The song does not play: ${player.error}.`,
+                `Il brano non suona: ${player.error}.`,
+              )
+            }
+          />
         </div>
       )}
       <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6">
-        {editor.query.isPending && <SectionNote>Carico il brano…</SectionNote>}
+        {editor.query.isPending && (
+          <SectionNote>{say("Loading the song…", "Carico il brano…")}</SectionNote>
+        )}
         {editor.query.isError && !song && (
           <SectionNote error>
-            Brano non disponibile: {errorMessage(editor.query.error)}.{" "}
+            {say("Song not available:", "Brano non disponibile:")}{" "}
+            {errorMessage(editor.query.error)}.{" "}
             <button type="button" onClick={onHome} className="cursor-pointer underline">
-              Torna al menu
+              {say("Back to the menu", "Torna al menu")}
             </button>
           </SectionNote>
         )}
@@ -99,10 +113,10 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
                 disabled={song.tracks.length === 0 || listening.playing !== null}
                 className="cursor-pointer rounded-block border border-accent px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-accent hover:text-surface disabled:cursor-default disabled:border-line disabled:text-ink-faint disabled:hover:bg-transparent"
               >
-                {player.playing ? "Ferma" : "Suona"}
+                {player.playing ? say("Stop", "Ferma") : say("Play", "Suona")}
               </button>
               <span className="font-mono text-[11.5px] text-ink-muted">
-                {seconds.format(player.position ?? 0)} / {seconds.format(songDuration(song))} s
+                {seconds(player.position ?? 0)} / {seconds(songDuration(song))} s
               </span>
               <label className="flex items-center gap-1.5 text-[12px] text-ink-muted">
                 Tempo
@@ -122,16 +136,22 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
               <span className="text-[12px] text-ink-muted">
                 {song.meter.beats}/{song.meter.unit}
               </span>
-              <ToolButton onClick={() => setAdding(true)}>Aggiungi traccia</ToolButton>
+              <ToolButton onClick={() => setAdding(true)}>
+                {say("Add track", "Aggiungi traccia")}
+              </ToolButton>
               <span role="status" className="ml-auto text-[11.5px] text-ink-faint">
-                {editor.failure ? "" : editor.saving ? "Salvo…" : "Salvato"}
+                {editor.failure
+                  ? ""
+                  : editor.saving
+                    ? say("Saving…", "Salvo…")
+                    : say("Saved", "Salvato")}
               </span>
             </div>
             {editor.failure && (
               <SectionNote error>
-                Modifiche non salvate: {editor.failure}.{" "}
+                {say("Changes not saved:", "Modifiche non salvate:")} {editor.failure}.{" "}
                 <button type="button" onClick={editor.reload} className="cursor-pointer underline">
-                  Ricarica il brano
+                  {say("Reload the song", "Ricarica il brano")}
                 </button>
               </SectionNote>
             )}
@@ -188,8 +208,10 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
             ) : (
               song.tracks.length > 0 && (
                 <p className="text-[12.5px] text-ink-muted">
-                  Clic su una traccia per aggiungere una clip di una battuta, clic su una clip per
-                  scriverne le note.
+                  {say(
+                    "Click a track to add a one bar clip, click a clip to write its notes.",
+                    "Clic su una traccia per aggiungere una clip di una battuta, clic su una clip per scriverne le note.",
+                  )}
                 </p>
               )
             )}
@@ -231,7 +253,7 @@ function usePlayer(ensureEngine: () => Promise<AudioEngine | null>) {
     setError(null);
     try {
       const engine = await ensureEngine();
-      if (!engine) return setError("l'audio non si è avviato");
+      if (!engine) return setError(say("the audio did not start", "l'audio non si è avviato"));
       const playback = await engine.playSong(prepared, (failure) => {
         if (current.current !== playback) return;
         current.current = null;

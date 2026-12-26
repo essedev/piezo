@@ -1,5 +1,6 @@
 // The judgment plane and the word chips: where a point falls in valence and arousal, what to
 // call that corner, and how typed words become chips. Pure, for the components and the tests.
+import { say } from "@engine/locale";
 
 /** A point on the plane: valence (x) and arousal (y), each from -1 to 1. */
 export interface Point {
@@ -36,11 +37,19 @@ export function nudged(point: Point, key: string, fine: boolean): Point | null {
 }
 
 const feel = (valence: number) =>
-  Math.abs(valence) < 0.2 ? "neutro" : valence > 0 ? "piacevole" : "spiacevole";
+  Math.abs(valence) < 0.2
+    ? say("neutral", "neutro")
+    : valence > 0
+      ? say("pleasant", "piacevole")
+      : say("unpleasant", "spiacevole");
 const energy = (arousal: number) =>
-  Math.abs(arousal) < 0.2 ? "né calmo né agitato" : arousal > 0 ? "agitato" : "calmo";
+  Math.abs(arousal) < 0.2
+    ? say("neither calm nor agitated", "né calmo né agitato")
+    : arousal > 0
+      ? say("agitated", "agitato")
+      : say("calm", "calmo");
 
-/** The corner a point is in, in words: "piacevole, agitato", "spiacevole, calmo". */
+/** The corner a point is in, in words: "pleasant, agitated", "unpleasant, calm". */
 export function describePoint({ valence, arousal }: Point): string {
   return `${feel(valence)}, ${energy(arousal)}`;
 }

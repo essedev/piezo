@@ -30,6 +30,7 @@ export interface ParamSpec {
 export interface ModuleSpec {
   type: string;
   label: string; // character name, as printed on the device
+  id_label?: string; // the name ids of new modules come from, when label is a translation of it
   kind: string; // technical name, in Italian
   jargon: string; // what synth players call it, often English
   family: "sound" | "timbre" | "dynamics" | "space" | "time" | "chance" | "modulation" | "io";
@@ -44,6 +45,7 @@ export interface ModuleSpec {
 
 export interface Catalog {
   modules: ModuleSpec[];
+  locale?: "en"; // set when the names are the English ones; the engine's own are Italian
 }
 
 interface Exports {

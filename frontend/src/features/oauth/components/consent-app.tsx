@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import { AccessScreen } from "../../auth/components/access-screen";
 import { useAuth } from "../../auth/hooks/use-auth";
 import { PrimaryButton } from "../../workspace/components/chrome";
@@ -26,14 +27,16 @@ export function ConsentApp() {
     return (
       <main className="flex h-screen flex-col items-center justify-center gap-4 p-6">
         <p className="max-w-lg font-mono text-xs text-danger">{state.message}</p>
-        <PrimaryButton onClick={auth.retry}>Riprova</PrimaryButton>
+        <PrimaryButton onClick={auth.retry}>{say("Try again", "Riprova")}</PrimaryButton>
       </main>
     );
   }
   if (state.status === "loading") {
     return (
       <main className="flex h-screen items-center justify-center p-6">
-        <p className="font-mono text-xs text-ink-muted">Controllo l'accesso…</p>
+        <p className="font-mono text-xs text-ink-muted">
+          {say("Checking your login…", "Controllo l'accesso…")}
+        </p>
       </main>
     );
   }

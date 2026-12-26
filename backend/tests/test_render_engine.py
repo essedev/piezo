@@ -92,5 +92,5 @@ def test_too_many_events_at_one_instant_are_refused(catalog: Catalog) -> None:
     notes = [
         {"time_s": 0.0, "note": n % 128, "velocity": 0.5, "duration_s": 0.5} for n in range(1000)
     ]
-    with pytest.raises(RenderFailed, match="troppe note"):
+    with pytest.raises(RenderFailed, match="too many notes"):
         render(patch, notes, 1.0, keyboard_hears=True)

@@ -46,14 +46,15 @@ async def mcp_app(sessions: async_sessionmaker[AsyncSession]) -> AsyncIterator[F
 async def browser(app: FastAPI) -> AsyncIterator[AsyncClient]:
     """A client on the app's public origin, with its own cookie jar and its own address.
 
+    Its page is in Italian: /mcp answers in English all the same.
+
     The address is random because the OAuth flows of these tests are committed: on one shared
     address they would eat into the per-IP limits that the OAuth tests measure.
     """
     address = f"10.{secrets.randbelow(256)}.{secrets.randbelow(256)}.{secrets.randbelow(256)}"
     transport = ASGIWebSocketTransport(app, client=(address, 50000))
-    async with AsyncClient(
-        transport=transport, base_url=ISSUER, headers={"Origin": ISSUER}
-    ) as client:
+    headers = {"Origin": ISSUER, "X-Piezo-Language": "it"}
+    async with AsyncClient(transport=transport, base_url=ISSUER, headers=headers) as client:
         yield client
 
 

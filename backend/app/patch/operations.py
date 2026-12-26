@@ -13,6 +13,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.core.locale import say
 from app.engine.catalog import Catalog, ParamSpec
 from app.patch.js_number import js_number
 from app.patch.operation_models import (
@@ -105,7 +106,12 @@ def apply_operation(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
     if applied.patch.definitions:
         errors = unroll_patch(applied.patch, catalog).errors
         if errors:
-            raise OperationError(f"la patch non si può suonare: {'; '.join(errors)}")
+            raise OperationError(
+                say(
+                    f"the patch cannot be played: {'; '.join(errors)}",
+                    f"la patch non si può suonare: {'; '.join(errors)}",
+                )
+            )
     return applied
 
 
@@ -114,12 +120,22 @@ def _apply_one(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
         case ReplacePatch():
             errors = patch_errors(op.patch, catalog)
             if errors:
-                raise OperationError(f"patch non valida: {'; '.join(errors)}")
+                raise OperationError(
+                    say(
+                        f"invalid patch: {'; '.join(errors)}",
+                        f"patch non valida: {'; '.join(errors)}",
+                    )
+                )
             return Applied(op.patch, [ReplacePatch(patch=patch)])
         case SetDefinition():
             errors = definition_errors(op.id, op.definition, inner_catalog(catalog))
             if errors:
-                raise OperationError(f"definizione non valida: {'; '.join(errors)}")
+                raise OperationError(
+                    say(
+                        f"invalid definition: {'; '.join(errors)}",
+                        f"definizione non valida: {'; '.join(errors)}",
+                    )
+                )
             before = (patch.definitions or {}).get(op.id)
             changed = _with_definitions(patch, {**(patch.definitions or {}), op.id: op.definition})
             undo: Operation = (
@@ -132,7 +148,12 @@ def _apply_one(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
             probe = nxt.model_copy(update={"scenes": {op.id: scene}, "tempo": None})
             errors = scene_errors(probe, catalog)
             if errors:
-                raise OperationError(f"scena non valida: {'; '.join(errors)}")
+                raise OperationError(
+                    say(
+                        f"invalid scene: {'; '.join(errors)}",
+                        f"scena non valida: {'; '.join(errors)}",
+                    )
+                )
             previous = (patch.scenes or {}).get(op.id)
             back: Operation = (
                 SetScene(id=op.id, scene=previous) if previous else RemoveScene(id=op.id)
@@ -141,7 +162,9 @@ def _apply_one(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
         case RemoveScene():
             previous = (patch.scenes or {}).get(op.id)
             if previous is None:
-                raise OperationError(f'la scena "{op.id}" non esiste')
+                raise OperationError(
+                    say(f'there is no scene "{op.id}"', f'la scena "{op.id}" non esiste')
+                )
             rest = {k: v for k, v in (patch.scenes or {}).items() if k != op.id}
             return Applied(
                 patch.model_copy(update={"scenes": rest or None}),
@@ -150,10 +173,17 @@ def _apply_one(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
         case RecallScene():
             recalled = (patch.scenes or {}).get(op.id)
             if recalled is None:
-                raise OperationError(f'la scena "{op.id}" non esiste')
+                raise OperationError(
+                    say(f'there is no scene "{op.id}"', f'la scena "{op.id}" non esiste')
+                )
             morph = op.morph_s if op.morph_s is not None else 0.0
             if not math.isfinite(morph) or not 0 <= morph <= MAX_MORPH_S:
-                raise OperationError(f"lo scivolamento va da 0 a {js_number(MAX_MORPH_S)} secondi")
+                raise OperationError(
+                    say(
+                        f"the glide goes from 0 to {js_number(MAX_MORPH_S)} seconds",
+                        f"lo scivolamento va da 0 a {js_number(MAX_MORPH_S)} secondi",
+                    )
+                )
             restore: list[Operation] = []
             modules = []
             for m in patch.modules:
@@ -174,15 +204,27 @@ def _apply_one(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
             if op.tempo is not None:
                 errors = scene_errors(nxt.model_copy(update={"scenes": None}), catalog)
                 if errors:
-                    raise OperationError(f"tempo non valido: {'; '.join(errors)}")
+                    raise OperationError(
+                        say(
+                            f"invalid tempo: {'; '.join(errors)}",
+                            f"tempo non valido: {'; '.join(errors)}",
+                        )
+                    )
             return Applied(nxt, [SetTempo(tempo=patch.tempo)])
         case RemoveDefinition():
             before = (patch.definitions or {}).get(op.id)
             if before is None:
-                raise OperationError(f'la definizione "{op.id}" non esiste')
+                raise OperationError(
+                    say(f'there is no definition "{op.id}"', f'la definizione "{op.id}" non esiste')
+                )
             user = next((m for m in patch.modules if m.type == f"{SUB_PREFIX}{op.id}"), None)
             if user is not None:
-                raise OperationError(f'la definizione "{op.id}" è usata da "{user.id}"')
+                raise OperationError(
+                    say(
+                        f'the definition "{op.id}" is used by "{user.id}"',
+                        f'la definizione "{op.id}" è usata da "{user.id}"',
+                    )
+                )
             kept = {k: d for k, d in (patch.definitions or {}).items() if k != op.id}
             return Applied(
                 _with_definitions(patch, kept), [SetDefinition(id=op.id, definition=before)]
@@ -195,7 +237,12 @@ def _apply_one(patch: Patch, op: Operation, catalog: Catalog) -> Applied:
             definition_id = op.definition
             definition = (patch.definitions or {}).get(definition_id)
             if definition is None:
-                raise OperationError(f'la definizione "{definition_id}" non esiste')
+                raise OperationError(
+                    say(
+                        f'there is no definition "{definition_id}"',
+                        f'la definizione "{definition_id}" non esiste',
+                    )
+                )
             inside = op.model_copy(update={"definition": None})
             inside_applied = _apply_to_graph(definition.patch, inside, inner_catalog(catalog))
             inner = inside_applied.graph
@@ -329,15 +376,22 @@ def _apply_to_graph[G: (Patch, InnerPatch)](
             )
             if knob is not None:
                 raise OperationError(
-                    f'"{op.id}" è mosso dalla manopola esposta "{knob.id}": togli prima la manopola'
+                    say(
+                        f'"{op.id}" is moved by the exposed knob "{knob.id}": '
+                        "remove the knob first",
+                        f'"{op.id}" è mosso dalla manopola esposta "{knob.id}": '
+                        "togli prima la manopola",
+                    )
                 )
             return _remove_module(patch, op)
         case MoveModule():
             before = patch.layout.modules.get(op.id)
             if before is None or _find_module(patch, op.id) is None:
-                raise OperationError(f'il modulo "{op.id}" non esiste')
+                raise OperationError(
+                    say(f'there is no module "{op.id}"', f'il modulo "{op.id}" non esiste')
+                )
             if not (math.isfinite(op.position.x) and math.isfinite(op.position.y)):
-                raise OperationError("posizione non valida")
+                raise OperationError(say("invalid position", "posizione non valida"))
             positions = {**patch.layout.modules, op.id: op.position}
             return _GraphApplied(
                 _with_layout(patch, modules=positions),
@@ -349,7 +403,7 @@ def _apply_to_graph[G: (Patch, InnerPatch)](
             key = cable_key(op)
             index = _find_cable(patch, key)
             if index < 0:
-                raise OperationError(f"il cavo {key} non esiste")
+                raise OperationError(say(f"there is no cable {key}", f"il cavo {key} non esiste"))
             cables = [c for i, c in enumerate(patch.cables) if i != index]
             return _GraphApplied(
                 patch.model_copy(update={"cables": cables}),
@@ -360,7 +414,9 @@ def _apply_to_graph[G: (Patch, InnerPatch)](
         case SetParam():
             module = _find_module(patch, op.module)
             if module is None:
-                raise OperationError(f'il modulo "{op.module}" non esiste')
+                raise OperationError(
+                    say(f'there is no module "{op.module}"', f'il modulo "{op.module}" non esiste')
+                )
             spec = _check_param(catalog, module.type, module.id, op.param, op.value)
             # A valid patch carries every parameter; the default only covers a broken one.
             old_value = module.params.get(op.param, spec.default)
@@ -377,7 +433,12 @@ def _apply_to_graph[G: (Patch, InnerPatch)](
         case SetFrame():
             errors = frame_errors(op.id, op.frame)
             if errors:
-                raise OperationError(f"cornice non valida: {'; '.join(errors)}")
+                raise OperationError(
+                    say(
+                        f"invalid frame: {'; '.join(errors)}",
+                        f"cornice non valida: {'; '.join(errors)}",
+                    )
+                )
             old_frame = (patch.layout.frames or {}).get(op.id)
             frames = {**(patch.layout.frames or {}), op.id: op.frame}
             undo: Operation = (
@@ -387,13 +448,17 @@ def _apply_to_graph[G: (Patch, InnerPatch)](
         case RemoveFrame():
             old_frame = (patch.layout.frames or {}).get(op.id)
             if old_frame is None:
-                raise OperationError(f'la cornice "{op.id}" non esiste')
+                raise OperationError(
+                    say(f'there is no frame "{op.id}"', f'la cornice "{op.id}" non esiste')
+                )
             frames = {k: f for k, f in (patch.layout.frames or {}).items() if k != op.id}
             return _GraphApplied(_with_frames(patch, frames), [SetFrame(id=op.id, frame=old_frame)])
         case SetLabel():
             module = _find_module(patch, op.module)
             if module is None:
-                raise OperationError(f'il modulo "{op.module}" non esiste')
+                raise OperationError(
+                    say(f'there is no module "{op.module}"', f'il modulo "{op.module}" non esiste')
+                )
             label = _check_label(op.label) if op.label else None
             modules = [
                 m.model_copy(update={"label": label}) if m.id == op.module else m
@@ -414,7 +479,12 @@ def _apply_to_graph[G: (Patch, InnerPatch)](
             graph = patch.model_copy(update={"macros": macros})
             problems = macro_errors(graph, catalog)
             if problems:
-                raise OperationError(f"manopola esposta non valida: {'; '.join(problems)}")
+                raise OperationError(
+                    say(
+                        f"invalid exposed knob: {'; '.join(problems)}",
+                        f"manopola esposta non valida: {'; '.join(problems)}",
+                    )
+                )
             back: Operation = (
                 SetMacro(macro=previous) if previous is not None else RemoveMacro(id=op.macro.id)
             )
@@ -423,7 +493,12 @@ def _apply_to_graph[G: (Patch, InnerPatch)](
             macros = list(patch.macros or [])
             index = next((i for i, m in enumerate(macros) if m.id == op.id), -1)
             if index < 0:
-                raise OperationError(f'la manopola esposta "{op.id}" non esiste')
+                raise OperationError(
+                    say(
+                        f'there is no exposed knob "{op.id}"',
+                        f'la manopola esposta "{op.id}" non esiste',
+                    )
+                )
             rest = [m for m in macros if m.id != op.id]
             return _GraphApplied(
                 patch.model_copy(update={"macros": rest or None}),
@@ -451,11 +526,17 @@ def _add_module[G: (Patch, InnerPatch)](
     patch: G, op: AddModule, catalog: Catalog
 ) -> _GraphApplied[G]:
     if not MODULE_ID.fullmatch(op.id):
-        raise OperationError(f'id di modulo non valido: "{op.id}"')
+        raise OperationError(
+            say(f'invalid module id: "{op.id}"', f'id di modulo non valido: "{op.id}"')
+        )
     if _find_module(patch, op.id) is not None:
-        raise OperationError(f'il modulo "{op.id}" esiste già')
+        raise OperationError(
+            say(f'there is already a module "{op.id}"', f'il modulo "{op.id}" esiste già')
+        )
     if catalog.module(op.type) is None:
-        raise OperationError(f'tipo di modulo sconosciuto: "{op.type}"')
+        raise OperationError(
+            say(f'unknown module type: "{op.type}"', f'tipo di modulo sconosciuto: "{op.type}"')
+        )
     params = dict(with_all_params(PatchModule(id=op.id, type=op.type, params={}), catalog).params)
     for param, value in (op.params or {}).items():
         _check_param(catalog, op.type, op.id, param, value)
@@ -473,7 +554,9 @@ def _add_module[G: (Patch, InnerPatch)](
 def _remove_module[G: (Patch, InnerPatch)](patch: G, op: RemoveModule) -> _GraphApplied[G]:
     index = next((i for i, m in enumerate(patch.modules) if m.id == op.id), -1)
     if index < 0:
-        raise OperationError(f'il modulo "{op.id}" non esiste')
+        raise OperationError(
+            say(f'there is no module "{op.id}"', f'il modulo "{op.id}" non esiste')
+        )
     module = patch.modules[index]
 
     def touches(c: Cable) -> bool:
@@ -509,12 +592,22 @@ def _connect[G: (Patch, InnerPatch)](patch: G, op: Connect, catalog: Catalog) ->
     key = cable_key(cable)
     if _check_port(patch, catalog, cable.to, "inputs") == "param":
         if op.amount is None:
-            raise OperationError(f"il cavo {key} va in un parametro: serve la profondità")
+            raise OperationError(
+                say(
+                    f"the cable {key} goes into a parameter: it needs a depth",
+                    f"il cavo {key} va in un parametro: serve la profondità",
+                )
+            )
         cable = cable.model_copy(update={"amount": _check_amount(op.amount)})
     elif op.amount is not None:
-        raise OperationError(f"il cavo {key} va in un ingresso: non ha profondità")
+        raise OperationError(
+            say(
+                f"the cable {key} goes into an input: it has no depth",
+                f"il cavo {key} va in un ingresso: non ha profondità",
+            )
+        )
     if _find_cable(patch, key) >= 0:
-        raise OperationError(f"il cavo {key} esiste già")
+        raise OperationError(say(f"there is already a cable {key}", f"il cavo {key} esiste già"))
     cables = list(patch.cables)
     _insert(cables, op.index, cable)
     return _GraphApplied(
@@ -527,10 +620,15 @@ def _set_amount[G: (Patch, InnerPatch)](patch: G, op: SetAmount) -> _GraphApplie
     key = cable_key(op)
     index = _find_cable(patch, key)
     if index < 0:
-        raise OperationError(f"il cavo {key} non esiste")
+        raise OperationError(say(f"there is no cable {key}", f"il cavo {key} non esiste"))
     before = patch.cables[index].amount
     if before is None:
-        raise OperationError(f"il cavo {key} va in un ingresso: non ha profondità")
+        raise OperationError(
+            say(
+                f"the cable {key} goes into an input: it has no depth",
+                f"il cavo {key} va in un ingresso: non ha profondità",
+            )
+        )
     amount = _check_amount(op.amount)
     cables = [
         c.model_copy(update={"amount": amount}) if i == index else c
@@ -551,7 +649,10 @@ def _check_amount(amount: float) -> float:
     if not math.isfinite(amount) or abs(amount) > MAX_AMOUNT:
         limit = js_number(MAX_AMOUNT)
         raise OperationError(
-            f"profondità {js_number(amount)} fuori dall'intervallo -{limit}..{limit}"
+            say(
+                f"depth {js_number(amount)} is outside -{limit}..{limit}",
+                f"profondità {js_number(amount)} fuori dall'intervallo -{limit}..{limit}",
+            )
         )
     return amount
 
@@ -585,15 +686,23 @@ def _check_port(
     """Where a cable end lands: a port, or a parameter for the input side (patch v3)."""
     module = _find_module(patch, ref.module)
     if module is None:
-        raise OperationError(f'il modulo "{ref.module}" non esiste')
+        raise OperationError(
+            say(f'there is no module "{ref.module}"', f'il modulo "{ref.module}" non esiste')
+        )
     spec = catalog.module(module.type)
     ports = (spec.inputs if side == "inputs" else spec.outputs) if spec else []
     if any(p.id == ref.port for p in ports):
         return "port"
     if side == "inputs" and spec is not None and spec.param(ref.port) is not None:
         return "param"
-    kind = "ingresso" if side == "inputs" else "uscita"
-    raise OperationError(f'"{ref.module}" non ha l\'{kind} "{ref.port}"')
+    named = f'"{ref.port}"'
+    raise OperationError(
+        say(f'"{ref.module}" has no input {named}', f'"{ref.module}" non ha l\'ingresso {named}')
+        if side == "inputs"
+        else say(
+            f'"{ref.module}" has no output {named}', f'"{ref.module}" non ha l\'uscita {named}'
+        )
+    )
 
 
 def _check_param(
@@ -602,11 +711,19 @@ def _check_param(
     spec = catalog.module(module_type)
     p = spec.param(param) if spec else None
     if p is None:
-        raise OperationError(f'"{module_id}" non ha il parametro "{param}"')
-    if not math.isfinite(value) or value < p.min or value > p.max:
         raise OperationError(
-            f'"{module_id}.{param}" vale {js_number(value)}, '
-            f"fuori dall'intervallo {js_number(p.min)}..{js_number(p.max)}"
+            say(
+                f'"{module_id}" has no parameter "{param}"',
+                f'"{module_id}" non ha il parametro "{param}"',
+            )
+        )
+    if not math.isfinite(value) or value < p.min or value > p.max:
+        limits = f"{js_number(p.min)}..{js_number(p.max)}"
+        raise OperationError(
+            say(
+                f'"{module_id}.{param}" is {js_number(value)}, outside {limits}',
+                f'"{module_id}.{param}" vale {js_number(value)}, fuori dall\'intervallo {limits}',
+            )
         )
     return p
 
@@ -614,5 +731,10 @@ def _check_param(
 def _check_label(label: str) -> str:
     trimmed = label.strip()
     if not trimmed or len(trimmed) > LABEL_MAX:
-        raise OperationError(f"un nome va da 1 a {LABEL_MAX} caratteri")
+        raise OperationError(
+            say(
+                f"a name has 1 to {LABEL_MAX} characters",
+                f"un nome va da 1 a {LABEL_MAX} caratteri",
+            )
+        )
     return trimmed

@@ -2,38 +2,80 @@
   "demos": [
     {
       "id": "primo-giro",
-      "title": "Primo giro",
-      "description": "Il Pendolo fa girare il Carillon, che suona il Cristallo attraverso Prisma e Valvola. La Tastiera traspone il giro."
+      "title": {
+        "en": "First loop",
+        "it": "Primo giro"
+      },
+      "description": {
+        "en": "The Pendulum drives the Music Box, which plays the Crystal through Prism and Valve. The Keyboard transposes the loop.",
+        "it": "Il Pendolo fa girare il Carillon, che suona il Cristallo attraverso Prisma e Valvola. La Tastiera traspone il giro."
+      }
     },
     {
       "id": "voce-semplice",
-      "title": "Voce semplice",
-      "description": "La catena di base di ogni synth: la nota della Tastiera fa vibrare il Cristallo, il Prisma lo scolpisce, il Respiro apre la Valvola."
+      "title": {
+        "en": "Simple voice",
+        "it": "Voce semplice"
+      },
+      "description": {
+        "en": "The basic chain of every synth: the Keyboard's note makes the Crystal vibrate, the Prism shapes it, the Breath opens the Valve.",
+        "it": "La catena di base di ogni synth: la nota della Tastiera fa vibrare il Cristallo, il Prisma lo scolpisce, il Respiro apre la Valvola."
+      }
     },
     {
       "id": "basso-acido",
-      "title": "Basso acido",
-      "description": "Sedicesimi veloci, onda a dente di sega e un Prisma molto risonante che si apre e si chiude a ogni nota: il suono dei bassi acid."
+      "title": {
+        "en": "Acid bass",
+        "it": "Basso acido"
+      },
+      "description": {
+        "en": "Fast sixteenths, a sawtooth and a very resonant Prism that opens and closes on every note: the sound of acid bass.",
+        "it": "Sedicesimi veloci, onda a dente di sega e un Prisma molto risonante che si apre e si chiude a ogni nota: il suono dei bassi acid."
+      }
     },
     {
       "id": "pad-lento",
-      "title": "Pad lento",
-      "description": "Due Cristalli appena scordati tra loro battono piano e rendono il suono largo; un Respiro lento lo fa entrare e svanire. Tieni premuti gli accordi."
+      "title": {
+        "en": "Slow pad",
+        "it": "Pad lento"
+      },
+      "description": {
+        "en": "Two Crystals slightly out of tune beat slowly against each other and make the sound wide; a slow Breath brings it in and lets it fade. Hold down chords.",
+        "it": "Due Cristalli appena scordati tra loro battono piano e rendono il suono largo; un Respiro lento lo fa entrare e svanire. Tieni premuti gli accordi."
+      }
     },
     {
       "id": "melodia-del-dado",
-      "title": "Melodia del Dado",
-      "description": "Un Dado sceglie le note, sempre intonate; un secondo Dado sposta il timbro. Cambia il Seme per ascoltare un'altra melodia."
+      "title": {
+        "en": "Melody of the Die",
+        "it": "Melodia del Dado"
+      },
+      "description": {
+        "en": "A Die picks the notes, always in tune; a second Die moves the timbre. Change the Seed to hear another melody.",
+        "it": "Un Dado sceglie le note, sempre intonate; un secondo Dado sposta il timbro. Cambia il Seme per ascoltare un'altra melodia."
+      }
     },
     {
       "id": "poliritmo",
-      "title": "Poliritmo",
-      "description": "Lo stesso Pendolo fa girare due Carillon: uno di 5 passi suona le note, uno di 7 muove il Prisma. I due giri si incontrano di nuovo solo ogni 35 battiti."
+      "title": {
+        "en": "Polyrhythm",
+        "it": "Poliritmo"
+      },
+      "description": {
+        "en": "The same Pendulum drives two Music Boxes: one of 5 steps plays the notes, one of 7 moves the Prism. The two loops meet again only every 35 beats.",
+        "it": "Lo stesso Pendolo fa girare due Carillon: uno di 5 passi suona le note, uno di 7 muove il Prisma. I due giri si incontrano di nuovo solo ogni 35 battiti."
+      }
     },
     {
       "id": "nebbia-di-vetro",
-      "title": "Nebbia di vetro",
-      "description": "Un Telaio euclideo fa avanzare la Memoria, che sceglie per la Corda note sempre intonate; la Marea apre piano la Lente del pad. Nebbia, Stormo e Grotta allargano tutto. Suona da sola: tieni premuti degli accordi per il pad a quattro voci."
+      "title": {
+        "en": "Glass fog",
+        "it": "Nebbia di vetro"
+      },
+      "description": {
+        "en": "A Euclidean Loom steps the Memory, which picks notes for the String, always in tune; the Tide slowly opens the pad's Lens. Fog, Flock and Cave make it all wider. It plays on its own: hold down chords for the four voice pad.",
+        "it": "Un Telaio euclideo fa avanzare la Memoria, che sceglie per la Corda note sempre intonate; la Marea apre piano la Lente del pad. Nebbia, Stormo e Grotta allargano tutto. Suona da sola: tieni premuti degli accordi per il pad a quattro voci."
+      }
     }
   ]
 }

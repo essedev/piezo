@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
 import { MAX_WORDS, addWords } from "../lib/judgment";
 
 /** Free words as chips: a comma or Enter adds what is typed, × takes a chip away. */
@@ -17,7 +18,7 @@ export function WordChips({
   };
   return (
     <div className="flex flex-col gap-1 text-[12px] text-ink-muted">
-      <label htmlFor="judgment-words">Parole</label>
+      <label htmlFor="judgment-words">{say("Words", "Parole")}</label>
       <div className="flex flex-wrap items-center gap-1.5 rounded-block border border-line-strong bg-surface px-2 py-1.5 focus-within:border-accent">
         {words.map((word) => (
           <span
@@ -27,7 +28,7 @@ export function WordChips({
             {word}
             <button
               type="button"
-              aria-label={`Togli ${word}`}
+              aria-label={say(`Remove ${word}`, `Togli ${word}`)}
               onClick={() => onChange(words.filter((w) => w !== word))}
               className="cursor-pointer text-ink-faint hover:text-danger"
             >
@@ -39,7 +40,9 @@ export function WordChips({
           id="judgment-words"
           value={typed}
           disabled={words.length >= MAX_WORDS}
-          placeholder={words.length ? "" : "malinconico, notte, vetro…"}
+          placeholder={
+            words.length ? "" : say("wistful, night, glass…", "malinconico, notte, vetro…")
+          }
           onChange={(event) => commit(event.target.value, false)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {

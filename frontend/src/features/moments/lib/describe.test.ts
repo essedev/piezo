@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Features } from "./api";
-import { describeFeatures, featureTags, italianNote, keyName } from "./describe";
+import { readNote } from "../../../lib/notes";
+import { describeFeatures, featureTags, keyName } from "./describe";
 
 const features: Features = {
   version: 1,
@@ -79,9 +80,9 @@ describe("featureTags", () => {
 
 describe("note names", () => {
   it("are Italian, middle C being Do4", () => {
-    expect(italianNote("C4")).toBe("Do4");
-    expect(italianNote("F#2")).toBe("Fa#2");
-    expect(italianNote("B")).toBe("Si");
+    expect(readNote("C4")).toBe("Do4");
+    expect(readNote("F#2")).toBe("Fa#2");
+    expect(readNote("B")).toBe("Si");
     expect(keyName({ tonic: "G", mode: "major", correlation: 0.8, clarity: 0.1 })).toBe(
       "Sol maggiore",
     );

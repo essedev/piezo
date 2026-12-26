@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { say } from "@engine/locale";
 import type { AudioEngine } from "../../../audio/audio-engine";
 import { AudioDetails } from "../../engine/components/audio-details";
 import { MiniLevelMeter } from "../../engine/components/level-meter";
@@ -43,7 +44,7 @@ export function AudioStatus({ status, engine, health, midi, error }: Props) {
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
-  const name = `Stato dell'audio: ${status.label}`;
+  const name = say(`Audio status: ${status.label}`, `Stato dell'audio: ${status.label}`);
   return (
     <div
       ref={rootRef}
@@ -77,7 +78,7 @@ export function AudioStatus({ status, engine, health, midi, error }: Props) {
         {engine && <MiniLevelMeter engine={engine} />}
         <span aria-hidden className={`size-2 rounded-full ${DOT[status.tone]}`} />
         {status.tone === "danger" && (
-          <span className="font-mono text-[11px] text-danger">Errore</span>
+          <span className="font-mono text-[11px] text-danger">{say("Error", "Errore")}</span>
         )}
       </button>
       {open && (

@@ -454,6 +454,21 @@ const OUTLET_SPEC: ModuleSpec = {
   inputs: [{ id: "in", label: "Segnale", signal: "audio" }],
   outputs: [],
 };
+// The same jacks for a catalog whose names are in English; new ids keep the Italian name.
+const INLET_SPEC_EN: ModuleSpec = {
+  ...INLET_SPEC,
+  label: "Inlet",
+  id_label: INLET_SPEC.label,
+  kind: "sub-patch inlet",
+  outputs: [{ id: "out", label: "Signal", signal: "audio" }],
+};
+const OUTLET_SPEC_EN: ModuleSpec = {
+  ...OUTLET_SPEC,
+  label: "Outlet",
+  id_label: OUTLET_SPEC.label,
+  kind: "sub-patch outlet",
+  inputs: [{ id: "in", label: "Signal", signal: "audio" }],
+};
 
 const innerCatalogs = new WeakMap<Catalog, Catalog>();
 
@@ -461,13 +476,17 @@ const innerCatalogs = new WeakMap<Catalog, Catalog>();
 export function innerCatalog(catalog: Catalog): Catalog {
   let inner = innerCatalogs.get(catalog);
   if (!inner) {
-    inner = { modules: [...catalog.modules, INLET_SPEC, OUTLET_SPEC] };
+    const jacks =
+      catalog.locale === "en" ? [INLET_SPEC_EN, OUTLET_SPEC_EN] : [INLET_SPEC, OUTLET_SPEC];
+    inner = { ...catalog, modules: [...catalog.modules, ...jacks] };
     innerCatalogs.set(catalog, inner);
   }
   return inner;
 }
 
-const patchCatalogs = new WeakMap<object, { base: Catalog; catalog: Catalog }>();
+// By patch and by catalog: the page reads the same patch with the names of its language while
+// the live session reads it with the engine's.
+const patchCatalogs = new WeakMap<object, WeakMap<Catalog, Catalog>>();
 
 /**
  * The catalog of a patch: the engine's modules, inlets and outlets, and one spec for each of its
@@ -475,20 +494,23 @@ const patchCatalogs = new WeakMap<object, { base: Catalog; catalog: Catalog }>()
  * that reads a module through its type reads a sub-patch instance the same way.
  */
 export function patchCatalog(catalog: Catalog, patch: Pick<Patch, "definitions">): Catalog {
-  const cached = patchCatalogs.get(patch);
-  if (cached && cached.base === catalog) return cached.catalog;
+  let known = patchCatalogs.get(patch);
+  if (!known) patchCatalogs.set(patch, (known = new WeakMap()));
+  const cached = known.get(catalog);
+  if (cached) return cached;
   const inner = innerCatalog(catalog);
   const definitions = Object.entries(patch.definitions ?? {});
   const result: Catalog =
     definitions.length === 0
       ? inner
       : {
+          ...inner,
           modules: [
             ...inner.modules,
             ...definitions.map(([id, d]) => definitionSpec(id, d, inner)),
           ],
         };
-  patchCatalogs.set(patch, { base: catalog, catalog: result });
+  known.set(catalog, result);
   return result;
 }
 

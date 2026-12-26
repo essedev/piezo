@@ -136,10 +136,15 @@ async def test_open_new_and_unsaved_changes(make_app: Callable[..., FastAPI], us
             # Clean: opening a demo replaces the patch, untitled with the demo's title.
             opened = await client.post("/api/live/open", json={"demo_id": demo.id})
             assert opened.status_code == 200, opened.text
-            assert opened.json() == {"id": None, "name": demo.title, "dirty": False, "version": 1}
+            assert opened.json() == {
+                "id": None,
+                "name": demo.title.it,
+                "dirty": False,
+                "version": 1,
+            }
             change = await receive(ws)
             assert change["ops"][0]["op"] == "replace_patch"
-            assert change["document"] == {"id": None, "name": demo.title, "dirty": False}
+            assert change["document"] == {"id": None, "name": demo.title.it, "dirty": False}
             types = [m["type"] for m in change["ops"][0]["patch"]["modules"]]
             assert types == demo.module_types()
 
@@ -147,7 +152,7 @@ async def test_open_new_and_unsaved_changes(make_app: Callable[..., FastAPI], us
             await edit(ws, 500)
             refused = await client.post("/api/live/open", json={"patch_id": saved["id"]})
             assert refused.status_code == 409
-            assert refused.json()["document"] == {"id": None, "name": demo.title, "dirty": True}
+            assert refused.json()["document"] == {"id": None, "name": demo.title.it, "dirty": True}
             forced = await client.post(
                 "/api/live/open", json={"patch_id": saved["id"], "discard_unsaved": True}
             )
@@ -164,7 +169,7 @@ async def test_open_new_and_unsaved_changes(make_app: Callable[..., FastAPI], us
             await ws.send_json({"type": "undo"})
             assert (await receive(ws))["document"] == {
                 "id": None,
-                "name": demo.title,
+                "name": demo.title.it,
                 "dirty": True,
             }
             await ws.send_json({"type": "redo"})
@@ -203,12 +208,12 @@ async def test_an_untitled_patch_from_a_demo_keeps_its_title(
             await initialized(ws)
             demo = get_demos()[0]
             started = await client.post("/api/live/new", json={"demo_id": demo.id})
-            assert started.json()["name"] == demo.title
+            assert started.json()["name"] == demo.title.it
             await receive(ws)
             await edit(ws, 700)
             assert await document(client) == {
                 "id": None,
-                "name": demo.title,
+                "name": demo.title.it,
                 "dirty": True,
                 "version": 2,
             }
@@ -229,7 +234,7 @@ async def test_an_untitled_patch_from_a_demo_keeps_its_title(
             await ws.send_json({"type": "redo"})
             assert (await receive(ws))["document"] == {
                 "id": None,
-                "name": demo.title,
+                "name": demo.title.it,
                 "dirty": False,
             }
 
@@ -340,7 +345,13 @@ async def test_demos_list(make_app: Callable[..., FastAPI], user: User) -> None:
         demos = (await client.get("/api/demos")).json()
         assert demos[0]["id"] == "primo-giro"
         assert [d["id"] for d in demos] == [d.id for d in get_demos()]
-        assert all(d["title"] and len(d["description"]) > 20 and d["module_types"] for d in demos)
+        assert all(d["module_types"] for d in demos)
+        # Both languages at once: the page switches without asking again.
+        for demo in demos:
+            assert demo["title"].keys() == demo["description"].keys() == {"en", "it"}
+            assert all(demo["title"].values())
+            assert all(len(text) > 20 for text in demo["description"].values())
+        assert demos[0]["title"] == {"en": "First loop", "it": "Primo giro"}
 
 
 async def test_footprints_and_presence_and_arrange(

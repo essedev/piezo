@@ -1,4 +1,5 @@
 // Frames on the canvas: which modules a frame holds, and the name of a new one. Pure.
+import { say } from "@engine/locale";
 import type { Frame, Patch, Position } from "@engine/patch";
 
 /** The size a new frame starts with, in canvas px. */
@@ -20,11 +21,12 @@ export function modulesInside(patch: Patch, frame: Frame): string[] {
     });
 }
 
-/** The first free frame id and its title: "cornice-1" and "Cornice 1", then 2... */
+/** The first free frame id and its title: "cornice-1" and "Frame 1", then 2... The
+ * id is the same in every language: it lives in the patch. */
 export function freeFrame(patch: Patch): { id: string; title: string } {
   for (let n = 1; ; n++) {
     if (!patch.layout.frames?.[`cornice-${n}`])
-      return { id: `cornice-${n}`, title: `Cornice ${n}` };
+      return { id: `cornice-${n}`, title: say(`Frame ${n}`, `Cornice ${n}`) };
   }
 }
 

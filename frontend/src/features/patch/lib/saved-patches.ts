@@ -1,20 +1,22 @@
 // The move of "My patches" an older piezo kept in the browser to the server, once after
 // login (uploadLegacyCopies).
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { parsePatch, type Patch } from "@engine/patch";
+import { formatDate } from "../../../lib/locale";
 import { ApiError } from "../../../lib/api-client";
 import { createSavedPatch } from "../../documents/lib/api";
 
-const copyDateFormat = new Intl.DateTimeFormat("it-IT", {
+const COPY_DATE = {
   day: "numeric",
   month: "short",
   hour: "2-digit",
   minute: "2-digit",
-});
+} as const;
 
 /** The name of a copy made at this time (epoch ms). */
 export function copyName(at: number): string {
-  return `Patch del ${copyDateFormat.format(at)}`;
+  return say(`Patch of ${formatDate(at, COPY_DATE)}`, `Patch del ${formatDate(at, COPY_DATE)}`);
 }
 
 /** A copy that an older piezo kept in this browser's storage. */

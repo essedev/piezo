@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.core.locale import Text, read
 from app.engine.catalog import Catalog, get_catalog
 from app.library.documents import detach_if_open, duplicate
 from app.library.names import MAX_NAME_LENGTH, clean_name
@@ -41,8 +42,11 @@ router = APIRouter(prefix="/api/patches")
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 
-NOT_FOUND = "patch non trovata"
-LIBRARY_FULL = f"hai già {MAX_PATCHES_PER_USER} patch salvate: eliminane qualcuna"
+NOT_FOUND = Text("patch not found", "patch non trovata")
+LIBRARY_FULL = Text(
+    f"you already have {MAX_PATCHES_PER_USER} saved patches: delete some",
+    f"hai già {MAX_PATCHES_PER_USER} patch salvate: eliminane qualcuna",
+)
 
 
 class PatchSummary(BaseModel):
@@ -112,7 +116,7 @@ async def get_one(patch_id: uuid.UUID, user: CurrentUser, session: SessionDep) -
     try:
         return PatchDetail.of(await get_patch(session, user.id, patch_id))
     except PatchNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -133,7 +137,7 @@ async def post_patch(
     except InvalidPatch as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     except LibraryFull:
-        raise HTTPException(status.HTTP_409_CONFLICT, LIBRARY_FULL) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, read(LIBRARY_FULL)) from None
     await session.commit()
     return PatchDetail.of(row)
 
@@ -151,9 +155,9 @@ async def duplicate_one(
     try:
         row = await duplicate(session, user.id, patch_id, catalog, name, MAX_NAME_LENGTH)
     except PatchNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     except LibraryFull:
-        raise HTTPException(status.HTTP_409_CONFLICT, LIBRARY_FULL) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, read(LIBRARY_FULL)) from None
     await session.commit()
     return PatchDetail.of(row)
 
@@ -169,7 +173,7 @@ async def patch_name(
         try:
             row = await rename_patch(session, user.id, patch_id, name)
         except PatchNotFound:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+            raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
         live = await find_live_patch(session, user.id)
         message = None
         if live is not None and live.document_id == patch_id:
@@ -191,7 +195,7 @@ async def delete_one(
         try:
             await delete_patch(session, user.id, patch_id)
         except PatchNotFound:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+            raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
         live = await detach_if_open(session, user.id, patch_id)
         message = None
         if live is not None:

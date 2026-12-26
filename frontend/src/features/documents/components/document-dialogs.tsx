@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
 import type { DocumentActions } from "../hooks/use-document-actions";
 import { SHORTCUTS, shortcutLabel } from "../../workspace/lib/shortcuts";
 import { Dialog, DialogButton, DialogButtons } from "./dialog";
@@ -17,8 +18,8 @@ export function DocumentDialogs({ actions, onDelete }: Props) {
     case "save-as":
       return (
         <NameDialog
-          title="Salva come"
-          action="Salva"
+          title={say("Save as", "Salva come")}
+          action={say("Save", "Salva")}
           initial={dialog.initial}
           onClose={closeDialog}
           onSubmit={async (name) => {
@@ -31,8 +32,8 @@ export function DocumentDialogs({ actions, onDelete }: Props) {
     case "rename":
       return (
         <NameDialog
-          title="Rinomina"
-          action="Rinomina"
+          title={say("Rename", "Rinomina")}
+          action={say("Rename", "Rinomina")}
           initial={dialog.initial}
           onClose={closeDialog}
           onSubmit={(name) => actions.rename(dialog.id, name)}
@@ -40,21 +41,29 @@ export function DocumentDialogs({ actions, onDelete }: Props) {
       );
     case "unsaved":
       return (
-        <Dialog title="Modifiche non salvate" onClose={closeDialog}>
+        <Dialog title={say("Unsaved changes", "Modifiche non salvate")} onClose={closeDialog}>
           <p className="text-[13px] leading-relaxed text-ink-muted">
-            <span className="text-ink">{dialog.name}</span> ha modifiche non salvate. Vuoi salvarle
-            prima di aprire <span className="text-ink">{dialog.target}</span>? Se non le salvi puoi
-            riaverle subito dopo con {shortcutLabel(SHORTCUTS.undo)}.
+            <span className="text-ink">{dialog.name}</span>{" "}
+            {say(
+              "has unsaved changes. Save them before opening",
+              "ha modifiche non salvate. Vuoi salvarle prima di aprire",
+            )}{" "}
+            <span className="text-ink">{dialog.target}</span>
+            {say(
+              "? If you don't, you can get them back right after with",
+              "? Se non le salvi puoi riaverle subito dopo con",
+            )}{" "}
+            {shortcutLabel(SHORTCUTS.undo)}.
           </p>
           <DialogButtons>
-            <DialogButton onClick={closeDialog}>Annulla</DialogButton>
+            <DialogButton onClick={closeDialog}>{say("Cancel", "Annulla")}</DialogButton>
             <DialogButton
               onClick={() => {
                 closeDialog();
                 dialog.proceed();
               }}
             >
-              Non salvare
+              {say("Don't save", "Non salvare")}
             </DialogButton>
             <DialogButton
               tone="main"
@@ -64,21 +73,24 @@ export function DocumentDialogs({ actions, onDelete }: Props) {
                 void actions.save(dialog.proceed);
               }}
             >
-              Salva
+              {say("Save", "Salva")}
             </DialogButton>
           </DialogButtons>
         </Dialog>
       );
     case "delete":
       return (
-        <Dialog title="Elimina patch" onClose={closeDialog}>
+        <Dialog title={say("Delete patch", "Elimina patch")} onClose={closeDialog}>
           <p className="text-[13px] leading-relaxed text-ink-muted">
-            Eliminare <span className="text-ink">{dialog.name}</span> da Le mie patch? Non si può
-            annullare.
+            {say("Delete", "Eliminare")} <span className="text-ink">{dialog.name}</span>{" "}
+            {say(
+              "from My patches? This cannot be undone.",
+              "da Le mie patch? Non si può annullare.",
+            )}
           </p>
           <DialogButtons>
             <DialogButton autoFocus onClick={closeDialog}>
-              Annulla
+              {say("Cancel", "Annulla")}
             </DialogButton>
             <DialogButton
               tone="danger"
@@ -87,7 +99,7 @@ export function DocumentDialogs({ actions, onDelete }: Props) {
                 await onDelete(dialog.id);
               }}
             >
-              Elimina
+              {say("Delete", "Elimina")}
             </DialogButton>
           </DialogButtons>
         </Dialog>
@@ -124,7 +136,7 @@ export function NameDialog(props: {
       >
         <label className="flex flex-col gap-1.5">
           <span className="font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase">
-            Nome
+            {say("Name", "Nome")}
           </span>
           <input
             autoFocus
@@ -136,9 +148,9 @@ export function NameDialog(props: {
           />
         </label>
         <DialogButtons>
-          <DialogButton onClick={props.onClose}>Annulla</DialogButton>
+          <DialogButton onClick={props.onClose}>{say("Cancel", "Annulla")}</DialogButton>
           <DialogButton type="submit" tone="main" disabled={!clean || busy}>
-            {busy ? "Attendi…" : props.action}
+            {busy ? say("Wait…", "Attendi…") : props.action}
           </DialogButton>
         </DialogButtons>
       </form>

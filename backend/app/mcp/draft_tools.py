@@ -18,7 +18,7 @@ from app.oauth import scopes
 from app.songs import drafts, taste
 from app.songs.cues import HITS, CueSheet, CueSheetInput, fit_tempo, onset_check
 from app.songs.models import MAX_INTENT, SavedSong, SongRound
-from app.songs.novelty import DEFAULT_THRESHOLD, threshold_of
+from app.songs.novelty import DEFAULT_THRESHOLD, reason_text, threshold_of
 from app.songs.service import SongNotFound, document_of, get_song
 from app.users.models import User
 
@@ -49,7 +49,7 @@ def _draft(
         "title": song.title,
         "version": song.version,
         "status": song.draft_status,
-        "discard_reason": song.discard_reason,
+        "discard_reason": reason_text(song.discard_reason),
         "commitments": song.commitments,
         "novelty": song.novelty,
         "nearest_song_id": str(song.nearest_song_id) if song.nearest_song_id else None,
@@ -206,7 +206,11 @@ async def discard_draft_tool(
         except drafts.InvalidDraft as error:
             raise ToolError(f"{error}.") from None
         return as_text(
-            {"song_id": str(song.id), "status": song.draft_status, "reason": song.discard_reason}
+            {
+                "song_id": str(song.id),
+                "status": song.draft_status,
+                "reason": reason_text(song.discard_reason),
+            }
         )
 
 

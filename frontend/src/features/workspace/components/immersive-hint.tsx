@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { say } from "@engine/locale";
 import { useStoredFlag } from "../hooks/use-stored-flag";
 
 const SHOWN_MS = 6000;
@@ -23,7 +24,12 @@ export function ImmersiveHint() {
       role="status"
       className="panel-in pointer-events-none absolute inset-x-0 top-3 z-20 mx-auto w-fit rounded-block bg-surface/70 px-3 py-1 text-center font-mono text-[11px] text-ink-muted backdrop-blur-sm"
     >
-      <Key>Esc</Key> per uscire · puntatore in alto per il menu · <Key>?</Key> per i comandi
+      <Key>Esc</Key>{" "}
+      {say(
+        "to leave · pointer to the top for the menu ·",
+        "per uscire · puntatore in alto per il menu ·",
+      )}{" "}
+      <Key>?</Key> {say("for the controls", "per i comandi")}
     </p>
   );
 }

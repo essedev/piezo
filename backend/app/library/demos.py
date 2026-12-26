@@ -1,8 +1,9 @@
 """The demo patches, shared with the page: patches/demos at the repo root (settings.demos_dir).
 
-manifest.json lists them in order with their title and description; each demo is a patch file
-named after its id, as frontend/src/features/patch/lib/templates.ts reads them too. A demo file
-may leave parameters out: opening it fills them with the catalog's defaults, as the page does.
+manifest.json lists them in order with their title and description in both languages; each demo
+is a patch file named after its id, as frontend/src/features/patch/lib/templates.ts reads them
+too. A demo file may leave parameters out: opening it fills them with the catalog's defaults, as
+the page does.
 """
 
 import json
@@ -12,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import get_settings
+from app.core.locale import Text
 from app.engine.catalog import Catalog
 from app.library.service import InvalidPatch, parse_graph
 from app.patch.schema import Patch, with_all_params
@@ -26,8 +28,8 @@ class Demo:
     """A demo: its id (the file name), title, description and raw patch."""
 
     id: str
-    title: str
-    description: str
+    title: Text
+    description: Text
     graph: dict[str, Any]
 
     def module_types(self) -> list[str]:
@@ -41,8 +43,8 @@ def load_demos(directory: Path) -> list[Demo]:
     return [
         Demo(
             id=entry["id"],
-            title=entry["title"],
-            description=entry["description"],
+            title=Text(**entry["title"]),
+            description=Text(**entry["description"]),
             graph=json.loads((directory / f"{entry['id']}.json").read_text(encoding="utf-8")),
         )
         for entry in manifest["demos"]

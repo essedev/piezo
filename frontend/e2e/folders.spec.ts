@@ -39,7 +39,9 @@ test("folders group the library: create, move into, close, rename and delete", a
   await teaser.getByRole("button", { name: /launch teaser/, expanded: true }).click();
   await expect(teaser.getByRole("button", { name: "Apri Cassa" })).toHaveCount(0);
   await page.reload();
-  await expect(teaser.getByRole("button", { name: /launch teaser/, expanded: false })).toBeVisible();
+  await expect(
+    teaser.getByRole("button", { name: /launch teaser/, expanded: false }),
+  ).toBeVisible();
   await expect(teaser).toContainText("2");
 
   // A new folder straight from Sposta takes the patch with it.

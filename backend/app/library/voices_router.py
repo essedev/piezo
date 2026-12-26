@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.core.locale import say
 from app.engine.catalog import Catalog, get_catalog
 from app.library.service import InvalidPatch
 from app.library.voices import VoiceNotFound, face, find_voice, list_voices
@@ -96,11 +97,17 @@ async def get_instrument(
             voice.patch, voice.name, voice.id, catalog, default_polyphony(voice.factory)
         )
     except VoiceNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "voce non trovata") from None
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, say("voice not found", "voce non trovata")
+        ) from None
     except (NotAVoice, InvalidPatch) as error:
         raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from None
     except NotAnInstrument:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "la voce non ha un ingresso per l'altezza o per il gate"
+            status.HTTP_409_CONFLICT,
+            say(
+                "the voice has no inlet for the pitch or for the gate",
+                "la voce non ha un ingresso per l'altezza o per il gate",
+            ),
         ) from None
     return Instrument(name=voice.name, patch=patch.to_json())

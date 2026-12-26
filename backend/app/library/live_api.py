@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.core.locale import Locale, Text, read, say
 from app.engine.catalog import Catalog, get_catalog
 from app.library.demos import DemoNotFound, get_demos
 from app.library.documents import (
@@ -46,12 +47,17 @@ router = APIRouter(prefix="/api")
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 
-UNSAVED = "la patch ha modifiche non salvate"
-NOT_FOUND = "patch non trovata"
-DEMO_NOT_FOUND = "demo non trovata"
-MOMENT_NOT_FOUND = "momento non trovato"
-NO_DOCUMENT = "la patch non ha ancora un nome: usa Salva come"
-LIBRARY_FULL = f"hai già {MAX_PATCHES_PER_USER} patch salvate: eliminane qualcuna"
+UNSAVED = Text("the patch has unsaved changes", "la patch ha modifiche non salvate")
+NOT_FOUND = Text("patch not found", "patch non trovata")
+DEMO_NOT_FOUND = Text("demo not found", "demo non trovata")
+MOMENT_NOT_FOUND = Text("moment not found", "momento non trovato")
+NO_DOCUMENT = Text(
+    "the patch has no name yet: use Save as", "la patch non ha ancora un nome: usa Salva come"
+)
+LIBRARY_FULL = Text(
+    f"you already have {MAX_PATCHES_PER_USER} saved patches: delete some",
+    f"hai già {MAX_PATCHES_PER_USER} patch salvate: eliminane qualcuna",
+)
 
 
 class _Body(BaseModel):
@@ -59,11 +65,11 @@ class _Body(BaseModel):
 
 
 class DemoSummary(BaseModel):
-    """A demo in the list of the main menu."""
+    """A demo in the list of the main menu, its texts in every language of the page."""
 
     id: str
-    title: str
-    description: str
+    title: dict[Locale, str]
+    description: dict[Locale, str]
     module_types: list[str]
 
 
@@ -90,7 +96,12 @@ class OpenBody(_Body):
     def _one_source(self) -> OpenBody:
         sources = [self.patch_id, self.demo_id, self.moment_id]
         if sum(source is not None for source in sources) != 1:
-            raise ValueError("serve uno fra patch_id, demo_id e moment_id")
+            raise ValueError(
+                say(
+                    "pass one of patch_id, demo_id and moment_id",
+                    "serve uno fra patch_id, demo_id e moment_id",
+                )
+            )
         return self
 
 
@@ -117,7 +128,10 @@ async def list_demos(_user: CurrentUser) -> list[DemoSummary]:
     """The demos, in the order of their manifest."""
     return [
         DemoSummary(
-            id=d.id, title=d.title, description=d.description, module_types=d.module_types()
+            id=d.id,
+            title=d.title.by_locale(),
+            description=d.description.by_locale(),
+            module_types=d.module_types(),
         )
         for d in get_demos()
     ]
@@ -150,18 +164,18 @@ async def _replace(
         except UnsavedChanges as error:
             await session.rollback()
             return JSONResponse(
-                {"detail": UNSAVED, "document": error.document.to_json()},
+                {"detail": read(UNSAVED), "document": error.document.to_json()},
                 status_code=status.HTTP_409_CONFLICT,
             )
         except PatchNotFound:
             await session.rollback()
-            raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+            raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
         except DemoNotFound:
             await session.rollback()
-            raise HTTPException(status.HTTP_404_NOT_FOUND, DEMO_NOT_FOUND) from None
+            raise HTTPException(status.HTTP_404_NOT_FOUND, read(DEMO_NOT_FOUND)) from None
         except MomentNotFound:
             await session.rollback()
-            raise HTTPException(status.HTTP_404_NOT_FOUND, MOMENT_NOT_FOUND) from None
+            raise HTTPException(status.HTTP_404_NOT_FOUND, read(MOMENT_NOT_FOUND)) from None
         await session.commit()
         hub.broadcast(user.id, change_message(committed))
     state = committed.document
@@ -204,7 +218,7 @@ async def save(
         except NoDocument:
             # A document deleted meanwhile was just detached: tell the pages, then refuse.
             await _publish(request, user, session)
-            raise HTTPException(status.HTTP_409_CONFLICT, NO_DOCUMENT) from None
+            raise HTTPException(status.HTTP_409_CONFLICT, read(NO_DOCUMENT)) from None
         return await _publish(request, user, session)
 
 
@@ -224,7 +238,7 @@ async def save_as_new(
             await save_as(session, user.id, name, catalog)
         except LibraryFull:
             await session.rollback()
-            raise HTTPException(status.HTTP_409_CONFLICT, LIBRARY_FULL) from None
+            raise HTTPException(status.HTTP_409_CONFLICT, read(LIBRARY_FULL)) from None
         return await _publish(request, user, session)
 
 

@@ -15,9 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audio.models import AudioFile
 from app.audio.service import unexpired
+from app.core.locale import Text, read
 from app.songs.models import SongRender
 
-MISSING = "File scaduto o non disponibile. Rifai il render."
+MISSING = Text(
+    "This file has expired or is not available. Render again.",
+    "File scaduto o non disponibile. Rifai il render.",
+)
 
 
 def attachment(filename: str) -> dict[str, str]:
@@ -29,7 +33,7 @@ def attachment(filename: str) -> dict[str, str]:
 
 def wav_response(filename: str, wav: bytes | None) -> Response:
     if wav is None:
-        raise HTTPException(404, MISSING)
+        raise HTTPException(404, read(MISSING))
     return Response(
         content=wav,
         media_type="audio/wav",
@@ -50,7 +54,7 @@ async def mix_download(session: AsyncSession, render: SongRender, *, wav: bool) 
         )
     ).one_or_none()
     if row is None:
-        raise HTTPException(404, MISSING)
+        raise HTTPException(404, read(MISSING))
     filename, content = row
     if wav:
         return wav_response(filename, content)
@@ -69,7 +73,7 @@ async def stems_download(
     """Build on disk, one track in memory. A missing stem fails before sending any bytes."""
     tracks = (render.report or {}).get("tracks", [])
     if not render.stems_token or not tracks:
-        raise HTTPException(404, MISSING)
+        raise HTTPException(404, read(MISSING))
     now = datetime.now(UTC)
     query = select(AudioFile.content).where(
         AudioFile.song_render_id == render.id,
@@ -84,7 +88,7 @@ async def stems_download(
             for index, track in enumerate(tracks, 1):
                 content = await session.scalar(query.where(AudioFile.track_id == track["id"]))
                 if content is None:
-                    raise HTTPException(404, MISSING)
+                    raise HTTPException(404, read(MISSING))
                 filename = f"{index:02d}-{track['id']}.wav"
                 await asyncio.to_thread(archive.writestr, filename, content)
                 del content

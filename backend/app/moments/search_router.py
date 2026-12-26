@@ -20,6 +20,7 @@ from app.clap.encoder import ClapUnavailable, check_manifest
 from app.clap.runtime import text_embedding
 from app.core.config import get_settings
 from app.core.db import get_session
+from app.core.locale import Text, read, say
 from app.moments import service
 from app.moments.search import SIMILARITY_SCALE, Match, NoEmbedding, moment_embedding, nearest
 from app.moments.views import MomentSummary, RenderView
@@ -32,11 +33,16 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 LimitQuery = Annotated[int, Query(ge=1, le=100)]
 
 MAX_TEXT = 500
-NO_CLAP = "la ricerca per descrizione non è disponibile: manca il modello CLAP sul server"
-NOT_FOUND = "momento non trovato"
-NO_EMBEDDING = (
+NO_CLAP = Text(
+    "search by description is not available: the server lacks the CLAP model",
+    "la ricerca per descrizione non è disponibile: manca il modello CLAP sul server",
+)
+NOT_FOUND = Text("moment not found", "momento non trovato")
+NO_EMBEDDING = Text(
+    "this moment has no embedding of its sound yet: the server computes it when the CLAP "
+    "model is available",
     "questo momento non ha ancora un embedding del suono: il server lo calcola quando il "
-    "modello CLAP è disponibile"
+    "modello CLAP è disponibile",
 )
 
 
@@ -114,11 +120,14 @@ async def search(
     """The user's moments whose sound best fits a description, closest first. CLAP understands
     English: an Italian description matches far worse."""
     if not text.strip():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "una descrizione vuota")
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            say("an empty description", "una descrizione vuota"),
+        )
     try:
         vector = await text_embedding(text.strip())
     except ClapUnavailable:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, NO_CLAP) from None
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, read(NO_CLAP)) from None
     return await _results(session, await nearest(session, user.id, vector, limit=limit))
 
 
@@ -130,8 +139,8 @@ async def similar(
     try:
         vector = await moment_embedding(session, user.id, moment_id)
     except service.MomentNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     except NoEmbedding:
-        raise HTTPException(status.HTTP_409_CONFLICT, NO_EMBEDDING) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, read(NO_EMBEDDING)) from None
     matches = await nearest(session, user.id, vector, limit=limit, exclude=moment_id)
     return await _results(session, matches)

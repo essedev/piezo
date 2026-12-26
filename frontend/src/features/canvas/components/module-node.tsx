@@ -1,5 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import { read, say } from "@engine/locale";
 import type { ModuleSpec, ParamSpec, PortSpec } from "@engine/piezo_engine";
+import { useLocale } from "../../../lib/locale";
 import { SIGNALS } from "../../catalog/lib/characteristics";
 import { isSwitch } from "../lib/param-scale";
 import { Knob } from "./knob";
@@ -39,6 +41,8 @@ function moduleUnits(spec: ModuleSpec): number {
 // A module drawn as a flat device: faceplate with screws, printed name, knobs, then the
 // jack strip. Outputs sit on an inverted plate, as on hardware.
 export function ModuleNode({ id, data, selected }: NodeProps<ModuleNodeType>) {
+  // React Flow renders a node again only when its data changes, not with the page.
+  useLocale();
   const { spec, params, modulation, onParam, onStudy, playing } = data;
   const units = moduleUnits(spec);
   const columns = Math.max(1, Math.min(units, controlColumns(spec)));
@@ -126,8 +130,8 @@ function StudyLink({ label, kind, onOpen }: { label: string; kind: string; onOpe
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") event.stopPropagation();
       }}
-      aria-label={`Apri la scheda di ${label} in Studio`}
-      title="Apri la scheda in Studio"
+      aria-label={say(`Open the ${label} page in Studio`, `Apri la scheda di ${label} in Studio`)}
+      title={say("Open its page in Studio", "Apri la scheda in Studio")}
       className="nodrag device-kind"
     >
       {kind}
@@ -137,6 +141,7 @@ function StudyLink({ label, kind, onOpen }: { label: string; kind: string; onOpe
 
 function Jack({ port, side }: { port: PortSpec; side: "input" | "output" }) {
   const output = side === "output";
+  const signal = SIGNALS.find((s) => s.id === port.signal);
   return (
     <div className="row-span-2 grid grid-rows-subgrid justify-items-center">
       <span
@@ -150,7 +155,7 @@ function Jack({ port, side }: { port: PortSpec; side: "input" | "output" }) {
         type={output ? "source" : "target"}
         position={Position.Bottom}
         id={port.id}
-        title={`${port.label}: ${SIGNALS.find((s) => s.id === port.signal)?.label ?? port.signal}`}
+        title={`${port.label}: ${signal ? read(signal.label) : port.signal}`}
         className={`jack signal-${port.signal}`}
       />
     </div>
@@ -166,7 +171,7 @@ function ParamJack({ param, connected }: { param: ParamSpec; connected: boolean 
       position={Position.Bottom}
       id={param.id}
       isConnectableStart={false}
-      title={`${param.label}: modula con un cavo`}
+      title={say(`${param.label}: modulate with a cable`, `${param.label}: modula con un cavo`)}
       className={`jack param-jack signal-control ${connected ? "param-jack-on" : ""}`}
     />
   );
@@ -178,7 +183,9 @@ function Led({ behavior, playing }: { behavior: ModuleSpec["behavior"]; playing:
   if (behavior === "passive") return null;
   const on = behavior === "active" || playing;
   const title =
-    behavior === "active" ? "Attivo: produce da solo" : "Dal vivo: si accende quando suoni";
+    behavior === "active"
+      ? say("Active: it plays on its own", "Attivo: produce da solo")
+      : say("Live: it wakes up when you play", "Dal vivo: si accende quando suoni");
   return <span title={title} className={`led size-1.5 rounded-full ${on ? "led-on" : ""}`} />;
 }
 

@@ -14,12 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.core.locale import Text, read, say
 from app.moments.text import clean_note, clean_words
 from app.moments.views import NewAnnotation
 from app.songs import drafts, taste
 from app.songs.cues import CueSheet, onset_check
 from app.songs.models import SavedSong, SongRender, SongRound
-from app.songs.novelty import threshold_of
+from app.songs.novelty import reason_text, threshold_of
 from app.songs.router import (
     JUDGMENT_EMPTY,
     SongJudgmentView,
@@ -33,8 +34,10 @@ from app.songs.service import SongNotFound, get_song
 router = APIRouter(prefix="/api/rounds", tags=["rounds"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
-NOT_FOUND = "Giro di bozze non trovato."
-NOT_A_DRAFT = "Questo brano non è una bozza di questo giro."
+NOT_FOUND = Text("Round of drafts not found.", "Giro di bozze non trovato.")
+NOT_A_DRAFT = Text(
+    "This song is not a draft of this round.", "Questo brano non è una bozza di questo giro."
+)
 
 
 class RoundSummary(BaseModel):
@@ -114,7 +117,7 @@ async def _round(session: AsyncSession, user: CurrentUser, round_id: uuid.UUID) 
     try:
         return await drafts.get_round(session, user.id, round_id, for_update=True)
     except drafts.RoundNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
 
 
 @router.get("")
@@ -148,7 +151,7 @@ async def get_one(round_id: uuid.UUID, user: CurrentUser, session: SessionDep) -
                 **song_summary(s, renders.get(s.id, []), judged.get(s.id, [])),
                 commitments=s.commitments,
                 status=s.draft_status or "proposed",
-                discard_reason=s.discard_reason,
+                discard_reason=reason_text(s.discard_reason),
                 novelty=s.novelty,
                 nearest_title=nearest.get(s.nearest_song_id) if s.nearest_song_id else None,
                 **_accents(sheet, renders.get(s.id, [])),
@@ -168,7 +171,7 @@ async def choose(
     try:
         song = await get_song(session, user.id, body.song_id, for_update=True)
     except SongNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_A_DRAFT) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_A_DRAFT)) from None
     render = await render_for(session, song, body.render_id)
     words = clean_words(body.words)
     note = clean_note(body.note)
@@ -186,11 +189,14 @@ async def choose(
             note=note,
         )
     except drafts.NotADraft:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_A_DRAFT) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_A_DRAFT)) from None
     except taste.KeptLimit:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            f"Hai già {taste.MAX_KEPT_PER_USER} render conservati: cancella qualche brano.",
+            say(
+                f"You already have {taste.MAX_KEPT_PER_USER} kept renders: delete some songs.",
+                f"Hai già {taste.MAX_KEPT_PER_USER} render conservati: cancella qualche brano.",
+            ),
         ) from None
     await session.commit()
     return judged_view(taste.Judged(annotation, render.song_version))

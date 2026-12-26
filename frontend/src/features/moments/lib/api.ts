@@ -1,6 +1,8 @@
 // The typed client of the moments (docs/features/moments.md #Page API): the library
 // under /api/moments, a render's FLAC, and the user's judgments.
+import { say } from "@engine/locale";
 import { apiCall } from "../../../lib/api-client";
+import { languageHeaders } from "../../../lib/locale";
 import type { MomentNote } from "./recorder";
 
 /** The features of a render (backend/app/render/features.py), the values this page reads. */
@@ -171,7 +173,13 @@ export function deleteAnnotation(momentId: string, annotationId: string): Promis
 
 /** The FLAC bytes of a render. */
 export async function fetchAudio(url: string): Promise<ArrayBuffer> {
-  const response = await fetch(url, { credentials: "same-origin" });
-  if (!response.ok) throw new Error(`audio non disponibile (errore ${response.status})`);
+  const response = await fetch(url, { credentials: "same-origin", headers: languageHeaders() });
+  if (!response.ok)
+    throw new Error(
+      say(
+        `audio not available (error ${response.status})`,
+        `audio non disponibile (errore ${response.status})`,
+      ),
+    );
   return response.arrayBuffer();
 }

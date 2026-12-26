@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
 import { login, type User } from "../lib/api";
 import { AccessField, AccessForm } from "./access-form";
 
@@ -24,7 +25,13 @@ export function LoginScreen({ intro, onLoggedIn }: Props) {
   };
 
   return (
-    <AccessForm label="Accesso" intro={intro} submit="Entra" busyLabel="Entro…" onSubmit={submit}>
+    <AccessForm
+      label={say("Login", "Accesso")}
+      intro={intro}
+      submit={say("Log in", "Entra")}
+      busyLabel={say("Logging in…", "Entro…")}
+      onSubmit={submit}
+    >
       <AccessField
         label="Email"
         type="email"

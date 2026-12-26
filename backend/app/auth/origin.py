@@ -11,6 +11,7 @@ import json
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.config import get_settings
+from app.core.locale import say
 
 API_PREFIX = "/api"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -36,10 +37,16 @@ class OriginGuard:
         if scope["type"] == "http" and self._guarded(scope):
             headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope["headers"]}
             if not origin_allowed(headers.get("origin")):
-                await self._refuse(send, "origine non consentita")
+                await self._refuse(send, say("origin not allowed", "origine non consentita"))
                 return
             if not _is_json(headers.get("content-type")):
-                await self._refuse(send, "serve un corpo JSON (Content-Type: application/json)")
+                await self._refuse(
+                    send,
+                    say(
+                        "a JSON body is needed (Content-Type: application/json)",
+                        "serve un corpo JSON (Content-Type: application/json)",
+                    ),
+                )
                 return
         await self.app(scope, receive, send)
 

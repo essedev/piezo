@@ -16,6 +16,7 @@ from sqlalchemy import Row, cast, func, literal, select
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locale import say
 from app.engine.catalog import Catalog
 from app.patch.models import SavedPatch
 from app.patch.schema import Patch, patch_errors
@@ -47,10 +48,14 @@ def parse_graph(graph: dict[str, Any], catalog: Catalog) -> Patch:
             f"{'.'.join(str(part) for part in e['loc']) or 'patch'}: {e['msg']}"
             for e in error.errors()
         ]
-        raise InvalidPatch(f"patch non valida: {'; '.join(problems)}") from None
+        raise InvalidPatch(
+            say(f"invalid patch: {'; '.join(problems)}", f"patch non valida: {'; '.join(problems)}")
+        ) from None
     errors = patch_errors(patch, catalog)
     if errors:
-        raise InvalidPatch(f"patch non valida: {'; '.join(errors)}")
+        raise InvalidPatch(
+            say(f"invalid patch: {'; '.join(errors)}", f"patch non valida: {'; '.join(errors)}")
+        )
     return patch
 
 
@@ -110,7 +115,9 @@ async def create_patch(
         try:
             await get_patch(session, user_id, parent_id)
         except PatchNotFound:
-            raise InvalidPatch("la patch di partenza non esiste") from None
+            raise InvalidPatch(
+                say("the patch it comes from does not exist", "la patch di partenza non esiste")
+            ) from None
     count = await session.scalar(
         select(func.count()).select_from(SavedPatch).where(*_active(user_id))
     )

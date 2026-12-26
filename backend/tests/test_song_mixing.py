@@ -37,9 +37,9 @@ def test_a_level_curve_fades_to_silence_in_steps() -> None:
 
 
 def test_the_level_is_checked() -> None:
-    with pytest.raises(ValueError, match="ordine di battito"):
+    with pytest.raises(ValueError, match="the level go in order of beat"):
         song(level=level((4, 0), (2, -6)))
-    with pytest.raises(ValueError, match="da -60 a 12 dB"):
+    with pytest.raises(ValueError, match="from -60 to 12 dB"):
         song(level=level((0, 20)))
 
 

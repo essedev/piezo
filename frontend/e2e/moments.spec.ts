@@ -62,7 +62,7 @@ test("record a moment, find it in the library, listen, judge it and open its pat
   await library.getByRole("listitem").scrollIntoViewIfNeeded();
   await picture(page, "3-libreria", true);
   await library.getByRole("button", { name: "Apri il momento Tre note" }).click();
-  await expect(page).toHaveURL(/\/momenti\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/moments\/[0-9a-f-]{36}$/);
 
   // The moment: its render plays on the page's context, the outline fills as it goes.
   await expect(page.getByLabel("Titolo del momento")).toHaveValue("Tre note");

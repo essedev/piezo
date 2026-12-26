@@ -45,12 +45,14 @@ from app.audio.service import (
 )
 from app.clap import EMBEDDING_MODEL
 from app.clap.runtime import get_clap
+from app.core.locale import Text, read, speaking
 from app.engine import host
 from app.render.curve import beat_segments, curve
 from app.render.embedding import audio_embedding, embed_flac
 from app.render.engine import (
     AUDIO_MEDIA_TYPE,
     RENDER_SAMPLE_RATE,
+    TOO_MANY_NOTES,
     RenderFailed,
     flac_of,
     one_at_a_time,
@@ -63,7 +65,7 @@ from app.songs.models import SavedSong, SongRender
 from app.songs.novelty import measure_novelty
 from app.songs.schema import Song
 from app.songs.service import SongConflict, get_song
-from app.songs.tracks import render_track, wav_of
+from app.songs.tracks import ENGINE_CHANGED, render_track, wav_of
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +74,40 @@ MAX_PENDING_PER_USER = 3
 PENDING = ("queued", "rendering")
 # Renders embedded per query by embed_missing_songs.
 EMBED_BATCH = 20
-INTERRUPTED = "interrotto da un riavvio del server: rifai il render"
+INTERRUPTED = Text(
+    "interrupted by a restart of the server: render again",
+    "interrotto da un riavvio del server: rifai il render",
+)
+NO_NOTES = Text(
+    "the song has no notes: give it a length with length_beats",
+    "il brano non ha note: dagli una durata con length_beats",
+)
+NOTHING_PLAYS = Text(
+    "no track to play: they are all muted or there are none",
+    "nessuna traccia da suonare: sono tutte mute o non ce ne sono",
+)
+NO_SPACE = Text(
+    "out of temporary space. Try without separate tracks or wait for the files to expire "
+    "after a day",
+    "spazio temporaneo esaurito. Prova senza tracce separate o attendi la scadenza dei file "
+    "dopo un giorno",
+)
+INTERNAL = Text("internal error of the render", "errore interno del render")
+FAILURES = (
+    INTERRUPTED,
+    NO_NOTES,
+    NOTHING_PLAYS,
+    NO_SPACE,
+    INTERNAL,
+    TOO_MANY_NOTES,
+    ENGINE_CHANGED,
+)
+
+
+def failure_text(stored: str | None) -> str | None:
+    """Why a render failed, in the language of who asks. A job outlives the request that made
+    it, so its error is stored in English; a piezo that spoke only Italian stored that."""
+    return next((read(failure) for failure in FAILURES if stored in failure), stored)
 
 
 class TooManyRenders(Exception):
@@ -217,14 +252,15 @@ async def fail_interrupted(sessions: async_sessionmaker[AsyncSession]) -> None:
         await session.execute(
             update(SongRender)
             .where(SongRender.status.in_(PENDING))
-            .values(status="failed", error=INTERRUPTED, finished_at=datetime.now(UTC))
+            .values(status="failed", error=INTERRUPTED.en, finished_at=datetime.now(UTC))
         )
 
 
 async def run_render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UUID) -> None:
     """Renders a queued song render to the end, or marks it failed with the reason."""
     try:
-        await _render(sessions, render_id)
+        with speaking("en"):
+            await _render(sessions, render_id)
     except (SongFailed, RenderFailed) as error:
         await _finish(sessions, render_id, status="failed", error=str(error))
     except AudioQuota:
@@ -232,12 +268,11 @@ async def run_render(sessions: async_sessionmaker[AsyncSession], render_id: uuid
             sessions,
             render_id,
             status="failed",
-            error="spazio temporaneo esaurito. Prova senza tracce separate o attendi "
-            "la scadenza dei file dopo un giorno",
+            error=NO_SPACE.en,
         )
     except Exception:
         logger.exception("song render %s failed", render_id)
-        await _finish(sessions, render_id, status="failed", error="errore interno del render")
+        await _finish(sessions, render_id, status="failed", error=INTERNAL.en)
 
 
 async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UUID) -> None:
@@ -255,11 +290,11 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
     duration = song.duration_s()
     frames = frames_of(duration, RENDER_SAMPLE_RATE)
     if frames <= 0:
-        raise SongFailed("il brano non ha note: dagli una durata con length_beats")
+        raise SongFailed(NO_NOTES.en)
     playing = [t for t in song.tracks if not t.muted]
     if not playing:
-        raise SongFailed("nessuna traccia da suonare: sono tutte mute o non ce ne sono")
-    name = title or "brano"
+        raise SongFailed(NOTHING_PLAYS.en)
+    name = title or "song"
     if loop:
         name += " - loop"
     left: NDArray[np.float32] | None = None

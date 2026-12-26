@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { read, say } from "@engine/locale";
 import type { User } from "../../auth/lib/api";
 import { Logo } from "../../workspace/components/chrome";
+import { useAccountLanguage } from "../../preferences/hooks/use-features";
 import { useConsent } from "../hooks/use-consent";
 import { SCOPE_LABELS, clientLabel, clientSite, type ConsentRequest } from "../lib/api";
 
@@ -12,9 +14,12 @@ interface Props {
 // An MCP client asks to use piezo: who it is, where the answer goes, which permissions. The
 // user can leave out writing; reading comes with any access.
 export function ConsentScreen({ requestId, user }: Props) {
+  useAccountLanguage();
   const { state, approve, deny } = useConsent(requestId);
-  if (state.status === "loading") return <Card>{note("Carico la richiesta…")}</Card>;
-  if (state.status === "leaving") return <Card>{note("Torno al client…")}</Card>;
+  if (state.status === "loading")
+    return <Card>{note(say("Loading the request…", "Carico la richiesta…"))}</Card>;
+  if (state.status === "leaving")
+    return <Card>{note(say("Going back to the client…", "Torno al client…"))}</Card>;
   if (state.status === "error") return <ConsentError message={state.message} />;
   return (
     <Decision
@@ -36,7 +41,10 @@ export function ConsentError({ message }: { message: string }) {
         {message}
       </p>
       <p className="text-[12px] leading-snug text-ink-muted">
-        Puoi chiudere questa scheda e riprovare dal client.
+        {say(
+          "You can close this tab and try again from the client.",
+          "Puoi chiudere questa scheda e riprovare dal client.",
+        )}
       </p>
     </Card>
   );
@@ -56,32 +64,39 @@ function Decision(props: {
   const site = clientSite(request);
   const chosen = request.scopes.filter((scope) => scope !== "patch:write" || write);
   return (
-    <Card label="Consenso">
+    <Card label={say("Consent", "Consenso")}>
       <div className="flex items-center gap-3">
         <ClientLogo src={request.logo_uri} />
         <h2 className="text-[15px] leading-snug font-semibold text-ink">{name}</h2>
       </div>
       <p className="text-[13px] leading-snug text-ink-muted">
-        chiede di usare piezo con l'account di <span className="text-ink">{user.email}</span>.
+        {say("asks to use piezo with the account of", "chiede di usare piezo con l'account di")}{" "}
+        <span className="text-ink">{user.email}</span>.
       </p>
       <dl className="flex flex-col gap-2 text-[12px] leading-snug">
-        <Fact term="Chi è">
+        <Fact term={say("Who it is", "Chi è")}>
           {site
-            ? `Identificato dal sito ${site}.`
-            : "Si è registrato da solo: il nome non è verificato."}
+            ? say(`Identified by the site ${site}.`, `Identificato dal sito ${site}.`)
+            : say(
+                "It registered on its own: the name is not verified.",
+                "Si è registrato da solo: il nome non è verificato.",
+              )}
         </Fact>
-        <Fact term="Risposta a">
+        <Fact term={say("Answer to", "Risposta a")}>
           <span className="font-mono text-ink">{request.redirect_host}</span>
           {request.loopback && (
             <span className="block text-ink-muted">
-              Un programma su questo computer: approva solo se l'hai avviato tu.
+              {say(
+                "A program on this computer: approve only if you started it.",
+                "Un programma su questo computer: approva solo se l'hai avviato tu.",
+              )}
             </span>
           )}
         </Fact>
       </dl>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase">
-          Permessi
+          {say("Permissions", "Permessi")}
         </legend>
         {request.scopes.map((scope) => (
           <label key={scope} className="flex cursor-pointer items-start gap-2 text-[12px]">
@@ -93,7 +108,9 @@ function Decision(props: {
               disabled={scope !== "patch:write" || busy}
               onChange={(event) => setWrite(event.target.checked)}
             />
-            <span className="leading-snug text-ink">{SCOPE_LABELS[scope] ?? scope}</span>
+            <span className="leading-snug text-ink">
+              {SCOPE_LABELS[scope] ? read(SCOPE_LABELS[scope]) : scope}
+            </span>
           </label>
         ))}
       </fieldset>
@@ -109,7 +126,7 @@ function Decision(props: {
           onClick={props.onDeny}
           className="cursor-pointer rounded-block border border-line px-3 py-1.5 font-mono text-[11px] tracking-[0.06em] text-ink-muted uppercase hover:border-line-strong hover:text-ink disabled:cursor-default disabled:opacity-60"
         >
-          Rifiuta
+          {say("Refuse", "Rifiuta")}
         </button>
         <button
           type="button"
@@ -117,7 +134,7 @@ function Decision(props: {
           onClick={() => props.onApprove(chosen)}
           className="cursor-pointer rounded-block border border-accent px-3 py-1.5 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-accent hover:text-surface disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-accent"
         >
-          {busy ? "Un momento…" : "Approva"}
+          {busy ? say("One moment…", "Un momento…") : say("Approve", "Approva")}
         </button>
       </div>
     </Card>

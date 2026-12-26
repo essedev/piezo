@@ -1,6 +1,7 @@
 // "Aggiungi traccia": a voice between a keyboard and a speaker, or a saved patch of the library,
 // becomes a new track of the song, as for an agent's set_tracks with voice or patch_id.
 import { useState } from "react";
+import { say } from "@engine/locale";
 import { parsePatch } from "@engine/patch";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Song } from "@engine/song";
@@ -48,20 +49,22 @@ export function AddTrackDialog({ catalog, onAdd, onClose }: Props) {
     add(voice.id, voice.name, async () => (await fetchInstrument(voice.id)).patch, !voice.factory);
 
   return (
-    <Dialog title="Aggiungi traccia" onClose={onClose}>
+    <Dialog title={say("Add track", "Aggiungi traccia")} onClose={onClose}>
       <p className="text-[12.5px] leading-relaxed text-ink-muted">
-        La traccia suona una copia della voce o della patch: cambiare l&apos;originale dopo non
-        cambia il brano.
+        {say(
+          "The track plays a copy of the voice or the patch: changing the original later does not change the song.",
+          "La traccia suona una copia della voce o della patch: cambiare l'originale dopo non cambia il brano.",
+        )}
       </p>
       <VoiceList onChoose={(voice) => void addVoice(voice)} busy={loading} />
       {library.query.isError && (
         <p role="alert" className="text-[12px] text-danger">
-          Patch non caricate: {errorMessage(library.query.error)}.
+          {say("Patches not loaded:", "Patch non caricate:")} {errorMessage(library.query.error)}.
         </p>
       )}
       {patches && patches.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-[12px] text-ink-muted">Le tue patch</h3>
+          <h3 className="text-[12px] text-ink-muted">{say("Your patches", "Le tue patch")}</h3>
           <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
             {patches.map((patch) => (
               <li key={patch.id}>
@@ -87,12 +90,12 @@ export function AddTrackDialog({ catalog, onAdd, onClose }: Props) {
       )}
       {failed && (
         <p role="alert" className="text-[12px] text-danger">
-          Traccia non aggiunta: {failed}.
+          {say("Track not added:", "Traccia non aggiunta:")} {failed}.
         </p>
       )}
       <DialogButtons>
         <DialogButton type="button" onClick={onClose}>
-          Chiudi
+          {say("Close", "Chiudi")}
         </DialogButton>
       </DialogButtons>
     </Dialog>

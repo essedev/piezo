@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { moduleSpec, type Patch } from "@engine/patch";
 import type { LayerListening } from "../hooks/use-layers";
@@ -27,12 +28,12 @@ export function LayersPanel({ listen, patch, catalog, onClose, immersive }: Prop
 
   return (
     <section
-      aria-label="Livelli"
+      aria-label={say("Layers", "Livelli")}
       className={`panel-in absolute left-3 z-20 flex max-h-[60%] w-72 flex-col overflow-hidden rounded-block border border-line bg-panel/95 shadow-2xl shadow-black/60 backdrop-blur ${immersive ? "top-14" : "top-3"}`}
     >
       <header className="flex items-center gap-2 border-b border-line px-3 py-2">
         <h2 className="flex-1 font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase">
-          Livelli
+          {say("Layers", "Livelli")}
         </h2>
         <button
           type="button"
@@ -40,12 +41,12 @@ export function LayersPanel({ listen, patch, catalog, onClose, immersive }: Prop
           disabled={!isolating}
           className="cursor-pointer rounded-block px-1.5 py-0.5 font-mono text-[10px] tracking-[0.06em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
         >
-          Ascolta tutto
+          {say("Listen to everything", "Ascolta tutto")}
         </button>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Chiudi i livelli"
+          aria-label={say("Close the layers", "Chiudi i livelli")}
           className="flex size-6 cursor-pointer items-center justify-center rounded-block text-ink-muted hover:bg-panel-head hover:text-ink"
         >
           ×
@@ -54,15 +55,16 @@ export function LayersPanel({ listen, patch, catalog, onClose, immersive }: Prop
       {probe && (
         <div className="flex items-center gap-2 border-b border-line px-3 py-2 text-[12px] text-ink">
           <p className="min-w-0 flex-1">
-            Senti solo {moduleName(patch, catalog, probe.module)}
-            {probedPort && `, ${probedPort.label.toLowerCase()}`}: i livelli tornano quando smetti.
+            {say("You hear only", "Senti solo")} {moduleName(patch, catalog, probe.module)}
+            {probedPort && `, ${probedPort.label.toLowerCase()}`}
+            {say(": the layers come back when you stop.", ": i livelli tornano quando smetti.")}
           </p>
           <button
             type="button"
             onClick={() => listen.toggleProbe(probe)}
             className="shrink-0 cursor-pointer rounded-block border border-line px-2 py-1 font-mono text-[10px] tracking-[0.06em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink"
           >
-            Smetti
+            {say("Stop", "Smetti")}
           </button>
         </div>
       )}
@@ -74,8 +76,10 @@ export function LayersPanel({ listen, patch, catalog, onClose, immersive }: Prop
         </ul>
       ) : (
         <p className="px-3 py-3 text-[12px] leading-relaxed text-ink-muted">
-          Questa patch arriva all'Altoparlante come un suono solo. Per sentirne un pezzo, fai clic
-          destro su un modulo e scegli Ascolta qui.
+          {say(
+            "This patch reaches the Speaker as a single sound. To hear a part of it, right-click a module and choose Listen here.",
+            "Questa patch arriva all'Altoparlante come un suono solo. Per sentirne un pezzo, fai clic destro su un modulo e scegli Ascolta qui.",
+          )}
         </p>
       )}
     </section>

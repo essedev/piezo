@@ -9,7 +9,13 @@ export default defineConfig({
   workers: 1,
   // A failure keeps its trace (actions, DOM, console, network) in test-results/: the CI
   // uploads it, since a runner leaves nothing else to look at.
-  use: { baseURL: BASE_URL, ...devices["Desktop Chrome"], trace: "retain-on-failure" },
+  // The specs read the page in Italian; english.spec.ts asks for the other language itself.
+  use: {
+    baseURL: BASE_URL,
+    ...devices["Desktop Chrome"],
+    locale: "it-IT",
+    trace: "retain-on-failure",
+  },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
     {

@@ -1,15 +1,14 @@
 // How the song screen lays a song out: the width of a beat, how much of the song the timeline
 // shows, and the names of notes on the piano roll.
 import { barBeats, songDuration, type Song } from "@engine/song";
+import { noteName } from "../../../lib/notes";
 
 /** How wide a beat is on the timeline, in px. */
 export const BEAT_PX = 18;
 
-const NAMES = ["Do", "Do♯", "Re", "Re♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
-
-/** A MIDI note as the page names it: 60 is Do4, as on the Music Box. */
-export function noteName(note: number): string {
-  return `${NAMES[note % 12]}${Math.floor(note / 12) - 1}`;
+/** A MIDI note as the piano roll names it, with a true sharp sign: C♯4, or Do♯4 in Italian. */
+export function rollNoteName(note: number): string {
+  return noteName(note).replace("#", "♯");
 }
 
 /** How many beats the timeline shows: the song, at least four bars, and a bar more to write. */

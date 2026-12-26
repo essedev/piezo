@@ -1,6 +1,9 @@
 // Which optional features are on, read once from the server and shared by every component
 // through TanStack Query; a change shows at once and goes back if the server refuses it.
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Locale } from "@engine/locale";
+import { chooseLocale, rememberLocale, takeLocaleChoice } from "../../../lib/locale";
 import { fetchPreferences, savePreferences } from "../lib/api";
 import { featureOn, type FeatureId, type Preferences } from "../lib/features";
 
@@ -48,6 +51,34 @@ export function useFeatures(): Features {
       })),
     error: preferences.error,
   };
+}
+
+/** The way to change the language of the page and keep the choice with the account. */
+export function useLanguage() {
+  const preferences = usePreferences();
+  return {
+    set: (language: Locale) => {
+      chooseLocale(language);
+      preferences.update((current) => ({ ...current, language }));
+    },
+    error: preferences.error,
+  };
+}
+
+/**
+ * Brings the page and the account to the same language, once the preferences are here: a choice
+ * made on this browser before the login goes to the account, otherwise the account's is shown.
+ */
+export function useAccountLanguage(): void {
+  const { data, update } = usePreferences();
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!data || settled.current) return;
+    settled.current = true;
+    const chosen = takeLocaleChoice();
+    if (chosen && chosen !== data.language) update((current) => ({ ...current, language: chosen }));
+    else if (data.language) rememberLocale(data.language);
+  }, [data, update]);
 }
 
 /** The user's novelty threshold of drafts, once known, and the way to change it. */

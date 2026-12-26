@@ -8,5 +8,11 @@ export default defineConfig({
   testDir: "e2e-selfhost",
   outputDir: "test-results/selfhost",
   workers: 1,
-  use: { baseURL: BASE_URL, ...devices["Desktop Chrome"], trace: "retain-on-failure" },
+  // The specs read the page in Italian.
+  use: {
+    baseURL: BASE_URL,
+    ...devices["Desktop Chrome"],
+    locale: "it-IT",
+    trace: "retain-on-failure",
+  },
 });

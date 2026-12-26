@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.core.locale import Text, read, say
 from app.engine.catalog import Catalog, get_catalog
 from app.library.names import InvalidName, checked_name
 from app.moments.text import clean_note, clean_words
@@ -41,14 +42,29 @@ router = APIRouter(prefix="/api/songs", tags=["songs"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 
-NOT_FOUND = "Brano non trovato."
-EXAMPLE_NOT_FOUND = "Brano di esempio non trovato."
-RENDER_NOT_FOUND = "Render non trovato, o scaduto: chiedi di nuovo il render del brano."
-RENDER_NOT_DONE = "Il render non è ancora finito, o è fallito: non c'è audio da giudicare."
-JUDGMENT_NOT_FOUND = "Giudizio non trovato."
-SONG_LIMIT = f"Hai già {MAX_SONGS_PER_USER} brani: eliminane qualcuno."
-SONG_CONFLICT = "Il brano è cambiato nel frattempo (un agente o un'altra pagina): ricaricalo."
-JUDGMENT_EMPTY = "un giudizio vuoto: dai valenza, attivazione, parole o una nota"
+NOT_FOUND = Text("Song not found.", "Brano non trovato.")
+EXAMPLE_NOT_FOUND = Text("Example song not found.", "Brano di esempio non trovato.")
+RENDER_NOT_FOUND = Text(
+    "Render not found, or expired: ask for the song's render again.",
+    "Render non trovato, o scaduto: chiedi di nuovo il render del brano.",
+)
+RENDER_NOT_DONE = Text(
+    "The render is not done yet, or it failed: there is no audio to judge.",
+    "Il render non è ancora finito, o è fallito: non c'è audio da giudicare.",
+)
+JUDGMENT_NOT_FOUND = Text("Judgment not found.", "Giudizio non trovato.")
+SONG_LIMIT = Text(
+    f"You already have {MAX_SONGS_PER_USER} songs: delete some.",
+    f"Hai già {MAX_SONGS_PER_USER} brani: eliminane qualcuno.",
+)
+SONG_CONFLICT = Text(
+    "The song changed in the meantime (an agent or another page): reload it.",
+    "Il brano è cambiato nel frattempo (un agente o un'altra pagina): ricaricalo.",
+)
+JUDGMENT_EMPTY = Text(
+    "an empty judgment: give valence, arousal, words or a note",
+    "un giudizio vuoto: dai valenza, attivazione, parole o una nota",
+)
 # The renders of a song the page shows, newest first.
 MAX_RENDERS_SHOWN = 10
 
@@ -164,7 +180,7 @@ def _document(data: dict[str, Any] | None) -> Song:
         return Song.model_validate(data or {})
     except ValidationError as error:
         problems = "; ".join(
-            f"{'.'.join(str(part) for part in e['loc']) or 'brano'}: {e['msg']}"
+            f"{'.'.join(str(part) for part in e['loc']) or say('song', 'brano')}: {e['msg']}"
             for e in error.errors()
         )
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problems) from None
@@ -211,7 +227,7 @@ async def song_for(session: AsyncSession, user: CurrentUser, song_id: uuid.UUID)
     try:
         return await get_song(session, user.id, song_id)
     except SongNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
 
 
 async def render_for(session: AsyncSession, song: SavedSong, render_id: uuid.UUID) -> SongRender:
@@ -219,9 +235,9 @@ async def render_for(session: AsyncSession, song: SavedSong, render_id: uuid.UUI
     try:
         return await taste.heard_render(session, song, render_id)
     except taste.RenderNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, RENDER_NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(RENDER_NOT_FOUND)) from None
     except taste.RenderNotDone:
-        raise HTTPException(status.HTTP_409_CONFLICT, RENDER_NOT_DONE) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, read(RENDER_NOT_DONE)) from None
 
 
 @router.get("")
@@ -263,9 +279,9 @@ async def copy_example(
         example = find_example(example_id)
         row = await create_song(session, user.id, example.title, example.song, catalog)
     except ExampleNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, EXAMPLE_NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(EXAMPLE_NOT_FOUND)) from None
     except SongLimit:
-        raise HTTPException(status.HTTP_409_CONFLICT, SONG_LIMIT) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, read(SONG_LIMIT)) from None
     await session.commit()
     return SongDocument(id=row.id, title=row.title, version=row.version, document=row.document)
 
@@ -295,7 +311,7 @@ async def delete_one(song_id: uuid.UUID, user: CurrentUser, session: SessionDep)
     try:
         await delete_song(session, user.id, song_id)
     except SongNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     await session.commit()
 
 
@@ -332,7 +348,7 @@ async def judge(
     words = clean_words(body.words)
     note = clean_note(body.note)
     if body.valence is None and body.arousal is None and not words and note is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, JUDGMENT_EMPTY)
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, read(JUDGMENT_EMPTY))
     try:
         annotation = await taste.judge(
             session,
@@ -346,7 +362,10 @@ async def judge(
     except taste.KeptLimit:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            f"Hai già {taste.MAX_KEPT_PER_USER} render conservati: cancella qualche brano.",
+            say(
+                f"You already have {taste.MAX_KEPT_PER_USER} kept renders: delete some songs.",
+                f"Hai già {taste.MAX_KEPT_PER_USER} render conservati: cancella qualche brano.",
+            ),
         ) from None
     await session.commit()
     return judged_view(taste.Judged(annotation, render.song_version))
@@ -361,7 +380,7 @@ async def deletejudged_view(
     try:
         await taste.delete_judgment(session, row, annotation_id)
     except taste.JudgmentNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, JUDGMENT_NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(JUDGMENT_NOT_FOUND)) from None
     await session.commit()
 
 
@@ -377,7 +396,11 @@ async def similar(
     row = await song_for(session, user, song_id)
     if row.audio_embedding is None:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Il brano non ha ancora un render misurato con CLAP."
+            status.HTTP_409_CONFLICT,
+            say(
+                "The song has no render measured with CLAP yet.",
+                "Il brano non ha ancora un render misurato con CLAP.",
+            ),
         )
     found = await taste.similar_songs(
         session, user.id, list(row.audio_embedding), exclude=[row.id], limit=limit
@@ -397,7 +420,7 @@ async def post_song(
     except InvalidSong as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     except SongLimit:
-        raise HTTPException(status.HTTP_409_CONFLICT, SONG_LIMIT) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, read(SONG_LIMIT)) from None
     await session.commit()
     return SongDocument(id=row.id, title=row.title, version=row.version, document=row.document)
 
@@ -425,13 +448,13 @@ async def put_document(
     try:
         row = await get_song(session, user.id, song_id, for_update=True)
     except SongNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     try:
         await change_song(
             session, row, song, catalog, title=title, expected_version=body.expected_version
         )
     except SongConflict:
-        raise HTTPException(status.HTTP_409_CONFLICT, SONG_CONFLICT) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, read(SONG_CONFLICT)) from None
     except InvalidSong as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     await session.commit()

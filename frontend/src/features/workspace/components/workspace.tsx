@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { patchCatalog } from "@engine/patch";
 import type { EngineModule } from "../../../audio/engine-module";
 import type { User } from "../../auth/lib/api";
+import { useLocalizedCatalog } from "../../catalog/lib/localized";
 import { ModulePalette } from "../../canvas/components/module-palette";
 import { PatchCanvas } from "../../canvas/components/patch-canvas";
 import { Screensaver } from "../../screensaver/components/screensaver";
@@ -62,7 +63,7 @@ interface Props {
 // immersive one where only the devices and cables show until something is called up.
 export function Workspace(props: Props) {
   const { engine, account, session, playback, actions, toast } = props;
-  const { catalog } = engine;
+  const catalog = useLocalizedCatalog(engine.catalog);
   const { patch, apply } = session;
   const overlays = useOverlays();
   const [menuOpen, setMenuOpen] = useState(false);

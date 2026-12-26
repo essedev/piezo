@@ -2,6 +2,7 @@
 // MCP tools (M3) produce the same operations, so undo, history and sync work for both. Since
 // v4 most operations take `definition`: they then apply inside that sub-patch definition
 // (docs/features/subpatch.md #Operations).
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import {
   LABEL_MAX,
@@ -121,7 +122,12 @@ export function applyOperation(patch: Patch, op: Operation, catalog: Catalog): A
   if (applied.patch.definitions) {
     const errors = unrollPatch(applied.patch, catalog).errors;
     if (errors.length > 0) {
-      throw new OperationError(`la patch non si può suonare: ${errors.join("; ")}`);
+      throw new OperationError(
+        say(
+          `the patch cannot be played: ${errors.join("; ")}`,
+          `la patch non si può suonare: ${errors.join("; ")}`,
+        ),
+      );
     }
   }
   return applied;
@@ -131,14 +137,22 @@ function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
   switch (op.op) {
     case "replace_patch": {
       const errors = patchErrors(op.patch, catalog);
-      if (errors.length > 0) throw new OperationError(`patch non valida: ${errors.join("; ")}`);
+      if (errors.length > 0)
+        throw new OperationError(
+          say(`invalid patch: ${errors.join("; ")}`, `patch non valida: ${errors.join("; ")}`),
+        );
       return { patch: op.patch, inverse: [{ op: "replace_patch", patch }] };
     }
     case "set_definition": {
       const inner = innerCatalog(catalog);
       const errors = definitionErrors(op.id, op.definition, inner);
       if (errors.length > 0) {
-        throw new OperationError(`definizione non valida: ${errors.join("; ")}`);
+        throw new OperationError(
+          say(
+            `invalid definition: ${errors.join("; ")}`,
+            `definizione non valida: ${errors.join("; ")}`,
+          ),
+        );
       }
       const before = patch.definitions?.[op.id];
       const changed = withDefinitions(patch, { ...patch.definitions, [op.id]: op.definition });
@@ -154,7 +168,10 @@ function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
         { ...next, scenes: { [op.id]: scene }, tempo: undefined },
         catalog,
       );
-      if (errors.length > 0) throw new OperationError(`scena non valida: ${errors.join("; ")}`);
+      if (errors.length > 0)
+        throw new OperationError(
+          say(`invalid scene: ${errors.join("; ")}`, `scena non valida: ${errors.join("; ")}`),
+        );
       const before = patch.scenes?.[op.id];
       return {
         patch: next,
@@ -167,7 +184,10 @@ function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
     }
     case "remove_scene": {
       const before = patch.scenes?.[op.id];
-      if (!before) throw new OperationError(`la scena "${op.id}" non esiste`);
+      if (!before)
+        throw new OperationError(
+          say(`there is no scene "${op.id}"`, `la scena "${op.id}" non esiste`),
+        );
       const { [op.id]: _removed, ...scenes } = patch.scenes ?? {};
       const { scenes: _old, ...rest } = patch;
       return {
@@ -177,10 +197,18 @@ function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
     }
     case "recall_scene": {
       const scene = patch.scenes?.[op.id];
-      if (!scene) throw new OperationError(`la scena "${op.id}" non esiste`);
+      if (!scene)
+        throw new OperationError(
+          say(`there is no scene "${op.id}"`, `la scena "${op.id}" non esiste`),
+        );
       const morph = op.morph_s ?? 0;
       if (!Number.isFinite(morph) || morph < 0 || morph > MAX_MORPH_S) {
-        throw new OperationError(`lo scivolamento va da 0 a ${MAX_MORPH_S} secondi`);
+        throw new OperationError(
+          say(
+            `the glide goes from 0 to ${MAX_MORPH_S} seconds`,
+            `lo scivolamento va da 0 a ${MAX_MORPH_S} secondi`,
+          ),
+        );
       }
       const inverse: Operation[] = [];
       const modules = patch.modules.map((m) => {
@@ -203,7 +231,10 @@ function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
       const next: Patch = op.tempo ? { ...rest, tempo: { ...op.tempo } } : rest;
       if (op.tempo) {
         const errors = sceneErrors({ ...next, scenes: undefined }, catalog);
-        if (errors.length > 0) throw new OperationError(`tempo non valido: ${errors.join("; ")}`);
+        if (errors.length > 0)
+          throw new OperationError(
+            say(`invalid tempo: ${errors.join("; ")}`, `tempo non valido: ${errors.join("; ")}`),
+          );
       }
       return {
         patch: next,
@@ -212,10 +243,18 @@ function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
     }
     case "remove_definition": {
       const before = patch.definitions?.[op.id];
-      if (!before) throw new OperationError(`la definizione "${op.id}" non esiste`);
+      if (!before)
+        throw new OperationError(
+          say(`there is no definition "${op.id}"`, `la definizione "${op.id}" non esiste`),
+        );
       const user = patch.modules.find((m) => m.type === `${SUB_PREFIX}${op.id}`);
       if (user) {
-        throw new OperationError(`la definizione "${op.id}" è usata da "${user.id}"`);
+        throw new OperationError(
+          say(
+            `the definition "${op.id}" is used by "${user.id}"`,
+            `la definizione "${op.id}" è usata da "${user.id}"`,
+          ),
+        );
       }
       const { [op.id]: _removed, ...rest } = patch.definitions ?? {};
       return {
@@ -230,7 +269,10 @@ function applyOne(patch: Patch, op: Operation, catalog: Catalog): Applied {
       }
       const id = op.definition;
       const definition = patch.definitions?.[id];
-      if (!definition) throw new OperationError(`la definizione "${id}" non esiste`);
+      if (!definition)
+        throw new OperationError(
+          say(`there is no definition "${id}"`, `la definizione "${id}" non esiste`),
+        );
       const { definition: _scope, ...inside } = op;
       const changed = applyToGraph(definition.patch, inside, innerCatalog(catalog));
       const patched = withDefinitions(patch, {
@@ -347,10 +389,18 @@ function applyGraphOperation(
 ): { patch: InnerPatch; inverse: Operation[] } {
   switch (op.op) {
     case "add_module": {
-      if (!MODULE_ID.test(op.id)) throw new OperationError(`id di modulo non valido: "${op.id}"`);
-      if (findModule(patch, op.id)) throw new OperationError(`il modulo "${op.id}" esiste già`);
+      if (!MODULE_ID.test(op.id))
+        throw new OperationError(
+          say(`invalid module id: "${op.id}"`, `id di modulo non valido: "${op.id}"`),
+        );
+      if (findModule(patch, op.id))
+        throw new OperationError(
+          say(`there is already a module "${op.id}"`, `il modulo "${op.id}" esiste già`),
+        );
       if (!moduleSpec(catalog, op.type)) {
-        throw new OperationError(`tipo di modulo sconosciuto: "${op.type}"`);
+        throw new OperationError(
+          say(`unknown module type: "${op.type}"`, `tipo di modulo sconosciuto: "${op.type}"`),
+        );
       }
       const module: PatchModule = withAllParams({ id: op.id, type: op.type, params: {} }, catalog);
       if (op.label) module.label = checkLabel(op.label);
@@ -374,11 +424,17 @@ function applyGraphOperation(
     }
     case "remove_module": {
       const index = patch.modules.findIndex((m) => m.id === op.id);
-      if (index < 0) throw new OperationError(`il modulo "${op.id}" non esiste`);
+      if (index < 0)
+        throw new OperationError(
+          say(`there is no module "${op.id}"`, `il modulo "${op.id}" non esiste`),
+        );
       const knob = patch.macros?.find((k) => k.targets.some((t) => t.module === op.id));
       if (knob) {
         throw new OperationError(
-          `"${op.id}" è mosso dalla manopola esposta "${knob.id}": togli prima la manopola`,
+          say(
+            `"${op.id}" is moved by the exposed knob "${knob.id}": remove the knob first`,
+            `"${op.id}" è mosso dalla manopola esposta "${knob.id}": togli prima la manopola`,
+          ),
         );
       }
       const module = patch.modules[index];
@@ -412,10 +468,12 @@ function applyGraphOperation(
     case "move_module": {
       const before = patch.layout.modules[op.id];
       if (!before || !findModule(patch, op.id)) {
-        throw new OperationError(`il modulo "${op.id}" non esiste`);
+        throw new OperationError(
+          say(`there is no module "${op.id}"`, `il modulo "${op.id}" non esiste`),
+        );
       }
       if (!Number.isFinite(op.position.x) || !Number.isFinite(op.position.y)) {
-        throw new OperationError("posizione non valida");
+        throw new OperationError(say("invalid position", "posizione non valida"));
       }
       return {
         patch: {
@@ -434,14 +492,26 @@ function applyGraphOperation(
       const key = cableKey(cable);
       if (checkPort(patch, catalog, cable.to, "inputs") === "param") {
         if (op.amount === undefined) {
-          throw new OperationError(`il cavo ${key} va in un parametro: serve la profondità`);
+          throw new OperationError(
+            say(
+              `the cable ${key} goes into a parameter: it needs a depth`,
+              `il cavo ${key} va in un parametro: serve la profondità`,
+            ),
+          );
         }
         cable.amount = checkAmount(op.amount);
       } else if (op.amount !== undefined) {
-        throw new OperationError(`il cavo ${key} va in un ingresso: non ha profondità`);
+        throw new OperationError(
+          say(
+            `the cable ${key} goes into an input: it has no depth`,
+            `il cavo ${key} va in un ingresso: non ha profondità`,
+          ),
+        );
       }
       if (patch.cables.some((c) => cableKey(c) === key)) {
-        throw new OperationError(`il cavo ${key} esiste già`);
+        throw new OperationError(
+          say(`there is already a cable ${key}`, `il cavo ${key} esiste già`),
+        );
       }
       const cables = [...patch.cables];
       cables.splice(op.index ?? cables.length, 0, cable);
@@ -453,7 +523,8 @@ function applyGraphOperation(
     case "disconnect": {
       const key = cableKey(op);
       const index = patch.cables.findIndex((c) => cableKey(c) === key);
-      if (index < 0) throw new OperationError(`il cavo ${key} non esiste`);
+      if (index < 0)
+        throw new OperationError(say(`there is no cable ${key}`, `il cavo ${key} non esiste`));
       return {
         patch: { ...patch, cables: patch.cables.filter((_, i) => i !== index) },
         inverse: [connectOp(patch.cables[index], index)],
@@ -462,10 +533,16 @@ function applyGraphOperation(
     case "set_amount": {
       const key = cableKey(op);
       const index = patch.cables.findIndex((c) => cableKey(c) === key);
-      if (index < 0) throw new OperationError(`il cavo ${key} non esiste`);
+      if (index < 0)
+        throw new OperationError(say(`there is no cable ${key}`, `il cavo ${key} non esiste`));
       const before = patch.cables[index].amount;
       if (before === undefined) {
-        throw new OperationError(`il cavo ${key} va in un ingresso: non ha profondità`);
+        throw new OperationError(
+          say(
+            `the cable ${key} goes into an input: it has no depth`,
+            `il cavo ${key} va in un ingresso: non ha profondità`,
+          ),
+        );
       }
       const amount = checkAmount(op.amount);
       return {
@@ -478,7 +555,10 @@ function applyGraphOperation(
     }
     case "set_param": {
       const module = findModule(patch, op.module);
-      if (!module) throw new OperationError(`il modulo "${op.module}" non esiste`);
+      if (!module)
+        throw new OperationError(
+          say(`there is no module "${op.module}"`, `il modulo "${op.module}" non esiste`),
+        );
       checkParam(catalog, module.type, module.id, op.param, op.value);
       const before = module.params[op.param];
       return {
@@ -494,7 +574,10 @@ function applyGraphOperation(
     case "set_frame": {
       const frame = { ...op.frame };
       const errors = frameErrors(op.id, frame);
-      if (errors.length > 0) throw new OperationError(`cornice non valida: ${errors.join("; ")}`);
+      if (errors.length > 0)
+        throw new OperationError(
+          say(`invalid frame: ${errors.join("; ")}`, `cornice non valida: ${errors.join("; ")}`),
+        );
       const before = patch.layout.frames?.[op.id];
       return {
         patch: withFrames(patch, { ...patch.layout.frames, [op.id]: frame }),
@@ -507,7 +590,10 @@ function applyGraphOperation(
     }
     case "remove_frame": {
       const before = patch.layout.frames?.[op.id];
-      if (!before) throw new OperationError(`la cornice "${op.id}" non esiste`);
+      if (!before)
+        throw new OperationError(
+          say(`there is no frame "${op.id}"`, `la cornice "${op.id}" non esiste`),
+        );
       const { [op.id]: _removed, ...frames } = patch.layout.frames ?? {};
       return {
         patch: withFrames(patch, frames),
@@ -516,7 +602,10 @@ function applyGraphOperation(
     }
     case "set_label": {
       const module = findModule(patch, op.module);
-      if (!module) throw new OperationError(`il modulo "${op.module}" non esiste`);
+      if (!module)
+        throw new OperationError(
+          say(`there is no module "${op.module}"`, `il modulo "${op.module}" non esiste`),
+        );
       const label = op.label === "" ? "" : checkLabel(op.label);
       const { label: before, ...rest } = module;
       const named: PatchModule = label ? { ...rest, label } : rest;
@@ -534,7 +623,12 @@ function applyGraphOperation(
       const graph = { ...patch, macros };
       const errors = macroErrors(graph, catalog);
       if (errors.length > 0) {
-        throw new OperationError(`manopola esposta non valida: ${errors.join("; ")}`);
+        throw new OperationError(
+          say(
+            `invalid exposed knob: ${errors.join("; ")}`,
+            `manopola esposta non valida: ${errors.join("; ")}`,
+          ),
+        );
       }
       return {
         patch: graph,
@@ -546,7 +640,10 @@ function applyGraphOperation(
     case "remove_macro": {
       const macros = patch.macros ?? [];
       const index = macros.findIndex((m) => m.id === op.id);
-      if (index < 0) throw new OperationError(`la manopola esposta "${op.id}" non esiste`);
+      if (index < 0)
+        throw new OperationError(
+          say(`there is no exposed knob "${op.id}"`, `la manopola esposta "${op.id}" non esiste`),
+        );
       const rest = macros.filter((m) => m.id !== op.id);
       const { macros: _old, ...graph } = patch;
       return {
@@ -558,14 +655,15 @@ function applyGraphOperation(
 }
 
 // The first free id named after the module's character, always numbered: "cristallo-1",
-// "cristallo-2"... It reads well in Italian, never repeats the technical kind, and tells
-// which instance it is. Lowercase ASCII, as the engine's ranks need.
+// "cristallo-2"... It never repeats the technical kind and tells which instance it is. The
+// name is the engine's own (Italian) in every language of the page: the backend derives the same. Lowercase ASCII, as the engine's ranks need.
 export function freeModuleId(
   patch: Pick<Patch, "modules" | "definitions">,
   catalog: Catalog,
   type: string,
 ): string {
-  const label = moduleSpec(patchCatalog(catalog, patch), type)?.label ?? type;
+  const spec = moduleSpec(patchCatalog(catalog, patch), type);
+  const label = spec?.id_label ?? spec?.label ?? type;
   const base =
     label
       .normalize("NFD")
@@ -599,7 +697,10 @@ function connectOp(cable: Cable, index: number): Operation {
 function checkAmount(amount: number): number {
   if (!Number.isFinite(amount) || Math.abs(amount) > MAX_AMOUNT) {
     throw new OperationError(
-      `profondità ${amount} fuori dall'intervallo -${MAX_AMOUNT}..${MAX_AMOUNT}`,
+      say(
+        `depth ${amount} is outside -${MAX_AMOUNT}..${MAX_AMOUNT}`,
+        `profondità ${amount} fuori dall'intervallo -${MAX_AMOUNT}..${MAX_AMOUNT}`,
+      ),
     );
   }
   return amount;
@@ -617,20 +718,34 @@ function checkPort(
   side: "inputs" | "outputs",
 ): "port" | "param" {
   const module = findModule(patch, ref.module);
-  if (!module) throw new OperationError(`il modulo "${ref.module}" non esiste`);
+  if (!module)
+    throw new OperationError(
+      say(`there is no module "${ref.module}"`, `il modulo "${ref.module}" non esiste`),
+    );
   const spec = moduleSpec(catalog, module.type);
   if (spec?.[side].some((p) => p.id === ref.port)) return "port";
   if (side === "inputs" && spec?.params.some((p) => p.id === ref.port)) return "param";
   const kind = side === "inputs" ? "ingresso" : "uscita";
-  throw new OperationError(`"${ref.module}" non ha l'${kind} "${ref.port}"`);
+  throw new OperationError(
+    say(
+      `"${ref.module}" has no ${kind === "ingresso" ? "input" : "output"} "${ref.port}"`,
+      `"${ref.module}" non ha l'${kind} "${ref.port}"`,
+    ),
+  );
 }
 
 function checkParam(catalog: Catalog, type: string, id: string, param: string, value: number) {
   const spec = moduleSpec(catalog, type)?.params.find((p) => p.id === param);
-  if (!spec) throw new OperationError(`"${id}" non ha il parametro "${param}"`);
+  if (!spec)
+    throw new OperationError(
+      say(`"${id}" has no parameter "${param}"`, `"${id}" non ha il parametro "${param}"`),
+    );
   if (!Number.isFinite(value) || value < spec.min || value > spec.max) {
     throw new OperationError(
-      `"${id}.${param}" vale ${value}, fuori dall'intervallo ${spec.min}..${spec.max}`,
+      say(
+        `"${id}.${param}" is ${value}, outside ${spec.min}..${spec.max}`,
+        `"${id}.${param}" vale ${value}, fuori dall'intervallo ${spec.min}..${spec.max}`,
+      ),
     );
   }
 }
@@ -638,7 +753,9 @@ function checkParam(catalog: Catalog, type: string, id: string, param: string, v
 function checkLabel(label: string): string {
   const trimmed = label.trim();
   if (trimmed === "" || trimmed.length > LABEL_MAX) {
-    throw new OperationError(`un nome va da 1 a ${LABEL_MAX} caratteri`);
+    throw new OperationError(
+      say(`a name has 1 to ${LABEL_MAX} characters`, `un nome va da 1 a ${LABEL_MAX} caratteri`),
+    );
   }
   return trimmed;
 }

@@ -211,9 +211,9 @@ async def test_operation_errors_name_the_operation_and_change_nothing(
         ]
         failed, text = await call_tool(client, token, "apply_operations", {"operations": ops})
         assert failed
-        # The operation's own message, the same in TypeScript and Python.
+        # The operation's own message, in English whatever language the page speaks.
         assert "Operation 2 of 2 (connect) failed" in text
-        assert '"cristallo-1" non ha l\'uscita "nope"' in text
+        assert '"cristallo-1" has no output "nope"' in text
         assert "Nothing was applied" in text
         _, live = await call_tool(client, token, "get_patch")
         assert live["version"] == 1
@@ -309,7 +309,7 @@ async def test_undo_and_redo_share_the_stack_and_can_be_strict(
         failed, redone = await call_tool(client, token, "redo")
         assert not failed and redone["kind"] == "redo" and redone["can_redo"] is False
         failed, text = await call_tool(client, token, "redo")
-        assert failed and "non c'è niente da ripetere" in text
+        assert failed and "there is nothing to redo" in text
 
 
 async def test_writes_reach_the_open_page_with_the_client_name(

@@ -14,6 +14,7 @@ from typing import Literal
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locale import say
 from app.engine.catalog import Catalog
 from app.patch.document import (
     DocumentState,
@@ -50,14 +51,14 @@ class NothingToUndo(OperationError):
     """The undo stack is empty."""
 
     def __init__(self) -> None:
-        super().__init__("non c'è niente da annullare")
+        super().__init__(say("there is nothing to undo", "non c'è niente da annullare"))
 
 
 class NothingToRedo(OperationError):
     """The redo stack is empty."""
 
     def __init__(self) -> None:
-        super().__init__("non c'è niente da ripetere")
+        super().__init__(say("there is nothing to redo", "non c'è niente da ripetere"))
 
 
 class AlreadyApplied(Exception):
@@ -108,7 +109,9 @@ async def create_live_patch(
     """Gives a user their live patch, at version 0; LivePatchExists if they have one."""
     errors = patch_errors(patch, catalog)
     if errors:
-        raise OperationError(f"patch non valida: {'; '.join(errors)}")
+        raise OperationError(
+            say(f"invalid patch: {'; '.join(errors)}", f"patch non valida: {'; '.join(errors)}")
+        )
     if await find_live_patch(session, user_id) is not None:
         raise LivePatchExists(str(user_id))
     # A new patch is untitled and clean: nothing in it is the user's work yet.
@@ -151,7 +154,7 @@ async def apply_change(
     now = now or datetime.now(UTC)
     live = await _guard(session, user_id, request_id, expected_version)
     if not ops:
-        raise OperationError("nessuna operazione da applicare")
+        raise OperationError(say("no operations to apply", "nessuna operazione da applicare"))
     applied = apply_operations(Patch.model_validate(live.patch), ops, catalog)
     switch = None if opens is None else switch_from(live, opens.document_id, opens.title)
     merge = coalesce_key is not None and await merges_with_last(

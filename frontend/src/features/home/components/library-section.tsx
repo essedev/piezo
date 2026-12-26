@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import type { Position } from "@engine/patch";
 import { errorMessage } from "../../../lib/api-client";
@@ -56,13 +57,19 @@ export function LibrarySection({ library, catalog, actions, onDuplicate }: Props
       .mutateAsync({ ids: [saved.id], folderId })
       .then(() => folderId && setOpen(folderId, true))
       .catch((error: unknown) =>
-        actions.report(`${saved.name} non spostata: ${errorMessage(error)}.`, true),
+        actions.report(
+          say(
+            `${saved.name} not moved: ${errorMessage(error)}.`,
+            `${saved.name} non spostata: ${errorMessage(error)}.`,
+          ),
+          true,
+        ),
       );
 
   const groups = list && groupLibrary(list, folders);
   return (
     <Section
-      title="Le mie patch"
+      title={say("My patches", "Le mie patch")}
       count={list?.length}
       action={
         list && (
@@ -71,47 +78,56 @@ export function LibrarySection({ library, catalog, actions, onDuplicate }: Props
             onClick={() => setDialog({ kind: "new" })}
             className="cursor-pointer rounded-block px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-ink-muted uppercase hover:bg-panel-head hover:text-ink focus-visible:outline-1 focus-visible:outline-accent"
           >
-            + Nuova cartella
+            {say("+ New folder", "+ Nuova cartella")}
           </button>
         )
       }
     >
-      {query.isPending && <SectionNote>Carico le tue patch…</SectionNote>}
+      {query.isPending && (
+        <SectionNote>{say("Loading your patches…", "Carico le tue patch…")}</SectionNote>
+      )}
       {query.isError && !list && (
         <SectionNote error>
-          Le mie patch non disponibili: {errorMessage(query.error)}.{" "}
+          {say("My patches not available:", "Le mie patch non disponibili:")}{" "}
+          {errorMessage(query.error)}.{" "}
           <button
             type="button"
             onClick={() => void query.refetch()}
             className="cursor-pointer text-ink underline underline-offset-2 hover:text-accent"
           >
-            Riprova
+            {say("Try again", "Riprova")}
           </button>
         </SectionNote>
       )}
       {library.folders.isError && list && (
         <SectionNote error>
-          Cartelle non disponibili: {errorMessage(library.folders.error)}.
+          {say("Folders not available:", "Cartelle non disponibili:")}{" "}
+          {errorMessage(library.folders.error)}.
         </SectionNote>
       )}
       {list?.length === 0 && folders.length === 0 && (
         <SectionNote>
-          Non hai ancora patch salvate. Apri una demo o parti da una patch vuota, poi salvala con
-          File, Salva.
+          {say(
+            "You have no saved patches yet. Open a demo or start from an empty patch, then save it with File, Save.",
+            "Non hai ancora patch salvate. Apri una demo o parti da una patch vuota, poi salvala con File, Salva.",
+          )}
         </SectionNote>
       )}
       {groups && groups.folders.length === 0 && groups.loose.length > 0 && (
-        <ul aria-label="Le mie patch" className="divide-y divide-line/60">
+        <ul aria-label={say("My patches", "Le mie patch")} className="divide-y divide-line/60">
           {groups.loose.map((saved) => row(saved, false))}
         </ul>
       )}
       {groups && groups.folders.length > 0 && (
-        <ul aria-label="Le mie patch" className="divide-y divide-line/60">
+        <ul aria-label={say("My patches", "Le mie patch")} className="divide-y divide-line/60">
           {groups.folders.map(({ folder, patches }) => {
             const isOpen = open.has(folder.id);
             const holds = patches.find((p) => p.id === document.id);
             return (
-              <li key={folder.id} aria-label={`Cartella ${folder.name}`}>
+              <li
+                key={folder.id}
+                aria-label={say(`Folder ${folder.name}`, `Cartella ${folder.name}`)}
+              >
                 <FolderHeader
                   name={folder.name}
                   count={patches.length}
@@ -127,7 +143,10 @@ export function LibrarySection({ library, catalog, actions, onDuplicate }: Props
                     {patches.map((saved) => row(saved, true))}
                     {patches.length === 0 && (
                       <li className="py-2.5 pr-4 pl-10 text-[12px] text-ink-faint">
-                        Vuota: con Sposta, su una patch, la metti qui.
+                        {say(
+                          "Empty: use Move on a patch to put it here.",
+                          "Vuota: con Sposta, su una patch, la metti qui.",
+                        )}
                       </li>
                     )}
                   </ul>
@@ -136,9 +155,9 @@ export function LibrarySection({ library, catalog, actions, onDuplicate }: Props
             );
           })}
           {groups.loose.length > 0 && (
-            <li aria-label="Fuori dalle cartelle">
+            <li aria-label={say("Outside the folders", "Fuori dalle cartelle")}>
               <p className="bg-panel-head/40 px-4 py-2 font-mono text-[10px] tracking-[0.12em] text-ink-faint uppercase">
-                Fuori dalle cartelle
+                {say("Outside the folders", "Fuori dalle cartelle")}
               </p>
               <ul className="divide-y divide-line/60 border-t border-line/60">
                 {groups.loose.map((saved) => row(saved, false))}

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { say } from "@engine/locale";
 import type { ModuleSpec } from "@engine/piezo_engine";
 import { useDisplayReader } from "../hooks/use-display";
 
@@ -56,7 +57,7 @@ export function ModuleDisplay({ moduleId, spec }: { moduleId: string; spec: Modu
       <canvas ref={canvas} className="block h-full w-full" aria-hidden />
       {!read && (
         <span className="absolute inset-0 flex items-center justify-center font-mono text-[9px] text-device-print">
-          Avvia l&apos;audio per vedere il segnale
+          {say("Start the audio to see the signal", "Avvia l'audio per vedere il segnale")}
         </span>
       )}
     </div>

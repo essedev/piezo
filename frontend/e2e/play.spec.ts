@@ -11,7 +11,7 @@ test.beforeEach(async () => {
 async function leftLevel(page: Page): Promise<number> {
   return page.evaluate(() => {
     // The slim meter of the bar is always there while the audio runs; the panel's draws the same.
-    const bar = document.querySelector<HTMLElement>('[data-level="S"]');
+    const bar = document.querySelector<HTMLElement>('[data-level="left"]');
     const match = bar?.style.transform.match(/scaleX\(([^)]+)\)/);
     return match ? Number(match[1]) : 0;
   });

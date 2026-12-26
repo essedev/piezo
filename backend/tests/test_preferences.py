@@ -39,6 +39,13 @@ async def test_preferences_start_empty_and_are_replaced(
     assert (await client.get("/api/me/preferences")).json() == {"features": {"layers": True}}
 
 
+async def test_the_language_is_kept(client: AsyncClient, session: AsyncSession) -> None:
+    await logged_in(client, session)
+    body = {"features": {}, "language": "en"}
+    assert (await client.put("/api/me/preferences", json=body)).status_code == 200
+    assert (await client.get("/api/me/preferences")).json() == body
+
+
 async def test_preferences_are_per_user(client: AsyncClient, session: AsyncSession) -> None:
     await logged_in(client, session)
     await client.put(
@@ -57,6 +64,7 @@ async def test_preferences_refuse_odd_ids_and_values(
         {"features": {"Layers!": True}},
         {"features": {"layers": "yes"}},
         {"features": {}, "theme": "light"},
+        {"features": {}, "language": "fr"},
         {"features": {f"f{i}": True for i in range(65)}},
     ):
         response = await client.put("/api/me/preferences", json=body)

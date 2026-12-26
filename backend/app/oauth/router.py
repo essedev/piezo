@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.client_ip import client_ip
 from app.core.config import get_settings
 from app.core.db import get_session
+from app.core.locale import say
 from app.oauth import scopes
 from app.oauth.authorization import AuthorizeParams, AuthorizeRefused, start_authorization
 from app.oauth.client_metadata import InvalidClientMetadata, validate
@@ -73,7 +74,10 @@ async def get_authorize(request: Request, session: SessionDep) -> Response:
     except RateLimited as limited:
         minutes = max(1, -(-limited.retry_after // 60))
         return PlainTextResponse(
-            f"Troppe richieste di autorizzazione: riprova fra {minutes} minuti.",
+            say(
+                f"Too many authorization requests: try again in {minutes} min.",
+                f"Troppe richieste di autorizzazione: riprova fra {minutes} minuti.",
+            ),
             status_code=429,
             headers={"Retry-After": str(limited.retry_after)},
         )

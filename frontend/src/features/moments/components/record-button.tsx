@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import { formatClock } from "../lib/recorder";
 import type { MomentRecorderState } from "../hooks/use-recorder";
 
@@ -20,14 +21,18 @@ export function RecordButton({ recorder, onRecord, playable }: Props) {
       <button
         type="button"
         onClick={recorder.stop}
-        aria-label="Ferma la registrazione"
+        aria-label={say("Stop recording", "Ferma la registrazione")}
         className={`${BUTTON} bg-panel-head text-ink hover:text-ink`}
       >
         <span aria-hidden className="rec-led rec-led-on size-2" />
-        <span role="timer" aria-label="Durata della registrazione" className="tabular-nums">
+        <span
+          role="timer"
+          aria-label={say("Recording length", "Durata della registrazione")}
+          className="tabular-nums"
+        >
           {formatClock(recorder.elapsed)}
         </span>
-        <span className="max-lg:sr-only">Ferma</span>
+        <span className="max-lg:sr-only">{say("Stop", "Ferma")}</span>
       </button>
     );
   }
@@ -37,13 +42,19 @@ export function RecordButton({ recorder, onRecord, playable }: Props) {
       onClick={playable ? onRecord : recorder.capture}
       title={
         playable
-          ? "Registra quello che suoni sulla tastiera: diventa un momento"
-          : "La patch non ha una tastiera: cattura qualche secondo di quello che fa da sola"
+          ? say(
+              "Record what you play on the keyboard: it becomes a moment",
+              "Registra quello che suoni sulla tastiera: diventa un momento",
+            )
+          : say(
+              "The patch has no keyboard: capture a few seconds of what it does on its own",
+              "La patch non ha una tastiera: cattura qualche secondo di quello che fa da sola",
+            )
       }
       className={`${BUTTON} text-ink-muted hover:bg-panel-head hover:text-ink`}
     >
       <span aria-hidden className="rec-led size-2" />
-      {playable ? "Registra" : "Cattura"}
+      {playable ? say("Record", "Registra") : say("Capture", "Cattura")}
     </button>
   );
 }

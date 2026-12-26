@@ -66,7 +66,7 @@ async def http(sessions: Sessions) -> AsyncIterator[AsyncClient]:
         async with AsyncClient(
             transport=ASGITransport(app=app),
             base_url="http://test",
-            headers={"Origin": get_settings().public_url},
+            headers={"Origin": get_settings().public_url, "X-Piezo-Language": "it"},
         ) as client:
             yield client
     finally:

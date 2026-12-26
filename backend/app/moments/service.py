@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locale import say
 from app.moments.models import Annotation, Moment
 from app.moments.sequence import Note, notes_json
 from app.patch.schema import PATCH_SCHEMA_VERSION, Patch
@@ -39,7 +40,9 @@ class MomentLimit(Exception):
 def moment_title(moment: Moment) -> str:
     """The title of a moment, or one made from the day it was saved: what a patch opened from
     it is called until it is saved."""
-    return moment.title or f"Momento del {moment.created_at:%d/%m/%Y}"
+    return moment.title or say(
+        f"Moment of {moment.created_at:%Y-%m-%d}", f"Momento del {moment.created_at:%d/%m/%Y}"
+    )
 
 
 def _active(user_id: uuid.UUID) -> list[Any]:

@@ -1,5 +1,6 @@
 // Page-thread side of the engine: owns the AudioContext and the worklet node. Structural
 // patch changes go as messages, parameters and notes through the shared ring.
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { cableKey, type Patch, type PatchSound, type PortRef } from "@engine/patch";
 import { unrollPatch, unrolledOutput, type Unrolled } from "@engine/unroll";
@@ -150,7 +151,10 @@ export class AudioEngine {
   static async start(engine: EngineModule, patch: Patch): Promise<AudioEngine> {
     if (!globalThis.crossOriginIsolated) {
       throw new Error(
-        "La pagina non è isolata (header COOP/COEP mancanti): SharedArrayBuffer non è disponibile.",
+        say(
+          "The page is not isolated (COOP/COEP headers missing): SharedArrayBuffer is not available.",
+          "La pagina non è isolata (header COOP/COEP mancanti): SharedArrayBuffer non è disponibile.",
+        ),
       );
     }
     const context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: "interactive" });
@@ -392,7 +396,15 @@ export class AudioEngine {
 function waitForReady(node: AudioWorkletNode): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
-      () => reject(new Error("Il motore audio non ha risposto entro 5 secondi.")),
+      () =>
+        reject(
+          new Error(
+            say(
+              "The audio engine did not answer within 5 seconds.",
+              "Il motore audio non ha risposto entro 5 secondi.",
+            ),
+          ),
+        ),
       READY_TIMEOUT_MS,
     );
     node.port.onmessage = (event: MessageEvent<FromProcessor>) => {
@@ -400,11 +412,26 @@ function waitForReady(node: AudioWorkletNode): Promise<void> {
       node.port.onmessage = null;
       node.port.start();
       if (event.data.type === "ready") resolve();
-      else reject(new Error(`Il motore audio non è partito: ${event.data.message}`));
+      else
+        reject(
+          new Error(
+            say(
+              `The audio engine did not start: ${event.data.message}`,
+              `Il motore audio non è partito: ${event.data.message}`,
+            ),
+          ),
+        );
     };
     node.onprocessorerror = () => {
       clearTimeout(timer);
-      reject(new Error("Il processore audio si è fermato con un errore."));
+      reject(
+        new Error(
+          say(
+            "The audio processor stopped with an error.",
+            "Il processore audio si è fermato con un errore.",
+          ),
+        ),
+      );
     };
   });
 }

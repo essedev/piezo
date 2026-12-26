@@ -30,8 +30,9 @@ export function fromNormalized(spec: ParamSpec, t: number): number {
 
 // Three significant digits at most, so 5 ms reads 0.005 and not 0.00.
 export function formatValue(spec: ParamSpec, value: number): string {
-  // Semitones from middle C read as note names: 7 is Sol4.
-  if (spec.unit === "nota") return noteName(60 + Math.round(value));
+  // Semitones from middle C read as note names: 7 is G4. The unit comes from the catalog, in
+  // the language it was read in.
+  if (spec.unit === "nota" || spec.unit === "note") return noteName(60 + Math.round(value));
   // A choice reads as the name of its value.
   const option = spec.options[Math.round((value - spec.min) / (spec.step || 1))];
   if (option !== undefined) return option;

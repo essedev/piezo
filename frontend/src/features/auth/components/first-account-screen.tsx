@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
 import { createFirstAccount, MIN_PASSWORD_LENGTH, type User } from "../lib/api";
 import { AccessField, AccessForm } from "./access-form";
 
@@ -16,7 +17,8 @@ export function FirstAccountScreen({ onCreated, onClosed }: Props) {
   const [repeated, setRepeated] = useState("");
 
   const submit = async () => {
-    if (password !== repeated) return "Le due password non coincidono.";
+    if (password !== repeated)
+      return say("The two passwords do not match.", "Le due password non coincidono.");
     const result = await createFirstAccount({ display_name: name, email, password });
     if (result.ok) {
       onCreated(result.user);
@@ -28,14 +30,17 @@ export function FirstAccountScreen({ onCreated, onClosed }: Props) {
 
   return (
     <AccessForm
-      label="Primo account"
-      intro="Questo piezo non ha ancora un account. Crea il tuo: è il primo e l'unico che si crea da qui."
-      submit="Crea l'account"
-      busyLabel="Creo l'account…"
+      label={say("First account", "Primo account")}
+      intro={say(
+        "This piezo has no account yet. Create yours: it is the first, and the only one created from here.",
+        "Questo piezo non ha ancora un account. Crea il tuo: è il primo e l'unico che si crea da qui.",
+      )}
+      submit={say("Create the account", "Crea l'account")}
+      busyLabel={say("Creating the account…", "Creo l'account…")}
       onSubmit={submit}
     >
       <AccessField
-        label="Nome"
+        label={say("Name", "Nome")}
         name="name"
         autoComplete="name"
         autoFocus
@@ -52,7 +57,10 @@ export function FirstAccountScreen({ onCreated, onClosed }: Props) {
         onChange={setEmail}
       />
       <AccessField
-        label={`Password, almeno ${MIN_PASSWORD_LENGTH} caratteri`}
+        label={say(
+          `Password, at least ${MIN_PASSWORD_LENGTH} characters`,
+          `Password, almeno ${MIN_PASSWORD_LENGTH} caratteri`,
+        )}
         type="password"
         name="password"
         autoComplete="new-password"
@@ -61,7 +69,7 @@ export function FirstAccountScreen({ onCreated, onClosed }: Props) {
         onChange={setPassword}
       />
       <AccessField
-        label="Ripeti la password"
+        label={say("Repeat the password", "Ripeti la password")}
         type="password"
         name="password-repeated"
         autoComplete="new-password"

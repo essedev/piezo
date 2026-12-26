@@ -12,6 +12,7 @@ import json
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.auth.origin import API_PREFIX
+from app.core.locale import say
 
 # A large patch is a few tens of KiB: this leaves room without letting a client fill memory.
 MAX_API_BODY = 1024 * 1024
@@ -33,11 +34,25 @@ class BodyLimit:
         if limit is not None:
             headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope["headers"]}
             if "transfer-encoding" in headers:
-                await _refuse(send, 411, "serve la lunghezza del corpo (Content-Length)")
+                await _refuse(
+                    send,
+                    411,
+                    say(
+                        "the length of the body is needed (Content-Length)",
+                        "serve la lunghezza del corpo (Content-Length)",
+                    ),
+                )
                 return
             length = headers.get("content-length", "0")
             if not length.isdigit() or int(length) > limit:
-                await _refuse(send, 413, f"richiesta troppo grande (al massimo {limit} byte)")
+                await _refuse(
+                    send,
+                    413,
+                    say(
+                        f"request too large (at most {limit} bytes)",
+                        f"richiesta troppo grande (al massimo {limit} byte)",
+                    ),
+                )
                 return
         await self.app(scope, receive, send)
 

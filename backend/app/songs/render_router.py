@@ -12,9 +12,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.audio.service import unexpired
 from app.auth.deps import CurrentUser
 from app.core.db import get_sessionmaker
+from app.core.locale import say
 from app.songs.exports import mix_download, stems_download
 from app.songs.models import SongRender
-from app.songs.render import MAX_PENDING_PER_USER, TooManyRenders, render_files, request_render
+from app.songs.render import (
+    MAX_PENDING_PER_USER,
+    TooManyRenders,
+    failure_text,
+    render_files,
+    request_render,
+)
 from app.songs.router import (
     NOT_FOUND,
     RENDER_NOT_FOUND,
@@ -66,7 +73,7 @@ async def state(session: AsyncSession, row: SongRender, version: int) -> RenderS
         current_version=version,
         status=row.status,
         progress=row.progress,
-        error=row.error,
+        error=failure_text(row.error),
         loop=row.loop,
         stems=stems,
         wav="frames" in report,
@@ -102,7 +109,11 @@ async def start(
         raise HTTPException(409, SONG_CONFLICT) from None
     except TooManyRenders:
         raise HTTPException(
-            429, f"Hai già {MAX_PENDING_PER_USER} render in corso. Riprova più tardi."
+            429,
+            say(
+                f"You already have {MAX_PENDING_PER_USER} renders in progress. Try again later.",
+                f"Hai già {MAX_PENDING_PER_USER} render in corso. Riprova più tardi.",
+            ),
         ) from None
     return await state(session, row, row.song_version)
 

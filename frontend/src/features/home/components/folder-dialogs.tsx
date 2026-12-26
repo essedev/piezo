@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import { errorMessage } from "../../../lib/api-client";
 import { Dialog, DialogButton, DialogButtons } from "../../documents/components/dialog";
 import { NameDialog } from "../../documents/components/document-dialogs";
@@ -33,8 +34,8 @@ export function FolderDialogs({ dialog, library, onClose, onFiled, report }: Pro
   if (dialog.kind === "new") {
     return (
       <NameDialog
-        title="Nuova cartella"
-        action="Crea"
+        title={say("New folder", "Nuova cartella")}
+        action={say("Create", "Crea")}
         initial=""
         maxLength={MAX_FOLDER_NAME}
         onClose={onClose}
@@ -48,7 +49,7 @@ export function FolderDialogs({ dialog, library, onClose, onFiled, report }: Pro
               }
               return true;
             })
-            .catch(failed("Cartella non creata"))
+            .catch(failed(say("Folder not created", "Cartella non creata")))
         }
       />
     );
@@ -56,8 +57,8 @@ export function FolderDialogs({ dialog, library, onClose, onFiled, report }: Pro
   if (dialog.kind === "rename") {
     return (
       <NameDialog
-        title="Rinomina la cartella"
-        action="Rinomina"
+        title={say("Rename the folder", "Rinomina la cartella")}
+        action={say("Rename", "Rinomina")}
         initial={dialog.folder.name}
         maxLength={MAX_FOLDER_NAME}
         onClose={onClose}
@@ -65,7 +66,7 @@ export function FolderDialogs({ dialog, library, onClose, onFiled, report }: Pro
           library.renameFolder
             .mutateAsync({ id: dialog.folder.id, name })
             .then(() => true)
-            .catch(failed("Cartella non rinominata"))
+            .catch(failed(say("Folder not renamed", "Cartella non rinominata")))
         }
       />
     );
@@ -73,18 +74,25 @@ export function FolderDialogs({ dialog, library, onClose, onFiled, report }: Pro
   const { folder, count } = dialog;
   const held =
     count === 0
-      ? "È vuota."
+      ? say("It is empty.", "È vuota.")
       : count === 1
-        ? "La patch che contiene resta in Le mie patch, fuori dalle cartelle."
-        : `Le ${count} patch che contiene restano in Le mie patch, fuori dalle cartelle.`;
+        ? say(
+            "The patch in it stays in My patches, outside the folders.",
+            "La patch che contiene resta in Le mie patch, fuori dalle cartelle.",
+          )
+        : say(
+            `The ${count} patches in it stay in My patches, outside the folders.`,
+            `Le ${count} patch che contiene restano in Le mie patch, fuori dalle cartelle.`,
+          );
   return (
-    <Dialog title="Elimina la cartella" onClose={onClose}>
+    <Dialog title={say("Delete the folder", "Elimina la cartella")} onClose={onClose}>
       <p className="text-[13px] leading-relaxed text-ink-muted">
-        Eliminare la cartella <span className="text-ink">{folder.name}</span>? {held}
+        {say("Delete the folder", "Eliminare la cartella")}{" "}
+        <span className="text-ink">{folder.name}</span>? {held}
       </p>
       <DialogButtons>
         <DialogButton autoFocus onClick={onClose}>
-          Annulla
+          {say("Cancel", "Annulla")}
         </DialogButton>
         <DialogButton
           tone="danger"
@@ -92,10 +100,14 @@ export function FolderDialogs({ dialog, library, onClose, onFiled, report }: Pro
             onClose();
             library.deleteFolder
               .mutateAsync(folder.id)
-              .catch(failed(`Cartella ${folder.name} non eliminata`));
+              .catch(
+                failed(
+                  say(`Folder ${folder.name} not deleted`, `Cartella ${folder.name} non eliminata`),
+                ),
+              );
           }}
         >
-          Elimina
+          {say("Delete", "Elimina")}
         </DialogButton>
       </DialogButtons>
     </Dialog>

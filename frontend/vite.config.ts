@@ -29,6 +29,8 @@ const backend = {
 
 const engineBindings = fileURLToPath(new URL("../engine/bindings/js", import.meta.url));
 const moduleDocs = fileURLToPath(new URL("../engine/modules/docs", import.meta.url));
+// The English names of the modules, a file beside the docs.
+const moduleLabels = fileURLToPath(new URL("../engine/modules/labels.en.json", import.meta.url));
 // The demos are shared with the backend, at the repo root.
 const demos = fileURLToPath(new URL("../patches/demos", import.meta.url));
 
@@ -42,7 +44,7 @@ export default defineConfig({
     strictPort: true,
     headers: isolation,
     proxy: backend,
-    fs: { allow: [".", engineBindings, moduleDocs, demos] },
+    fs: { allow: [".", engineBindings, moduleDocs, moduleLabels, demos] },
   },
   preview: {
     port: 4690,

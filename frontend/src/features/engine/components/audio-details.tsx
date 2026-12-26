@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import type { AudioEngine } from "../../../audio/audio-engine";
 import type { MidiState } from "../../input/hooks/use-midi-input";
 import type { EngineHealth } from "../hooks/use-engine-health";
@@ -22,21 +23,21 @@ export function AudioDetails({ engine, health, midi, error }: Props) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 font-mono text-[11px]">
         {engine && health ? (
           <>
-            <Row term="Latenza">
+            <Row term={say("Latency", "Latenza")}>
               <span className="text-ink tabular-nums">{health.latencyMs.toFixed(1)} ms</span>
             </Row>
-            <Row term="Frequenza">
+            <Row term={say("Sample rate", "Frequenza")}>
               <span className="text-ink">{(engine.sampleRate() / 1000).toFixed(1)} kHz</span>
             </Row>
           </>
         ) : (
-          <Row term="Audio">{error ? "fermo" : "spento"}</Row>
+          <Row term="Audio">{error ? say("stopped", "fermo") : say("off", "spento")}</Row>
         )}
         <Row term="MIDI">
           <span className={midiOk ? "text-ink" : "text-danger"}>{midiText(midi)}</span>
         </Row>
         {health && health.lost > 0 && (
-          <Row term="Eventi persi">
+          <Row term={say("Lost events", "Eventi persi")}>
             <span className="text-danger tabular-nums">{health.lost}</span>
           </Row>
         )}
@@ -44,7 +45,10 @@ export function AudioDetails({ engine, health, midi, error }: Props) {
       {engine && <LevelMeter engine={engine} />}
       {midi.status === "ready" && midi.devices.length === 0 && (
         <p className="text-[11.5px] text-ink-faint">
-          Senza tastiera MIDI suona la tastiera del computer.
+          {say(
+            "Without a MIDI keyboard, play the computer keyboard.",
+            "Senza tastiera MIDI suona la tastiera del computer.",
+          )}
         </p>
       )}
     </div>

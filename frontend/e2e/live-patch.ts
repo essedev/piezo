@@ -40,7 +40,7 @@ const BACKEND = "http://127.0.0.1:4691";
 
 /**
  * Makes the E2E user's live patch the first demo again, untitled and saved (or creates it),
- * with every optional feature back on.
+ * with every optional feature back on and no language chosen.
  */
 export async function resetLivePatch(): Promise<void> {
   await resetPreferences();
@@ -48,13 +48,20 @@ export async function resetLivePatch(): Promise<void> {
   // A new patch from the demo drops the document the previous test left open.
   const started = await fetch(`${BACKEND}/api/live/new`, {
     method: "POST",
-    headers: { Origin: BASE_URL, Cookie: sessionCookie(), "Content-Type": "application/json" },
+    headers: {
+      Origin: BASE_URL,
+      Cookie: sessionCookie(),
+      "Content-Type": "application/json",
+      // The demo names the patch in the language of the page that opens it.
+      "X-Piezo-Language": "it",
+    },
     body: JSON.stringify({ demo_id: "primo-giro", discard_unsaved: true }),
   });
   if (!started.ok) throw new Error(`live patch not reset: ${started.status}`);
 }
 
-/** The E2E user's preferences as a new user's: every optional feature on. */
+/** The E2E user's preferences as a new user's: every optional feature on, the browser's
+ * language. */
 export async function resetPreferences(): Promise<void> {
   const reset = await fetch(`${BACKEND}/api/me/preferences`, {
     method: "PUT",

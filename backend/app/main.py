@@ -18,6 +18,7 @@ from app.auth.router import router as auth_router
 from app.core.body_limit import BodyLimit
 from app.core.config import get_settings
 from app.core.db import get_engine, get_session, get_sessionmaker
+from app.core.locale import PageLocale
 from app.engine.catalog import get_catalog
 from app.library.folders_router import router as folders_router
 from app.library.live_api import router as live_api_router
@@ -80,6 +81,8 @@ def create_app() -> FastAPI:
     app.add_middleware(BodyLimit)
     # Outermost: a 413 of the body limit still carries the CORS header a browser client needs.
     app.add_middleware(PublicCors)
+    # Around them all: their refusals are read by people too.
+    app.add_middleware(PageLocale)
     app.include_router(audio_router)
     app.include_router(auth_router)
     app.include_router(folders_router)

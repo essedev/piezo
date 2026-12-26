@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import type { AudioEngine } from "../../../audio/audio-engine";
 import { ApiError, errorMessage } from "../../../lib/api-client";
@@ -31,7 +32,7 @@ export interface ActionNotice {
 }
 
 /** The name of the live patch for the user: its document's, or this one. */
-export const UNTITLED = "Patch senza nome";
+export const untitled = () => say("Untitled patch", "Patch senza nome");
 
 const NOTICE_MS = 5000;
 
@@ -56,7 +57,7 @@ export function useDocumentActions({ session, catalog, running, onOpened }: Deps
   const [dialog, setDialog] = useState<DocumentDialog | null>(null);
   const [notice, setNotice] = useState<ActionNotice | null>(null);
   const { document } = session;
-  const name = document.name ?? UNTITLED;
+  const name = document.name ?? untitled();
 
   useEffect(() => {
     if (!notice) return;
@@ -82,7 +83,7 @@ export function useDocumentActions({ session, catalog, running, onOpened }: Deps
         if (!discard && conflict(error)) {
           setDialog({ kind: "unsaved", name, target, proceed: () => void attempt(true) });
         } else {
-          fail("Patch non aperta", error);
+          fail(say("Patch not opened", "Patch non aperta"), error);
         }
       }
     };
@@ -96,11 +97,11 @@ export function useDocumentActions({ session, catalog, running, onOpened }: Deps
   const saveAs = async (newName: string) => {
     try {
       await saveLiveAs(newName);
-      setNotice({ text: `Salvata come ${newName}.`, error: false });
+      setNotice({ text: say(`Saved as ${newName}.`, `Salvata come ${newName}.`), error: false });
       refresh();
       return true;
     } catch (error) {
-      fail("Patch non salvata", error);
+      fail(say("Patch not saved", "Patch non salvata"), error);
       return false;
     }
   };
@@ -113,12 +114,15 @@ export function useDocumentActions({ session, catalog, running, onOpened }: Deps
     if (document.id === null) return askSaveAs(then);
     try {
       const saved = await saveLive();
-      setNotice({ text: `Salvata ${saved.name ?? name}.`, error: false });
+      setNotice({
+        text: say(`Saved ${saved.name ?? name}.`, `Salvata ${saved.name ?? name}.`),
+        error: false,
+      });
       refresh();
       then?.();
     } catch (error) {
       if (conflict(error)) askSaveAs(then);
-      else fail("Patch non salvata", error);
+      else fail(say("Patch not saved", "Patch non salvata"), error);
     }
   };
 
@@ -132,45 +136,55 @@ export function useDocumentActions({ session, catalog, running, onOpened }: Deps
     report: (text: string, error = false) => setNotice({ text, error }),
     replaced: replacer,
     openSaved: (saved: SavedPatchSummary) =>
-      replaceAsking(saved.name, `Aperta ${saved.name}.`, (discard) =>
+      replaceAsking(saved.name, say(`Opened ${saved.name}.`, `Aperta ${saved.name}.`), (discard) =>
         openOnLive({ patch_id: saved.id }, discard).then((r) => r.version),
       ),
     openDemo: (demo: ReadyDemo) =>
-      replaceAsking(demo.title, `Aperta la demo ${demo.title}.`, (discard) =>
-        openOnLive({ demo_id: demo.id }, discard).then((r) => r.version),
+      replaceAsking(
+        demo.title,
+        say(`Opened the demo ${demo.title}.`, `Aperta la demo ${demo.title}.`),
+        (discard) => openOnLive({ demo_id: demo.id }, discard).then((r) => r.version),
       ),
     // A moment's patch opens untitled, named after the moment until it is saved.
     openMoment: (moment: { id: string; name: string }) =>
-      replaceAsking(moment.name, `Aperta la patch di ${moment.name}.`, (discard) =>
-        openOnLive({ moment_id: moment.id }, discard).then((r) => r.version),
+      replaceAsking(
+        moment.name,
+        say(`Opened the patch of ${moment.name}.`, `Aperta la patch di ${moment.name}.`),
+        (discard) => openOnLive({ moment_id: moment.id }, discard).then((r) => r.version),
       ),
     newEmpty: () =>
-      replaceAsking("una patch vuota", "Nuova patch vuota.", (discard) =>
-        newOnLive(null, discard).then((r) => r.version),
+      replaceAsking(
+        say("an empty patch", "una patch vuota"),
+        say("New empty patch.", "Nuova patch vuota."),
+        (discard) => newOnLive(null, discard).then((r) => r.version),
       ),
     // A file has no document: an untitled patch, then the file's content on it.
     importFile: async (file: File | undefined) => {
       if (!file) return;
       const result = await readPatchFile(file, catalog);
-      if (!result.ok) return fail("Patch non importata", result.error);
+      if (!result.ok) return fail(say("Patch not imported", "Patch non importata"), result.error);
       const fileName = file.name.replace(/\.json$/i, "");
-      replaceAsking(fileName, `Importata ${fileName}.`, async (discard) => {
-        const started = await newOnLive(null, discard);
-        session.apply([{ op: "replace_patch", patch: result.patch }]);
-        return started.version + 1;
-      });
+      replaceAsking(
+        fileName,
+        say(`Imported ${fileName}.`, `Importata ${fileName}.`),
+        async (discard) => {
+          const started = await newOnLive(null, discard);
+          session.apply([{ op: "replace_patch", patch: result.patch }]);
+          return started.version + 1;
+        },
+      );
     },
     save,
     saveAs,
     askSaveAs: () => askSaveAs(),
-    duplicate: () => void saveAs(`${name} (copia)`),
+    duplicate: () => void saveAs(say(`${name} (copy)`, `${name} (copia)`)),
     rename: async (id: string, newName: string) => {
       try {
         await renameSavedPatch(id, newName);
         refresh();
         return true;
       } catch (error) {
-        fail("Patch non rinominata", error);
+        fail(say("Patch not renamed", "Patch non rinominata"), error);
         return false;
       }
     },

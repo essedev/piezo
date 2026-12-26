@@ -1,3 +1,4 @@
+import { say } from "@engine/locale";
 import { apiCall } from "../../../lib/api-client";
 
 export interface RenderState {
@@ -44,7 +45,7 @@ export function downloads(state: RenderState, version: number, now: number) {
   if (state.wav) formats.push({ path: "wav", label: "WAV 24 bit" });
   formats.push({ path: "flac", label: "FLAC" });
   if (state.stems && state.stems_expire_at && Date.parse(state.stems_expire_at) > now) {
-    formats.push({ path: "stems.zip", label: "Tracce ZIP" });
+    formats.push({ path: "stems.zip", label: say("Tracks ZIP", "Tracce ZIP") });
   }
   return formats;
 }

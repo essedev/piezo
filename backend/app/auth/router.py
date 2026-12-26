@@ -21,6 +21,7 @@ from app.auth.sessions import revoke_web_session
 from app.auth.throttle import LoginThrottled
 from app.core.client_ip import client_ip
 from app.core.db import get_session
+from app.core.locale import say
 from app.live.hub import hub_of
 from app.users.models import User
 from app.users.service import UserError
@@ -78,11 +79,14 @@ async def post_login(
         )
     except InvalidCredentials:
         await session.commit()  # the failure must count for the throttle
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "email o password non corretti") from None
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            say("wrong email or password", "email o password non corretti"),
+        ) from None
     except LoginThrottled as throttled:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
-            "troppi tentativi, riprova più tardi",
+            say("too many tries, try again later", "troppi tentativi, riprova più tardi"),
             headers={"Retry-After": str(throttled.retry_after)},
         ) from None
     await session.commit()
@@ -105,7 +109,9 @@ async def post_first_account(account: FirstAccount, response: Response, session:
             session, account.email, account.display_name, account.password, datetime.now(UTC)
         )
     except FirstAccountClosed:
-        raise HTTPException(status.HTTP_409_CONFLICT, "la registrazione è chiusa") from None
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, say("registration is closed", "la registrazione è chiusa")
+        ) from None
     except (UserError, WeakPassword) as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     await session.commit()

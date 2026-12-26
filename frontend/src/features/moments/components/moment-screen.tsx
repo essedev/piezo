@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
+import { formatNumber } from "../../../lib/locale";
 import { errorMessage } from "../../../lib/api-client";
 import { Dialog, DialogButton, DialogButtons } from "../../documents/components/dialog";
 import { Section, SectionNote } from "../../home/components/section";
@@ -20,7 +22,7 @@ interface Props {
   onOpenPatch: (moment: MomentDetail) => void;
 }
 
-const one = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
+const one = (value: number) => formatNumber(value, { maximumFractionDigits: 1 });
 
 /** A moment: listen to its render, read its measures, judge it, open its patch. */
 export function MomentScreen({ id, audio, message, onHome, onOpenPatch }: Props) {
@@ -32,17 +34,17 @@ export function MomentScreen({ id, audio, message, onHome, onOpenPatch }: Props)
         <button
           type="button"
           onClick={onHome}
-          aria-label="Menu principale"
+          aria-label={say("Main menu", "Menu principale")}
           className="flex cursor-pointer rounded-block focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <Logo />
         </button>
         <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink-faint uppercase">
-          Momento
+          {say("Moment", "Momento")}
         </span>
         <div className="ml-auto flex items-center gap-4">
           {audio}
-          <ToolButton onClick={onHome}>I miei momenti</ToolButton>
+          <ToolButton onClick={onHome}>{say("My moments", "I miei momenti")}</ToolButton>
         </div>
       </header>
       {message && (
@@ -51,12 +53,14 @@ export function MomentScreen({ id, audio, message, onHome, onOpenPatch }: Props)
         </div>
       )}
       <main className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-5 sm:px-6">
-        {query.isPending && <SectionNote>Carico il momento…</SectionNote>}
+        {query.isPending && (
+          <SectionNote>{say("Loading the moment…", "Carico il momento…")}</SectionNote>
+        )}
         {query.isError && (
           <SectionNote error>
-            Momento non disponibile: {errorMessage(query.error)}.{" "}
+            {say("Moment not available:", "Momento non disponibile:")} {errorMessage(query.error)}.{" "}
             <button type="button" onClick={onHome} className="cursor-pointer underline">
-              Torna al menu
+              {say("Back to the menu", "Torna al menu")}
             </button>
           </SectionNote>
         )}
@@ -85,25 +89,31 @@ function Detail({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Title moment={moment} />
           <p className="flex flex-wrap gap-x-4 text-[12px] text-ink-faint">
-            <span>Salvato {formatModified(moment.created_at)}</span>
-            <span>{one.format(moment.duration_s)} s</span>
-            <span>{moment.note_count === 0 ? "senza note" : `${moment.note_count} note`}</span>
+            <span>
+              {say("Saved", "Salvato")} {formatModified(moment.created_at)}
+            </span>
+            <span>{one(moment.duration_s)} s</span>
+            <span>
+              {moment.note_count === 0
+                ? say("no notes", "senza note")
+                : say(`${moment.note_count} notes`, `${moment.note_count} note`)}
+            </span>
           </p>
         </div>
         <div className="flex gap-2">
-          <DialogButton onClick={() => setDeleting(true)}>Elimina</DialogButton>
+          <DialogButton onClick={() => setDeleting(true)}>{say("Delete", "Elimina")}</DialogButton>
           <DialogButton tone="main" onClick={() => onOpenPatch(moment)}>
-            Apri la patch di questo momento
+            {say("Open this moment's patch", "Apri la patch di questo momento")}
           </DialogButton>
         </div>
       </div>
-      <Section title="Ascolto">
+      <Section title={say("Listening", "Ascolto")}>
         <div className="p-4">
           <RenderPanel moment={moment} name={name} />
         </div>
       </Section>
       {render && (
-        <Section title="Il tuo giudizio">
+        <Section title={say("Your judgment", "Il tuo giudizio")}>
           <div className="p-4">
             <JudgmentForm
               key={render.id}
@@ -118,7 +128,7 @@ function Detail({
           </div>
         </Section>
       )}
-      <Section title="Giudizi dati" count={moment.annotations.length}>
+      <Section title={say("Judgments given", "Giudizi dati")} count={moment.annotations.length}>
         <div className="px-4 py-2">
           <AnnotationHistory
             momentId={moment.id}
@@ -128,26 +138,29 @@ function Detail({
         </div>
       </Section>
       {deleting && (
-        <Dialog title="Elimina momento" onClose={() => setDeleting(false)}>
+        <Dialog title={say("Delete moment", "Elimina momento")} onClose={() => setDeleting(false)}>
           <p className="text-[13px] leading-relaxed text-ink-muted">
-            Eliminare <span className="text-ink">{name}</span> con il suo audio e i tuoi giudizi?
-            Non si può annullare.
+            {say("Delete", "Eliminare")} <span className="text-ink">{name}</span>{" "}
+            {say(
+              "with its audio and your judgments? This cannot be undone.",
+              "con il suo audio e i tuoi giudizi? Non si può annullare.",
+            )}
           </p>
           {remove.isError && (
             <p role="alert" className="text-[12px] text-danger">
-              Momento non eliminato: {errorMessage(remove.error)}.
+              {say("Moment not deleted:", "Momento non eliminato:")} {errorMessage(remove.error)}.
             </p>
           )}
           <DialogButtons>
             <DialogButton autoFocus onClick={() => setDeleting(false)}>
-              Annulla
+              {say("Cancel", "Annulla")}
             </DialogButton>
             <DialogButton
               tone="danger"
               disabled={remove.isPending}
               onClick={() => remove.mutate(moment.id, { onSuccess: onHome })}
             >
-              Elimina
+              {say("Delete", "Elimina")}
             </DialogButton>
           </DialogButtons>
         </Dialog>
@@ -167,7 +180,7 @@ function Title({ moment }: { moment: MomentDetail }) {
   return (
     <>
       <input
-        aria-label="Titolo del momento"
+        aria-label={say("Moment title", "Titolo del momento")}
         value={draft}
         maxLength={120}
         placeholder={momentName({ ...moment, title: null })}
@@ -180,7 +193,7 @@ function Title({ moment }: { moment: MomentDetail }) {
       />
       {retitle.isError && (
         <p role="alert" className="text-[12px] text-danger">
-          Titolo non salvato: {errorMessage(retitle.error)}.
+          {say("Title not saved:", "Titolo non salvato:")} {errorMessage(retitle.error)}.
         </p>
       )}
     </>

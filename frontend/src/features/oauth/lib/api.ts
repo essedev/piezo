@@ -1,6 +1,8 @@
 // The page's side of OAuth (/api/oauth, cookie session): the consent screen of an MCP client
 // and the list of connected clients. The OAuth protocol itself (/authorize, /token) is between
 // the client and the backend; the page only asks the user.
+import { say, type Text } from "@engine/locale";
+import { languageHeaders } from "../../../lib/locale";
 
 /** A pending authorization request, as the consent screen shows it. */
 export interface ConsentRequest {
@@ -31,18 +33,34 @@ export interface ConnectedClient {
 export const SCOPES = ["patch:read", "patch:write"] as const;
 
 /** What each permission lets a client do, in the user's words. */
-export const SCOPE_LABELS: Record<string, string> = {
-  "patch:read": "Leggere: catalogo, patch dal vivo, schede Studio e cronologia.",
-  "patch:write": "Modificare: aggiungere e collegare moduli, annullare, ripetere, suonare note.",
+export const SCOPE_LABELS: Record<string, Text> = {
+  "patch:read": {
+    en: "Read: catalog, live patch, Studio pages and history.",
+    it: "Leggere: catalogo, patch dal vivo, schede Studio e cronologia.",
+  },
+  "patch:write": {
+    en: "Edit: add and connect modules, undo, redo, play notes.",
+    it: "Modificare: aggiungere e collegare moduli, annullare, ripetere, suonare note.",
+  },
 };
 
-const UNREACHABLE = "Il server non risponde. Riprova fra poco.";
+function unreachable(status?: number): string {
+  const text = say(
+    "The server does not answer. Try again shortly.",
+    "Il server non risponde. Riprova fra poco.",
+  );
+  return status === undefined ? text : `${text} (${say("error", "errore")} ${status})`;
+}
 
 async function call(path: string, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(path, { credentials: "same-origin", ...init });
+    return await fetch(path, {
+      credentials: "same-origin",
+      ...init,
+      headers: { ...languageHeaders(), ...init?.headers },
+    });
   } catch {
-    throw new Error(UNREACHABLE);
+    throw new Error(unreachable());
   }
 }
 
@@ -56,11 +74,14 @@ function post(path: string, body: unknown): Promise<Response> {
 }
 
 async function failure(response: Response): Promise<Error> {
-  if (response.status === 401) return new Error("Sessione scaduta: ricarica la pagina.");
+  if (response.status === 401)
+    return new Error(
+      say("Your session has expired: reload the page.", "Sessione scaduta: ricarica la pagina."),
+    );
   const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
   const detail = typeof body?.detail === "string" ? body.detail : null;
   if (detail) return new Error(detail.charAt(0).toUpperCase() + detail.slice(1) + ".");
-  return new Error(`${UNREACHABLE} (errore ${response.status})`);
+  return new Error(unreachable(response.status));
 }
 
 /** The pending request behind a consent link; throws with a message for the user. */
@@ -105,7 +126,7 @@ export function clientLabel(client: { client_name: string | null; client_id: str
   try {
     return new URL(client.client_id).host;
   } catch {
-    return "Client senza nome";
+    return say("Unnamed client", "Client senza nome");
   }
 }
 
@@ -123,10 +144,19 @@ export function clientSite(client: { registration: string; client_id: string }):
 export function authorizeErrorMessage(code: string): string {
   switch (code) {
     case "invalid_client":
-      return "Il client non è riconosciuto: il suo documento di registrazione manca o non è valido.";
+      return say(
+        "The client is not recognized: its registration document is missing or not valid.",
+        "Il client non è riconosciuto: il suo documento di registrazione manca o non è valido.",
+      );
     case "invalid_redirect_uri":
-      return "L'indirizzo di ritorno del client non è fra quelli che ha registrato.";
+      return say(
+        "The client's return address is not among the ones it registered.",
+        "L'indirizzo di ritorno del client non è fra quelli che ha registrato.",
+      );
     default:
-      return "La richiesta di accesso non è valida. Riprova dal client.";
+      return say(
+        "The access request is not valid. Try again from the client.",
+        "La richiesta di accesso non è valida. Riprova dal client.",
+      );
   }
 }

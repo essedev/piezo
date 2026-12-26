@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.core.locale import Text, read, say
 from app.library.folders import (
     MAX_FOLDER_NAME,
     MAX_FOLDERS_PER_USER,
@@ -39,8 +40,11 @@ router = APIRouter(prefix="/api")
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
-NOT_FOUND = "cartella non trovata"
-TOO_MANY = f"hai già {MAX_FOLDERS_PER_USER} cartelle: eliminane qualcuna"
+NOT_FOUND = Text("folder not found", "cartella non trovata")
+TOO_MANY = Text(
+    f"you already have {MAX_FOLDERS_PER_USER} folders: delete some",
+    f"hai già {MAX_FOLDERS_PER_USER} cartelle: eliminane qualcuna",
+)
 # A move names at most a whole library.
 MAX_MOVE = 500
 
@@ -75,8 +79,11 @@ def _name_error(error: InvalidFolderName | FolderExists | TooManyFolders) -> HTT
     if isinstance(error, InvalidFolderName):
         return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error))
     if isinstance(error, FolderExists):
-        return HTTPException(status.HTTP_409_CONFLICT, f"c'è già una cartella {error}")
-    return HTTPException(status.HTTP_409_CONFLICT, TOO_MANY)
+        return HTTPException(
+            status.HTTP_409_CONFLICT,
+            say(f"there is already a folder {error}", f"c'è già una cartella {error}"),
+        )
+    return HTTPException(status.HTTP_409_CONFLICT, read(TOO_MANY))
 
 
 @router.get("/folders")
@@ -104,7 +111,7 @@ async def patch_folder(
     try:
         row = await rename_folder(session, user.id, folder_id, body.name)
     except FolderNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     except (InvalidFolderName, FolderExists) as error:
         raise _name_error(error) from None
     await session.commit()
@@ -119,7 +126,7 @@ async def delete_one(
     try:
         await delete_folder(session, user.id, folder_id)
     except FolderNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     await _commit_and_tell(request, user.id, session)
 
 
@@ -129,9 +136,11 @@ async def post_move(body: Move, request: Request, user: CurrentUser, session: Se
     try:
         await move_patches(session, user.id, body.patch_ids, body.folder_id)
     except FolderNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     except PatchNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "patch non trovata") from None
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, say("patch not found", "patch non trovata")
+        ) from None
     await _commit_and_tell(request, user.id, session)
 
 

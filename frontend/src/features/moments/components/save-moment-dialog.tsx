@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
+import { formatNumber } from "../../../lib/locale";
 import { ApiError, errorMessage } from "../../../lib/api-client";
 import { Dialog, DialogButton, DialogButtons } from "../../documents/components/dialog";
 import type { PendingMoment } from "../hooks/use-recorder";
@@ -13,7 +15,7 @@ interface Props {
   onSaved: (name: string) => void;
 }
 
-const one = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
+const one = (value: number) => formatNumber(value, { maximumFractionDigits: 1 });
 
 /**
  * After a recording, or for a capture: a title, how long the moment lasts, and "Save moment".
@@ -24,9 +26,7 @@ export function SaveMomentDialog({ pending, onClose, onSaved }: Props) {
   const { recording, capture } = pending;
   const { save } = useMomentMutations();
   const [title, setTitle] = useState("");
-  const [duration, setDuration] = useState(
-    one.format(Math.ceil((recording.proposed_s || 8) * 10) / 10),
-  );
+  const [duration, setDuration] = useState(one(Math.ceil((recording.proposed_s || 8) * 10) / 10));
   const [moved, setMoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Every note must start before the end: the shortest moment still holds the last one.
@@ -57,14 +57,34 @@ export function SaveMomentDialog({ pending, onClose, onSaved }: Props) {
   };
 
   return (
-    <Dialog title={capture ? "Cattura un momento" : "Salva momento"} onClose={onClose}>
+    <Dialog
+      title={
+        capture
+          ? say("Capture a moment", "Cattura un momento")
+          : say("Save moment", "Salva momento")
+      }
+      onClose={onClose}
+    >
       <p className="text-[13px] leading-relaxed text-ink-muted">
         {capture
-          ? "Nessuna nota: il momento è quello che la patch fa da sola, dall'inizio."
+          ? say(
+              "No notes: the moment is what the patch does on its own, from the start.",
+              "Nessuna nota: il momento è quello che la patch fa da sola, dall'inizio.",
+            )
           : empty
-            ? "Non hai suonato nessuna nota: senza note il momento è quello che la patch fa da sola."
-            : `${recording.notes.length} note in ${one.format(recording.elapsed_s)} s.`}
-        {recording.dropped > 0 && ` ${recording.dropped} note oltre il limite non ci sono.`}
+            ? say(
+                "You played no notes: without notes the moment is what the patch does on its own.",
+                "Non hai suonato nessuna nota: senza note il momento è quello che la patch fa da sola.",
+              )
+            : say(
+                `${recording.notes.length} notes in ${one(recording.elapsed_s)} s.`,
+                `${recording.notes.length} note in ${one(recording.elapsed_s)} s.`,
+              )}
+        {recording.dropped > 0 &&
+          say(
+            ` ${recording.dropped} notes past the limit are left out.`,
+            ` ${recording.dropped} note oltre il limite non ci sono.`,
+          )}
       </p>
       <form
         className="flex flex-col gap-3"
@@ -74,18 +94,18 @@ export function SaveMomentDialog({ pending, onClose, onSaved }: Props) {
         }}
       >
         <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
-          Titolo
+          {say("Title", "Titolo")}
           <input
             autoFocus
             value={title}
             maxLength={120}
-            placeholder="facoltativo"
+            placeholder={say("optional", "facoltativo")}
             onChange={(event) => setTitle(event.target.value)}
             className="rounded-block border border-line-strong bg-surface px-2 py-1.5 text-[13px] text-ink outline-none focus:border-accent"
           />
         </label>
         <label className="flex flex-col gap-1 text-[12px] text-ink-muted">
-          Durata in secondi
+          {say("Length in seconds", "Durata in secondi")}
           <input
             inputMode="decimal"
             value={duration}
@@ -94,29 +114,37 @@ export function SaveMomentDialog({ pending, onClose, onSaved }: Props) {
             className="w-28 rounded-block border border-line-strong bg-surface px-2 py-1.5 text-[13px] text-ink tabular-nums outline-none focus:border-accent aria-invalid:border-danger"
           />
           <span className="text-[11.5px] text-ink-faint">
-            Da {one.format(Math.max(0.5, minimum))} a {MAX_DURATION_S} s; dopo l'ultima nota resta
-            il rilascio.
+            {say("From", "Da")} {one(Math.max(0.5, minimum))} {say("to", "a")} {MAX_DURATION_S}{" "}
+            {say(
+              "s; the release stays after the last note.",
+              "s; dopo l'ultima nota resta il rilascio.",
+            )}
           </span>
         </label>
         {moved && (
           <p role="alert" className="text-[12.5px] leading-relaxed text-warn">
-            La patch è cambiata dopo la registrazione: il momento avrebbe la patch di adesso.
+            {say(
+              "The patch changed after the recording: the moment would have the patch as it is now.",
+              "La patch è cambiata dopo la registrazione: il momento avrebbe la patch di adesso.",
+            )}
           </p>
         )}
         {error && (
           <p role="alert" className="text-[12.5px] text-danger">
-            Momento non salvato: {error}.
+            {say("Moment not saved:", "Momento non salvato:")} {error}.
           </p>
         )}
         <DialogButtons>
-          <DialogButton onClick={onClose}>Scarta</DialogButton>
+          <DialogButton onClick={onClose}>{say("Discard", "Scarta")}</DialogButton>
           {moved ? (
             <DialogButton tone="main" disabled={save.isPending} onClick={() => submit(true)}>
-              Salva comunque
+              {say("Save anyway", "Salva comunque")}
             </DialogButton>
           ) : (
             <DialogButton tone="main" type="submit" disabled={!valid || save.isPending}>
-              {save.isPending ? "Salvo e renderizzo…" : "Salva momento"}
+              {save.isPending
+                ? say("Saving and rendering…", "Salvo e renderizzo…")
+                : say("Save moment", "Salva momento")}
             </DialogButton>
           )}
         </DialogButtons>

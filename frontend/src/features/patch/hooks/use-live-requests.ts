@@ -1,4 +1,6 @@
-import { useCallback, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { getLocale, say, type Locale } from "@engine/locale";
+import { useLocale } from "../../../lib/locale";
 import {
   requestArrange,
   type ClientMessage,
@@ -12,7 +14,13 @@ import {
 export type TestNoteListener = (note: TestNoteMessage) => void;
 
 /** What the page says when the server cannot be reached. */
-export const OFFLINE = "Scollegato dal server, riconnessione in corso. Le modifiche aspettano qui.";
+export const offline = () =>
+  say(
+    "Disconnected from the server, reconnecting. Your changes wait here.",
+    "Scollegato dal server, riconnessione in corso. Le modifiche aspettano qui.",
+  );
+
+const speaks = (language: Locale): ClientMessage => ({ type: "language", language });
 
 interface Deps {
   socketRef: RefObject<WebSocket | null>;
@@ -22,7 +30,8 @@ interface Deps {
 
 /**
  * What travels on the live socket beside the edits of the patch: the test notes MCP clients
- * ask for, the arrangement the page asks for and waits on, and the presence the page reports.
+ * ask for, the arrangement the page asks for and waits on, and what the page reports, its
+ * presence and its language.
  */
 export function useLiveRequests({ socketRef, stateRef, run }: Deps) {
   const noteListeners = useRef(new Set<TestNoteListener>());
@@ -38,8 +47,10 @@ export function useLiveRequests({ socketRef, stateRef, run }: Deps) {
         for (const listener of noteListeners.current) listener(message);
         return true;
       }
-      if (message.type === "snapshot" && presenceRef.current) {
-        socket.send(JSON.stringify(presenceRef.current));
+      if (message.type === "snapshot") {
+        // The language goes first: whatever the page sends next is answered in it.
+        socket.send(JSON.stringify(speaks(getLocale())));
+        if (presenceRef.current) socket.send(JSON.stringify(presenceRef.current));
       }
       const answer = "id" in message && message.id ? arranging.current.get(message.id) : undefined;
       if (answer && (message.type === "change" || message.type === "reject")) {
@@ -53,10 +64,19 @@ export function useLiveRequests({ socketRef, stateRef, run }: Deps) {
     [],
   );
 
+  const locale = useLocale();
+  useEffect(() => {
+    const socket = socketRef.current;
+    // Before the snapshot there is nothing to say: `route` says it then.
+    if (socket?.readyState === WebSocket.OPEN && stateRef.current.online) {
+      socket.send(JSON.stringify(speaks(locale)));
+    }
+  }, [locale, socketRef, stateRef]);
+
   // The connection dropped: an arrangement in flight may or may not have landed, the snapshot
   // of the next connection will tell.
   const abandon = useCallback(() => {
-    for (const answer of arranging.current.values()) answer(OFFLINE);
+    for (const answer of arranging.current.values()) answer(offline());
     arranging.current.clear();
   }, []);
 
@@ -66,7 +86,7 @@ export function useLiveRequests({ socketRef, stateRef, run }: Deps) {
   }, []);
 
   const arrange = useCallback(() => {
-    if (!stateRef.current.online) return Promise.resolve(OFFLINE);
+    if (!stateRef.current.online) return Promise.resolve(offline());
     const id = crypto.randomUUID();
     const answered = new Promise<string | null>((resolve) => arranging.current.set(id, resolve));
     run(requestArrange(stateRef.current, id, Date.now()));

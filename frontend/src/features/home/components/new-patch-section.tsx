@@ -1,4 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
+import { say } from "@engine/locale";
 import { errorMessage } from "../../../lib/api-client";
 import { MovesTag } from "../../documents/components/moves-tag";
 import type { ReadyDemo } from "../../documents/hooks/use-demos";
@@ -15,11 +16,14 @@ interface Props {
 /** "Nuova patch": an empty one, or one of the demos with what it teaches. */
 export function NewPatchSection({ query, demos, onEmpty, onDemo }: Props) {
   return (
-    <Section title="Nuova patch">
-      <ul aria-label="Nuova patch" className="divide-y divide-line/60">
+    <Section title={say("New patch", "Nuova patch")}>
+      <ul aria-label={say("New patch", "Nuova patch")} className="divide-y divide-line/60">
         <Choice
-          name="Patch vuota"
-          description="Parti da zero e aggiungi i moduli dal catalogo."
+          name={say("Empty patch", "Patch vuota")}
+          description={say(
+            "Start from nothing and add modules from the catalog.",
+            "Parti da zero e aggiungi i moduli dal catalogo.",
+          )}
           onClick={onEmpty}
         />
         {demos?.map((demo) => (
@@ -32,11 +36,15 @@ export function NewPatchSection({ query, demos, onEmpty, onDemo }: Props) {
           />
         ))}
       </ul>
-      {query.isPending && <SectionNote>Carico le demo…</SectionNote>}
+      {query.isPending && <SectionNote>{say("Loading the demos…", "Carico le demo…")}</SectionNote>}
       {query.isError && (
-        <SectionNote error>Demo non disponibili: {errorMessage(query.error)}</SectionNote>
+        <SectionNote error>
+          {say("Demos not available:", "Demo non disponibili:")} {errorMessage(query.error)}
+        </SectionNote>
       )}
-      {demos?.length === 0 && <SectionNote>Nessuna demo disponibile.</SectionNote>}
+      {demos?.length === 0 && (
+        <SectionNote>{say("No demos available.", "Nessuna demo disponibile.")}</SectionNote>
+      )}
     </Section>
   );
 }

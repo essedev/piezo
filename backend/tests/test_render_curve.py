@@ -114,7 +114,7 @@ async def test_refresh_features_measures_old_renders_again(
 
     out = io.StringIO()
     assert await cli.run(["refresh-features"], sessions, stdout=out) == 0
-    assert "feature ricalcolate: 1" in out.getvalue()
+    assert "features measured again: 1" in out.getvalue()
     async with sessions() as session:
         refreshed = await session.scalar(select(Render).where(Render.moment_id == moment_id))
         assert refreshed is not None
@@ -125,4 +125,4 @@ async def test_refresh_features_measures_old_renders_again(
         assert refreshed.features["tempo"] == fresh["tempo"]
     out = io.StringIO()
     assert await cli.run(["refresh-features"], sessions, stdout=out) == 0
-    assert "feature ricalcolate: 0" in out.getvalue()
+    assert "features measured again: 0" in out.getvalue()

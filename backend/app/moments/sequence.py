@@ -9,6 +9,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.locale import say
 from app.engine.catalog import Catalog, get_catalog
 from app.moments.models import MAX_DURATION_S
 from app.patch.schema import Patch, patch_catalog
@@ -65,15 +66,28 @@ def moment_duration(notes: list[Note], duration_s: float | None) -> float:
     """
     if duration_s is None:
         if not notes:
-            raise InvalidSequence("un momento senza note ha bisogno di una durata")
+            raise InvalidSequence(
+                say(
+                    "a moment without notes needs a length",
+                    "un momento senza note ha bisogno di una durata",
+                )
+            )
         end = max(n.time_s + n.duration_s for n in notes)
         return min(MAX_DURATION_S, round(end + DEFAULT_TAIL_S, 3))
     if not 0 < duration_s <= MAX_DURATION_S:
-        raise InvalidSequence(f"la durata va da 0 a {MAX_DURATION_S:g} secondi")
+        raise InvalidSequence(
+            say(
+                f"the length goes from 0 to {MAX_DURATION_S:g} seconds",
+                f"la durata va da 0 a {MAX_DURATION_S:g} secondi",
+            )
+        )
     late = [n for n in notes if n.time_s >= duration_s]
     if late:
         raise InvalidSequence(
-            f"{len(late)} note iniziano dopo la fine del momento ({duration_s:g} s)"
+            say(
+                f"{len(late)} notes start after the end of the moment ({duration_s:g} s)",
+                f"{len(late)} note iniziano dopo la fine del momento ({duration_s:g} s)",
+            )
         )
     return duration_s
 
@@ -110,11 +124,23 @@ def param_errors(patch: Patch, changes: list[dict[str, Any]], catalog: Catalog) 
         spec = scope.module(module_type) if module_type else None
         p = spec.param(param) if spec else None
         if module_type is None:
-            errors.append(f'nessun modulo "{module}" nella patch')
+            errors.append(
+                say(f'no module "{module}" in the patch', f'nessun modulo "{module}" nella patch')
+            )
         elif p is None:
-            errors.append(f'il modulo "{module}" non ha il parametro "{param}"')
+            errors.append(
+                say(
+                    f'the module "{module}" has no parameter "{param}"',
+                    f'il modulo "{module}" non ha il parametro "{param}"',
+                )
+            )
         elif not p.min <= value <= p.max:
-            errors.append(f'"{module}.{param}" va da {p.min:g} a {p.max:g}, non {value:g}')
+            errors.append(
+                say(
+                    f'"{module}.{param}" goes from {p.min:g} to {p.max:g}, not {value:g}',
+                    f'"{module}.{param}" va da {p.min:g} a {p.max:g}, non {value:g}',
+                )
+            )
     return list(dict.fromkeys(errors))
 
 

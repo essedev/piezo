@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from app.core.locale import Locale, speaking
 from app.engine.catalog import Catalog
 from app.patch.operation_models import OPERATIONS, operations_json
 from app.patch.operations import OperationError, apply_operations, free_module_id
@@ -16,6 +17,9 @@ CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 
 def load(path: Path) -> Any:
     return json.loads(path.read_text())
+
+
+ENGLISH: dict[str, str] = load(CONTRACTS / "messages" / "operations.json")["english"]
 
 
 def patch_data(ref: str | dict[str, Any]) -> dict[str, Any]:
@@ -48,9 +52,12 @@ def test_apply_operations(case: dict[str, Any], catalog: Catalog) -> None:
     ops = OPERATIONS.validate_python(case["ops"])
     expect = case["expect"]
     if "error" in expect:
-        with pytest.raises(OperationError) as error:
-            apply_operations(start, ops, catalog)
-        assert str(error.value) == expect["error"]
+        # The cases hold the Italian message; its English one is in messages/operations.json.
+        messages: dict[Locale, str] = {"it": expect["error"], "en": ENGLISH[expect["error"]]}
+        for locale, message in messages.items():
+            with speaking(locale), pytest.raises(OperationError) as error:
+                apply_operations(start, ops, catalog)
+            assert str(error.value) == message
         return
     applied = apply_operations(start, ops, catalog)
     assert applied.patch.to_json() == expect["patch"]
@@ -65,6 +72,11 @@ def test_apply_operations(case: dict[str, Any], catalog: Catalog) -> None:
 def test_free_module_id(case: dict[str, Any], catalog: Catalog) -> None:
     patch = Patch.model_validate(patch_data(case["patch"]))
     assert free_module_id(patch, catalog, case["type"]) == case["expect"]["id"]
+
+
+def test_every_english_message_belongs_to_a_case() -> None:
+    expected = {case.values[0]["expect"].get("error") for case in cases("apply_operations")}
+    assert set(ENGLISH) == expected - {None}
 
 
 def test_every_operation_is_covered() -> None:

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { say } from "@engine/locale";
 import { errorMessage } from "../../../lib/api-client";
 import { useListening } from "../hooks/listening";
 import { renderAudioQuery, useRenderAudio } from "../hooks/use-render-audio";
@@ -41,7 +42,11 @@ export function RenderPlayer({ render, label, compact = false }: Props) {
       type="button"
       onClick={() => void toggle()}
       disabled={loading}
-      aria-label={playing ? `Ferma ${label}` : `Ascolta ${label}`}
+      aria-label={
+        playing
+          ? say(`Stop ${label}`, `Ferma ${label}`)
+          : say(`Listen to ${label}`, `Ascolta ${label}`)
+      }
       className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line-strong text-ink hover:border-ink-muted focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-60"
     >
       {playing ? (
@@ -68,12 +73,13 @@ export function RenderPlayer({ render, label, compact = false }: Props) {
       </div>
       {(audio.isError || failed) && (
         <p role="alert" className="text-[12px] text-danger">
-          Audio non disponibile: {failed ?? errorMessage(audio.error)}.
+          {say("Audio not available:", "Audio non disponibile:")}{" "}
+          {failed ?? errorMessage(audio.error)}.
         </p>
       )}
       {listening.error && (
         <p role="alert" className="text-[12px] text-danger">
-          Non riesco a suonare: {listening.error}.
+          {say("Cannot play:", "Non riesco a suonare:")} {listening.error}.
         </p>
       )}
     </div>
@@ -90,7 +96,7 @@ function Outline({ slices, progress }: { slices: Slice[]; progress: number }) {
   return (
     <svg
       role="img"
-      aria-label="Forma d'onda del render"
+      aria-label={say("Render waveform", "Forma d'onda del render")}
       viewBox={`0 -1 ${width} 2`}
       preserveAspectRatio="none"
       className="h-12 min-w-0 flex-1 rounded-block bg-surface"

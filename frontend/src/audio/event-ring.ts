@@ -65,6 +65,16 @@ export class EventRingReader {
 // Written by the audio thread, read by the UI: decaying peak per channel and error counters.
 export const Telemetry = { PeakLeft: 0, PeakRight: 1, RenderErrors: 0, EngineErrors: 1 } as const;
 
+// How much of a channel's peak is left after a 128-frame block: about 60 ms to fall by half.
+const PEAK_DECAY = 0.95;
+
+/** Moves a channel's peak on by a block of samples, on the audio thread. */
+export function followPeak(peaks: Float32Array, channel: number, block: Float32Array): void {
+  let peak = peaks[channel] * PEAK_DECAY;
+  for (let i = 0; i < block.length; i++) peak = Math.max(peak, Math.abs(block[i]));
+  peaks[channel] = peak;
+}
+
 export function createTelemetry(): SharedArrayBuffer {
   return new SharedArrayBuffer(16);
 }

@@ -16,11 +16,11 @@ export function usePlayback(
   version: number,
   glide: Glide | null = null,
 ) {
-  const { state: audio, start, stop } = useAudioEngine(engine, patch, glide);
+  const { state: audio, start, stop, ensure } = useAudioEngine(engine, patch, glide);
   const running = audio.status === "running" ? audio.audio : null;
   const { active, player } = useActiveNotes(running);
   const recorder = useMomentRecorder(player, version);
   const { octave } = useComputerKeyboard(recorder.player);
   const midi = useMidiInput(recorder.player);
-  return { audio, start, stop, running, active, player, octave, midi, recorder };
+  return { audio, start, stop, ensure, running, active, player, octave, midi, recorder };
 }

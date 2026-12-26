@@ -3,6 +3,7 @@
 // renderMoment does, so a track sounds sample for sample as the backend renders it. The tracks
 // are summed by their gains, balance and level steps, as the backend's mix: no limiter here,
 // the render is what holds the peaks. Nothing is allocated in process().
+import { followPeak, telemetryViews } from "./event-ring";
 import { TrackPlayer, type SongWorkletTrack } from "./song-track";
 
 declare const sampleRate: number;
@@ -16,6 +17,8 @@ export interface SongProcessorOptions {
   tracks: SongWorkletTrack[];
   // The song's length in samples: past it the processor is silent and says so once.
   frames: number;
+  // Where the levels of the song's output go, as the engine's own.
+  telemetry: SharedArrayBuffer;
 }
 
 export type FromSongProcessor =
@@ -24,13 +27,15 @@ export type FromSongProcessor =
 class SongProcessor extends AudioWorkletProcessor {
   private readonly players: TrackPlayer[] = [];
   private readonly frames: number;
+  private readonly peaks: Float32Array;
   private now = 0;
   private done = false;
 
   constructor(options: { processorOptions: SongProcessorOptions }) {
     super();
-    const { wasm, tracks, frames } = options.processorOptions;
+    const { wasm, tracks, frames, telemetry } = options.processorOptions;
     this.frames = frames;
+    this.peaks = telemetryViews(telemetry).peaks;
     try {
       for (const track of tracks) this.players.push(new TrackPlayer(wasm, track, sampleRate));
       this.post({ type: "ready" });
@@ -55,6 +60,8 @@ class SongProcessor extends AudioWorkletProcessor {
       this.fail(String(error));
       return true;
     }
+    for (let channel = 0; channel < out.length && channel < 2; channel++)
+      followPeak(this.peaks, channel, out[channel]);
     this.now += frames;
     if (this.now >= this.frames) {
       this.done = true;

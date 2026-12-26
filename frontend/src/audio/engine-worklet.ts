@@ -4,7 +4,7 @@ import { PiezoEngine } from "@engine/piezo_engine";
 import type { PatchSound, PortRef } from "@engine/patch";
 import { ANALYSIS } from "./analysis";
 import { displaySlots } from "./displays";
-import { EventKind, EventRingReader, Telemetry, telemetryViews } from "./event-ring";
+import { EventKind, EventRingReader, Telemetry, followPeak, telemetryViews } from "./event-ring";
 import { KnobMotion, type GlideMove } from "./knob-motion";
 
 // AudioWorkletGlobalScope is not in the TypeScript DOM lib.
@@ -45,8 +45,6 @@ export type ToProcessor =
   | { type: "tempo"; generation: number; index: number; pulsesPerBar: number };
 
 export type FromProcessor = { type: "ready" } | { type: "error"; message: string };
-
-const PEAK_DECAY = 0.95; // per 128-frame block: about 60 ms to fall by half
 
 class EngineProcessor extends AudioWorkletProcessor {
   private engine: PiezoEngine | null = null;
@@ -132,9 +130,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     for (let channel = 0; channel < out.length; channel++) {
       const view = this.views[Math.min(channel, 1)];
       out[channel].set(view);
-      let peak = this.peaks[channel] * PEAK_DECAY;
-      for (let i = 0; i < frames; i++) peak = Math.max(peak, Math.abs(view[i]));
-      if (channel < 2) this.peaks[channel] = peak;
+      if (channel < 2) followPeak(this.peaks, channel, view);
     }
     this.publishDisplays(engine);
     this.motion.afterBlock(engine, now + frames);

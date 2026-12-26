@@ -100,7 +100,14 @@ test("an example song opens as a copy of one's own, and plays", async ({ page })
   await picture(page, "brano-di-esempio");
   await page.getByRole("button", { name: "Suona" }).click();
   await expect(page.getByText(/^[1-9],\d \/ /)).toBeVisible();
+  // The level in the bar is the song's: the open patch, silent meanwhile, stays under 0.15.
+  const level = page.locator("[data-level=left]");
+  await expect
+    .poll(async () => Number(/\((.*)\)/.exec((await level.getAttribute("style")) ?? "")?.[1]))
+    .toBeGreaterThan(0.2);
+  // The audio was off before: it goes off again, instead of leaving the open patch playing.
   await page.getByRole("button", { name: "Ferma" }).click();
+  await expect(page.getByRole("button", { name: "Stato dell'audio: spento" })).toBeVisible();
 
   // Among the user's songs now, and the example is still there to copy.
   await page.goto("/");

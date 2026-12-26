@@ -23,6 +23,23 @@ import {
 
 const SAMPLE_RATE = 48000;
 const READY_TIMEOUT_MS = 5000;
+// How long the audio started only to listen stays on after the last sound.
+const RELEASE_AFTER_MS = 400;
+// The stretch of a recording its level is read from, in samples: about 40 ms.
+const LEVEL_SAMPLES = 2048;
+
+// The peaks of a recording around a moment of it.
+function bufferPeaks(buffer: AudioBuffer, position: number): [number, number] {
+  const end = Math.round(position * buffer.sampleRate);
+  const peak = (channel: number) => {
+    const samples = buffer.getChannelData(Math.min(channel, buffer.numberOfChannels - 1));
+    let highest = 0;
+    for (let i = Math.max(0, end - LEVEL_SAMPLES); i < Math.min(end, samples.length); i++)
+      highest = Math.max(highest, Math.abs(samples[i]));
+    return highest;
+  };
+  return [peak(0), peak(1)];
+}
 
 // Same modules (id and type, in order) and same cables: only parameters differ.
 function sameStructure(a: PatchSound, b: PatchSound): boolean {
@@ -75,6 +92,11 @@ export class AudioEngine {
   private tempoKey = "";
   private generation = 0;
   private droppedEvents = 0;
+  // What plays instead of the live patch (a song, a render): how many, and their level.
+  private instead = 0;
+  private insteadLevels: (() => [number, number]) | null = null;
+  // Set when the audio was started only for that: called once nothing plays any more.
+  private release: (() => void) | null = null;
 
   private constructor(
     context: AudioContext,
@@ -148,7 +170,13 @@ export class AudioEngine {
   }
 
   // Must run from a user gesture: Chrome keeps an AudioContext suspended otherwise.
-  static async start(engine: EngineModule, patch: Patch): Promise<AudioEngine> {
+  // With `release` the audio starts only to play a song or a render: the live patch stays silent,
+  // and `release` is called when nothing plays any more.
+  static async start(
+    engine: EngineModule,
+    patch: Patch,
+    release: (() => void) | null = null,
+  ): Promise<AudioEngine> {
     if (!globalThis.crossOriginIsolated) {
       throw new Error(
         say(
@@ -181,9 +209,9 @@ export class AudioEngine {
         processorOptions,
       });
       await waitForReady(node);
-      const master = new GainNode(context, { gain: 1 });
+      const master = new GainNode(context, { gain: release ? 0 : 1 });
       node.connect(master).connect(context.destination);
-      return new AudioEngine(
+      const started = new AudioEngine(
         context,
         engine.wasm,
         node,
@@ -195,6 +223,8 @@ export class AudioEngine {
         displays,
         analysis,
       );
+      started.release = release;
+      return started;
     } catch (error) {
       await context.close();
       throw error;
@@ -277,6 +307,25 @@ export class AudioEngine {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  // Something plays instead of the live patch, which stays silent until backToLive().
+  private playInstead(levels: () => [number, number]): void {
+    this.instead++;
+    this.insteadLevels = levels;
+  }
+
+  // The live patch comes back, unless something else took its place meanwhile; or the audio is
+  // given back when it was started only to listen. A moment later, not to stop and start between
+  // a render and the next one the user clicks.
+  private backToLive(): void {
+    this.instead--;
+    if (this.instead > 0) return;
+    this.insteadLevels = null;
+    if (!this.release) return void this.fadeTo(1, 120);
+    setTimeout(() => {
+      if (this.instead === 0) this.release?.();
+    }, RELEASE_AFTER_MS);
+  }
+
   // Plays decoded audio (a moment's render) on this context, straight to the output, with the
   // live engine faded out meanwhile so only the recording is heard; onEnded runs once, when it
   // ends or is stopped, after the engine is back.
@@ -285,17 +334,20 @@ export class AudioEngine {
     source.connect(this.context.destination);
     void this.fadeTo(0, 60);
     const startAt = this.context.currentTime + 0.07;
+    const position = () =>
+      Math.min(buffer.duration, Math.max(0, this.context.currentTime - startAt));
+    this.playInstead(() => bufferPeaks(buffer, position()));
     let ended = false;
     source.onended = () => {
       if (ended) return;
       ended = true;
       source.disconnect();
-      void this.fadeTo(1, 120);
+      this.backToLive();
       onEnded();
     };
     source.start(startAt);
     return {
-      position: () => Math.min(buffer.duration, Math.max(0, this.context.currentTime - startAt)),
+      position,
       stop: () => source.stop(),
     };
   }
@@ -309,9 +361,25 @@ export class AudioEngine {
     song: { tracks: SongWorkletTrack[]; frames: number },
     onEnded: (error: string | null) => void,
   ): Promise<SongPlayback> {
+    const telemetry = createTelemetry();
+    const { peaks } = telemetryViews(telemetry);
+    this.playInstead(() => [peaks[Telemetry.PeakLeft], peaks[Telemetry.PeakRight]]);
+    try {
+      return await this.startSong(song, telemetry, onEnded);
+    } catch (error) {
+      this.backToLive();
+      throw error;
+    }
+  }
+
+  private async startSong(
+    song: { tracks: SongWorkletTrack[]; frames: number },
+    telemetry: SharedArrayBuffer,
+    onEnded: (error: string | null) => void,
+  ): Promise<SongPlayback> {
     this.songModule ??= this.context.audioWorklet.addModule(songWorkletUrl);
     await this.songModule;
-    const processorOptions: SongProcessorOptions = { wasm: this.wasm, ...song };
+    const processorOptions: SongProcessorOptions = { wasm: this.wasm, telemetry, ...song };
     const node = new AudioWorkletNode(this.context, "piezo-song", {
       numberOfInputs: 0,
       numberOfOutputs: 1,
@@ -330,7 +398,7 @@ export class AudioEngine {
       over = true;
       node.disconnect();
       node.port.onmessage = null;
-      void this.fadeTo(1, 120);
+      this.backToLive();
       onEnded(error);
     };
     node.port.onmessage = (event: MessageEvent<FromSongProcessor>) => {
@@ -364,7 +432,9 @@ export class AudioEngine {
     return this.context.sampleRate;
   }
 
+  /** The level of what is heard: the live patch, or what plays instead of it. */
   levels(): [number, number] {
+    if (this.insteadLevels) return this.insteadLevels();
     return [this.peaks[Telemetry.PeakLeft], this.peaks[Telemetry.PeakRight]];
   }
 

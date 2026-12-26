@@ -25,27 +25,6 @@ export function useAudioEngine(engine: EngineModule, patch: Patch, glide: Glide 
     audioRef.current?.sync(patch, fresh ? glide.morphS : 0);
   }, [patch, glide]);
 
-  // Resolves to the running engine, or null when it could not start.
-  const start = useCallback(async (): Promise<AudioEngine | null> => {
-    setState({ status: "loading" });
-    await audioRef.current?.close();
-    audioRef.current = null;
-    try {
-      const audio = await AudioEngine.start(engine, patchRef.current);
-      audio.sync(patchRef.current); // the patch may have changed while starting
-      audio.onError((message) => setState({ status: "error", message }));
-      audioRef.current = audio;
-      setState({ status: "running", audio });
-      return audio;
-    } catch (error) {
-      setState({
-        status: "error",
-        message: error instanceof Error ? error.message : String(error),
-      });
-      return null;
-    }
-  }, [engine]);
-
   // Fades out, then releases the audio device; start() brings it back with the current patch.
   const stop = useCallback(async () => {
     const audio = audioRef.current;
@@ -56,6 +35,39 @@ export function useAudioEngine(engine: EngineModule, patch: Patch, glide: Glide 
     await audio.close();
   }, []);
 
+  const open = useCallback(
+    async (release: (() => void) | null): Promise<AudioEngine | null> => {
+      setState({ status: "loading" });
+      await audioRef.current?.close();
+      audioRef.current = null;
+      try {
+        const audio = await AudioEngine.start(engine, patchRef.current, release);
+        audio.sync(patchRef.current); // the patch may have changed while starting
+        audio.onError((message) => setState({ status: "error", message }));
+        audioRef.current = audio;
+        setState({ status: "running", audio });
+        return audio;
+      } catch (error) {
+        setState({
+          status: "error",
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return null;
+      }
+    },
+    [engine],
+  );
+
+  // Resolves to the running engine, or null when it could not start.
+  const start = useCallback(() => open(null), [open]);
+
+  // The engine to play a song or a render on: the running one, or one started only for that,
+  // which stops by itself when the song or the render ends.
+  const ensure = useCallback(
+    () => (audioRef.current ? Promise.resolve(audioRef.current) : open(() => void stop())),
+    [open, stop],
+  );
+
   useEffect(
     () => () => {
       void audioRef.current?.close();
@@ -64,5 +76,5 @@ export function useAudioEngine(engine: EngineModule, patch: Patch, glide: Glide 
     [],
   );
 
-  return { state, start, stop };
+  return { state, start, stop, ensure };
 }

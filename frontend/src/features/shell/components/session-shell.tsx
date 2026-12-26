@@ -93,9 +93,6 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
     start: playback.start,
     stop: playback.stop,
   };
-  // A render plays on the engine's context: the click on play starts it if it is off.
-  const ensureEngine = () =>
-    playback.running ? Promise.resolve(playback.running) : playback.start();
   // The click on Record is a gesture too: the audio starts with the recording, so the user
   // hears what they play.
   const record = () => {
@@ -117,7 +114,7 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
   };
 
   return (
-    <ListeningProvider ensureEngine={ensureEngine}>
+    <ListeningProvider ensureEngine={playback.ensure}>
       {view === "song" && item ? (
         <SongScreen
           key={item}
@@ -125,7 +122,7 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           catalog={catalog}
           audio={<AudioControls {...audioProps} toggle={false} />}
           message={message}
-          ensureEngine={ensureEngine}
+          ensureEngine={playback.ensure}
           onHome={showSongs}
         />
       ) : view === "round" && item ? (

@@ -27,11 +27,12 @@ export async function clearMoments(): Promise<void> {
   }
 }
 
-/** Opens a demo on the E2E user's live patch, untitled, dropping what was there. */
-export async function openDemo(id: string): Promise<void> {
+/** Opens a demo on the E2E user's live patch, untitled, dropping what was there; the patch gets
+ * the demo's name in a language. */
+export async function openDemo(id: string, language: "it" | "en" = "it"): Promise<void> {
   const opened = await fetch(`${BACKEND}/api/live/open`, {
     method: "POST",
-    headers: headers(),
+    headers: { ...headers(), "X-Piezo-Language": language },
     body: JSON.stringify({ demo_id: id, discard_unsaved: true }),
   });
   if (!opened.ok) throw new Error(`demo ${id} not opened: ${opened.status}`);

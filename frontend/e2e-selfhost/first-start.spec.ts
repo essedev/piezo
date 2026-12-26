@@ -32,7 +32,7 @@ test("a new installation creates its account, plays a demo and lets an MCP clien
   await expect(page.getByRole("button", { name: /^Stato dell'audio: in funzione/ })).toBeVisible();
   const level = () =>
     page.evaluate(() => {
-      const bar = document.querySelector<HTMLElement>('[data-level="S"]');
+      const bar = document.querySelector<HTMLElement>('[data-level="left"]');
       return Number(bar?.style.transform.match(/scaleX\(([^)]+)\)/)?.[1] ?? 0);
     });
   await expect.poll(level, { timeout: 5000 }).toBeGreaterThan(0.05);

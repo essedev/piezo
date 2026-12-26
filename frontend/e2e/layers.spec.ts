@@ -34,7 +34,7 @@ const SECOND = "cristallo-2.out>fiume-1.in2";
 // Peak of the left channel as the bar's level meter draws it.
 async function leftLevel(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const bar = document.querySelector<HTMLElement>('[data-level="S"]');
+    const bar = document.querySelector<HTMLElement>('[data-level="left"]');
     const match = bar?.style.transform.match(/scaleX\(([^)]+)\)/);
     return match ? Number(match[1]) : 0;
   });

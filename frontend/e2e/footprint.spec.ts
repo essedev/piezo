@@ -7,6 +7,13 @@ import { ENGINE_IMPORTS, PiezoEngine } from "../../engine/bindings/js/piezo_engi
 import { putLivePatch, resetLivePatch } from "./live-patch.ts";
 
 const TOLERANCE = 1; // px, at zoom 1
+const LABEL_LINE = 9; // px, one more line in the names of the jacks
+
+// The page's measure is the backend's, or smaller by no more than the slack.
+function expectClose(got: number, want: number, slack: number, what: string): void {
+  expect(got - want, what).toBeLessThanOrEqual(TOLERANCE);
+  expect(want - got, what).toBeLessThanOrEqual(TOLERANCE + slack);
+}
 
 interface Port {
   x: number;
@@ -49,56 +56,68 @@ function everyType(): unknown {
 
 test.beforeEach(resetLivePatch);
 
-test("every device is drawn at the footprint the backend computes", async ({ page }) => {
-  await putLivePatch(everyType());
-  const response = await page.request.get("/api/live/footprints");
-  expect(response.ok()).toBe(true);
-  const expected = ((await response.json()) as { modules: Record<string, Footprint> }).modules;
-  const ids = Object.keys(expected);
-  expect(ids.length).toBeGreaterThan(5);
+// The backend computes one size, from the engine's Italian names, whatever the language of the
+// page. A device in English is never larger, so what it arranges never overlaps; it is a label
+// line shorter where the English name of a jack fits on one line and the Italian one does not.
+for (const [locale, slack] of [
+  ["it-IT", 0],
+  ["en-US", LABEL_LINE],
+] as const) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    test("every device is drawn at the footprint the backend computes", async ({ page }) => {
+      await putLivePatch(everyType());
+      const response = await page.request.get("/api/live/footprints");
+      expect(response.ok()).toBe(true);
+      const expected = ((await response.json()) as { modules: Record<string, Footprint> }).modules;
+      const ids = Object.keys(expected);
+      expect(ids.length).toBeGreaterThan(5);
 
-  // The workspace: the main menu is at /.
-  await page.goto("/patch");
-  for (const id of ids) {
-    await expect(page.locator(`.react-flow__node[data-id="${id}"]`)).toBeVisible();
-  }
-
-  // Fractional sizes and jack centers in canvas units: screen rects divided by the zoom.
-  const rendered = await page.evaluate((moduleIds) => {
-    const out: Record<string, { width: number; height: number; ports: Record<string, Port> }> = {};
-    for (const id of moduleIds) {
-      const node = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!;
-      const rect = node.getBoundingClientRect();
-      const zoom = rect.width / node.offsetWidth;
-      const ports: Record<string, Port> = {};
-      // The strip's jacks: a parameter's jack sits on its control, out of the layout.
-      const jacks = node.querySelectorAll<HTMLElement>(".react-flow__handle:not(.param-jack)");
-      for (const handle of jacks) {
-        const r = handle.getBoundingClientRect();
-        const side = handle.classList.contains("source") ? "out" : "in";
-        ports[`${side}:${handle.dataset.handleid}`] = {
-          x: (r.x + r.width / 2 - rect.x) / zoom,
-          y: (r.y + r.height / 2 - rect.y) / zoom,
-        };
+      // The workspace: the main menu is at /.
+      await page.goto("/patch");
+      for (const id of ids) {
+        await expect(page.locator(`.react-flow__node[data-id="${id}"]`)).toBeVisible();
       }
-      out[id] = { width: rect.width / zoom, height: rect.height / zoom, ports };
-    }
-    return out;
-  }, ids);
 
-  for (const id of ids) {
-    const want = expected[id];
-    const got = rendered[id];
-    expect(Math.abs(got.width - want.width), `${id} width`).toBeLessThanOrEqual(TOLERANCE);
-    expect(Math.abs(got.height - want.height), `${id} height`).toBeLessThanOrEqual(TOLERANCE);
-    const ports = [
-      ...Object.entries(want.inputs).map(([port, at]) => [`in:${port}`, at] as const),
-      ...Object.entries(want.outputs).map(([port, at]) => [`out:${port}`, at] as const),
-    ];
-    expect(Object.keys(got.ports).sort(), `${id} jacks`).toEqual(ports.map(([k]) => k).sort());
-    for (const [port, at] of ports) {
-      expect(Math.abs(got.ports[port].x - at.x), `${id} ${port} x`).toBeLessThanOrEqual(TOLERANCE);
-      expect(Math.abs(got.ports[port].y - at.y), `${id} ${port} y`).toBeLessThanOrEqual(TOLERANCE);
-    }
-  }
-});
+      // Fractional sizes and jack centers in canvas units: screen rects divided by the zoom.
+      const rendered = await page.evaluate((moduleIds) => {
+        const out: Record<string, { width: number; height: number; ports: Record<string, Port> }> =
+          {};
+        for (const id of moduleIds) {
+          const node = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!;
+          const rect = node.getBoundingClientRect();
+          const zoom = rect.width / node.offsetWidth;
+          const ports: Record<string, Port> = {};
+          // The strip's jacks: a parameter's jack sits on its control, out of the layout.
+          const jacks = node.querySelectorAll<HTMLElement>(".react-flow__handle:not(.param-jack)");
+          for (const handle of jacks) {
+            const r = handle.getBoundingClientRect();
+            const side = handle.classList.contains("source") ? "out" : "in";
+            ports[`${side}:${handle.dataset.handleid}`] = {
+              x: (r.x + r.width / 2 - rect.x) / zoom,
+              y: (r.y + r.height / 2 - rect.y) / zoom,
+            };
+          }
+          out[id] = { width: rect.width / zoom, height: rect.height / zoom, ports };
+        }
+        return out;
+      }, ids);
+
+      for (const id of ids) {
+        const want = expected[id];
+        const got = rendered[id];
+        expectClose(got.width, want.width, 0, `${id} width`);
+        expectClose(got.height, want.height, slack, `${id} height`);
+        const ports = [
+          ...Object.entries(want.inputs).map(([port, at]) => [`in:${port}`, at] as const),
+          ...Object.entries(want.outputs).map(([port, at]) => [`out:${port}`, at] as const),
+        ];
+        expect(Object.keys(got.ports).sort(), `${id} jacks`).toEqual(ports.map(([k]) => k).sort());
+        for (const [port, at] of ports) {
+          expectClose(got.ports[port].x, at.x, 0, `${id} ${port} x`);
+          expectClose(got.ports[port].y, at.y, slack, `${id} ${port} y`);
+        }
+      }
+    });
+  });
+}

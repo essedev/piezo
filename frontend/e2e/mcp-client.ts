@@ -15,11 +15,13 @@ export interface ToolResult {
   data: unknown;
 }
 
-/** An access token for `clientName`, approved by the logged-in user in `page`. */
+/** An access token for `clientName`, approved by the logged-in user in `page`; `asked` runs on
+ * the consent page before the approval. */
 export async function authorizeClient(
   api: APIRequestContext,
   page: Page,
   clientName: string,
+  asked?: () => Promise<void>,
 ): Promise<string> {
   const registered = await api.post("/register", {
     data: { client_name: clientName, redirect_uris: [CALLBACK] },
@@ -45,9 +47,11 @@ export async function authorizeClient(
     resource: RESOURCE,
   });
   await page.goto(`/authorize?${authorize}`);
-  const consent = page.getByRole("region", { name: "Consenso" });
+  // The page speaks the language of the test.
+  const consent = page.getByRole("region", { name: /^(Consent|Consenso)$/ });
   await expect(consent.getByRole("heading", { name: clientName })).toBeVisible();
-  await consent.getByRole("button", { name: "Approva" }).click();
+  await asked?.();
+  await consent.getByRole("button", { name: /^(Approve|Approva)$/ }).click();
   await expect.poll(() => seen.callback?.searchParams.get("code") ?? null).not.toBeNull();
 
   const exchanged = await api.post("/token", {

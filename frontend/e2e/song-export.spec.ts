@@ -21,7 +21,7 @@ test("the editor renders, plays and downloads authenticated mixes, stems and loo
   });
   expect(response.status(), await response.text()).toBe(201);
   const { id } = (await response.json()) as { id: string };
-  await page.goto(`/brani/${id}`);
+  await page.goto(`/songs/${id}`);
   const panel = page.getByRole("region", { name: "Esporta audio" });
   await panel.getByLabel("Tracce separate").check();
   await panel.getByRole("button", { name: "Crea render" }).click();

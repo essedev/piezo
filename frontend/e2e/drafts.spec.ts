@@ -94,7 +94,7 @@ test("an agent proposes drafts, the user listens, chooses one and judges it", as
   const section = page.getByRole("region", { name: "Bozze" });
   await expect(section.getByText("da scegliere")).toBeVisible();
   await section.getByRole("button", { name: "Apri le bozze Sigla di prova" }).click();
-  await expect(page).toHaveURL(new RegExp(`/bozze/${roundId}$`));
+  await expect(page).toHaveURL(new RegExp(`/rounds/${roundId}$`));
   await expect(page.getByRole("heading", { name: "Sigla di prova" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Da evitare" })).toContainText("niente campanelli");
 

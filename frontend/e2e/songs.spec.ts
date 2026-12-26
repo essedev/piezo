@@ -23,7 +23,7 @@ test("a song written by hand in the page: a track, a clip, notes, played and kep
   await savePatch("Giro");
   await page.goto("/");
   await page.getByRole("button", { name: "Nuovo brano" }).click();
-  await expect(page).toHaveURL(/\/brani\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/songs\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Brano 1" })).toBeVisible();
 
   await page.getByRole("button", { name: "Aggiungi traccia" }).click();

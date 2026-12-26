@@ -77,6 +77,7 @@ RUN pnpm build
 FROM ${CADDY_IMAGE} AS proxy
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=frontend /src/frontend/dist /srv
+COPY LICENSE THIRD_PARTY_NOTICES.md licenses/ /srv/licenses/
 EXPOSE 4695
 # The page itself, not the admin endpoint: a proxy that answers but cannot serve /srv is down.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
@@ -130,6 +131,7 @@ COPY engine/modules/labels.en.json engine/modules/labels.en.json
 COPY patches/demos patches/demos
 COPY patches/voices patches/voices
 COPY patches/songs patches/songs
+COPY LICENSE THIRD_PARTY_NOTICES.md licenses/ licenses/
 COPY --from=engine /src/build/engine.wasm engine/engine.wasm
 RUN /app/.venv/bin/python -m compileall -q app alembic engine/bindings/python
 ENV PATH=/app/.venv/bin:${PATH} \

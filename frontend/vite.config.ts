@@ -39,6 +39,8 @@ export default defineConfig({
   resolve: {
     alias: { "@engine": engineBindings, "@module-docs": moduleDocs },
   },
+  // The notices of the packages in the bundle, next to piezo's own (THIRD_PARTY_NOTICES.md).
+  build: { license: { fileName: "licenses/packages.md" } },
   server: {
     port: 4690,
     strictPort: true,

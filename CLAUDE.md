@@ -64,6 +64,7 @@ See `docs/CONVENTIONS.md`, which also has the glossary. The easiest to break:
 - The backend tests drop and recreate the database `piezo_test` on the Postgres of Compose: one `pytest` at a time.
 - In `backend/` the `alembic/` folder of the migrations shadows the package for ruff's isort: it is declared `known-third-party` in `pyproject.toml`.
 - `backend/app/clap/` is the cache key of the CLAP export (images and CI): touching a file there makes it run again, so what concerns CLAP but not the model stays outside.
+- A new dependency that ends up in an image (a font, a model, a Faust function outside those listed) goes in `THIRD_PARTY_NOTICES.md`; in Faust, some functions of the same library are GPL (`re.vital_rev`, `re.kb_rom_rev1`): read `declare <name> license` first.
 - A new backend route outside `/api`, `/ws`, `/mcp`, `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` and `/health` must also be added to `deploy/Caddyfile`: otherwise in production the page answers.
 - A new Python file outside `backend/app` and `backend/alembic`, or an engine file the backend reads at runtime, must also be copied in `deploy/Dockerfile`.
 - The backend distributes the changes of the live session in memory and keeps the running song renders in `app.state`: it runs as a single process (`--workers 1`), until the distribution goes through `LISTEN/NOTIFY` (`docs/features/live-session.md`) and the renders through a queue.

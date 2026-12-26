@@ -1,0 +1,152 @@
+{
+  "schema_version": 4,
+  "modules": [
+    { "id": "pitch", "type": "inlet", "params": {}, "label": "Pitch" },
+    { "id": "gate", "type": "inlet", "params": {}, "label": "Gate" },
+    { "id": "velocity", "type": "inlet", "params": {}, "label": "Velocity" },
+    {
+      "id": "grains",
+      "type": "noise",
+      "params": { "color": 0.0, "level": 0.9, "seed": 21.0 }
+    },
+    {
+      "id": "low-cut",
+      "type": "svf",
+      "params": { "cutoff": 5215.0, "resonance": 0.3, "cv_amount": 0.0 }
+    },
+    {
+      "id": "soft",
+      "type": "ladder",
+      "params": { "cutoff": 11000.0, "resonance": 0.05, "cv_amount": 0.0 }
+    },
+    {
+      "id": "amp-env",
+      "type": "env",
+      "params": {
+        "attack": 0.018,
+        "decay": 0.069,
+        "sustain": 0.0,
+        "release": 0.05
+      }
+    },
+    {
+      "id": "touch",
+      "type": "math",
+      "params": { "scale": 1.0, "offset": 0.0 }
+    },
+    { "id": "amp", "type": "vca", "params": { "gain": 1.0 } },
+    {
+      "id": "bus",
+      "type": "mixer",
+      "params": {
+        "level1": 0.8,
+        "level2": 0.8,
+        "level3": 0.8,
+        "level4": 0.8,
+        "pan1": -0.2,
+        "pan2": 0.0,
+        "pan3": 0.0,
+        "pan4": 0.0,
+        "master": 1.049
+      }
+    },
+    { "id": "left", "type": "outlet", "params": {}, "label": "Left" },
+    { "id": "right", "type": "outlet", "params": {}, "label": "Right" }
+  ],
+  "cables": [
+    {
+      "from": { "module": "grains", "port": "out" },
+      "to": { "module": "low-cut", "port": "in" }
+    },
+    {
+      "from": { "module": "low-cut", "port": "highpass" },
+      "to": { "module": "soft", "port": "in" }
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "amp-env", "port": "gate" }
+    },
+    {
+      "from": { "module": "amp-env", "port": "out" },
+      "to": { "module": "touch", "port": "a" }
+    },
+    {
+      "from": { "module": "velocity", "port": "out" },
+      "to": { "module": "touch", "port": "b" }
+    },
+    {
+      "from": { "module": "touch", "port": "product" },
+      "to": { "module": "amp", "port": "cv" }
+    },
+    {
+      "from": { "module": "soft", "port": "out" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "amp", "port": "out" },
+      "to": { "module": "bus", "port": "in1" }
+    },
+    {
+      "from": { "module": "bus", "port": "left" },
+      "to": { "module": "left", "port": "in" }
+    },
+    {
+      "from": { "module": "bus", "port": "right" },
+      "to": { "module": "right", "port": "in" }
+    }
+  ],
+  "macros": [
+    {
+      "id": "decay",
+      "label": "Decay",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "amp-env", "param": "decay", "min": 0.03, "max": 0.16 }
+      ]
+    },
+    {
+      "id": "attack",
+      "label": "Attack",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "amp-env", "param": "attack", "min": 0.006, "max": 0.054 }
+      ]
+    },
+    {
+      "id": "brightness",
+      "label": "Brightness",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "low-cut", "param": "cutoff", "min": 3400.0, "max": 8000.0 }
+      ]
+    }
+  ],
+  "layout": {
+    "modules": {
+      "gate": { "x": 0.0, "y": 0.0 },
+      "pitch": { "x": 0.0, "y": 145.0 },
+      "velocity": { "x": 0.0, "y": 304.0 },
+      "grains": { "x": 0.0, "y": 463.0 },
+      "amp-env": { "x": 276.0, "y": 0.0 },
+      "low-cut": { "x": 276.0, "y": 232.0 },
+      "touch": { "x": 732.0, "y": 0.0 },
+      "soft": { "x": 732.0, "y": 232.0 },
+      "amp": { "x": 1188.0, "y": 0.0 },
+      "bus": { "x": 1464.0, "y": 0.0 },
+      "left": { "x": 1920.0, "y": 0.0 },
+      "right": { "x": 1920.0, "y": 145.0 }
+    }
+  }
+}

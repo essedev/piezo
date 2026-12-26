@@ -1,0 +1,253 @@
+{
+  "schema_version": 4,
+  "modules": [
+    { "id": "pitch", "type": "inlet", "params": {}, "label": "Pitch" },
+    { "id": "gate", "type": "inlet", "params": {}, "label": "Gate" },
+    { "id": "velocity", "type": "inlet", "params": {}, "label": "Velocity" },
+    {
+      "id": "tine",
+      "type": "fm",
+      "params": {
+        "tune": 0.0,
+        "ratio": 1.0,
+        "index": 0.8,
+        "feedback": 0.0,
+        "level": 0.5
+      }
+    },
+    {
+      "id": "bark",
+      "type": "fm",
+      "params": {
+        "tune": 0.0,
+        "ratio": 14.0,
+        "index": 0.35,
+        "feedback": 0.0,
+        "level": 0.16
+      }
+    },
+    {
+      "id": "tine-env",
+      "type": "env",
+      "params": {
+        "attack": 0.001,
+        "decay": 0.6,
+        "sustain": 0.25,
+        "release": 0.3
+      }
+    },
+    {
+      "id": "reach",
+      "type": "math",
+      "params": { "scale": 1.0, "offset": 0.0 }
+    },
+    {
+      "id": "bark-env",
+      "type": "env",
+      "params": {
+        "attack": 0.001,
+        "decay": 0.12,
+        "sustain": 0.0,
+        "release": 0.1
+      }
+    },
+    { "id": "bark-amp", "type": "vca", "params": { "gain": 1.0 } },
+    {
+      "id": "amp-env",
+      "type": "env",
+      "params": {
+        "attack": 0.002,
+        "decay": 1.6,
+        "sustain": 0.35,
+        "release": 0.291
+      }
+    },
+    {
+      "id": "touch",
+      "type": "math",
+      "params": { "scale": 1.0, "offset": 0.0 }
+    },
+    { "id": "amp", "type": "vca", "params": { "gain": 1.0 } },
+    {
+      "id": "bus",
+      "type": "mixer",
+      "params": {
+        "level1": 0.8,
+        "level2": 0.8,
+        "level3": 0.8,
+        "level4": 0.8,
+        "pan1": 0.0,
+        "pan2": 0.0,
+        "pan3": 0.0,
+        "pan4": 0.0,
+        "master": 0.5027
+      }
+    },
+    {
+      "id": "spread",
+      "type": "chorus",
+      "params": {
+        "rate": 0.7,
+        "depth": 0.3,
+        "delay": 9.0,
+        "feedback": 0.0,
+        "mix": 0.315
+      }
+    },
+    { "id": "left", "type": "outlet", "params": {}, "label": "Left" },
+    { "id": "right", "type": "outlet", "params": {}, "label": "Right" }
+  ],
+  "cables": [
+    {
+      "from": { "module": "pitch", "port": "out" },
+      "to": { "module": "tine", "port": "pitch" }
+    },
+    {
+      "from": { "module": "pitch", "port": "out" },
+      "to": { "module": "bark", "port": "pitch" }
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "tine-env", "port": "gate" }
+    },
+    {
+      "from": { "module": "tine-env", "port": "out" },
+      "to": { "module": "reach", "port": "a" }
+    },
+    {
+      "from": { "module": "velocity", "port": "out" },
+      "to": { "module": "reach", "port": "b" }
+    },
+    {
+      "from": { "module": "reach", "port": "product" },
+      "to": { "module": "tine", "port": "index" },
+      "amount": 0.16
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "bark-env", "port": "gate" }
+    },
+    {
+      "from": { "module": "bark", "port": "out" },
+      "to": { "module": "bark-amp", "port": "in" }
+    },
+    {
+      "from": { "module": "bark-env", "port": "out" },
+      "to": { "module": "bark-amp", "port": "cv" }
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "amp-env", "port": "gate" }
+    },
+    {
+      "from": { "module": "amp-env", "port": "out" },
+      "to": { "module": "touch", "port": "a" }
+    },
+    {
+      "from": { "module": "velocity", "port": "out" },
+      "to": { "module": "touch", "port": "b" }
+    },
+    {
+      "from": { "module": "touch", "port": "product" },
+      "to": { "module": "amp", "port": "cv" }
+    },
+    {
+      "from": { "module": "tine", "port": "out" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "bark-amp", "port": "out" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "amp", "port": "out" },
+      "to": { "module": "bus", "port": "in1" }
+    },
+    {
+      "from": { "module": "bus", "port": "left" },
+      "to": { "module": "spread", "port": "in" }
+    },
+    {
+      "from": { "module": "bus", "port": "right" },
+      "to": { "module": "spread", "port": "in_right" }
+    },
+    {
+      "from": { "module": "spread", "port": "left" },
+      "to": { "module": "left", "port": "in" }
+    },
+    {
+      "from": { "module": "spread", "port": "right" },
+      "to": { "module": "right", "port": "in" }
+    }
+  ],
+  "macros": [
+    {
+      "id": "brightness",
+      "label": "Brightness",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.4,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "tine", "param": "index", "min": 0.2, "max": 1.7 }
+      ]
+    },
+    {
+      "id": "tone",
+      "label": "Tone",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.4,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "bark", "param": "level", "min": 0.0, "max": 0.4 }
+      ]
+    },
+    {
+      "id": "release",
+      "label": "Release",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.45,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "amp-env", "param": "release", "min": 0.06, "max": 2.0 }
+      ]
+    },
+    {
+      "id": "motion",
+      "label": "Motion",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.45,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "spread", "param": "mix", "min": 0.0, "max": 0.7 }
+      ]
+    }
+  ],
+  "layout": {
+    "modules": {
+      "gate": { "x": 0.0, "y": 0.0 },
+      "pitch": { "x": 0.0, "y": 145.0 },
+      "velocity": { "x": 0.0, "y": 304.0 },
+      "amp-env": { "x": 276.0, "y": 0.0 },
+      "bark-env": { "x": 276.0, "y": 232.0 },
+      "tine-env": { "x": 276.0, "y": 463.0 },
+      "bark": { "x": 276.0, "y": 694.0 },
+      "touch": { "x": 612.0, "y": 0.0 },
+      "reach": { "x": 612.0, "y": 232.0 },
+      "bark-amp": { "x": 612.0, "y": 463.0 },
+      "tine": { "x": 1068.0, "y": 0.0 },
+      "amp": { "x": 1344.0, "y": 0.0 },
+      "bus": { "x": 1620.0, "y": 0.0 },
+      "spread": { "x": 2076.0, "y": 0.0 },
+      "left": { "x": 2412.0, "y": 0.0 },
+      "right": { "x": 2412.0, "y": 145.0 }
+    }
+  }
+}

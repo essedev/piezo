@@ -1,0 +1,420 @@
+{
+  "voices": [
+    {
+      "id": "kick-round",
+      "name": "Round kick",
+      "role": "kick",
+      "description": {
+        "en": "Round, warm four-on-the-floor kick with a soft click: house, minimal, downtempo.",
+        "it": "Cassa tonda e calda in quattro, con un attacco morbido: house, minimal, downtempo."
+      },
+      "polyphony": 1,
+      "low": null,
+      "high": null,
+      "tags": ["house", "minimal", "warm"]
+    },
+    {
+      "id": "kick-hard",
+      "name": "Hard kick",
+      "role": "kick",
+      "description": {
+        "en": "Hard, saturated techno kick with audible mids, heard on small speakers too.",
+        "it": "Cassa techno dura e satura, con i medi che si sentono anche sulle casse piccole."
+      },
+      "polyphony": 1,
+      "low": null,
+      "high": null,
+      "tags": ["techno", "industrial", "distorted"]
+    },
+    {
+      "id": "kick-boom",
+      "name": "Long sub kick",
+      "role": "kick",
+      "description": {
+        "en": "Long tuned sub kick that plays the notes it is given: hip hop, trap, electro. Play it as a bass, C1 to C2.",
+        "it": "Cassa lunga e intonata, che suona le note che riceve: hip hop, trap, electro. Si suona come un basso, da Do1 a Do2."
+      },
+      "polyphony": 1,
+      "low": 24,
+      "high": 40,
+      "tags": ["trap", "hip hop", "sub", "tuned"]
+    },
+    {
+      "id": "snare-tight",
+      "name": "Tight snare",
+      "role": "snare",
+      "description": {
+        "en": "Tight snare with a short body and bright wires.",
+        "it": "Rullante secco, corpo corto e cordiera brillante."
+      },
+      "polyphony": 1,
+      "low": null,
+      "high": null,
+      "tags": ["electro", "pop", "breaks"]
+    },
+    {
+      "id": "clap-room",
+      "name": "Room clap",
+      "role": "clap",
+      "description": {
+        "en": "Layered hand clap in a small room.",
+        "it": "Battito di mani a più colpi in una stanza piccola."
+      },
+      "polyphony": 1,
+      "low": null,
+      "high": null,
+      "tags": ["house", "disco", "techno"]
+    },
+    {
+      "id": "hat-closed",
+      "name": "Closed hat",
+      "role": "hat",
+      "description": {
+        "en": "Short, crisp closed hat; velocity gives it its groove.",
+        "it": "Charleston chiuso, corto e nitido; la forza delle note gli dà il movimento."
+      },
+      "polyphony": 1,
+      "low": null,
+      "high": null,
+      "tags": ["house", "techno", "electro"]
+    },
+    {
+      "id": "hat-open",
+      "name": "Open hat",
+      "role": "hat",
+      "description": {
+        "en": "Open hat with a metallic ring, for the offbeat.",
+        "it": "Charleston aperto con una coda metallica, per il levare."
+      },
+      "polyphony": 1,
+      "low": null,
+      "high": null,
+      "tags": ["house", "techno", "disco"]
+    },
+    {
+      "id": "shaker",
+      "name": "Soft shaker",
+      "role": "hat",
+      "description": {
+        "en": "Soft shaker with a rounded attack, for sixteenths under the hats.",
+        "it": "Shaker morbido dall'attacco arrotondato, per i sedicesimi sotto i piatti."
+      },
+      "polyphony": 1,
+      "low": null,
+      "high": null,
+      "tags": ["latin", "organic", "deep house"]
+    },
+    {
+      "id": "perc-wood",
+      "name": "Wood block",
+      "role": "perc",
+      "description": {
+        "en": "Short tuned wooden hit: rim, clave, block. The note sets its pitch.",
+        "it": "Colpo di legno corto e intonato: bordo, clave, blocchetto. La nota decide l'altezza."
+      },
+      "polyphony": 1,
+      "low": 55,
+      "high": 84,
+      "tags": ["minimal", "afro", "organic"]
+    },
+    {
+      "id": "tom-deep",
+      "name": "Deep tom",
+      "role": "perc",
+      "description": {
+        "en": "Deep tuned tom for fills and dark hits. The note sets its pitch.",
+        "it": "Tom profondo e intonato per passaggi e colpi scuri. La nota decide l'altezza."
+      },
+      "polyphony": 1,
+      "low": 36,
+      "high": 60,
+      "tags": ["cinematic", "tribal", "fills"]
+    },
+    {
+      "id": "kit-club",
+      "name": "Club kit",
+      "role": "kit",
+      "description": {
+        "en": "A whole drum kit on one track. Notes: 36 kick, 38 snare, 39 clap, 42 closed hat, 46 open hat.",
+        "it": "Una batteria intera su una traccia. Note: 36 cassa, 38 rullante, 39 mani, 42 charleston chiuso, 46 charleston aperto."
+      },
+      "polyphony": 5,
+      "low": 36,
+      "high": 46,
+      "tags": ["house", "techno", "drum kit"]
+    },
+    {
+      "id": "bass-sub",
+      "name": "Sub bass",
+      "role": "bass",
+      "description": {
+        "en": "Deep sine bass with a touch of harmonics, so small speakers still hear it.",
+        "it": "Basso profondo quasi sinusoidale, con le armoniche che servono a sentirlo anche sulle casse piccole."
+      },
+      "polyphony": 1,
+      "low": 28,
+      "high": 52,
+      "tags": ["deep house", "dub", "sub"]
+    },
+    {
+      "id": "bass-round",
+      "name": "Round bass",
+      "role": "bass",
+      "description": {
+        "en": "Warm analog-style bass: two oscillators and a filter that opens on each note.",
+        "it": "Basso caldo di stampo analogico: due oscillatori e un filtro che si apre a ogni nota."
+      },
+      "polyphony": 1,
+      "low": 28,
+      "high": 55,
+      "tags": ["house", "funk", "warm"]
+    },
+    {
+      "id": "bass-acid",
+      "name": "Acid bass",
+      "role": "bass",
+      "description": {
+        "en": "Squelchy resonant bass with a slide between notes: acid house and techno.",
+        "it": "Basso risonante che scivola da una nota all'altra: acid house e techno."
+      },
+      "polyphony": 1,
+      "low": 30,
+      "high": 60,
+      "tags": ["acid", "techno", "303"]
+    },
+    {
+      "id": "bass-reese",
+      "name": "Reese bass",
+      "role": "bass",
+      "description": {
+        "en": "Wide, detuned, slowly moving bass for drum and bass, garage and dark techno.",
+        "it": "Basso largo e scordato in lento movimento: drum and bass, garage, techno scura."
+      },
+      "polyphony": 1,
+      "low": 28,
+      "high": 50,
+      "tags": ["drum and bass", "garage", "dark"]
+    },
+    {
+      "id": "bass-pluck",
+      "name": "FM pluck bass",
+      "role": "bass",
+      "description": {
+        "en": "Springy FM bass with a bright attack that cuts through a mix: garage, electro, pop.",
+        "it": "Basso FM elastico, con un attacco brillante che buca il mix: garage, electro, pop."
+      },
+      "polyphony": 1,
+      "low": 28,
+      "high": 57,
+      "tags": ["garage", "electro", "fm"]
+    },
+    {
+      "id": "lead-saw",
+      "name": "Singing lead",
+      "role": "lead",
+      "description": {
+        "en": "Clear singing lead with a soft vibrato and an echo: melodies over a full mix.",
+        "it": "Voce solista chiara e cantabile, con un vibrato leggero e un'eco: melodie sopra un mix pieno."
+      },
+      "polyphony": 1,
+      "low": 55,
+      "high": 88,
+      "tags": ["synthwave", "trance", "melodic"]
+    },
+    {
+      "id": "lead-hollow",
+      "name": "Hollow lead",
+      "role": "lead",
+      "description": {
+        "en": "Hollow, breathy square lead, soft but present: ambient melodies, lo-fi, games.",
+        "it": "Voce solista cava e soffiata, morbida ma presente: ambient, lo-fi, giochi."
+      },
+      "polyphony": 1,
+      "low": 52,
+      "high": 86,
+      "tags": ["lo-fi", "chiptune", "soft"]
+    },
+    {
+      "id": "pluck-glass",
+      "name": "Glass pluck",
+      "role": "pluck",
+      "description": {
+        "en": "Bright, short synth pluck with a stereo shimmer: arpeggios and hooks.",
+        "it": "Pizzico sintetico corto e brillante con un alone stereo: arpeggi e temi."
+      },
+      "polyphony": 6,
+      "low": 52,
+      "high": 91,
+      "tags": ["melodic techno", "pop", "arpeggio"]
+    },
+    {
+      "id": "pluck-string",
+      "name": "Plucked string",
+      "role": "pluck",
+      "description": {
+        "en": "Natural plucked string, between a harp and a nylon guitar.",
+        "it": "Corda pizzicata naturale, fra un'arpa e una chitarra classica."
+      },
+      "polyphony": 6,
+      "low": 45,
+      "high": 88,
+      "tags": ["organic", "folk", "cinematic"]
+    },
+    {
+      "id": "bell-clear",
+      "name": "Clear bell",
+      "role": "bell",
+      "description": {
+        "en": "Clear FM bell with a long tail: accents, logos, dreamy melodies.",
+        "it": "Campana FM chiara dalla coda lunga: accenti, loghi, melodie sognanti."
+      },
+      "polyphony": 6,
+      "low": 60,
+      "high": 96,
+      "tags": ["ambient", "logo", "cinematic"]
+    },
+    {
+      "id": "mallet-warm",
+      "name": "Warm marimba",
+      "role": "pluck",
+      "description": {
+        "en": "Warm wooden mallet: marimba and kalimba patterns.",
+        "it": "Marimba calda di legno: disegni da marimba e kalimba."
+      },
+      "polyphony": 6,
+      "low": 48,
+      "high": 84,
+      "tags": ["organic", "minimal", "afro"]
+    },
+    {
+      "id": "keys-electric",
+      "name": "Electric piano",
+      "role": "keys",
+      "description": {
+        "en": "Mellow electric piano that brightens when played harder.",
+        "it": "Piano elettrico morbido, che si accende quando lo suoni più forte."
+      },
+      "polyphony": 8,
+      "low": 40,
+      "high": 84,
+      "tags": ["soul", "lo-fi", "deep house"]
+    },
+    {
+      "id": "organ-soft",
+      "name": "Soft organ",
+      "role": "keys",
+      "description": {
+        "en": "Soft drawbar organ with a slow swirl: chords for house, dub and downtempo.",
+        "it": "Organo morbido a tiranti con una rotazione lenta: accordi per house, dub e downtempo."
+      },
+      "polyphony": 8,
+      "low": 43,
+      "high": 84,
+      "tags": ["house", "gospel", "dub"]
+    },
+    {
+      "id": "stab-dub",
+      "name": "Dub chord",
+      "role": "chord",
+      "description": {
+        "en": "Filtered chord stab with a long dark echo: dub techno. Play short notes.",
+        "it": "Accordo filtrato con una lunga eco scura: dub techno. Vuole note corte."
+      },
+      "polyphony": 8,
+      "low": 45,
+      "high": 80,
+      "tags": ["dub techno", "deep", "echo"]
+    },
+    {
+      "id": "stab-rave",
+      "name": "Rave stab",
+      "role": "chord",
+      "description": {
+        "en": "Bright, wide, hard chord stab: rave, trance, big room.",
+        "it": "Accordo brillante, largo e duro: rave, trance, big room."
+      },
+      "polyphony": 8,
+      "low": 48,
+      "high": 84,
+      "tags": ["rave", "trance", "energetic"]
+    },
+    {
+      "id": "pad-warm",
+      "name": "Warm pad",
+      "role": "pad",
+      "description": {
+        "en": "Warm, wide pad with a slow filter: the bed under everything else.",
+        "it": "Tappeto caldo e largo con un filtro lento: la base sotto tutto il resto."
+      },
+      "polyphony": 8,
+      "low": 43,
+      "high": 79,
+      "tags": ["ambient", "downtempo", "warm"]
+    },
+    {
+      "id": "pad-glass",
+      "name": "Glass pad",
+      "role": "pad",
+      "description": {
+        "en": "Airy, bright pad with a glassy shimmer: intros, breaks, wonder.",
+        "it": "Tappeto arioso e brillante con un alone di vetro: introduzioni, pause, meraviglia."
+      },
+      "polyphony": 8,
+      "low": 52,
+      "high": 88,
+      "tags": ["ambient", "cinematic", "bright"]
+    },
+    {
+      "id": "strings-wide",
+      "name": "Wide strings",
+      "role": "pad",
+      "description": {
+        "en": "Wide synthetic string section, brighter and faster than a pad: chords that carry a drop or a finale.",
+        "it": "Sezione d'archi sintetici, più brillante e più svelta di un tappeto: accordi che reggono un drop o un finale."
+      },
+      "polyphony": 8,
+      "low": 48,
+      "high": 86,
+      "tags": ["trance", "cinematic", "epic"]
+    },
+    {
+      "id": "fx-riser",
+      "name": "Riser",
+      "role": "fx",
+      "description": {
+        "en": "Noise and tone that climb for as long as the note is held: hold it up to the drop, 2 to 8 seconds.",
+        "it": "Rumore e tono che salgono finché tieni la nota: tienila fino al drop, da 2 a 8 secondi."
+      },
+      "polyphony": 1,
+      "low": null,
+      "high": null,
+      "tags": ["transition", "build-up"]
+    },
+    {
+      "id": "fx-impact",
+      "name": "Impact",
+      "role": "fx",
+      "description": {
+        "en": "Deep hit with a wide tail: a cut, a title, the first beat of a drop.",
+        "it": "Colpo profondo con una coda larga: un taglio, un titolo, il primo battito di un drop."
+      },
+      "polyphony": 1,
+      "low": null,
+      "high": null,
+      "tags": ["transition", "cinematic", "logo"]
+    },
+    {
+      "id": "fx-texture",
+      "name": "Air texture",
+      "role": "fx",
+      "description": {
+        "en": "Slow, moving bed of filtered air with a faint tone: glue under an intro or a voice-over.",
+        "it": "Letto d'aria filtrata in lento movimento, con un tono appena accennato: collante sotto un'introduzione o una voce narrante."
+      },
+      "polyphony": 4,
+      "low": 48,
+      "high": 84,
+      "tags": ["ambient", "background", "noise"]
+    }
+  ]
+}

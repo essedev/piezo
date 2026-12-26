@@ -1,0 +1,249 @@
+{
+  "schema_version": 4,
+  "modules": [
+    { "id": "pitch", "type": "inlet", "params": {}, "label": "Pitch" },
+    { "id": "gate", "type": "inlet", "params": {}, "label": "Gate" },
+    { "id": "velocity", "type": "inlet", "params": {}, "label": "Velocity" },
+    {
+      "id": "glass",
+      "type": "fm",
+      "params": {
+        "tune": 0.0,
+        "ratio": 2.0,
+        "index": 0.7,
+        "feedback": 0.05,
+        "level": 0.36
+      }
+    },
+    {
+      "id": "air",
+      "type": "fm",
+      "params": {
+        "tune": 12.05,
+        "ratio": 3.0,
+        "index": 0.5,
+        "feedback": 0.0,
+        "level": 0.2
+      }
+    },
+    {
+      "id": "breath",
+      "type": "noise",
+      "params": { "color": 1.0, "level": 0.1, "seed": 9.0 }
+    },
+    {
+      "id": "breath-cut",
+      "type": "svf",
+      "params": { "cutoff": 3000.0, "resonance": 0.2, "cv_amount": 0.0 }
+    },
+    {
+      "id": "sway",
+      "type": "lfo",
+      "params": { "rate": 0.13, "shape": 0.0, "amount": 1.0, "seed": 8.0 }
+    },
+    {
+      "id": "amp-env",
+      "type": "env",
+      "params": {
+        "attack": 0.452,
+        "decay": 1.0,
+        "sustain": 0.85,
+        "release": 1.63
+      }
+    },
+    {
+      "id": "touch",
+      "type": "math",
+      "params": { "scale": 1.0, "offset": 0.0 }
+    },
+    { "id": "amp", "type": "vca", "params": { "gain": 1.0 } },
+    {
+      "id": "bus",
+      "type": "mixer",
+      "params": {
+        "level1": 0.8,
+        "level2": 0.8,
+        "level3": 0.8,
+        "level4": 0.8,
+        "pan1": 0.0,
+        "pan2": 0.0,
+        "pan3": 0.0,
+        "pan4": 0.0,
+        "master": 0.3939
+      }
+    },
+    {
+      "id": "spread",
+      "type": "chorus",
+      "params": {
+        "rate": 0.35,
+        "depth": 0.45,
+        "delay": 13.0,
+        "feedback": 0.0,
+        "mix": 0.45
+      }
+    },
+    {
+      "id": "hall",
+      "type": "diffuser",
+      "params": {
+        "size": 1.5,
+        "diffusion": 0.7,
+        "stages": 7.0,
+        "motion": 0.5,
+        "mix": 0.452
+      }
+    },
+    { "id": "left", "type": "outlet", "params": {}, "label": "Left" },
+    { "id": "right", "type": "outlet", "params": {}, "label": "Right" }
+  ],
+  "cables": [
+    {
+      "from": { "module": "pitch", "port": "out" },
+      "to": { "module": "glass", "port": "pitch" }
+    },
+    {
+      "from": { "module": "pitch", "port": "out" },
+      "to": { "module": "air", "port": "pitch" }
+    },
+    {
+      "from": { "module": "sway", "port": "out" },
+      "to": { "module": "air", "port": "index" },
+      "amount": 0.04
+    },
+    {
+      "from": { "module": "sway", "port": "out" },
+      "to": { "module": "glass", "port": "index" },
+      "amount": 0.03
+    },
+    {
+      "from": { "module": "breath", "port": "out" },
+      "to": { "module": "breath-cut", "port": "in" }
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "amp-env", "port": "gate" }
+    },
+    {
+      "from": { "module": "amp-env", "port": "out" },
+      "to": { "module": "touch", "port": "a" }
+    },
+    {
+      "from": { "module": "velocity", "port": "out" },
+      "to": { "module": "touch", "port": "b" }
+    },
+    {
+      "from": { "module": "touch", "port": "product" },
+      "to": { "module": "amp", "port": "cv" }
+    },
+    {
+      "from": { "module": "glass", "port": "out" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "air", "port": "out" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "breath-cut", "port": "highpass" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "amp", "port": "out" },
+      "to": { "module": "bus", "port": "in1" }
+    },
+    {
+      "from": { "module": "bus", "port": "left" },
+      "to": { "module": "spread", "port": "in" }
+    },
+    {
+      "from": { "module": "bus", "port": "right" },
+      "to": { "module": "spread", "port": "in_right" }
+    },
+    {
+      "from": { "module": "spread", "port": "left" },
+      "to": { "module": "hall", "port": "in" }
+    },
+    {
+      "from": { "module": "spread", "port": "right" },
+      "to": { "module": "hall", "port": "in_right" }
+    },
+    {
+      "from": { "module": "hall", "port": "left" },
+      "to": { "module": "left", "port": "in" }
+    },
+    {
+      "from": { "module": "hall", "port": "right" },
+      "to": { "module": "right", "port": "in" }
+    }
+  ],
+  "macros": [
+    {
+      "id": "brightness",
+      "label": "Brightness",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.4,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "glass", "param": "index", "min": 0.1, "max": 1.6 },
+        { "module": "air", "param": "index", "min": 0.0, "max": 1.25 }
+      ]
+    },
+    {
+      "id": "attack",
+      "label": "Attack",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.53,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "amp-env", "param": "attack", "min": 0.03, "max": 5.0 }
+      ]
+    },
+    {
+      "id": "release",
+      "label": "Release",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.6,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "amp-env", "param": "release", "min": 0.15, "max": 8.0 }
+      ]
+    },
+    {
+      "id": "space",
+      "label": "Space",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.52,
+      "unit": "",
+      "scale": "linear",
+      "targets": [{ "module": "hall", "param": "mix", "min": 0.0, "max": 0.87 }]
+    }
+  ],
+  "layout": {
+    "modules": {
+      "gate": { "x": 0.0, "y": 0.0 },
+      "pitch": { "x": 0.0, "y": 145.0 },
+      "sway": { "x": 0.0, "y": 304.0 },
+      "velocity": { "x": 0.0, "y": 536.0 },
+      "breath": { "x": 0.0, "y": 694.0 },
+      "amp-env": { "x": 336.0, "y": 0.0 },
+      "air": { "x": 336.0, "y": 232.0 },
+      "glass": { "x": 336.0, "y": 545.0 },
+      "breath-cut": { "x": 336.0, "y": 859.0 },
+      "touch": { "x": 792.0, "y": 0.0 },
+      "amp": { "x": 1248.0, "y": 0.0 },
+      "bus": { "x": 1524.0, "y": 0.0 },
+      "spread": { "x": 1980.0, "y": 0.0 },
+      "hall": { "x": 2316.0, "y": 0.0 },
+      "left": { "x": 2652.0, "y": 0.0 },
+      "right": { "x": 2652.0, "y": 145.0 }
+    }
+  }
+}

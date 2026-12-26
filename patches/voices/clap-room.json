@@ -1,0 +1,221 @@
+{
+  "schema_version": 4,
+  "modules": [
+    { "id": "pitch", "type": "inlet", "params": {}, "label": "Pitch" },
+    { "id": "gate", "type": "inlet", "params": {}, "label": "Gate" },
+    { "id": "velocity", "type": "inlet", "params": {}, "label": "Velocity" },
+    {
+      "id": "hands",
+      "type": "burst",
+      "params": { "count": 4.0, "spacing": 0.011, "width": 0.4, "accel": -0.1 }
+    },
+    {
+      "id": "air",
+      "type": "noise",
+      "params": { "color": 0.0, "level": 0.9, "seed": 7.0 }
+    },
+    {
+      "id": "band",
+      "type": "svf",
+      "params": { "cutoff": 1497.0, "resonance": 0.32, "cv_amount": 0.0 }
+    },
+    {
+      "id": "hit",
+      "type": "env",
+      "params": {
+        "attack": 0.001,
+        "decay": 0.012,
+        "sustain": 0.0,
+        "release": 0.01
+      }
+    },
+    {
+      "id": "tail",
+      "type": "env",
+      "params": {
+        "attack": 0.001,
+        "decay": 0.158,
+        "sustain": 0.0,
+        "release": 0.12
+      }
+    },
+    {
+      "id": "hold",
+      "type": "gatelength",
+      "params": { "delay": 0.034, "length": 0.02 }
+    },
+    {
+      "id": "tail-level",
+      "type": "attenuverter",
+      "params": { "amount": 0.55, "shift": 0.0 }
+    },
+    {
+      "id": "shape",
+      "type": "math",
+      "params": { "scale": 1.0, "offset": 0.0 }
+    },
+    {
+      "id": "touch",
+      "type": "math",
+      "params": { "scale": 1.0, "offset": 0.0 }
+    },
+    { "id": "amp", "type": "vca", "params": { "gain": 2.0 } },
+    {
+      "id": "bus",
+      "type": "mixer",
+      "params": {
+        "level1": 0.9,
+        "level2": 0.8,
+        "level3": 0.8,
+        "level4": 0.8,
+        "pan1": 0.0,
+        "pan2": 0.0,
+        "pan3": 0.0,
+        "pan4": 0.0,
+        "master": 1.5
+      }
+    },
+    {
+      "id": "room",
+      "type": "reverb",
+      "params": { "decay": 0.9, "size": 0.8, "damp": 0.3, "mix": 0.18 }
+    },
+    { "id": "left", "type": "outlet", "params": {}, "label": "Left" },
+    { "id": "right", "type": "outlet", "params": {}, "label": "Right" }
+  ],
+  "cables": [
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "hands", "port": "trigger" }
+    },
+    {
+      "from": { "module": "hands", "port": "out" },
+      "to": { "module": "hit", "port": "gate" }
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "hold", "port": "in" }
+    },
+    {
+      "from": { "module": "hold", "port": "out" },
+      "to": { "module": "tail", "port": "gate" }
+    },
+    {
+      "from": { "module": "hit", "port": "out" },
+      "to": { "module": "shape", "port": "a" }
+    },
+    {
+      "from": { "module": "tail", "port": "out" },
+      "to": { "module": "tail-level", "port": "in" }
+    },
+    {
+      "from": { "module": "tail-level", "port": "out" },
+      "to": { "module": "shape", "port": "b" }
+    },
+    {
+      "from": { "module": "shape", "port": "out" },
+      "to": { "module": "touch", "port": "a" }
+    },
+    {
+      "from": { "module": "velocity", "port": "out" },
+      "to": { "module": "touch", "port": "b" }
+    },
+    {
+      "from": { "module": "touch", "port": "product" },
+      "to": { "module": "amp", "port": "cv" }
+    },
+    {
+      "from": { "module": "air", "port": "out" },
+      "to": { "module": "band", "port": "in" }
+    },
+    {
+      "from": { "module": "band", "port": "bandpass" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "amp", "port": "out" },
+      "to": { "module": "bus", "port": "in1" }
+    },
+    {
+      "from": { "module": "bus", "port": "left" },
+      "to": { "module": "room", "port": "in" }
+    },
+    {
+      "from": { "module": "room", "port": "left" },
+      "to": { "module": "left", "port": "in" }
+    },
+    {
+      "from": { "module": "room", "port": "right" },
+      "to": { "module": "right", "port": "in" }
+    }
+  ],
+  "macros": [
+    {
+      "id": "tone",
+      "label": "Tone",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "band", "param": "cutoff", "min": 800.0, "max": 2800.0 }
+      ]
+    },
+    {
+      "id": "decay",
+      "label": "Decay",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "tail", "param": "decay", "min": 0.05, "max": 0.5 }
+      ]
+    },
+    {
+      "id": "space",
+      "label": "Space",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.36,
+      "unit": "",
+      "scale": "linear",
+      "targets": [{ "module": "room", "param": "mix", "min": 0.0, "max": 0.5 }]
+    },
+    {
+      "id": "width",
+      "label": "Width",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.35,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "hands", "param": "spacing", "min": 0.007, "max": 0.025 }
+      ]
+    }
+  ],
+  "layout": {
+    "modules": {
+      "gate": { "x": 0.0, "y": 0.0 },
+      "pitch": { "x": 0.0, "y": 145.0 },
+      "velocity": { "x": 0.0, "y": 304.0 },
+      "air": { "x": 0.0, "y": 463.0 },
+      "hands": { "x": 276.0, "y": 0.0 },
+      "hold": { "x": 276.0, "y": 232.0 },
+      "band": { "x": 276.0, "y": 463.0 },
+      "hit": { "x": 732.0, "y": 0.0 },
+      "tail": { "x": 732.0, "y": 232.0 },
+      "tail-level": { "x": 1068.0, "y": 0.0 },
+      "shape": { "x": 1344.0, "y": 0.0 },
+      "touch": { "x": 1800.0, "y": 0.0 },
+      "amp": { "x": 2256.0, "y": 0.0 },
+      "bus": { "x": 2532.0, "y": 0.0 },
+      "room": { "x": 2988.0, "y": 0.0 },
+      "left": { "x": 3324.0, "y": 0.0 },
+      "right": { "x": 3324.0, "y": 145.0 }
+    }
+  }
+}

@@ -1,0 +1,228 @@
+{
+  "schema_version": 4,
+  "modules": [
+    { "id": "pitch", "type": "inlet", "params": {}, "label": "Pitch" },
+    { "id": "gate", "type": "inlet", "params": {}, "label": "Gate" },
+    { "id": "velocity", "type": "inlet", "params": {}, "label": "Velocity" },
+    {
+      "id": "saw",
+      "type": "osc",
+      "params": { "tune": 0.0, "shape": 0.25, "level": 0.5, "drift": 0.08 }
+    },
+    {
+      "id": "glint",
+      "type": "fm",
+      "params": {
+        "tune": 12.0,
+        "ratio": 2.0,
+        "index": 1.1,
+        "feedback": 0.0,
+        "level": 0.25
+      }
+    },
+    {
+      "id": "filter",
+      "type": "ladder",
+      "params": { "cutoff": 1099.0, "resonance": 0.22, "cv_amount": 3.2 }
+    },
+    {
+      "id": "open",
+      "type": "env",
+      "params": {
+        "attack": 0.001,
+        "decay": 0.169,
+        "sustain": 0.04,
+        "release": 0.14
+      }
+    },
+    {
+      "id": "reach",
+      "type": "math",
+      "params": { "scale": 1.0, "offset": 0.0 }
+    },
+    {
+      "id": "amp-env",
+      "type": "env",
+      "params": {
+        "attack": 0.001,
+        "decay": 0.423,
+        "sustain": 0.08,
+        "release": 0.3
+      }
+    },
+    {
+      "id": "touch",
+      "type": "math",
+      "params": { "scale": 1.0, "offset": 0.0 }
+    },
+    { "id": "amp", "type": "vca", "params": { "gain": 1.419 } },
+    {
+      "id": "bus",
+      "type": "mixer",
+      "params": {
+        "level1": 0.8,
+        "level2": 0.8,
+        "level3": 0.8,
+        "level4": 0.8,
+        "pan1": 0.0,
+        "pan2": 0.0,
+        "pan3": 0.0,
+        "pan4": 0.0,
+        "master": 0.9998
+      }
+    },
+    {
+      "id": "echo",
+      "type": "delay",
+      "params": { "time": 0.375, "feedback": 0.35, "tone": 5000.0, "mix": 0.18 }
+    },
+    {
+      "id": "room",
+      "type": "reverb",
+      "params": { "decay": 2.2, "size": 1.4, "damp": 0.3, "mix": 0.2 }
+    },
+    { "id": "left", "type": "outlet", "params": {}, "label": "Left" },
+    { "id": "right", "type": "outlet", "params": {}, "label": "Right" }
+  ],
+  "cables": [
+    {
+      "from": { "module": "pitch", "port": "out" },
+      "to": { "module": "saw", "port": "pitch" }
+    },
+    {
+      "from": { "module": "pitch", "port": "out" },
+      "to": { "module": "glint", "port": "pitch" }
+    },
+    {
+      "from": { "module": "saw", "port": "out" },
+      "to": { "module": "filter", "port": "in" }
+    },
+    {
+      "from": { "module": "glint", "port": "out" },
+      "to": { "module": "filter", "port": "in" }
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "open", "port": "gate" }
+    },
+    {
+      "from": { "module": "open", "port": "out" },
+      "to": { "module": "reach", "port": "a" }
+    },
+    {
+      "from": { "module": "velocity", "port": "out" },
+      "to": { "module": "reach", "port": "b" }
+    },
+    {
+      "from": { "module": "reach", "port": "product" },
+      "to": { "module": "filter", "port": "cutoff_cv" }
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "amp-env", "port": "gate" }
+    },
+    {
+      "from": { "module": "amp-env", "port": "out" },
+      "to": { "module": "touch", "port": "a" }
+    },
+    {
+      "from": { "module": "velocity", "port": "out" },
+      "to": { "module": "touch", "port": "b" }
+    },
+    {
+      "from": { "module": "touch", "port": "product" },
+      "to": { "module": "amp", "port": "cv" }
+    },
+    {
+      "from": { "module": "filter", "port": "out" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "amp", "port": "out" },
+      "to": { "module": "bus", "port": "in1" }
+    },
+    {
+      "from": { "module": "bus", "port": "left" },
+      "to": { "module": "echo", "port": "in" }
+    },
+    {
+      "from": { "module": "echo", "port": "out" },
+      "to": { "module": "room", "port": "in" }
+    },
+    {
+      "from": { "module": "room", "port": "left" },
+      "to": { "module": "left", "port": "in" }
+    },
+    {
+      "from": { "module": "room", "port": "right" },
+      "to": { "module": "right", "port": "in" }
+    }
+  ],
+  "macros": [
+    {
+      "id": "brightness",
+      "label": "Brightness",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "filter", "param": "cutoff", "min": 350.0, "max": 3450.0 }
+      ]
+    },
+    {
+      "id": "decay",
+      "label": "Decay",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.45,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "open", "param": "decay", "min": 0.05, "max": 0.75 },
+        { "module": "amp-env", "param": "decay", "min": 0.15, "max": 1.5 }
+      ]
+    },
+    {
+      "id": "echo",
+      "label": "Echo",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.36,
+      "unit": "",
+      "scale": "linear",
+      "targets": [{ "module": "echo", "param": "mix", "min": 0.0, "max": 0.5 }]
+    },
+    {
+      "id": "space",
+      "label": "Space",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.4,
+      "unit": "",
+      "scale": "linear",
+      "targets": [{ "module": "room", "param": "mix", "min": 0.0, "max": 0.5 }]
+    }
+  ],
+  "layout": {
+    "modules": {
+      "gate": { "x": 0.0, "y": 0.0 },
+      "pitch": { "x": 0.0, "y": 145.0 },
+      "velocity": { "x": 0.0, "y": 304.0 },
+      "amp-env": { "x": 276.0, "y": 0.0 },
+      "open": { "x": 276.0, "y": 232.0 },
+      "glint": { "x": 276.0, "y": 463.0 },
+      "saw": { "x": 276.0, "y": 777.0 },
+      "touch": { "x": 612.0, "y": 0.0 },
+      "reach": { "x": 612.0, "y": 232.0 },
+      "filter": { "x": 1068.0, "y": 0.0 },
+      "amp": { "x": 1404.0, "y": 0.0 },
+      "bus": { "x": 1680.0, "y": 0.0 },
+      "echo": { "x": 2136.0, "y": 0.0 },
+      "room": { "x": 2472.0, "y": 0.0 },
+      "left": { "x": 2808.0, "y": 0.0 },
+      "right": { "x": 2808.0, "y": 145.0 }
+    }
+  }
+}

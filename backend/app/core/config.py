@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     # The demo patches, shared with the page: a manifest (order, title, description) and one
     # patch file per demo.
     demos_dir: Path = REPO_ROOT / "patches" / "demos"
+    # The voices piezo comes with (app/library/factory.py).
+    voices_dir: Path = REPO_ROOT / "patches" / "voices"
     # The CLAP export (scripts/export_clap.py, `make clap`): without it renders get no
     # embedding and search by description answers 503.
     clap_dir: Path = REPO_ROOT / "backend" / "models" / "clap"

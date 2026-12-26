@@ -1,9 +1,9 @@
-"""The voice tools of the MCP server (docs/features/subpatch.md #Libreria delle voci): the saved
-patches that enter another as sub-patches, what the user thought of the music they played in,
-and the writes that put one in the live patch, bring it up to date or save one.
+"""The voice tools of the MCP server (docs/features/subpatch.md #Libreria delle voci): the voices
+of the factory and the saved patches that enter another as sub-patches, what the user thought of
+the music they played in, and the writes that put one in the live patch, bring it up to date or
+save one.
 """
 
-import uuid
 from typing import Annotated, Any
 
 from mcp.server.mcpserver.exceptions import ToolError
@@ -15,12 +15,9 @@ from app.library.service import (
     MAX_PATCHES_PER_USER,
     InvalidPatch,
     LibraryFull,
-    PatchNotFound,
     create_patch,
-    get_patch,
-    parse_graph,
 )
-from app.library.voices import Taste, Voice, face, list_voices
+from app.library.voices import Taste, Voice, VoiceNotFound, face, find_voice, list_voices
 from app.mcp.context import McpCall, current_call
 from app.mcp.describe import free_position
 from app.mcp.library_tools import tell_pages
@@ -31,9 +28,18 @@ from app.oauth import scopes
 from app.patch.operation_models import AddModule, SetDefinition
 from app.patch.schema import OUTLET, Patch, Position, empty_patch
 from app.patch.service import AlreadyApplied, find_live_patch
-from app.patch.voice import NotAVoice, insert_voice_ops, is_voice, refresh_voice_ops
+from app.patch.voice import NotAVoice, insert_voice_ops, refresh_voice_ops
 
-VoiceId = Annotated[uuid.UUID, Field(description="The id of a voice, from list_voices.")]
+VoiceId = Annotated[
+    str,
+    Field(max_length=80, description='The id of a voice, from list_voices ("factory:bass-acid").'),
+]
+# What every voice of the factory shares, said once instead of thirty times.
+FACTORY_FACE = (
+    "Every factory voice has the inlets pitch, gate and velocity, the outlets left and right and "
+    "knobs from 0 to 1 (`knobs` gives each one's default); all are leveled to sit together at "
+    "gain 0. `notes` is the range it is made for, null when the pitch does not matter."
+)
 
 
 def _taste(taste: Taste) -> dict[str, Any]:
@@ -60,14 +66,23 @@ def _face(patch: Patch) -> dict[str, Any]:
 
 
 def _voice(voice: Voice, held: dict[str, str]) -> dict[str, Any]:
-    data: dict[str, Any] = {
-        "id": str(voice.id),
-        "name": voice.name,
-        **_face(voice.patch),
-        "taste": _taste(voice.taste),
-    }
-    if str(voice.id) in held:
-        data["in_live_patch"] = held[str(voice.id)]
+    data: dict[str, Any] = {"id": voice.id, "name": voice.name}
+    if voice.factory is None:
+        data |= {**_face(voice.patch), "taste": _taste(voice.taste)}
+    else:
+        made = voice.factory
+        data |= {
+            "role": made.role,
+            "description": made.description["en"],
+            "notes": None if made.low is None else [made.low, made.high],
+            "polyphony": made.polyphony,
+            "knobs": {m.id: m.default for m in voice.patch.macros or []},
+            "tags": list(made.tags),
+        }
+        if voice.taste.judged:
+            data["taste"] = _taste(voice.taste)
+    if voice.id in held:
+        data["in_live_patch"] = held[voice.id]
     return data
 
 
@@ -86,56 +101,68 @@ def _held(patch: Patch) -> dict[str, str]:
     }
 
 
-async def list_voices_tool() -> str:
-    """The user's voices: saved patches with the face of a sub-patch (at least one outlet, no
-    sub-patches inside), to compose with blocks the user already liked instead of wiring from
-    scratch. Each has its jacks (inlets, outlets) and exposed knobs, and its taste: the user's
-    judgments of the moments and song renders that used it (`liked` counts those with a
+async def list_voices_tool(
+    role: Annotated[
+        str | None,
+        Field(
+            description="Only the factory voices of this role: kick, snare, clap, hat, perc, "
+            "kit, bass, lead, pluck, bell, keys, chord, pad, fx. The user's own always come."
+        ),
+    ] = None,
+) -> str:
+    """The voices to compose with, instead of wiring oscillators from scratch: the factory's,
+    ready to play for every role, and the user's own (saved patches with an outlet and no
+    sub-patches inside). A song's track takes one by its id (`voice` in create_song and
+    set_track); add_voice puts one in the live patch. Each has its knobs and its taste, the
+    user's judgments of the moments and song renders that used it (`liked` counts those with a
     positive valence). The most liked come first; `in_live_patch` names the definition when the
     live patch already holds a copy."""
     call = current_call(scopes.READ)
     catalog = get_catalog()
     async with call.sessions() as session:
         voices = await list_voices(session, call.access.user_id, catalog)
+    if role is not None:
+        roles = {v.factory.role for v in voices if v.factory}
+        if role not in roles:
+            raise ToolError(f'No role "{role}": the roles are {", ".join(sorted(roles))}.')
+        voices = [v for v in voices if v.factory is None or v.factory.role == role]
     held = _held(await _live(call))
-    return as_text({"voices": [_voice(v, held) for v in voices]})
+    return as_text({"voices": [_voice(v, held) for v in voices], "factory": FACTORY_FACE})
 
 
-async def _saved_voice(call: McpCall, voice_id: uuid.UUID, catalog: Catalog) -> tuple[str, Patch]:
+async def saved_voice(call: McpCall, voice_id: str, catalog: Catalog) -> Voice:
+    """The voice with this id, or the reason a client can act on."""
     async with call.sessions() as session:
         try:
-            row = await get_patch(session, call.access.user_id, voice_id)
-        except PatchNotFound:
-            raise ToolError(f"No saved patch {voice_id}: see list_voices.") from None
-        name, graph = row.name, row.graph
-    try:
-        patch = parse_graph(graph, catalog)
-    except InvalidPatch as error:
-        raise ToolError(f"The saved patch no longer plays: {error}.") from None
-    if not is_voice(patch):
-        raise ToolError(
-            "This saved patch is not a voice: it needs at least one outlet and no sub-patches."
-        )
-    return name, patch
+            return await find_voice(session, call.access.user_id, voice_id, catalog)
+        except VoiceNotFound:
+            raise ToolError(f'No voice "{voice_id}": see list_voices.') from None
+        except InvalidPatch as error:
+            raise ToolError(f"The saved patch no longer plays: {error}.") from None
+        except NotAVoice:
+            raise ToolError(
+                "This saved patch is not a voice: it needs at least one outlet and no sub-patches."
+            ) from None
 
 
 async def get_voice_tool(voice_id: VoiceId) -> str:
     """One voice whole, with `definition`: the JSON to put under a patch's `definitions` (its
     id is yours to choose, lowercase ASCII) and to instance as a module of type
-    sub:<definition id>, as in the patch of a song's track. It keeps the link to the voice
-    (`source_patch_id`)."""
+    sub:<definition id>. For a track that just plays the voice you do not need it: pass its id
+    as `voice` in create_song. Read it to see how the voice is made, or to put several voices in
+    one patch. It keeps the link to the voice (`source_patch_id`)."""
     call = current_call(scopes.READ)
     catalog = get_catalog()
-    name, patch = await _saved_voice(call, voice_id, catalog)
+    voice = await saved_voice(call, voice_id, catalog)
     definition = insert_voice_ops(
-        empty_patch(), catalog, patch, name, str(voice_id), Position(x=0, y=0)
+        empty_patch(), catalog, voice.patch, voice.name, voice.id, Position(x=0, y=0)
     )[0]
     assert isinstance(definition, SetDefinition)
     return as_text(
         {
-            "id": str(voice_id),
-            "name": name,
-            **_face(patch),
+            "id": voice.id,
+            "name": voice.name,
+            **_face(voice.patch),
             "definition_id": definition.id,
             "definition": definition.definition.model_dump(
                 mode="json", by_alias=True, exclude_none=True
@@ -162,11 +189,11 @@ async def add_voice_tool(
     if idempotency_key is not None and (earlier := await earlier_change(call, idempotency_key)):
         return already(earlier)
     catalog = get_catalog()
-    name, voice = await _saved_voice(call, voice_id, catalog)
+    voice = await saved_voice(call, voice_id, catalog)
     patch = await _live(call)
     if near is not None and all(m.id != near for m in patch.modules):
         raise ToolError(f'There is no module "{near}" to place it near: see get_patch.')
-    ops = insert_voice_ops(patch, catalog, voice, name, str(voice_id), Position(x=0, y=0))
+    ops = insert_voice_ops(patch, catalog, voice.patch, voice.name, voice.id, Position(x=0, y=0))
     added = ops[-1]
     assert isinstance(added, AddModule)
     scope = patch
@@ -204,13 +231,9 @@ async def refresh_voice_tool(
         raise ToolError(f'There is no definition "{definition}": see get_patch.')
     if found.source_patch_id is None:
         raise ToolError(f'The definition "{definition}" was made in this patch, not copied.')
+    voice = await saved_voice(call, found.source_patch_id, catalog)
     try:
-        source = uuid.UUID(found.source_patch_id)
-    except ValueError:
-        raise ToolError(f'The definition "{definition}" links to no saved patch.') from None
-    _, voice = await _saved_voice(call, source, catalog)
-    try:
-        ops = refresh_voice_ops(patch, definition, voice)
+        ops = refresh_voice_ops(patch, definition, voice.patch)
     except NotAVoice as error:
         raise ToolError(f"Cannot refresh: {error}.") from None
     try:

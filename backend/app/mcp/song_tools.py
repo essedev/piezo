@@ -19,6 +19,7 @@ from app.clap.encoder import ClapUnavailable
 from app.clap.runtime import text_embedding
 from app.core.config import get_settings
 from app.engine.catalog import get_catalog
+from app.library.factory import factory_voices
 from app.library.given import given_patch
 from app.library.names import InvalidName, checked_name
 from app.library.service import InvalidPatch, PatchNotFound, get_patch
@@ -27,6 +28,7 @@ from app.mcp.describe import patch_summary
 from app.mcp.hearing import FEATURE_GUIDE, digest, hearing
 from app.mcp.moment_tools import DESCRIPTION_HINT, MAX_DESCRIPTION, NO_CLAP
 from app.mcp.read_tools import as_text
+from app.mcp.voice_tools import saved_voice
 from app.moments.models import TEMPO_RANGE_BPM
 from app.moments.search import SIMILARITY_SCALE
 from app.oauth import scopes
@@ -36,6 +38,18 @@ from app.render.curve import InvalidWindow, window_features
 from app.render.engine import RENDER_SAMPLE_RATE, one_at_a_time
 from app.songs import drafts
 from app.songs.cues import CueSheet, onset_check
+from app.songs.instrument import (
+    MAX_POLYPHONY,
+    VOICE,
+    NotAnInstrument,
+    arrangement_warnings,
+    default_polyphony,
+    instrument_patch,
+    polyphony_of,
+    set_instrument,
+    source_of,
+    voice_of,
+)
 from app.songs.models import SavedSong, SongRender
 from app.songs.render import (
     MAX_PENDING_PER_USER,
@@ -49,6 +63,7 @@ from app.songs.schema import (
     GAIN_DB_RANGE,
     LIMITER_DB_RANGE,
     LOUDNESS_TARGET_RANGE,
+    MAX_SONG_S,
     MAX_TRACK_NAME,
     MAX_TRACKS,
     Automation,
@@ -91,11 +106,37 @@ class TrackInput(BaseModel):
         str | None,
         Field(min_length=1, max_length=MAX_TRACK_NAME, description="What the user reads."),
     ] = None
+    voice: Annotated[
+        str | None,
+        Field(
+            max_length=80,
+            description="What plays: the id of a voice from list_voices "
+            '("factory:bass-acid"). The track becomes a keyboard, the voice and a speaker, '
+            "already wired. The way to go unless you need a patch of your own.",
+        ),
+    ] = None
+    polyphony: Annotated[
+        int | None,
+        Field(
+            ge=1,
+            le=MAX_POLYPHONY,
+            description="With a voice: how many notes at once; the voice's own if left out. A "
+            "chord needs as many as its notes, more if its release overlaps the next.",
+        ),
+    ] = None
+    knobs: Annotated[
+        dict[str, float] | None,
+        Field(
+            description="With a voice: where its knobs stand, by id ({brightness: 0.7, space: "
+            "0.2}); the others stay. To move one over the song use automation, with module "
+            f'"{VOICE}" and the knob as param.'
+        ),
+    ] = None
     patch: Annotated[
         dict[str, Any] | None,
         Field(
-            description="The track's patch as JSON, as in get_patch: modules and cables; "
-            "parameters left out take their default, the layout may be left out."
+            description="Instead of a voice, the track's patch as JSON, as in get_patch: modules "
+            "and cables; parameters left out take their default, the layout may be left out."
         ),
     ] = None
     patch_id: Annotated[
@@ -173,9 +214,27 @@ Wait = Annotated[
 
 async def _track_patch(call: McpCall, given: TrackInput) -> tuple[Patch, uuid.UUID | None] | None:
     """The patch a track input brings, and the saved patch it comes from; None if none."""
-    sources = sum([given.patch is not None, given.patch_id is not None, given.from_live])
+    sources = sum(
+        [
+            given.voice is not None,
+            given.patch is not None,
+            given.patch_id is not None,
+            given.from_live,
+        ]
+    )
     if sources > 1:
-        raise ToolError(f'Track "{given.id}": pass one of patch, patch_id and from_live.')
+        raise ToolError(f'Track "{given.id}": pass one of voice, patch, patch_id and from_live.')
+    if given.voice is not None:
+        catalog = get_catalog()
+        voice = await saved_voice(call, given.voice, catalog)
+        polyphony = given.polyphony or default_polyphony(voice.factory)
+        try:
+            made = instrument_patch(
+                voice.patch, voice.name, voice.id, catalog, polyphony, given.knobs
+            )
+        except NotAnInstrument as error:
+            raise ToolError(f'Track "{given.id}": {error}.') from None
+        return made, None if voice.factory else uuid.UUID(voice.id)
     if given.patch is not None:
         try:
             return given_patch(given.patch, get_catalog()), None
@@ -215,10 +274,20 @@ async def _track(call: McpCall, given: TrackInput, existing: Track | None) -> Tr
     }
     if source is not None:
         fields["patch"], fields["source_patch_id"] = source
+    if given.voice is None and (given.polyphony is not None or given.knobs):
+        playing = fields.get("patch") or (existing.patch if existing else None)
+        if playing is not None:
+            try:
+                fields["patch"] = set_instrument(playing, given.polyphony, given.knobs)
+            except NotAnInstrument as error:
+                raise ToolError(f'Track "{given.id}": {error}.') from None
     if existing is not None:
         return existing.model_copy(update=fields)
     if source is None:
-        raise ToolError(f'New track "{given.id}" needs a patch: patch, patch_id or from_live.')
+        raise ToolError(
+            f'New track "{given.id}" needs something to play: a voice, or a patch, patch_id or '
+            "from_live."
+        )
     try:
         return Track.model_validate({"id": given.id, "name": given.name or given.id, **fields})
     except ValidationError as error:
@@ -233,39 +302,67 @@ def _song(song: Song) -> Song:
         raise ToolError(f"Invalid song: {error}") from None
 
 
-def _summary(row: SavedSong, song: Song) -> dict[str, Any]:
-    catalog = get_catalog()
-    return {
+def _head(row: SavedSong, song: Song) -> dict[str, Any]:
+    """The song without its tracks, and what its arrangement would lose silently."""
+    ranges = {
+        v.id: (v.low, v.high)
+        for v in factory_voices().values()
+        if v.low is not None and v.high is not None
+    }
+    data: dict[str, Any] = {
         "song_id": str(row.id),
         "title": row.title,
         "version": row.version,
         "tempo_bpm": song.tempo_bpm,
         "meter": f"{song.meter.beats}/{song.meter.unit}",
+        "length_beats": song.length_beats,
+        "length_s": song.length_s,
+        "duration_s": round(song.duration_s(), 3),
         "limiter_db": song.limiter_db,
         "loudness_target": song.loudness_target,
-        "length_beats": song.length_beats,
-        "duration_s": round(song.duration_s(), 3),
-        "round_id": str(row.round_id) if row.round_id else None,
-        "draft_status": row.draft_status,
-        "commitments": row.commitments,
-        "tracks": [
-            {
-                "id": t.id,
-                "name": t.name,
-                "gain_db": t.gain_db,
-                "pan": t.pan,
-                "muted": t.muted,
-                "clips": len(t.clips),
-                "notes": sum(len(c.played()) for c in t.clips),
-                "automation": [f"{a.module}.{a.param}" for a in t.automation],
-                "scene_events": len(t.scenes),
-                "level_points": len(t.level or []),
-                "from_saved_patch": str(t.source_patch_id) if t.source_patch_id else None,
-                "patch": patch_summary(t.patch, catalog),
-            }
-            for t in song.tracks
-        ],
     }
+    if row.round_id:
+        data["round_id"] = str(row.round_id)
+        data["draft_status"] = row.draft_status
+        data["commitments"] = row.commitments
+    if warnings := arrangement_warnings(song, ranges):
+        data["warnings"] = warnings
+    return data
+
+
+def _brief(track: Track) -> dict[str, Any]:
+    """A track in one line of a list: what plays it, where it sits, how much it plays."""
+    data: dict[str, Any] = {
+        "id": track.id,
+        "name": track.name,
+        "gain_db": track.gain_db,
+        "pan": track.pan,
+        "muted": track.muted,
+    }
+    playing = voice_of(track.patch)
+    source = source_of(track.patch)
+    if playing is not None:
+        module, macros = playing
+        data["voice"] = source or module.label
+        data["knobs"] = {m.id: round(module.params.get(m.id, m.default), 4) for m in macros}
+        data["polyphony"] = polyphony_of(track.patch)
+    else:
+        data["modules"] = len(track.patch.modules)
+    if track.source_patch_id:
+        data["from_saved_patch"] = str(track.source_patch_id)
+    data["clips"] = len(track.clips)
+    data["notes"] = sum(len(c.played()) for c in track.clips)
+    if track.automation:
+        data["automation"] = [f"{a.module}.{a.param}" for a in track.automation]
+    if track.scenes:
+        data["scene_events"] = len(track.scenes)
+    if track.level:
+        data["level_points"] = len(track.level)
+    return data
+
+
+def _summary(row: SavedSong, song: Song) -> dict[str, Any]:
+    return {**_head(row, song), "tracks": [_brief(t) for t in song.tracks]}
 
 
 async def _change(
@@ -274,8 +371,11 @@ async def _change(
     edit: Any,
     expected_version: int | None,
     title: str | None = None,
+    changed: str | None = None,
 ) -> str:
-    """Reads a song for update, applies `edit` (Song -> Song, may await), saves it."""
+    """Reads a song for update, applies `edit` (Song -> Song, may await), saves it. Answers with
+    the song's head and, of its tracks, only the one named by `changed`: a client that turned a
+    fader knows the rest already."""
     async with call.sessions() as session, session.begin():
         try:
             row = await get_song(session, call.access.user_id, song_id, for_update=True)
@@ -293,7 +393,22 @@ async def _change(
             ) from None
         except InvalidSong as error:
             raise ToolError(f"Invalid song, nothing changed: {error}.") from None
-        return as_text(_summary(row, song))
+        data = _head(row, song)
+        track = None if changed is None else song.track(changed)
+        if track is not None:
+            data["track"] = _brief(track)
+        return as_text(data)
+
+
+LengthS = Annotated[
+    float | None,
+    Field(
+        ge=0,
+        le=MAX_SONG_S,
+        description="The exact length in seconds, for a picture: it wins over length_beats and "
+        "over the notes, and the render has that many samples.",
+    ),
+]
 
 
 async def create_song_tool(
@@ -306,9 +421,10 @@ async def create_song_tool(
         float | None,
         Field(gt=0, description="The length; left out, until the last note ends plus 2 s."),
     ] = None,
+    length_s: LengthS = None,
     tracks: Annotated[
         list[TrackInput] | None,
-        Field(max_length=MAX_TRACKS, description="The tracks, each with its patch source."),
+        Field(max_length=MAX_TRACKS, description="The tracks, each with its voice."),
     ] = None,
     limiter_db: Annotated[
         float | None,
@@ -343,8 +459,10 @@ async def create_song_tool(
     ] = None,
 ) -> str:
     """Creates a song in the user's library: an arrangement of tracks over a beat grid, at one
-    tempo. Each track has its own copy of a patch (JSON, a saved patch or the live patch),
-    gain, pan, clips of notes and automation curves; the whole song in one call, if you like.
+    tempo. Each track has a voice (list_voices), or a patch of its own (JSON, a saved patch or
+    the live patch), gain, pan, clips of notes and automation curves; the whole song in one call.
+    `warnings` in the answer say what would be lost: chords wider than the polyphony, notes
+    outside a voice's range.
     Songs never touch the live patch. Render it with render_song; change it with set_track,
     remove_track and update_song. Up to 16 tracks and 5 minutes. With round_id and
     commitments it is a draft of a round of proposals (start_round)."""
@@ -378,6 +496,7 @@ async def create_song_tool(
             tempo_bpm=tempo_bpm,
             meter=meter or Meter(beats=4, unit=4),
             length_beats=length_beats,
+            length_s=length_s or None,
             tracks=built,
             limiter_db=limiter_db,
             loudness_target=loudness_target,
@@ -421,8 +540,13 @@ async def update_song_tool(
     meter: Meter | None = None,
     length_beats: Annotated[
         float | None,
-        Field(ge=0, description="The length in beats; 0 to last until the last note ends."),
+        Field(
+            ge=0,
+            description="The length in beats; 0 to last until the last note ends. It takes the "
+            "place of an exact length_s.",
+        ),
     ] = None,
+    length_s: LengthS = None,
     limiter_db: Annotated[
         float | None,
         Field(
@@ -449,7 +573,8 @@ async def update_song_tool(
     expected_version: ExpectedVersion = None,
 ) -> str:
     """Changes a song's title, tempo, meter, length, limiter or loudness; what you leave out
-    stays. Clips and curves are in beats, so a new tempo moves everything with it."""
+    stays; length_s 0 takes the exact length away. Clips and curves are in beats, so a new tempo
+    moves everything with it."""
     call = current_call(scopes.WRITE)
     name = None
     if title is not None:
@@ -466,6 +591,9 @@ async def update_song_tool(
             fields["meter"] = meter
         if length_beats is not None:
             fields["length_beats"] = length_beats or None
+            fields["length_s"] = None
+        if length_s is not None:
+            fields["length_s"] = length_s or None
         if limiter_db is not None and no_limiter:
             raise ToolError("Pass limiter_db or no_limiter, not both.")
         if limiter_db is not None:
@@ -488,14 +616,15 @@ async def set_track_tool(
     track: Annotated[
         TrackInput,
         Field(
-            description="A new id adds a track (it needs a patch source); an existing id "
-            "changes only the fields you pass, a new patch source replaces its patch."
+            description="A new id adds a track (it needs a voice or a patch); an existing id "
+            "changes only the fields you pass, so {id, gain_db} turns a fader and {id, knobs} a "
+            "knob; a new voice or patch replaces what plays."
         ),
     ],
     expected_version: ExpectedVersion = None,
 ) -> str:
-    """Adds a track to a song or changes one: its patch, name, gain, pan, mute, clips or
-    automation. Clips and automation are replaced whole when given."""
+    """Adds a track to a song or changes one: its voice or patch, knobs, name, gain, pan, mute,
+    clips or automation. Clips and automation are replaced whole when given."""
     call = current_call(scopes.WRITE)
 
     async def edit(song: Song) -> Song:
@@ -506,7 +635,7 @@ async def set_track_tool(
         tracks = [made if t.id == track.id else t for t in song.tracks]
         return song.model_copy(update={"tracks": tracks})
 
-    return await _change(call, song_id, edit, expected_version)
+    return await _change(call, song_id, edit, expected_version, changed=track.id)
 
 
 async def remove_track_tool(
@@ -639,14 +768,18 @@ async def search_songs_tool(
 
 async def get_song_tool(
     song_id: SongId,
+    track_id: Annotated[
+        str | None,
+        Field(description="One track whole: its clips, curves and patch, to edit them exactly."),
+    ] = None,
     include_patches: Annotated[
         bool,
-        Field(description="The full document, each track's patch JSON included; it is long."),
+        Field(description="The full document, every clip and patch included; it is very long."),
     ] = False,
 ) -> str:
-    """One song: tempo, meter, length, each track with a readable summary of its patch, its
-    clips count, notes and curves, and every judgment the user gave its renders. With
-    include_patches, the whole document as JSON, to edit clips and curves exactly."""
+    """One song: tempo, meter, length, each track in short (its voice and knobs, level, how much
+    it plays), what the arrangement would lose, and every judgment the user gave its renders.
+    With track_id, that track whole; read it before you rewrite its clips."""
     call = current_call(scopes.READ)
     async with call.sessions() as session:
         try:
@@ -655,16 +788,23 @@ async def get_song_tool(
             raise ToolError("No song with this id: see list_songs.") from None
         judged = (await judgments_of(session, [row.id])).get(row.id, [])
     song = document_of(row)
+    if track_id is not None:
+        track = song.track(track_id)
+        if track is None:
+            known = ", ".join(t.id for t in song.tracks) or "none"
+            raise ToolError(f'The song has no track "{track_id}": its tracks are {known}.')
+        return as_text(
+            {
+                "song_id": str(row.id),
+                "version": row.version,
+                "track": track.model_dump(mode="json", exclude_none=True),
+                "patch_summary": patch_summary(track.patch, get_catalog()),
+            }
+        )
     data = _summary(row, song)
     data["judgments"] = [_judgment(j) for j in judged]
     if include_patches:
         data["document"] = song.to_json()
-    else:
-        for track, summary in zip(song.tracks, data["tracks"], strict=True):
-            summary["clips_detail"] = [c.model_dump() for c in track.clips]
-            summary["automation_detail"] = [a.model_dump() for a in track.automation]
-            summary["scenes_detail"] = [e.model_dump() for e in track.scenes]
-            summary["level_detail"] = [p.model_dump() for p in track.level or []]
     return as_text(data)
 
 
@@ -716,7 +856,9 @@ async def _window(call: McpCall, row: SongRender, window: BeatWindow) -> dict[st
     }
 
 
-async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
+async def _render_state(call: McpCall, row: SongRender, detail: bool) -> dict[str, Any]:
+    """Where a render is and, once done, its audio and measures: enough to balance the mix, or
+    with `detail` everything that was measured, bar by bar."""
     data: dict[str, Any] = {
         "render_id": str(row.id),
         "song_id": str(row.song_id),
@@ -752,34 +894,51 @@ async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
         data["stems"] = "stems_zip_url" in data
     data["mix"] = {
         "audio": mix_link.to_json() if mix_link else None,
-        "samples_sha256": mix["samples_sha256"],
         "hearing": hearing(mix["features"]),
-        "features": mix["features"],
-        "curve": mix.get("curve"),
         "loudness_lufs": mix.get("loudness_lufs"),
         "bands": mix.get("bands"),
         "balance": mix.get("balance", []),
     }
+    if detail:
+        data["mix"] |= {
+            "samples_sha256": mix["samples_sha256"],
+            "features": mix["features"],
+            "curve": mix.get("curve"),
+        }
     tracks = []
     for track in report["tracks"]:
         link = files.get(track["id"])
-        tracks.append(
-            {
-                "id": track["id"],
+        entry = {
+            "id": track["id"],
+            "loudness_lufs": track.get("loudness_lufs"),
+            "bands": track.get("bands"),
+            "measures": digest(track["features"]),
+        }
+        if link:
+            entry["audio"] = link.to_json()
+        if detail:
+            entry |= {
                 "name": track["name"],
-                "audio": link.to_json() if link else None,
                 "samples_sha256": track["samples_sha256"],
                 "hearing": hearing(track["features"]),
-                "measures": digest(track["features"]),
                 "levels_dbfs": track.get("levels_dbfs"),
-                "loudness_lufs": track.get("loudness_lufs"),
-                "bands": track.get("bands"),
             }
-        )
+        tracks.append(entry)
     data["tracks"] = tracks
     data["muted"] = report["muted"]
-    data["guide"] = FEATURE_GUIDE
+    if detail:
+        data["guide"] = FEATURE_GUIDE
     return data
+
+
+Detail = Annotated[
+    bool,
+    Field(
+        description="Everything measured, with a guide: the mix's full features, its curve bar by "
+        "bar, when each sound starts, each track's levels bar by bar. Long; ask for it when the "
+        "short answer does not explain what you hear."
+    ),
+]
 
 
 async def render_song_tool(
@@ -791,17 +950,22 @@ async def render_song_tool(
     wait_s: Wait = DEFAULT_WAIT_S,
     window: SongWindow = None,
     loop: Annotated[
-        bool, Field(description="Wrap releases onto the start at the same length.")
+        bool,
+        Field(
+            description="A seamless loop: what rings past the end is mixed into the start, the "
+            "length stays the same."
+        ),
     ] = False,
+    detail: Detail = False,
 ) -> str:
     """Renders a song's current version with the engine the browser runs: every unmuted track
     mixed in stereo. mix.audio is FLAC, wav_url is 24-bit WAV at 48 kHz. With stems,
-    stems_zip_url contains the pre-master tracks. Links expire after one day. Includes measures
-    of the mix (clipping included) and of each track, and over time: mix.curve has a point per
-    bar (level, peak, brightness, onsets), each track its levels_dbfs per bar, and
-    mix.features.attack.onset_times_s when each sound starts. Polyphonic patches render at
-    about real time, so a long song takes minutes: this waits up to wait_s seconds, then
-    answers with progress. Follow with get_song_render. Reuses matching unexpired files."""
+    stems_zip_url contains the pre-master tracks. Links expire after one day. The answer measures
+    the mix (loudness, clipping, its share of energy in five bands, `balance` warnings) and each
+    track (loudness as heard in the mix, bands): read them, fix the gains, render again. Polyphonic
+    patches render at about real time, so a long song takes minutes: this waits up to wait_s
+    seconds, then answers with progress. Follow with get_song_render. Reuses matching unexpired
+    files."""
     call = current_call(scopes.READ)
     try:
         row, _ = await request_render(
@@ -814,7 +978,7 @@ async def render_song_tool(
             f"{MAX_PENDING_PER_USER} renders of this user are already running: wait for them "
             "with get_song_render."
         ) from None
-    return await _follow(call, row.id, wait_s, window)
+    return await _follow(call, row.id, wait_s, window, detail=detail)
 
 
 async def get_song_render_tool(
@@ -828,12 +992,13 @@ async def get_song_render_tool(
             "(cue_check)."
         ),
     ] = None,
+    detail: Detail = False,
 ) -> str:
     """The state of a song render: its progress while it runs (waiting up to wait_s seconds
     for it to end), FLAC, 24-bit WAV, optional stems ZIP and measures when done, or why it
     failed. Links expire in one day even for kept mixes."""
     call = current_call(scopes.READ)
-    return await _follow(call, render_id, wait_s, window, cues)
+    return await _follow(call, render_id, wait_s, window, cues, detail)
 
 
 async def _follow(
@@ -842,13 +1007,14 @@ async def _follow(
     wait_s: int,
     window: BeatWindow | None = None,
     cues: CueSheet | None = None,
+    detail: bool = False,
 ) -> str:
     await wait_render(call.app, render_id, wait_s)
     async with call.sessions() as session:
         row = await session.get(SongRender, render_id)
     if row is None or row.user_id != call.access.user_id:
         raise ToolError("No render with this id, or it expired: render the song again.")
-    data = await _render_state(call, row)
+    data = await _render_state(call, row, detail)
     if window is not None and row.status == "done":
         data["window"] = await _window(call, row, window)
     if cues is not None and row.status == "done" and row.report is not None:

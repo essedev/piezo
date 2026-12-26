@@ -89,6 +89,11 @@ def played_with(definition_id: str, definition: dict[str, Any]) -> dict[str, Any
     }
 
 
+def own(listed: dict[str, Any]) -> list[dict[str, Any]]:
+    """The user's voices of a list, without the factory's."""
+    return [v for v in listed["voices"] if not v["id"].startswith("factory:")]
+
+
 async def definitions(page: AsyncClient, token: str) -> dict[str, Any]:
     failed, got = await call_tool(page, token, "get_patch", {})
     assert not failed, got
@@ -116,7 +121,7 @@ async def test_voices_take_the_taste_of_the_music_they_played_in(
         failed, listed = await call_tool(page, token, "list_voices", {})
         assert not failed, listed
         # A patch that plays alone, with no Uscita, is not a voice; untried voices by name.
-        assert [v["name"] for v in listed["voices"]] == ["Basso", "Pad"]
+        assert [v["name"] for v in own(listed)] == ["Basso", "Pad"]
         assert listed["voices"][0]["inputs"] == [{"id": "altezza", "label": "Altezza"}]
         assert listed["voices"][0]["knobs"][0]["id"] == "intonazione"
         assert listed["voices"][0]["taste"]["judged"] == 0
@@ -180,10 +185,10 @@ async def test_voices_take_the_taste_of_the_music_they_played_in(
             "arousal": 0.0,
             "words": ["profondo", "cupo"],
         }
-        assert listed["voices"][1]["taste"]["judged"] == 0
+        assert own(listed)[1]["taste"]["judged"] == 0
         # The page reads the same library, with each voice's patch to copy.
         voices = (await page.get("/api/voices")).json()
-        assert [v["name"] for v in voices] == ["Basso", "Pad"]
+        assert [v["name"] for v in voices if v["factory"] is None] == ["Basso", "Pad"]
         assert voices[0]["taste"]["liked"] == 1 and voices[0]["inputs"] == ["altezza"]
         assert voices[0]["patch"]["macros"][0]["id"] == "intonazione"
 
@@ -237,7 +242,7 @@ async def test_an_agent_puts_a_voice_in_the_patch_refreshes_it_and_saves_one(
         assert linked["source_patch_id"] == saved["voice_id"] != str(bass.id)
         failed, listed = await call_tool(page, token, "list_voices", {})
         assert not failed, listed
-        names = {v["name"]: v for v in listed["voices"]}
+        names = {v["name"]: v for v in own(listed)}
         assert set(names) == {"Basso", "Basso mio"}
         assert names["Basso mio"]["in_live_patch"] == "basso"
         assert "in_live_patch" not in names["Basso"]

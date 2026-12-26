@@ -5,6 +5,7 @@ and what to do. Descriptions are the model's documentation, so they say when to 
 """
 
 import json
+import uuid
 from typing import Annotated, Any
 
 from mcp.server.mcpserver.exceptions import ToolError
@@ -12,7 +13,8 @@ from pydantic import Field
 from sqlalchemy import select
 
 from app.engine.catalog import get_catalog
-from app.mcp.context import UNNAMED_CLIENT, current_call
+from app.library.service import PatchNotFound, get_patch
+from app.mcp.context import UNNAMED_CLIENT, McpCall, current_call
 from app.mcp.describe import (
     catalog_entry,
     footprint_note,
@@ -95,14 +97,26 @@ async def get_patch_tool(
             "cables, boxes, summary and the jacks its instances show."
         ),
     ] = None,
+    patch_id: Annotated[
+        uuid.UUID | None,
+        Field(
+            description="Read this saved patch (list_patches) instead of the live one, without "
+            "opening it."
+        ),
+    ] = None,
 ) -> str:
     """The user's live patch as it is now: its version, the document it edits (the saved
     patch's name, or untitled, and whether there are unsaved changes), the whole patch JSON
     (modules with every parameter, cables, layout, sub-patch definitions), each module's box on
     the canvas and a short readable summary. Read it before changing things, and again when an
     operation fails: the user may have changed it meanwhile. With `definition`, the inside of
-    a sub-patch, to change it with operations that carry the same `definition`."""
+    a sub-patch, to change it with operations that carry the same `definition`. With
+    `patch_id`, a saved patch: the user's page stays as it is."""
     call = current_call(scopes.READ)
+    if patch_id is not None:
+        if definition is not None:
+            raise ToolError("Pass definition or patch_id, not both.")
+        return await _saved_patch(call, patch_id)
     async with call.sessions() as session:
         live = await find_live_patch(session, call.access.user_id)
         if live is None:
@@ -141,6 +155,24 @@ async def get_patch_tool(
             "summary": patch_summary(patch, catalog),
             "patch": live.patch,
             "boxes": module_boxes(patch, catalog),
+        }
+    )
+
+
+async def _saved_patch(call: McpCall, patch_id: uuid.UUID) -> str:
+    async with call.sessions() as session:
+        try:
+            row = await get_patch(session, call.access.user_id, patch_id)
+        except PatchNotFound:
+            raise ToolError(f"No saved patch {patch_id}: see list_patches.") from None
+        name, graph = row.name, row.graph
+    patch = Patch.model_validate(graph)
+    return as_text(
+        {
+            "patch_id": str(patch_id),
+            "name": name,
+            "summary": patch_summary(patch, get_catalog()),
+            "patch": patch.to_json(),
         }
     )
 

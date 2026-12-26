@@ -79,7 +79,7 @@ async def test_loop_exports_include_tail_without_lengthening_the_song(
         args = {"song_id": made["song_id"], "wait_s": 50}
         _, plain = await call_tool(client, token, "render_song", args)
         _, loop = await call_tool(
-            client, token, "render_song", {**args, "loop": True, "stems": True}
+            client, token, "render_song", {**args, "loop": True, "stems": True, "detail": True}
         )
         assert loop["status"] == "done", loop
         assert loop["loop"] and loop["render_id"] != plain["render_id"]

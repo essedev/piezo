@@ -1,0 +1,149 @@
+{
+  "schema_version": 4,
+  "modules": [
+    { "id": "pitch", "type": "inlet", "params": {}, "label": "Pitch" },
+    { "id": "gate", "type": "inlet", "params": {}, "label": "Gate" },
+    { "id": "velocity", "type": "inlet", "params": {}, "label": "Velocity" },
+    {
+      "id": "skin",
+      "type": "drum",
+      "params": {
+        "tune": 0.0,
+        "decay": 0.502,
+        "sweep": 0.16,
+        "noise": 0.0,
+        "tone": 0.45,
+        "level": 0.85,
+        "seed": 1.0
+      }
+    },
+    {
+      "id": "stick",
+      "type": "drum",
+      "params": {
+        "tune": 0.0,
+        "decay": 0.12,
+        "sweep": 0.2,
+        "noise": 0.95,
+        "tone": 0.55,
+        "level": 0.5,
+        "seed": 1.0
+      }
+    },
+    { "id": "amp", "type": "vca", "params": { "gain": 1.0 } },
+    {
+      "id": "bus",
+      "type": "mixer",
+      "params": {
+        "level1": 0.8,
+        "level2": 0.8,
+        "level3": 0.8,
+        "level4": 0.8,
+        "pan1": -0.15,
+        "pan2": 0.0,
+        "pan3": 0.0,
+        "pan4": 0.0,
+        "master": 1.091
+      }
+    },
+    {
+      "id": "room",
+      "type": "reverb",
+      "params": { "decay": 1.4, "size": 1.2, "damp": 0.5, "mix": 0.16 }
+    },
+    { "id": "left", "type": "outlet", "params": {}, "label": "Left" },
+    { "id": "right", "type": "outlet", "params": {}, "label": "Right" }
+  ],
+  "cables": [
+    {
+      "from": { "module": "pitch", "port": "out" },
+      "to": { "module": "skin", "port": "pitch" }
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "skin", "port": "gate" }
+    },
+    {
+      "from": { "module": "gate", "port": "out" },
+      "to": { "module": "stick", "port": "gate" }
+    },
+    {
+      "from": { "module": "skin", "port": "out" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "stick", "port": "out" },
+      "to": { "module": "amp", "port": "in" }
+    },
+    {
+      "from": { "module": "velocity", "port": "out" },
+      "to": { "module": "amp", "port": "cv" }
+    },
+    {
+      "from": { "module": "amp", "port": "out" },
+      "to": { "module": "bus", "port": "in1" }
+    },
+    {
+      "from": { "module": "bus", "port": "left" },
+      "to": { "module": "room", "port": "in" }
+    },
+    {
+      "from": { "module": "room", "port": "left" },
+      "to": { "module": "left", "port": "in" }
+    },
+    {
+      "from": { "module": "room", "port": "right" },
+      "to": { "module": "right", "port": "in" }
+    }
+  ],
+  "macros": [
+    {
+      "id": "decay",
+      "label": "Decay",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "skin", "param": "decay", "min": 0.18, "max": 1.4 }
+      ]
+    },
+    {
+      "id": "snap",
+      "label": "Snap",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5,
+      "unit": "",
+      "scale": "linear",
+      "targets": [
+        { "module": "stick", "param": "level", "min": 0.0, "max": 1.0 }
+      ]
+    },
+    {
+      "id": "space",
+      "label": "Space",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.32,
+      "unit": "",
+      "scale": "linear",
+      "targets": [{ "module": "room", "param": "mix", "min": 0.0, "max": 0.5 }]
+    }
+  ],
+  "layout": {
+    "modules": {
+      "gate": { "x": 0.0, "y": 0.0 },
+      "pitch": { "x": 0.0, "y": 145.0 },
+      "velocity": { "x": 0.0, "y": 304.0 },
+      "stick": { "x": 276.0, "y": 0.0 },
+      "skin": { "x": 276.0, "y": 396.0 },
+      "amp": { "x": 552.0, "y": 0.0 },
+      "bus": { "x": 828.0, "y": 0.0 },
+      "room": { "x": 1284.0, "y": 0.0 },
+      "left": { "x": 1620.0, "y": 0.0 },
+      "right": { "x": 1620.0, "y": 145.0 }
+    }
+  }
+}

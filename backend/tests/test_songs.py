@@ -2,6 +2,7 @@
 change and render a song (real Postgres, real OAuth tokens, real renders of short songs)."""
 
 import io
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -205,7 +206,10 @@ async def test_an_agent_makes_changes_and_renders_a_song(
             assert await session.scalar(live) == 0
 
         failed, rendered = await call_tool(
-            client, token, "render_song", {"song_id": song_id, "stems": True, "wait_s": 50}
+            client,
+            token,
+            "render_song",
+            {"song_id": song_id, "stems": True, "wait_s": 50, "detail": True},
         )
         assert not failed, rendered
         assert rendered["status"] == "done" and rendered["progress"] == 1.0
@@ -253,8 +257,9 @@ async def test_an_agent_makes_changes_and_renders_a_song(
             {"song_id": song_id, "track": {"id": "lead", "muted": True}, "expected_version": 1},
         )
         assert not failed, changed
-        assert changed["version"] == 2 and changed["tracks"][0]["muted"] is True
-        assert changed["tracks"][0]["patch"] == made["tracks"][0]["patch"]
+        # Only the track that changed: a client that turned a fader knows the others.
+        assert changed["version"] == 2 and "tracks" not in changed
+        assert changed["track"] == {**made["tracks"][0], "muted": True}
 
         failed, alone = await call_tool(
             client, token, "render_song", {"song_id": song_id, "wait_s": 50}
@@ -262,7 +267,11 @@ async def test_an_agent_makes_changes_and_renders_a_song(
         assert not failed, alone
         assert alone["render_id"] != rendered["render_id"]
         assert alone["muted"] == ["lead"] and [t["id"] for t in alone["tracks"]] == ["bass"]
-        assert alone["tracks"][0]["audio"] is None  # no stems asked
+        assert "audio" not in alone["tracks"][0]  # no stems asked
+        # In short unless asked: what it takes to balance the mix.
+        assert "features" not in alone["mix"] and "curve" not in alone["mix"]
+        assert alone["mix"]["loudness_lufs"] is not None and alone["mix"]["hearing"]
+        assert len(json.dumps(alone)) < 3000
 
         failed, wrong = await call_tool(
             client,
@@ -287,7 +296,17 @@ async def test_an_agent_makes_changes_and_renders_a_song(
         failed, fewer = await call_tool(
             client, token, "remove_track", {"song_id": song_id, "track_id": "lead"}
         )
-        assert not failed and [t["id"] for t in fewer["tracks"]] == ["bass"]
+        assert not failed and fewer["version"] == slower["version"] + 1
+        failed, left = await call_tool(client, token, "get_song", {"song_id": song_id})
+        assert [t["id"] for t in left["tracks"]] == ["bass"]
+        failed, whole = await call_tool(
+            client, token, "get_song", {"song_id": song_id, "track_id": "bass"}
+        )
+        assert whole["track"]["clips"][0]["notes"][0]["note"] == 36 and whole["patch_summary"]
+        failed, none = await call_tool(
+            client, token, "get_song", {"song_id": song_id, "track_id": "lead"}
+        )
+        assert failed and "its tracks are bass" in none
 
         failed, listed = await call_tool(client, token, "list_songs")
         assert [s["song_id"] for s in listed["songs"]] == [song_id]
@@ -321,7 +340,7 @@ async def test_a_song_that_cannot_play_fails_with_the_reason(
         failed, error = await call_tool(
             client, token, "create_song", {"title": "X", "tracks": [{"id": "a"}]}
         )
-        assert failed and "needs a patch" in error
+        assert failed and "needs something to play" in error
         failed, error = await call_tool(
             client, token, "get_song_render", {"render_id": str(uuid.uuid4())}
         )

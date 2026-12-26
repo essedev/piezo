@@ -301,11 +301,11 @@ async def test_an_agent_writes_scene_events_into_a_track(
             {"song_id": song_id, "track": {"id": "lead", "scenes": [{"beat": 0, "scene": "x"}]}},
         )
         assert failed and "non ha le scene x" in error
-        failed, read = await call_tool(client, token, "get_song", {"song_id": song_id})
+        failed, read = await call_tool(
+            client, token, "get_song", {"song_id": song_id, "track_id": "lead"}
+        )
         assert not failed, read
-        assert read["tracks"][0]["scenes_detail"] == [
-            {"beat": 2.0, "scene": "aspra", "morph_beats": 2.0}
-        ]
+        assert read["track"]["scenes"] == [{"beat": 2.0, "scene": "aspra", "morph_beats": 2.0}]
         failed, rendered = await call_tool(
             client, token, "render_song", {"song_id": song_id, "wait_s": 50}
         )

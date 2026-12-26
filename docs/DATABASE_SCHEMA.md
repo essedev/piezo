@@ -20,7 +20,7 @@
 
 ### user
 
-Chi usa piezo. La registrazione è chiusa: gli account si creano con un comando.
+Chi usa piezo. La registrazione è chiusa: gli account si creano con un comando, e su un piezo installato in proprio il primo si crea dalla pagina, finché la tabella non ha nessuna riga, cancellate comprese (`backend/app/auth/first_account.py`).
 
 | Campo | Tipo | Note |
 |-------|------|------|
@@ -32,7 +32,7 @@ Chi usa piezo. La registrazione è chiusa: gli account si creano con un comando.
 
 ### web_session
 
-Un browser che ha fatto login. Il cookie `piezo_session` (HttpOnly, SameSite=Lax, Secure in produzione) porta un token casuale da 256 bit; nel database c'è solo il suo SHA-256. Sessione lato server e non JWT: uscire, cambiare password o disattivare l'utente revocano davvero (`backend/app/auth/sessions.py`).
+Un browser che ha fatto login. Il cookie `piezo_session` (HttpOnly, SameSite=Lax, Secure quando `PUBLIC_URL` è https) porta un token casuale da 256 bit; nel database c'è solo il suo SHA-256. Sessione lato server e non JWT: uscire, cambiare password o disattivare l'utente revocano davvero (`backend/app/auth/sessions.py`).
 
 | Campo | Tipo | Note |
 |-------|------|------|

@@ -1,4 +1,5 @@
-"""HTTP endpoints of the page login: POST /api/auth/login, POST /api/auth/logout, GET /api/me."""
+"""HTTP endpoints of the page login: POST /api/auth/login, POST /api/auth/logout, GET /api/me, and
+/api/auth/first-account for an installation without accounts."""
 
 import uuid
 from datetime import UTC, datetime
@@ -9,6 +10,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import COOKIE_NAME, CurrentUser, clear_session_cookie, set_session_cookie
+from app.auth.first_account import (
+    FirstAccountClosed,
+    create_first_account,
+    first_account_open,
+)
+from app.auth.passwords import WeakPassword
 from app.auth.service import InvalidCredentials, login
 from app.auth.sessions import revoke_web_session
 from app.auth.throttle import LoginThrottled
@@ -16,6 +23,7 @@ from app.core.client_ip import client_ip
 from app.core.db import get_session
 from app.live.hub import hub_of
 from app.users.models import User
+from app.users.service import UserError
 
 router = APIRouter(prefix="/api")
 
@@ -28,6 +36,18 @@ class Credentials(BaseModel):
     # Bounded so a huge body cannot make argon2 hash megabytes.
     email: str = Field(max_length=320)
     password: str = Field(max_length=1024)
+
+
+class FirstAccount(Credentials):
+    """What the first account form sends."""
+
+    display_name: str = Field(max_length=200)
+
+
+class FirstAccountStatus(BaseModel):
+    """Whether the page should offer to create the first account instead of the login."""
+
+    open: bool
 
 
 class Me(BaseModel):
@@ -65,6 +85,29 @@ async def post_login(
             "troppi tentativi, riprova più tardi",
             headers={"Retry-After": str(throttled.retry_after)},
         ) from None
+    await session.commit()
+    set_session_cookie(response, token)
+    return Me.of(user)
+
+
+@router.get("/auth/first-account")
+async def get_first_account(session: SessionDep) -> FirstAccountStatus:
+    """Whether this installation still waits for its first account."""
+    return FirstAccountStatus(open=await first_account_open(session))
+
+
+@router.post("/auth/first-account", status_code=status.HTTP_201_CREATED)
+async def post_first_account(account: FirstAccount, response: Response, session: SessionDep) -> Me:
+    """Creates the first account and logs it in; 409 once any account exists or when this
+    installation does not allow it, 422 when the email, the name or the password is refused."""
+    try:
+        user, token = await create_first_account(
+            session, account.email, account.display_name, account.password, datetime.now(UTC)
+        )
+    except FirstAccountClosed:
+        raise HTTPException(status.HTTP_409_CONFLICT, "la registrazione è chiusa") from None
+    except (UserError, WeakPassword) as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     await session.commit()
     set_session_cookie(response, token)
     return Me.of(user)

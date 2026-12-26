@@ -1,5 +1,6 @@
-"""Accounts: create, reset the password, deactivate. Registration is closed, so only the CLI
-(app/users/cli.py) calls these. Every function runs in the caller's transaction.
+"""Accounts: create, reset the password, deactivate. Registration is closed: these are called by
+the CLI (app/users/cli.py) and, for the first account of a self-hosted piezo only, by
+app/auth/first_account.py. Every function runs in the caller's transaction.
 """
 
 from datetime import datetime

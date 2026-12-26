@@ -1,4 +1,5 @@
-"""Who uses piezo. Registration is closed: accounts are created with a command."""
+"""Who uses piezo. Registration is closed: accounts are created with a command, and on a
+self-hosted piezo the first one in the page."""
 
 from typing import Any
 

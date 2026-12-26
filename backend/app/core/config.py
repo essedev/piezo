@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     allowed_origins: list[str] = ["http://localhost:4690", "http://127.0.0.1:4690"]
     # The session cookie only travels over HTTPS. Left unset it follows the scheme of public_url.
     cookie_secure: bool = False
+    # While no account exists, the page offers to create the first one (app/auth/first_account.py).
+    # Only for an installation whose first visitor is its owner: compose.selfhost.yml turns it on.
+    first_account_setup: bool = False
     # How often an open live socket checks that its session is still valid, in seconds. Logout
     # closes the sockets of its session at once; this catches revocations from other processes
     # (the account CLI) and expiry.

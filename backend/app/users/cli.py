@@ -1,4 +1,5 @@
-"""Account management from the terminal, the only way in while registration is closed.
+"""Account management from the terminal, the way in while registration is closed (a self-hosted
+piezo makes its first account in the page, app/auth/first_account.py).
 
     uv run python -m app.users.cli create --email ada@example.com --name Ada
     uv run python -m app.users.cli set-password --email ada@example.com

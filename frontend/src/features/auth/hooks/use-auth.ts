@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchMe, logout as logoutRequest, type User } from "../lib/api";
+import { fetchFirstAccountOpen, fetchMe, logout as logoutRequest, type User } from "../lib/api";
 
 /** Who is using the page: still asking, nobody, someone, or the server failed to say. */
 export type AuthState =
   | { status: "loading" }
-  | { status: "anonymous" }
+  // firstAccount: the server has no account yet, and the page may create the first one.
+  | { status: "anonymous"; firstAccount: boolean }
   | { status: "authenticated"; user: User; error: string | null }
   | { status: "error"; message: string };
+
+async function whoIsThere(): Promise<AuthState> {
+  const user = await fetchMe();
+  if (user) return { status: "authenticated", user, error: null };
+  return { status: "anonymous", firstAccount: await fetchFirstAccountOpen() };
+}
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -18,12 +25,8 @@ export function useAuth() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchMe()
-      .then(
-        (user) =>
-          !cancelled &&
-          setState(user ? { status: "authenticated", user, error: null } : { status: "anonymous" }),
-      )
+    whoIsThere()
+      .then((found) => !cancelled && setState(found))
       .catch(
         (error: unknown) => !cancelled && setState({ status: "error", message: message(error) }),
       );
@@ -47,7 +50,7 @@ export function useAuth() {
   const logout = useCallback(async () => {
     try {
       await logoutRequest();
-      setState({ status: "anonymous" });
+      setState({ status: "anonymous", firstAccount: false });
     } catch (error) {
       setState((s) => (s.status === "authenticated" ? { ...s, error: message(error) } : s));
     }

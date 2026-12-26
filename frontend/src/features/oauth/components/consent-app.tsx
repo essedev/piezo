@@ -1,4 +1,4 @@
-import { LoginScreen } from "../../auth/components/login-screen";
+import { AccessScreen } from "../../auth/components/access-screen";
 import { useAuth } from "../../auth/hooks/use-auth";
 import { PrimaryButton } from "../../workspace/components/chrome";
 import { authorizeErrorMessage } from "../lib/api";
@@ -19,7 +19,9 @@ export function ConsentApp() {
   if (errorCode || !requestId) {
     return <ConsentError message={authorizeErrorMessage(errorCode ?? "")} />;
   }
-  if (state.status === "anonymous") return <LoginScreen onLoggedIn={auth.signedIn} />;
+  if (state.status === "anonymous") {
+    return <AccessScreen firstAccount={state.firstAccount} onLoggedIn={auth.signedIn} />;
+  }
   if (state.status === "error") {
     return (
       <main className="flex h-screen flex-col items-center justify-center gap-4 p-6">

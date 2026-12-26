@@ -1,4 +1,4 @@
-import { LoginScreen } from "./features/auth/components/login-screen";
+import { AccessScreen } from "./features/auth/components/access-screen";
 import { useAuth } from "./features/auth/hooks/use-auth";
 import { useEngineModule } from "./features/engine/hooks/use-engine-module";
 import { CONSENT_PATH, ConsentApp } from "./features/oauth/components/consent-app";
@@ -11,13 +11,16 @@ export default function App() {
   return window.location.pathname === CONSENT_PATH ? <ConsentApp /> : <WorkspaceApp />;
 }
 
-// The engine compiles while the server says who is logged in: nobody gets the login screen.
+// The engine compiles while the server says who is logged in: nobody gets the login screen,
+// or the first account on a piezo just installed.
 function WorkspaceApp() {
   const engine = useEngineModule();
   const auth = useAuth();
   const { state } = auth;
 
-  if (state.status === "anonymous") return <LoginScreen onLoggedIn={auth.signedIn} />;
+  if (state.status === "anonymous") {
+    return <AccessScreen firstAccount={state.firstAccount} onLoggedIn={auth.signedIn} />;
+  }
   if (state.status === "error") {
     return (
       <Centered>

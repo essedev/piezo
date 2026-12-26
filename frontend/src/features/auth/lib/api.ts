@@ -11,6 +11,13 @@ export interface User {
 /** The outcome of a login: the user, or a message for the login screen. */
 export type LoginResult = { ok: true; user: User } | { ok: false; message: string };
 
+/** The outcome of creating the first account; closed: there is one already, or it is not allowed. */
+export type FirstAccountResult =
+  { ok: true; user: User } | { ok: false; closed: boolean; message: string };
+
+/** The shortest password the server takes (MIN_PASSWORD_LENGTH in app/auth/passwords.py). */
+export const MIN_PASSWORD_LENGTH = 12;
+
 const UNREACHABLE = "Il server non risponde. Riprova fra poco.";
 
 // Unsafe requests must declare a JSON body: the backend refuses anything else (CSRF check).
@@ -50,6 +57,44 @@ export async function login(email: string, password: string): Promise<LoginResul
     return { ok: false, message: throttledMessage(response.headers.get("Retry-After")) };
   }
   return { ok: false, message: `${UNREACHABLE} (errore ${response.status})` };
+}
+
+/** Whether the server has no account yet and lets the page create the first one; throws with a
+ * message when the server fails. */
+export async function fetchFirstAccountOpen(): Promise<boolean> {
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/first-account", { credentials: "same-origin" });
+  } catch {
+    throw new Error(UNREACHABLE);
+  }
+  if (!response.ok) throw new Error(`${UNREACHABLE} (errore ${response.status})`);
+  return ((await response.json()) as { open: boolean }).open;
+}
+
+/** Creates the first account and logs it in; the server sets the session cookie. */
+export async function createFirstAccount(account: {
+  email: string;
+  display_name: string;
+  password: string;
+}): Promise<FirstAccountResult> {
+  let response: Response;
+  try {
+    response = await post("/api/auth/first-account", account);
+  } catch {
+    return { ok: false, closed: false, message: UNREACHABLE };
+  }
+  if (response.ok) return { ok: true, user: (await response.json()) as User };
+  if (response.status === 409) {
+    return { ok: false, closed: true, message: "Il primo account esiste già." };
+  }
+  if (response.status === 422) {
+    // A refused email, name or password comes with its reason; a malformed body does not.
+    const { detail } = (await response.json()) as { detail: unknown };
+    const reason = typeof detail === "string" ? detail : "controlla i campi";
+    return { ok: false, closed: false, message: `Account non creato: ${reason}.` };
+  }
+  return { ok: false, closed: false, message: `${UNREACHABLE} (errore ${response.status})` };
 }
 
 /** Message for a throttled login, from the Retry-After header in seconds. */

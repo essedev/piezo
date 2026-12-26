@@ -20,26 +20,26 @@ test("folders group the library: create, move into, close, rename and delete", a
   // A new folder, then two patches into it: the first through the folder list of Sposta.
   await page.getByRole("button", { name: "+ Nuova cartella" }).click();
   const naming = page.getByRole("dialog", { name: "Nuova cartella" });
-  await naming.getByLabel("Nome").fill("video teaser");
+  await naming.getByLabel("Nome").fill("launch teaser");
   await naming.getByRole("button", { name: "Crea" }).click();
-  const teaser = library.getByRole("listitem", { name: "Cartella video teaser" });
+  const teaser = library.getByRole("listitem", { name: "Cartella launch teaser" });
   await expect(teaser).toContainText("0");
 
   await library.getByRole("button", { name: "Sposta Cassa" }).click();
-  await page.getByRole("menuitem", { name: "video teaser" }).click();
+  await page.getByRole("menuitem", { name: "launch teaser" }).click();
   // The folder opens to show where the patch went.
   await expect(teaser.getByRole("button", { name: "Apri Cassa" })).toBeVisible();
   await library.getByRole("button", { name: "Sposta Rullante" }).click();
-  await page.getByRole("menuitem", { name: "video teaser" }).click();
+  await page.getByRole("menuitem", { name: "launch teaser" }).click();
   await expect(teaser.getByRole("button", { name: "Apri Rullante" })).toBeVisible();
   const loose = library.getByRole("listitem", { name: "Fuori dalle cartelle" });
   await expect(loose.getByRole("button", { name: "Apri Pad lento mio" })).toBeVisible();
 
   // Closed, it keeps its patches out of sight, also after a reload.
-  await teaser.getByRole("button", { name: /video teaser/, expanded: true }).click();
+  await teaser.getByRole("button", { name: /launch teaser/, expanded: true }).click();
   await expect(teaser.getByRole("button", { name: "Apri Cassa" })).toHaveCount(0);
   await page.reload();
-  await expect(teaser.getByRole("button", { name: /video teaser/, expanded: false })).toBeVisible();
+  await expect(teaser.getByRole("button", { name: /launch teaser/, expanded: false })).toBeVisible();
   await expect(teaser).toContainText("2");
 
   // A new folder straight from Sposta takes the patch with it.

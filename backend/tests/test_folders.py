@@ -53,12 +53,12 @@ async def test_folders_group_patches_and_leave_them_when_deleted(
     before = (await client.get("/api/patches")).json()
     order = [p["id"] for p in before]
     saved_at = {p["id"]: p["updated_at"] for p in before}
-    teaser = await folder(client, "  video   teaser ")
-    assert teaser["name"] == "video teaser"
+    teaser = await folder(client, "  launch   teaser ")
+    assert teaser["name"] == "launch teaser"
     await folder(client, "Archivio")
     assert [f["name"] for f in (await client.get("/api/folders")).json()] == [
         "Archivio",
-        "video teaser",
+        "launch teaser",
     ]
 
     assert await move(client, [kick["id"], snare["id"]], teaser["id"]) == 204
@@ -147,10 +147,10 @@ async def test_mcp_saves_into_a_folder_and_moves_patches(
             client,
             token,
             "save_patch",
-            {"patch": bare_patch(), "name": "Cassa", "folder": "video  teaser"},
+            {"patch": bare_patch(), "name": "Cassa", "folder": "launch  teaser"},
         )
         assert not failed, kick
-        assert kick["folder"] == "video teaser"
+        assert kick["folder"] == "launch teaser"
         failed, loose = await call_tool(
             client, token, "save_patch", {"patch": bare_patch(), "name": "Libera"}
         )
@@ -158,8 +158,8 @@ async def test_mcp_saves_into_a_folder_and_moves_patches(
 
         failed, listed = await call_tool(client, token, "list_patches")
         folders = {p["name"]: p["folder"] for p in listed["patches"]}
-        assert folders == {"Cassa": "video teaser", "Libera": None}
-        assert listed["folders"] == ["video teaser"]
+        assert folders == {"Cassa": "launch teaser", "Libera": None}
+        assert listed["folders"] == ["launch teaser"]
 
         # The same folder whatever the case, and a new one created on the way.
         failed, moved = await call_tool(
@@ -173,11 +173,11 @@ async def test_mcp_saves_into_a_folder_and_moves_patches(
             client,
             token,
             "move_patches",
-            {"patch_ids": [kick["patch_id"]], "folder": "video teaser"},
+            {"patch_ids": [kick["patch_id"]], "folder": "launch teaser"},
         )
-        assert moved["folder"] == "video teaser"
+        assert moved["folder"] == "launch teaser"
         failed, listed = await call_tool(client, token, "list_patches")
-        assert sorted(listed["folders"]) == ["Prove", "video teaser"]
+        assert sorted(listed["folders"]) == ["Prove", "launch teaser"]
 
         failed, moved = await call_tool(
             client, token, "move_patches", {"patch_ids": [kick["patch_id"]], "folder": None}

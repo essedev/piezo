@@ -58,7 +58,7 @@
         "pan2": 0.0,
         "pan3": 0.0,
         "pan4": 0.0,
-        "master": 0.6134
+        "master": 0.4315
       }
     },
     { "id": "left", "type": "outlet", "params": {}, "label": "Left" },

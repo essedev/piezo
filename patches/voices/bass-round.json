@@ -7,12 +7,12 @@
     {
       "id": "saw",
       "type": "osc",
-      "params": { "tune": 0.0, "shape": 0.15, "level": 0.5, "drift": 0.08 }
+      "params": { "tune": 0.0, "shape": 0.35, "level": 0.62, "drift": 0.03 }
     },
     {
       "id": "square",
       "type": "osc",
-      "params": { "tune": -0.07, "shape": 1.0, "level": 0.35, "drift": 0.08 }
+      "params": { "tune": 11.95, "shape": 1.0, "level": 0.16, "drift": 0.03 }
     },
     {
       "id": "filter",
@@ -57,7 +57,7 @@
         "pan2": 0.0,
         "pan3": 0.0,
         "pan4": 0.0,
-        "master": 0.9999
+        "master": 0.602
       }
     },
     { "id": "left", "type": "outlet", "params": {}, "label": "Left" },

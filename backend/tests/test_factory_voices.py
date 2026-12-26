@@ -28,13 +28,13 @@ KIT = {36, 38, 39, 42, 46}
 # Where a role sits at gain 0 when it plays the phrase below, in LUFS: a kick on every beat, a
 # bass line, a chord every two beats... Wide, because the phrase is not each voice's own.
 LEVELS = {
-    "kick": -22,
+    "kick": -24,
     "snare": -28,
     "clap": -30,
     "hat": -33,
     "perc": -27,
     "kit": -25,
-    "bass": -25,
+    "bass": -27,
     "lead": -27,
     "pluck": -27,
     "bell": -28,
@@ -43,6 +43,10 @@ LEVELS = {
     "pad": -29,
 }
 TOLERANCE_LU = 5.0
+# How far apart the same note struck again and again may play. A plucked string and an echo move
+# by about 6 dB on their own; past that it is two oscillators in unison that cancel each other,
+# and a line stumbles. Pads and effects move on purpose.
+STEADY_DB = 6.5
 
 
 class Audio(NamedTuple):
@@ -141,6 +145,16 @@ def faults(voice_id: str) -> list[str]:
     soft, hard = (played(voice, [(0, middle, v, held)], held + 1) for v in (0.3, 1.0))
     if rms_db(hard.left, hard.right) - rms_db(soft.left, soft.right) < 5:
         found.append("deaf to velocity")
+
+    if voice.role not in ("pad", "fx"):
+        again = played(voice, [(t / 2, middle, 0.8, 0.4) for t in range(16)], 8.0)
+        frames = RENDER_SAMPLE_RATE // 2
+        each = [
+            rms_db(again.left[i * frames :][:frames], again.right[i * frames :][:frames])
+            for i in range(16)
+        ]
+        if max(each) - min(each) > STEADY_DB:
+            found.append(f"the same note plays {max(each) - min(each):.1f} dB apart")
 
     # As hard as a track can ask: every voice at once at full velocity, then every knob full up.
     low = voice.low or 60

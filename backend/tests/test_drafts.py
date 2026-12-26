@@ -154,7 +154,9 @@ async def test_an_agent_proposes_drafts_and_the_user_chooses_one(
 
         async with sessions() as session:
             kept = await session.scalar(
-                select(func.count()).select_from(SongRender).where(SongRender.expires_at.is_(None))
+                select(func.count())
+                .select_from(SongRender)
+                .where(SongRender.user_id == user.id, SongRender.expires_at.is_(None))
             )
             assert kept == 2
 

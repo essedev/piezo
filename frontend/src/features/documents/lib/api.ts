@@ -2,6 +2,7 @@
 // document): "My patches" under /api/patches, the demos, and the live document under
 // /api/live, which opens, starts, saves and saves as on the server. The page learns the
 // resulting patch and document from the live session, like every other page of the user.
+import type { Text } from "@engine/locale";
 import type { Patch } from "@engine/patch";
 import { apiCall } from "../../../lib/api-client";
 import type { LiveDocument } from "../../patch/lib/live-session";
@@ -25,11 +26,11 @@ export interface SavedPatchDetail extends Omit<SavedPatchSummary, "module_types"
   graph: unknown;
 }
 
-/** A demo: its title, what it teaches and the types of its modules. */
+/** A demo: its title and what it teaches, in both languages, and the types of its modules. */
 export interface Demo {
   id: string;
-  title: string;
-  description: string;
+  title: Text;
+  description: Text;
   module_types: string[];
 }
 
@@ -69,7 +70,7 @@ export function deleteSavedPatch(id: string): Promise<void> {
   return apiCall(path(id), { method: "DELETE" });
 }
 
-/** A copy of a saved patch, child of the original; "<name> (copia)" without a name. */
+/** A copy of a saved patch, child of the original; "<name> (copy)" without a name, in the page's language. */
 export function duplicateSavedPatch(id: string, name?: string): Promise<SavedPatchDetail> {
   return apiCall(`${path(id)}/duplicate`, post(name === undefined ? {} : { name }));
 }

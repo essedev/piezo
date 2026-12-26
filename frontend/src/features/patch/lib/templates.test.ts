@@ -37,15 +37,16 @@ describe("templates", () => {
     expect([...TEMPLATES.map((t) => t.id)].sort()).toEqual(ids.sort());
   });
 
-  it.each(TEMPLATES.map((t) => [t.name, t] as const))("%s is a valid patch", (_name, template) => {
+  it.each(TEMPLATES.map((t) => [t.id, t] as const))("%s is a valid patch", (_name, template) => {
     const patch = templatePatch(template, catalog);
     // Every module has a position written in the file, not a fallback.
     const layout = (template.patch as { layout: { modules: Record<string, unknown> } }).layout;
     for (const m of patch.modules) expect(layout.modules[m.id], m.id).toBeDefined();
-    expect(template.description.length).toBeGreaterThan(20);
+    expect(template.description.en.length).toBeGreaterThan(20);
+    expect(template.description.it.length).toBeGreaterThan(20);
   });
 
-  it.each(TEMPLATES.map((t) => [t.name, t] as const))(
+  it.each(TEMPLATES.map((t) => [t.id, t] as const))(
     "%s sounds as its tag says",
     (_name, template) => {
       if (movesOnItsOwn(templatePatch(template, catalog), catalog)) {

@@ -1,6 +1,7 @@
 // Starting patches: the demos in patches/demos at the repo root, shared with the backend, which
 // lists and opens them too. The manifest gives their order, title and description; each one
 // teaches an idea, and the first is the patch a new user starts from.
+import type { Text } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { parsePatch, type Patch } from "@engine/patch";
 import manifest from "../../../../../patches/demos/manifest.json";
@@ -8,8 +9,8 @@ import manifest from "../../../../../patches/demos/manifest.json";
 /** A starting patch with what it is about. Whether it moves on its own comes from its modules. */
 export interface Template {
   id: string;
-  name: string;
-  description: string;
+  name: Text;
+  description: Text;
   patch: unknown; // raw, checked by parsePatch when it is loaded
 }
 

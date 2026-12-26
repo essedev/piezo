@@ -92,7 +92,8 @@ async def list_patches_tool() -> str:
             ],
             "folders": list(folders.values()),
             "demos": [
-                {"id": d.id, "title": d.title, "description": d.description} for d in get_demos()
+                {"id": d.id, "title": d.title.en, "description": d.description.en}
+                for d in get_demos()
             ],
             "document": document.to_json(),
         }

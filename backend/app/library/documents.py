@@ -18,6 +18,7 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locale import Text, read
 from app.engine.catalog import Catalog
 from app.library.demos import demo_patch, find_demo
 from app.library.service import Origin, PatchNotFound, create_patch, get_patch
@@ -42,7 +43,7 @@ from app.patch.service import (
     lock_live_patch,
 )
 
-COPY_SUFFIX = " (copia)"
+COPY_SUFFIX = Text(" (copy)", " (copia)")
 
 
 class UnsavedChanges(Exception):
@@ -117,7 +118,7 @@ async def _source_patch(
         return Patch.model_validate(row.graph), row.id, None
     if source.demo_id is not None:
         demo = find_demo(source.demo_id)
-        return demo_patch(demo, catalog), None, demo.title
+        return demo_patch(demo, catalog), None, read(demo.title)
     if source.moment_id is not None:
         moment = await get_moment(session, user_id, source.moment_id)
         return Patch.model_validate(moment.patch), None, moment_title(moment)
@@ -182,7 +183,7 @@ async def duplicate(
 ) -> SavedPatch:
     """A copy of a saved patch, its child, named "<name> (copia)" unless a name is given."""
     original = await get_patch(session, user_id, patch_id)
-    copy_name = name or original.name[: max_name - len(COPY_SUFFIX)] + COPY_SUFFIX
+    copy_name = name or original.name[: max_name - len(read(COPY_SUFFIX))] + read(COPY_SUFFIX)
     return await create_patch(
         session,
         user_id,

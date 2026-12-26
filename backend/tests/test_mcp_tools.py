@@ -103,18 +103,38 @@ async def test_catalog_and_study_pages(sessions: async_sessionmaker[AsyncSession
 
         failed, study = await call_tool(client, token, "get_study_page", {"page": "osc"})
         assert not failed
-        assert study.startswith("# Cristallo\noscillatore")
+        assert study.startswith("# Crystal\noscillator\n")
         failed, guide = await call_tool(client, token, "get_study_page", {"page": "segnali"})
-        assert not failed and guide.startswith("# I segnali\n")
+        assert not failed and guide.startswith("# Signals\n")
         failed, index = await call_tool(client, token, "get_study_page", {"page": "index"})
         assert not failed
-        assert "- `introduzione`: Introduzione, " in index
-        assert "- `osc`: Cristallo, oscillatore" in index
+        assert "- `introduzione`: Introduction, " in index
+        assert "- `osc`: Crystal, oscillator" in index
         assert index.index("`introduzione`") < index.index("`glossario`") < index.index("`osc`")
         for page in ("vco", "../osc", "guide/segnali", "order"):
             failed, unknown = await call_tool(client, token, "get_study_page", {"page": page})
             assert failed and f'Unknown page "{page}"' in unknown, page
             assert "segnali" in unknown and "osc" in unknown
+
+
+async def test_study_pages_in_italian(sessions: async_sessionmaker[AsyncSession]) -> None:
+    async with mcp_app(sessions) as app, browser(app) as client:
+        token, _ = await access_token(app, sessions, scopes=["patch:read"])
+
+        async def page(name: str, language: str) -> tuple[bool, Any]:
+            args = {"page": name, "language": language}
+            return await call_tool(client, token, "get_study_page", args)
+
+        failed, study = await page("osc", "it")
+        assert not failed and study.startswith("# Cristallo\noscillatore\n")
+        failed, guide = await page("segnali", "it")
+        assert not failed and guide.startswith("# I segnali\n")
+        failed, index = await page("index", "it")
+        assert not failed
+        assert "- `introduzione`: Introduzione, " in index
+        assert "- `osc`: Cristallo, oscillatore" in index
+        failed, _ = await page("osc", "fr")
+        assert failed
 
 
 async def test_a_write_creates_the_live_patch_and_records_the_client(

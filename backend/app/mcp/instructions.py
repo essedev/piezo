@@ -23,7 +23,8 @@ ports with their signal (audio; control, such as pitch and envelopes; gate, such
 clock ticks), a family (sound, timbre, dynamics, space, time, chance, modulation, io) and a \
 behavior (active: produces something by itself; passive: acts on what it receives; live: played by \
 the user). `get_catalog` lists them; `get_study_page` returns the Studio page the user reads for a \
-type, in Italian: how it works, every control and port, things to try. Studio also has a guide for \
+type, in English or with `language` in Italian: how it works, every control and port, things to \
+try. Studio also has a guide for \
 the user (signals, families, playing, documents, working with you, a glossary): `get_study_page` \
 with `index` lists its pages, to point the user to them.
 

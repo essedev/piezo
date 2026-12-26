@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { chooseLocaleForAccount } from "../../../lib/locale";
+import { LanguageChoice } from "../../preferences/components/language-choice";
 import { Logo } from "../../workspace/components/chrome";
 
 interface Props {
@@ -49,6 +51,7 @@ export function AccessForm({ label, intro, submit, busyLabel, onSubmit, children
         >
           {busy ? busyLabel : submit}
         </button>
+        <LanguageChoice onChoose={chooseLocaleForAccount} />
       </form>
     </main>
   );

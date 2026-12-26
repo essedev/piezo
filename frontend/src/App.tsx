@@ -1,3 +1,5 @@
+import { say } from "@engine/locale";
+import { useLocale } from "./lib/locale";
 import { AccessScreen } from "./features/auth/components/access-screen";
 import { useAuth } from "./features/auth/hooks/use-auth";
 import { useEngineModule } from "./features/engine/hooks/use-engine-module";
@@ -8,6 +10,8 @@ import { SessionShell } from "./features/shell/components/session-shell";
 // Two pages on one bundle: the consent screen of an MCP client (/consent, where /authorize
 // sends the browser) and piezo itself (main menu and workspace).
 export default function App() {
+  // A change of language renders the whole page again, in place.
+  useLocale();
   return window.location.pathname === CONSENT_PATH ? <ConsentApp /> : <WorkspaceApp />;
 }
 
@@ -25,7 +29,7 @@ function WorkspaceApp() {
     return (
       <Centered>
         <p className="max-w-lg font-mono text-xs text-danger">{state.message}</p>
-        <PrimaryButton onClick={auth.retry}>Riprova</PrimaryButton>
+        <PrimaryButton onClick={auth.retry}>{say("Try again", "Riprova")}</PrimaryButton>
       </Centered>
     );
   }
@@ -52,7 +56,9 @@ function WorkspaceApp() {
   return (
     <Centered>
       <p className="font-mono text-xs text-ink-muted">
-        {engine.status === "loading" ? "Carico il motore…" : "Controllo l'accesso…"}
+        {engine.status === "loading"
+          ? say("Loading the engine…", "Carico il motore…")
+          : say("Checking your login…", "Controllo l'accesso…")}
       </p>
     </Centered>
   );

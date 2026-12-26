@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.core.locale import Locale
 
 router = APIRouter(prefix="/api/me")
 
@@ -22,13 +23,15 @@ FeatureId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 
 
 class Preferences(BaseModel):
-    """Which optional features of the page are on, by id, and the novelty threshold of drafts
-    (app/songs/novelty.py), None for its default."""
+    """Which optional features of the page are on, by id, the novelty threshold of drafts
+    (app/songs/novelty.py), None for its default, and the language of the page, None while the
+    browser decides."""
 
     model_config = ConfigDict(extra="forbid")
 
     features: dict[FeatureId, StrictBool] = Field(default_factory=dict, max_length=64)
     novelty_threshold: float | None = Field(default=None, ge=0, le=1)
+    language: Locale | None = None
 
 
 @router.get("/preferences", response_model_exclude_none=True)

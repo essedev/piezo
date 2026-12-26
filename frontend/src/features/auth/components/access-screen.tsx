@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { say } from "@engine/locale";
 import type { User } from "../lib/api";
 import { FirstAccountScreen } from "./first-account-screen";
 import { LoginScreen } from "./login-screen";
@@ -17,7 +18,14 @@ export function AccessScreen({ firstAccount, onLoggedIn }: Props) {
   }
   return (
     <LoginScreen
-      intro={closed ? "Il primo account esiste già: entra con quello." : undefined}
+      intro={
+        closed
+          ? say(
+              "The first account already exists: log in with it.",
+              "Il primo account esiste già: entra con quello.",
+            )
+          : undefined
+      }
       onLoggedIn={onLoggedIn}
     />
   );

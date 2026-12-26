@@ -51,6 +51,9 @@ def test_warnings_name_what_sounds_off() -> None:
     fine = {"bass": 45.0, "low_mid": 30.0, "mid": 15.0, "presence": 8.0, "air": 2.0}
     assert balance_warnings(fine, -11.0) == []
     assert [w["code"] for w in balance_warnings(fine, -5.0)] == ["loud"]
+    # A bed under a voice asks for a quiet mix, and gets no warning for reaching it.
+    assert balance_warnings(fine, -18.0, -18.0) == []
+    assert [w["code"] for w in balance_warnings(fine, -17.0, -13.0)] == ["under_target"]
 
 
 def test_a_mix_is_brought_to_its_target_under_the_ceiling() -> None:

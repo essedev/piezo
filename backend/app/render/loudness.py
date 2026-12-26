@@ -41,6 +41,7 @@ BASS_HEAVY_SHARE = 65.0
 DARK_SHARE = 5.0
 QUIET_LUFS = -16.0
 LOUD_LUFS = -7.0
+TARGET_MISS_LU = 1.5
 
 
 @cache
@@ -104,8 +105,11 @@ def band_shares(left: Floats, right: Floats, sample_rate: int) -> dict[str, floa
     }
 
 
-def balance_warnings(bands: dict[str, float] | None, lufs: float | None) -> list[dict[str, str]]:
-    """What sounds off in a mix, by the rules of thumb above: each with a code and what to do."""
+def balance_warnings(
+    bands: dict[str, float] | None, lufs: float | None, target: float | None = None
+) -> list[dict[str, str]]:
+    """What sounds off in a mix, by the rules of thumb above: each with a code and what to do.
+    With a loudness `target` the level is a choice, and only missing it by far is worth a word."""
     warnings: list[dict[str, str]] = []
     if bands is not None:
         if bands["bass"] > BASS_HEAVY_SHARE:
@@ -126,6 +130,17 @@ def balance_warnings(bands: dict[str, float] | None, lufs: float | None) -> list
                     "dull. Open the filters of the leads and hats, or give them more level.",
                 }
             )
+    if target is not None:
+        if lufs is not None and lufs < target - TARGET_MISS_LU:
+            warnings.append(
+                {
+                    "code": "under_target",
+                    "detail": f"the mix is at {lufs:.1f} LUFS, not the {target:g} asked for: its "
+                    "peaks keep the limiter busy. Lower the track that peaks most, a kick or an "
+                    "impact.",
+                }
+            )
+        return warnings
     if lufs is not None and lufs < QUIET_LUFS:
         warnings.append(
             {

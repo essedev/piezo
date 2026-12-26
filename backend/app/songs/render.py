@@ -340,7 +340,7 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
             "curve": bar_curve,
             "loudness_lufs": _rounded(mix_lufs),
             "bands": mix_bands,
-            "balance": balance_warnings(mix_bands, mix_lufs),
+            "balance": balance_warnings(mix_bands, mix_lufs, song.loudness_target),
         },
         "tracks": tracks,
         "muted": [t.id for t in song.tracks if t.muted],

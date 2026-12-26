@@ -8,6 +8,8 @@ Log of the closed units of work, from the most recent. The codes in brackets (M1
 - **Built after a proof**: an agent that had never seen piezo scored a 24-second video with cuts at 6, 14 and 21 seconds, over MCP alone: 39 calls, 2 refused, every hit within a millisecond of its cut. What it stumbled on became `set_tracks`, `restore_song`, `space`, cues in seconds with cuts that count, a render that says which tracks start on a cue, a catalog of 19 KB instead of 64 and instructions that start from music.
 - **Learned**: measures find what a list of features does not. A bass line with every note alike moved by 10 dB, because two oscillators in unison cancelled each other; the wave of a kick at 30 Hz passed for new sounds and a cue looked missed; playing a song in the page left the open patch sounding when it ended. All three passed the tests of the time, and each has its own now.
 - **Decided**: piezo is not a workstation for a musician but an instrument for whoever directs an agent, first of all a developer who needs the music of a video or a loop for a game. It keeps no language model inside.
+- **Decided at the end**: the repository is public from December 26, 2026, and there are no releases: whoever installs piezo builds it from the checkout with the same command ([ARCHITECTURE](ARCHITECTURE.md) #Whoever self-hosts piezo builds the same images as production, with a separate Compose file).
+- **Proof**: a clone of the public repository, installed, updated and removed by following only the README and [SELF_HOSTING](SELF_HOSTING.md).
 
 ## Cycle 14: exporting a finished song
 

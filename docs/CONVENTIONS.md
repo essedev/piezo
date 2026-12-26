@@ -1,70 +1,125 @@
-# Convenzioni di codice
+# Code conventions
 
-Regole specifiche di questo progetto. Per gli standard trasversali vedi il CLAUDE.md globale.
+Rules specific to this project, for people and agents who write code in it. Why the project is built this way is in [ARCHITECTURE](ARCHITECTURE.md).
 
-## Generali
+## Language
+
+This is a public repository: its prose is in English, whatever language the work is discussed in.
+
+| What | Language |
+|------|----------|
+| Identifiers, file names, branches, commit messages (Conventional Commits) | English |
+| Code comments, docstrings, test names | English |
+| `docs/`, `CLAUDE.md`, `.claude/rules/` | English |
+| `README.md` | English; `README.it.md` mirrors it in Italian, in the same commit |
+| The page and the Studio sheets | English and Italian; a new string arrives in both |
+| Names of modules, jacks and knobs | Italian in the engine's `piezo_*` declarations, English in `engine/modules/labels.en.json`, in the same commit |
+| `docs/concepts/` | Italian: archived mockups, in the language of the page they showed |
+
+`scripts/check-prose.py`, part of `make lint`, finds Italian prose where English is promised. A path that is Italian on purpose goes in `.prose-allow` with its reason.
+
+In every language: no em dash, no emoji, no section sign (a section is cited with `#`, as in `features/songs.md #Mix balance`), no decorative separators in comments. In Italian, real accents, never an apostrophe in their place.
+
+## Glossary
+
+The words of the domain and the one rendering each has. Prose and comments use these and no synonyms; the Italian is what the Italian page shows and what `docs/concepts/` and older commits use.
+
+| English | Italian | What it is |
+|---------|---------|------------|
+| Patch | Patch | Modules, cables and layout: the JSON document every part of piezo reads and writes |
+| Live patch | Patch dal vivo | The patch being edited and played, one per user, shared by pages and MCP clients |
+| Module | Modulo | One DSP block on the canvas |
+| Cable | Cavo | A connection from an outlet to an inlet or to a knob |
+| Jack | Presa | Where a cable plugs in: an inlet or an outlet |
+| Inlet, outlet | Ingresso, Uscita | The two kinds of jack; with a capital letter, the two modules that make the jacks of a sub-patch |
+| Knob | Manopola | A continuous or stepped parameter of a module |
+| Exposed knob | Manopola esposta | A knob on the face of a sub-patch that moves knobs inside it (`macros` in the patch) |
+| Sub-patch | Sub-patch | A group of modules closed into one module |
+| Definition, instance | Definizione, istanza | The inside of a sub-patch, and a module that uses it |
+| Frame | Cornice | A titled area of the canvas behind a group of modules |
+| Voice | Voce | A saved patch that can enter another as a sub-patch; also one of the up to 16 signals a cable carries |
+| Scene | Scena | Named knob values of a patch, recalled together |
+| Glide | Scivolamento | How knobs travel to the values of a recalled scene |
+| Layer | Livello | The sound a module brings to a point where sounds are summed |
+| Moment | Momento | A patch played with a sequence of notes: what is rendered and judged |
+| Judgment | Giudizio | What the user felt: valence, arousal, words, a note (`annotation` in the database) |
+| Taste | Gusto | What the judgments add up to |
+| Song | Brano | Tracks laid out in beats |
+| Track, clip, curve | Traccia, clip, curva | The parts of a song |
+| Beat, bar | Battito, battuta | A beat is always a quarter note |
+| Draft | Bozza | A song proposed in a round |
+| Round | Giro | The drafts proposed together for one intent |
+| Commitment | Impegno | What a draft binds itself to, so drafts differ by construction |
+| Novelty | Novità | How far a draft sounds from the songs already made |
+| Sheet | Scheda | The Studio page of a module |
+| Wave | Ondata | A group of milestones of December 2026 (wave 1 to wave 3); not the modulated delay module, also called Wave |
+
+Modules have a character name next to the technical one: Crystal (Cristallo) is the oscillator, Prism (Prisma) the low-pass filter, Pendulum (Pendolo) the clock. The English names are in `engine/modules/labels.en.json`, the Italian ones in the `piezo_label` of each module; docs and comments use the English one. Module ids in a patch come from the Italian name (`cristallo-1`).
+
+The codes M1 to M9, G1 to G5, S1 to S5 and P1 to P5 in the docs, comments and tests are the milestones of [CYCLES](CYCLES.md).
+
+## General
 
 - Line length: 100
-- Filename: kebab-case per il frontend, snake_case per backend e motore
-- Identificatori in inglese, testi della UI in italiano
-- La patch JSON ha un solo schema, versionato: chi lo cambia alza `schema_version` e aggiorna motore, frontend e backend nello stesso commit, con la migrazione dalla versione prima in `migratePatch` (`engine/bindings/js/patch.ts`) e in `migrate_patch` (`backend/app/patch/schema.py`), i casi condivisi in `contracts/migrations/` e una migrazione Alembic che riscrive le patch salvate e le operazioni della cronologia. Le migrazioni Alembic dei dati non importano codice dell'app: copiano le trasformazioni che servono
-- Patch v4 (`engine/bindings/js/patch.ts`): una patch salvata porta tutti i parametri di ogni modulo, così un default cambiato nel catalogo non cambia il suono delle patch vecchie; il layout (le posizioni dei moduli) sta in una sezione a parte e non entra mai nel suono. Il colore di un cavo non è nella patch: è il segnale della sua uscita, dal catalogo. Un cavo che finisce su un parametro porta la sua profondità (`amount`), uno che finisce su un ingresso no; le cornici stanno in `layout.frames`, che manca quando non ce ne sono; un tipo di modulo non usa mai lo stesso id per un parametro e un ingresso (lo verifica il catalogo del motore)
-- Le demo sono file JSON in `patches/demos/` alla radice, condivisi da pagina e backend: `manifest.json` ne dà ordine, titolo e descrizione, ogni demo è la patch in `<id>.json` (i parametri mancanti prendono il default). La prima è la patch di chi apre piezo la prima volta. Se una demo si muove da sola non si scrive: si ricava dai moduli. Un test le fa suonare col motore e verifica che l'etichetta dica il vero, e che manifest e file coincidano
-- Aprire una patch salvata o una demo e iniziarne una nuova passano dal server (`/api/live/open` e `/api/live/new`, `open_patch` per l'MCP): una modifica `replace_patch` che si annulla e cambia il documento (vedi [live-session](features/live-session.md) #Documento). Sopra modifiche non salvate il server rifiuta finché chi chiede non dice di scartarle: la pagina apre la finestra "Modifiche non salvate" (Salva, Non salvare, Annulla) prima di aprire o iniziare un'altra patch, ed è l'unica conferma prima di un cambio di patch, perché è l'unico punto in cui il lavoro dell'utente non sta in nessun documento; anche scartate, le modifiche tornano con un annulla. Niente copie automatiche nella libreria
-- Gli id dei moduli sono sempre `<nome di carattere>-<n>` in ASCII minuscolo (`cristallo-1`, `cristallo-2`): non ripetono il tipo tecnico e dicono quale istanza è; sul blocco il sottotitolo è sempre "tipo tecnico · id". I tipi tecnici sono solo in italiano ("orologio"); il termine del gergo, spesso inglese ("clock"), sta in `piezo_jargon` e compare nella scheda Studio
-- Ogni modifica alla patch è un'operazione con il suo inverso; un'operazione nuova arriva con il test che la applica e la annulla tornando alla patch di partenza
-- Le operazioni hanno due implementazioni, `frontend/src/features/patch/lib/operations.ts` e `backend/app/patch/operations.py`, con gli stessi risultati, gli stessi inversi e gli stessi messaggi di errore. Le tiene allineate `contracts/operations/`: un file JSON per operazione, ogni caso con patch di partenza, operazioni e patch e inverso attesi, oppure l'errore atteso; le patch di partenza con un nome stanno in `contracts/patches/`. Gli stessi file girano in Vitest (`operations.shared.test.ts`) e in pytest (`test_operations_shared.py`), che verificano anche che l'inverso riporti alla patch di partenza. I risultati attesi si scrivono a mano, mai copiandoli dall'output di una delle due implementazioni. Un caso che una delle due non rispetta ancora si salta solo lì, con il motivo
-- Lo schema della patch esiste in TypeScript (`engine/bindings/js/patch.ts`) e in Pydantic (`backend/app/patch/schema.py`, modelli stretti: niente campi in più, niente conversioni)
+- File names: kebab-case in the frontend, snake_case in the backend and the engine
+- The patch JSON has one schema, versioned: whoever changes it raises `schema_version` and updates engine, frontend and backend in the same commit, with the migration from the previous version in `migratePatch` (`engine/bindings/js/patch.ts`) and `migrate_patch` (`backend/app/patch/schema.py`), the shared cases in `contracts/migrations/`, and an Alembic migration that rewrites the saved patches and the operations of the history. Alembic data migrations import no application code: they copy the transformations they need
+- Patch v4 (`engine/bindings/js/patch.ts`): a saved patch carries every parameter of every module, so a default changed in the catalog does not change how old patches sound; the layout (module positions) is a separate section and never enters the sound. The color of a cable is not in the patch: it is the signal of its outlet, from the catalog. A cable that ends on a parameter carries its depth (`amount`), one that ends on an inlet does not; frames are in `layout.frames`, absent when there are none; a module type never uses the same id for a parameter and an inlet (the engine's catalog checks it)
+- The demos are JSON files in `patches/demos/`, shared by page and backend: `manifest.json` gives order, title and description, each demo is the patch in `<id>.json` (missing parameters take the default). The first one is the patch of whoever opens piezo for the first time. Whether a demo moves by itself is never written down: it is derived from its modules. A test plays them with the engine and checks that the label tells the truth and that manifest and files match
+- Opening a saved patch or a demo, and starting a new one, go through the server (`/api/live/open` and `/api/live/new`, `open_patch` over MCP): a `replace_patch` change that can be undone and switches the document ([live-session](features/live-session.md) #Document). Over unsaved changes the server refuses until the caller says to discard them. The page asks with its unsaved changes dialog (save, discard, cancel) before opening or starting another patch, and that is the only confirmation before a patch change, because it is the only point where the user's work is in no document; even discarded changes come back with an undo. No automatic copies in the library
+- Module ids are always `<character name>-<n>` in lowercase ASCII (`cristallo-1`, `cristallo-2`): they do not repeat the technical type and say which instance it is; on the module the subtitle is always "technical type · id". The jargon term ("sample and hold") is in `piezo_jargon` and appears in the Studio sheet
+- Every change to the patch is an operation with its inverse; a new operation arrives with the test that applies it and undoes it back to the starting patch
+- Operations have two implementations, `frontend/src/features/patch/lib/operations.ts` and `backend/app/patch/operations.py`, with the same results, the same inverses and the same error messages. `contracts/operations/` keeps them aligned: one JSON file per operation, each case with a starting patch, operations, and the expected patch and inverse, or the expected error; named starting patches are in `contracts/patches/`. The same files run in Vitest (`operations.shared.test.ts`) and in pytest (`test_operations_shared.py`), which also check that the inverse leads back to the starting patch. Expected results are written by hand, never copied from the output of one of the two implementations. A case one side does not honor yet is skipped only there, with the reason
+- The patch schema exists in TypeScript (`engine/bindings/js/patch.ts`) and in Pydantic (`backend/app/patch/schema.py`, strict models: no extra fields, no conversions)
 
-## Motore (C++ e Faust)
+## Engine (C++ and Faust)
 
-- C++20, nessuna dipendenza da framework (né JUCE né Web Audio)
-- Un blocco Faust per file in `engine/modules/`, con `declare piezo_label` (nome di carattere), `piezo_kind` (nome tecnico in italiano), `piezo_jargon` (il termine del gergo), `piezo_family` e `piezo_behavior` (valori in `frontend/src/features/catalog/lib/characteristics.ts`, verificati da un test), `piezo_inputs` e `piezo_outputs` (`id=Etichetta:segnale`, con segnale `audio`, `control` o `gate`, dedotto da cosa fa il DSP; i moduli in C++ lo dichiarano nel loro `ModuleType`) e, se serve, `piezo_columns`; i parametri hanno id inglese, che vede l'LLM, ed etichetta italiana in `[label:...]`, che vede l'utente, e davanti al nome il numero d'ordine (`"[0]attack[label:Attacco]..."`): Faust altrimenti li mette in ordine alfabetico, e il pannello segue quell'ordine
-- Stereo dove serve: un modulo che lavora sui due lati ha gli ingressi `in` e `in_right` (Sinistra e Destra) e le uscite `left` e `right`, e dichiara `piezo_normals "in_right=in"`: un ingresso scollegato legge quello che nomina, così un suono mono entra da un cavo solo
-- Un mixer dichiara `piezo_mixes_voices "true"`: il motore gli somma le voci che riceve e lo fa girare una volta sola, come l'Altoparlante, così gli effetti dopo di lui non si moltiplicano per voce
-- Un modulo con un generatore casuale ha un parametro `seed`: il motore lo sposta da sé per ogni voce oltre la prima (Faust in `faust_module.h`, C++ con `set_voice`), così le voci non si ripetono e una voce sola suona come prima
-- Ogni tipo del catalogo deve reggere i suoi estremi: `engine/tests/modules` lo suona con un segnale in ogni ingresso, con le manopole al default, al minimo e al massimo, e vuole uscite finite, entro limiti larghi, e non mute al default
-- Ogni modulo, Faust o C++, ha la sua scheda in `engine/modules/docs/<tipo>.md`: titolo uguale al nome di carattere, seconda riga il nome tecnico, e ogni controllo e presa spiegato in grassetto. Un test lo verifica
-- Nel percorso audio (`process()`): niente allocazioni, lock, eccezioni o I/O
-- Ogni parametro ha un intervallo e un valore di default dichiarati, e viene interpolato per evitare click
-- Determinismo bit per bit: stessa patch, stessa sequenza e stesso seed producono gli stessi campioni nel browser e nel backend. Per questo:
-  - i render che contano (backend, riferimenti dei test) escono solo da `engine.wasm`, mai da un build nativo
-  - niente relaxed SIMD né `-ffast-math`
-  - eventi con tempo assoluto in campioni: le note cadono sul campione esatto, i cambi di parametro all'inizio del blocco interno da 32 campioni che li contiene; una sequenza si accoda in anticipo con i suoi tempi, gli eventi dal vivo usano l'istante corrente
-  - parametri interpolati per campione dopo il cambio, mai a gradino
-  - l'output non dipende dal buffer dell'host: il motore lavora sempre a blocchi interni da 32 campioni, e una retroazione ritarda sempre di un blocco interno
-  - generatore casuale nostro con il seed nella patch, mai `std::*_distribution`
-  - denormali azzerati nel codice: WASM non ha il flush-to-zero della CPU
-- Test: render offline confrontati con riferimenti e controlli di proprietà (niente NaN, livelli nei limiti, aliasing sotto soglia); test di identità (`engine/tests/identity`): stesso hash con buffer da 1 a 4096 campioni, e in Node come in wasmtime
+- C++20, no dependency on a framework (neither JUCE nor Web Audio)
+- One Faust block per file in `engine/modules/`, with `declare piezo_label` (character name), `piezo_kind` (technical name), `piezo_jargon` (the jargon term), `piezo_family` and `piezo_behavior` (values in `frontend/src/features/catalog/lib/characteristics.ts`, checked by a test), `piezo_inputs` and `piezo_outputs` (`id=Label:signal`, the signal being `audio`, `control` or `gate`, deduced from what the DSP does; C++ modules declare it in their `ModuleType`) and, if needed, `piezo_columns`. Parameters have an English id, which the LLM sees, and a label in `[label:...]`, which the user sees, preceded by their order (`"[0]attack[label:Attacco]..."`): Faust would otherwise sort them alphabetically, and the panel follows that order
+- Stereo where it matters: a module that works on both sides has the inlets `in` and `in_right` and the outlets `left` and `right`, and declares `piezo_normals "in_right=in"`: a disconnected inlet reads the one it names, so a mono sound enters through a single cable
+- A mixer declares `piezo_mixes_voices "true"`: the engine sums the voices it receives and runs it once, like the Speaker, so the effects after it are not multiplied per voice
+- A module with a random generator has a `seed` parameter: the engine shifts it by itself for every voice after the first (Faust in `faust_module.h`, C++ with `set_voice`), so voices do not repeat each other and a single voice sounds as before
+- Every type in the catalog must withstand its extremes: `engine/tests/modules` plays it with a signal in every inlet, with the knobs at default, minimum and maximum, and wants outputs that are finite, within wide limits, and not silent at the default
+- Every module, Faust or C++, has its sheet in `engine/modules/docs/<type>.md`: title equal to the character name, technical name on the second line, and every control and jack explained in bold. A test checks it
+- In the audio path (`process()`): no allocations, locks, exceptions or I/O
+- Every parameter has a declared range and default, and is interpolated to avoid clicks
+- Bit-exact determinism: the same patch, sequence and seed produce the same samples in the browser and in the backend. Hence:
+  - the renders that count (backend, test references) come only from `engine.wasm`, never from a native build
+  - no relaxed SIMD and no `-ffast-math`
+  - events in absolute time, in samples: notes land on the exact sample, parameter changes at the start of the internal 32-sample block that holds them; a sequence is queued ahead with its times, live events use the current instant
+  - parameters interpolated per sample after the change, never as a step
+  - the output does not depend on the host's buffer: the engine always works in internal 32-sample blocks, and a feedback path is always one internal block late
+  - our own random generator with the seed in the patch, never `std::*_distribution`
+  - denormals flushed in the code: WASM does not have the CPU's flush-to-zero
+- Tests: offline renders compared with references and property checks (no NaN, levels within limits, aliasing below a threshold); identity tests (`engine/tests/identity`): the same hash with buffers from 1 to 4096 samples, in Node as in wasmtime
 
-## Backend Python
+## Python backend
 
-- Type hints obbligatori, mypy strict
-- Layout per feature in `backend/app/<feature>/` (`models.py`, logica pura, `service.py` per ciò che tocca il database); `app/core` per settings e database
-- Async/await per tutto l'I/O; il render offline del motore gira in un worker, non sull'event loop
-- Error handling: eccezioni tipizzate tradotte in risposte HTTP nel router
-- Max righe per file: ~300
+- Type hints required, mypy strict
+- Laid out by feature in `backend/app/<feature>/` (`models.py`, pure logic, `service.py` for what touches the database); `app/core` for settings and database
+- Async/await for all I/O; the engine's offline render runs in a worker, not on the event loop
+- Errors: typed exceptions translated into HTTP responses in the router
+- At most about 300 lines per file
 
-## Frontend React
+## React frontend
 
-- Componenti funzionali, mai class
-- Custom hooks in `src/features/<nome>/hooks/`, logica pura in `src/features/<nome>/lib/`
-- State management: TanStack Query per lo stato del server, useState per lo stato della UI
-- Il thread audio e la UI comunicano solo via SharedArrayBuffer e messaggi del worklet; nessuna logica audio nei componenti
-- I pannelli si disegnano dalla definizione dei blocchi; colori, materiali e font stanno nel tema, mai nei componenti
-- Ogni manopola: valore sempre visibile, trascinamento verticale con Shift per la regolazione fine, frecce da tastiera, doppio clic per il default
-- Max righe per componente: ~200
-- `cursor-pointer` esplicito sugli elementi interattivi
-- Ogni vista gestisce loading, empty, error e success
-- Una funzione che l'utente può non volere (un pannello, una vista, un modo di lavorare) nasce spegnibile: va in `FEATURES` (`src/features/preferences/lib/features.ts`), e da spenta sparisce da menu, barre, menu contestuali e home, non resta disabilitata in grigio
+- Function components, never classes
+- Custom hooks in `src/features/<name>/hooks/`, pure logic in `src/features/<name>/lib/`
+- State: TanStack Query for the server's, `useState` for the UI's
+- The audio thread and the UI talk only through SharedArrayBuffer and worklet messages; no audio logic in components
+- Panels are drawn from the block definitions; colors, materials and fonts are in the theme, never in components
+- Every knob: value always visible, vertical drag with Shift for fine adjustment, arrow keys, double click for the default
+- At most about 200 lines per component
+- Explicit `cursor-pointer` on interactive elements
+- Every view handles loading, empty, error and success
+- A feature the user may not want (a panel, a view, a way of working) is born optional: it goes in `FEATURES` (`src/features/preferences/lib/features.ts`), and when off it disappears from menus, bars, context menus and home instead of staying there grayed out
 
-## Test
+## Tests
 
-- Backend: pytest, integration con DB reale
-- Frontend: solo per componenti critici
+- Backend: pytest, integration on a real database
+- Frontend: only for critical components
 - E2E: Playwright
 
-## Pulizia
+## Tidiness
 
-- Niente codice morto, niente commenti TODO senza voce collegata nel backlog
-- Nuovo codice rispetta le convenzioni; refactor del vecchio quando si tocca l'area
+- No dead code, no TODO comments without an entry in the [backlog](BACKLOG.md)
+- New code follows the conventions; old code is refactored when its area is touched

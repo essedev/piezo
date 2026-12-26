@@ -4,10 +4,10 @@ paths:
   - "docs/**/*.md"
 ---
 
-# Documentazione
+# Documentation
 
-- Prosa in italiano con accenti veri (perché, è, più), mai l'apostrofo come surrogato.
-- Niente em dash, niente emoji, niente `§`: le sezioni si citano con `#`.
-- La doc cambia nello stesso commit del codice che descrive.
-- Nessun numero o elenco che il repo sa calcolare (conteggi, alberi di cartelle): al suo posto il comando che lo produce.
-- `docs/archive/` si legge e non si aggiorna.
+- Prose in English, with the words of the glossary in `docs/CONVENTIONS.md`. `README.it.md` is the Italian mirror of `README.md` and changes in the same commit.
+- No em dash, no emoji, no section sign: sections are cited with `#`.
+- Docs change in the same commit as the code they describe.
+- No number or list the repository can compute (counts, folder trees): the command that prints it instead.
+- `docs/archive/` is read, not updated.

@@ -1,7 +1,7 @@
 import { errorMessage } from "../../../lib/api-client";
 import { Section, SectionNote } from "../../home/components/section";
 import { formatModified } from "../../home/lib/dates";
-import { useMomentPages } from "../hooks/use-moments";
+import { useMomentPages, useSearchStatus } from "../hooks/use-moments";
 import type { MomentSummary } from "../lib/api";
 import { featureTags } from "../lib/describe";
 import { judgmentSummary } from "../lib/judgment";
@@ -13,6 +13,7 @@ const one = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
 /** "I miei momenti": the moments the user saved, newest first, a page at a time. */
 export function MomentsSection({ onOpen }: { onOpen: (id: string) => void }) {
   const query = useMomentPages();
+  const search = useSearchStatus();
   const moments = query.data?.pages.flatMap((page) => page.moments);
   return (
     <section id="momenti" className="scroll-mt-4">
@@ -53,6 +54,15 @@ export function MomentsSection({ onOpen }: { onOpen: (id: string) => void }) {
             >
               {query.isFetchingNextPage ? "Carico…" : "Altri momenti"}
             </button>
+          </div>
+        )}
+        {search.data?.by_description === false && (
+          <div className="border-t border-line/60">
+            <SectionNote>
+              Ricerca per descrizione spenta: su questo server manca il modello CLAP, quindi un
+              agente collegato non può cercare i momenti a parole né per somiglianza. Il resto
+              funziona. Per aggiungerlo: docs/SELF_HOSTING.md.
+            </SectionNote>
           </div>
         )}
       </Section>

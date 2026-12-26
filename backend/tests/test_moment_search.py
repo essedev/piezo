@@ -130,6 +130,8 @@ async def test_search_finds_the_users_own_active_moments(
     theirs = await save(client, DRONE, "di un altro")
     act_as(client, owner)
 
+    status = await client.get("/api/moments/search/status")
+    assert status.json() == {"by_description": True}
     assert await search(client, "/api/moments/search", text=DRONE_TEXT) == ["bordone", "pizzicato"]
     assert await search(client, "/api/moments/search", text=PLUCK_TEXT, limit=1) == ["pizzicato"]
     assert await search(client, f"/api/moments/{drone}/similar") == ["pizzicato"]
@@ -162,6 +164,9 @@ async def test_without_clap_moments_are_saved_and_search_says_why(
     assert render.audio_embedding is None and render.embedding_model is None
     assert "make clap" in caplog.text and "render without CLAP embedding" in caplog.text
 
+    # The page asks before offering the search, and says it is off.
+    status = await client.get("/api/moments/search/status")
+    assert status.json() == {"by_description": False}
     response = await client.get("/api/moments/search", params={"text": PLUCK_TEXT})
     assert response.status_code == 503
     assert "CLAP" in response.json()["detail"]

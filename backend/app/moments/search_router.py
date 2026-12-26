@@ -1,7 +1,7 @@
 """Search endpoints of the user's moments under /api/moments (cookie session): by a description
 and by likeness to a moment, through CLAP embeddings (app/moments/search.py).
 
-Both are reads, GET. Included before app/moments/router.py, so /api/moments/search is not taken
+All reads, GET. Included before app/moments/router.py, so /api/moments/search is not taken
 for a moment id. Without the CLAP model search by description answers 503; a moment whose
 renders have no embedding yet answers 409 to search by likeness.
 """
@@ -16,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.clap import EMBEDDING_MODEL
-from app.clap.encoder import ClapUnavailable
+from app.clap.encoder import ClapUnavailable, check_manifest
 from app.clap.runtime import text_embedding
+from app.core.config import get_settings
 from app.core.db import get_session
 from app.moments import service
 from app.moments.search import SIMILARITY_SCALE, Match, NoEmbedding, moment_embedding, nearest
@@ -58,6 +59,12 @@ class SearchResults(BaseModel):
     scale: str
 
 
+class SearchStatus(BaseModel):
+    """Whether the server has the CLAP model that search by description needs."""
+
+    by_description: bool
+
+
 async def _results(session: AsyncSession, matches: list[Match]) -> SearchResults:
     renders = {
         r.id: r
@@ -84,6 +91,17 @@ async def _results(session: AsyncSession, matches: list[Match]) -> SearchResults
             )
         )
     return SearchResults(results=hits, model=EMBEDDING_MODEL, scale=SIMILARITY_SCALE)
+
+
+@router.get("/search/status")
+async def search_status(user: CurrentUser) -> SearchStatus:
+    """Whether the model is installed, from its files alone: loading it takes 700 MB, too much
+    to answer a question the page asks at every visit."""
+    try:
+        check_manifest(get_settings().clap_dir)
+    except ClapUnavailable:
+        return SearchStatus(by_description=False)
+    return SearchStatus(by_description=True)
 
 
 @router.get("/search")

@@ -6,6 +6,7 @@ import {
   deleteMoment,
   fetchMoment,
   fetchMoments,
+  fetchSearchStatus,
   renderMoment,
   retitleMoment,
   type NewAnnotation,
@@ -24,6 +25,15 @@ export function useMomentPages() {
     queryFn: ({ pageParam }) => fetchMoments(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_before ?? undefined,
+  });
+}
+
+/** Whether the server can search moments by description; it changes only when it restarts. */
+export function useSearchStatus() {
+  return useQuery({
+    queryKey: ["moments-search-status"],
+    queryFn: fetchSearchStatus,
+    staleTime: Infinity,
   });
 }
 

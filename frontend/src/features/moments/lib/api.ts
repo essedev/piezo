@@ -126,6 +126,11 @@ export function fetchMoments(before: string | null): Promise<MomentPage> {
   return apiCall(`/api/moments?${query}`);
 }
 
+/** Whether the server has the model that search by description needs (CLAP, optional). */
+export function fetchSearchStatus(): Promise<{ by_description: boolean }> {
+  return apiCall("/api/moments/search/status");
+}
+
 /** One moment in full. */
 export function fetchMoment(id: string): Promise<MomentDetail> {
   return apiCall(path(id));

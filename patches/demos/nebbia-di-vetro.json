@@ -481,14 +481,14 @@
     },
     "frames": {
       "cornice-1": {
-        "title": "Ritmo",
+        "title": "Rhythm",
         "x": -40,
         "y": -60,
         "width": 1220,
         "height": 380
       },
       "cornice-2": {
-        "title": "Corda",
+        "title": "String",
         "x": 1200,
         "y": -60,
         "width": 420,
@@ -502,7 +502,7 @@
         "height": 380
       },
       "cornice-4": {
-        "title": "Spazio",
+        "title": "Space",
         "x": -40,
         "y": 900,
         "width": 1980,

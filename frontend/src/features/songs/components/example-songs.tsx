@@ -27,8 +27,8 @@ export function ExampleSongs({ onOpen }: { onOpen: (id: string) => void }) {
     <div className="border-t border-line">
       <h3 className="px-4 pt-3 text-[12px] text-ink-muted">
         {say(
-          "Examples, to hear and to change: one opens as a copy of yours",
-          "Esempi, da sentire e da cambiare: si aprono come una copia tua",
+          "Examples to hear and change: opening one makes a copy of your own",
+          "Esempi da sentire e da cambiare: aprirne uno ne crea una copia tua",
         )}
       </h3>
       {query.isError && (

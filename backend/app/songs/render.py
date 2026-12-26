@@ -30,6 +30,7 @@ import soundfile
 from numpy.typing import NDArray
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import defer
 from starlette.applications import Starlette
 
 from app.audio.models import AudioFile
@@ -116,7 +117,7 @@ async def request_render(
     engine = host.engine_version()
     async with sessions() as session, session.begin():
         await session.execute(delete(SongRender).where(SongRender.expires_at <= now))
-        song = await get_song(session, user_id, song_id)
+        song = await get_song(session, user_id, song_id, for_update=True)
         query = select(SongRender).where(
             SongRender.song_id == song.id,
             SongRender.song_version == song.version,
@@ -128,7 +129,12 @@ async def request_render(
             query = query.where(SongRender.stems.is_(True))
         existing = await session.scalar(query.order_by(SongRender.created_at.desc()).limit(1))
         if existing is not None:
-            return existing, True
+            if existing.status in PENDING:
+                return existing, True
+            files = await render_files(session, existing.id)
+            tracks = (existing.report or {}).get("tracks", [])
+            if None in files and (not stems or all(t["id"] in files for t in tracks)):
+                return existing, True
         pending = await session.scalar(
             select(func.count())
             .select_from(SongRender)
@@ -166,11 +172,15 @@ async def wait_render(app: Starlette, render_id: uuid.UUID, seconds: float) -> N
 
 
 async def render_files(session: AsyncSession, render_id: uuid.UUID) -> dict[str | None, AudioLink]:
-    """The unexpired files of a render by track id, the mix under None."""
+    """Public links still usable, keyed by track id, with the mix under None."""
+    now = datetime.now(UTC)
     rows = await session.execute(
-        select(AudioFile).where(
+        select(AudioFile)
+        .options(defer(AudioFile.content))
+        .where(
             AudioFile.song_render_id == render_id,
-            unexpired(AudioFile.expires_at, datetime.now(UTC)),
+            AudioFile.link_expires_at > now,
+            unexpired(AudioFile.expires_at, now),
         )
     )
     return {row.track_id: AudioLink.of(row) for row in rows.scalars()}

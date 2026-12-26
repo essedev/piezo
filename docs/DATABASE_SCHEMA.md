@@ -296,6 +296,7 @@ Un file FLAC dietro un link temporaneo, per i client MCP: il render di `render_a
 | song_render_id | UUID | nullable, FK song_render con `ON DELETE CASCADE`, indice: il render di brano a cui appartiene; nullo per `render_audio` |
 | track_id | TEXT | nullable: la traccia del render di brano, nullo per il mix |
 | token | TEXT | unico: la parte segreta del link (`token_urlsafe(32)`) |
+| link_expires_at | TIMESTAMPTZ | scadenza del link pubblico, anche quando il proprietario conserva il mix |
 | filename | TEXT | il nome del file scaricato |
 | media_type | TEXT | `audio/flac` |
 | content | BYTEA | i byte del file |

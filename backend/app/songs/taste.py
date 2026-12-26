@@ -232,7 +232,7 @@ async def similar_songs(
 async def keep_render(session: AsyncSession, row: SongRender) -> None:
     """Keeps a done render and the file of its mix from expiring: judged, or chosen.
 
-    The stems keep their expiry: a kept render is its mix, the sound the user heard.
+    The public link and stems keep their expiry. Only the owner retains the mix.
     """
     row.expires_at = None
     await session.execute(

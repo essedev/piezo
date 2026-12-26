@@ -179,3 +179,40 @@ async def test_embed_missing_measures_songs_rendered_without_clap(
         async with sessions() as session:
             again, existed = await request_render(app, sessions, user.id, song.id, stems=False)
             assert existed and again.id == render.id
+
+
+async def test_retention_neither_renews_a_link_nor_reuses_missing_stems(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with mcp_app(sessions) as app, browser(app) as page:
+        token, user = await access_token(app, sessions, scopes=["patch:write"])
+        await log_in(page, user.email)
+        song_id = await made_song(page, token, "Coda", drone())
+        args = {"song_id": song_id, "stems": True, "wait_s": 50}
+        _, first = await call_tool(page, token, "render_song", args)
+        rid = first["render_id"]
+        url = f"/api/songs/{song_id}/renders/{rid}"
+        assert (await page.post(f"{url}/annotations", json={"note": "ok"})).status_code == 201
+        mix = first["mix"]["audio"]
+        assert (await page.get(mix["url"])).status_code == 200
+        past = datetime.now(UTC) - timedelta(seconds=1)
+        async with sessions() as session, session.begin():
+            await session.execute(
+                update(AudioFile)
+                .where(AudioFile.song_render_id == rid, AudioFile.track_id.is_not(None))
+                .values(expires_at=past)
+            )
+        _, second = await call_tool(page, token, "render_song", args)
+        assert second["render_id"] != rid and second["tracks"][0]["audio"]
+        _, kept = await call_tool(page, token, "get_song_render", {"render_id": rid})
+        assert kept["kept"] and kept["mix"]["audio"]["expires_at"] == mix["expires_at"]
+        async with sessions() as session, session.begin():
+            await session.execute(
+                update(AudioFile)
+                .where(AudioFile.song_render_id == rid)
+                .values(link_expires_at=past)
+            )
+        assert (await page.get(mix["url"])).status_code == 404
+        assert (await page.get(f"{url}/audio")).status_code == 200
+        _, old = await call_tool(page, token, "get_song_render", {"render_id": rid})
+        assert old["mix"]["audio"] is None

@@ -36,8 +36,7 @@ class AudioLink:
     url: str
     filename: str
     byte_size: int
-    # None for a file that does not expire: the mix of a kept song render.
-    expires_at: datetime | None
+    expires_at: datetime
     samples_sha256: str
 
     @classmethod
@@ -47,7 +46,7 @@ class AudioLink:
             url=f"{get_settings().public_url}{AUDIO_PATH}/{row.token}",
             filename=row.filename,
             byte_size=row.byte_size,
-            expires_at=row.expires_at,
+            expires_at=row.link_expires_at,
             samples_sha256=row.samples_sha256,
         )
 
@@ -57,7 +56,7 @@ class AudioLink:
             "url": self.url,
             "filename": self.filename,
             "bytes": self.byte_size,
-            "expires_at": None if self.expires_at is None else self.expires_at.isoformat(),
+            "expires_at": self.expires_at.isoformat(),
             "samples_sha256": self.samples_sha256,
         }
 
@@ -119,6 +118,7 @@ async def store_audio(
         frames=frames,
         samples_sha256=samples_sha256,
         engine_version=engine_version,
+        link_expires_at=min(expires_at or now + LINK_LIFETIME, now + LINK_LIFETIME),
         expires_at=expires_at or now + LINK_LIFETIME,
     )
     session.add(row)
@@ -130,7 +130,9 @@ async def find_audio(session: AsyncSession, token: str) -> AudioFile | None:
     """The unexpired file behind a token, if any."""
     row: AudioFile | None = await session.scalar(
         select(AudioFile).where(
-            AudioFile.token == token, unexpired(AudioFile.expires_at, datetime.now(UTC))
+            AudioFile.token == token,
+            AudioFile.link_expires_at > datetime.now(UTC),
+            unexpired(AudioFile.expires_at, datetime.now(UTC)),
         )
     )
     return row

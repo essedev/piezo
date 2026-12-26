@@ -128,9 +128,11 @@ pattern, so a steady part is a few notes, not hundreds. A knob moves over the so
 automation on module "voice"; a curve holds its first value from the start of the song, so give \
 it the value you want there. A track's `level` curve fades it in and out. A chord needs as much \
 `polyphony` as its notes: the answer's `warnings` say when notes would be cut, or fall outside \
-a voice's range. For a video or a game set `length_s`, the exact length in seconds, and place \
-what must land on a cut at beat = seconds * tempo / 60; choose a tempo that puts the cuts on \
-beats. A patch of your own goes in `patch` instead of `voice`: a drum kit is one keyboard with a \
+a voice's range. Before your first song read one of piezo's own: `list_example_songs`, then \
+`get_example_song` gives the very arguments of `create_song`. For a video set \
+`length_s`, the exact length in seconds, and place what must land on a cut at beat = seconds * \
+tempo / 60; choose a tempo that puts the cuts on beats. For a loop set `length_beats` to whole \
+bars. A patch of your own goes in `patch` instead of `voice`: a drum kit is one keyboard with a \
 few voices feeding a `router` (Crocevia) per drum, each letting through only its note, and a \
 `pattern` (Rosario) plays sixteen steps with an accent, a gate length and a chance each.
 

@@ -38,6 +38,7 @@ from app.render.curve import InvalidWindow, window_features
 from app.render.engine import RENDER_SAMPLE_RATE, one_at_a_time
 from app.songs import drafts
 from app.songs.cues import CueSheet, onset_check
+from app.songs.examples import ExampleNotFound, ExampleSong, example_songs, find_example
 from app.songs.instrument import (
     MAX_POLYPHONY,
     VOICE,
@@ -531,6 +532,80 @@ async def create_song_tool(
                 f"The user has {MAX_SONGS_PER_USER} songs: ask them to delete some."
             ) from None
     return as_text(_summary(row, song))
+
+
+async def list_example_songs_tool() -> str:
+    """The songs piezo comes with: finished arrangements of factory voices, for a video (an exact
+    length, something on every cue) or as a seamless loop. Read one with get_example_song to see
+    how a song is written before writing yours, or copy it with copy_example_song and change it."""
+    current_call(scopes.READ)
+    return as_text(
+        {
+            "examples": [
+                {
+                    "example_id": e.id,
+                    "title": e.title,
+                    "description": e.description["en"],
+                    "use": e.use,
+                    "tempo_bpm": e.song.tempo_bpm,
+                    "duration_s": round(e.song.duration_s(), 3),
+                    "voices": [t["voice"] for t in e.arrangement["tracks"]],
+                }
+                for e in example_songs().values()
+            ]
+        }
+    )
+
+
+ExampleId = Annotated[str, Field(max_length=80, description="From list_example_songs.")]
+
+
+def _example(example_id: str) -> ExampleSong:
+    try:
+        return find_example(example_id)
+    except ExampleNotFound:
+        raise ToolError(f'No example song "{example_id}": see list_example_songs.') from None
+
+
+async def get_example_song_tool(example_id: ExampleId) -> str:
+    """An example song whole, as the arguments of create_song that make it, with the cues its
+    sections land on. A model of form, levels and automation: learn from it, do not hand its notes
+    over as new music."""
+    current_call(scopes.READ)
+    example = _example(example_id)
+    return as_text(
+        {
+            "title": example.title,
+            "description": example.description["en"],
+            "use": example.use,
+            "cues": list(example.cues),
+            "create_song": example.arrangement,
+        }
+    )
+
+
+async def copy_example_song_tool(
+    example_id: ExampleId,
+    title: Annotated[
+        str | None, Field(max_length=480, description="Left out, the example's own.")
+    ] = None,
+) -> str:
+    """Copies an example song into the user's library, to render it or change it with set_track
+    and update_song. Good to show at once what piezo sounds like."""
+    call = current_call(scopes.WRITE)
+    example = _example(example_id)
+    try:
+        name = checked_name(title or example.title)
+    except InvalidName as error:
+        raise ToolError(f"Invalid title: {error}.") from None
+    async with call.sessions() as session, session.begin():
+        try:
+            row = await create_song(session, call.access.user_id, name, example.song, get_catalog())
+        except SongLimit:
+            raise ToolError(
+                f"The user has {MAX_SONGS_PER_USER} songs: ask them to delete some."
+            ) from None
+    return as_text(_summary(row, example.song))
 
 
 async def update_song_tool(

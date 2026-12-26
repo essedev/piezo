@@ -22,6 +22,7 @@ from app.library.names import InvalidName, checked_name
 from app.moments.text import clean_note, clean_words
 from app.moments.views import AnnotationView, NewAnnotation
 from app.songs import taste
+from app.songs.examples import ExampleNotFound, example_songs, find_example
 from app.songs.models import SavedSong, SongRender
 from app.songs.schema import InvalidSong, Song
 from app.songs.service import (
@@ -41,6 +42,7 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 
 NOT_FOUND = "Brano non trovato."
+EXAMPLE_NOT_FOUND = "Brano di esempio non trovato."
 RENDER_NOT_FOUND = "Render non trovato, o scaduto: chiedi di nuovo il render del brano."
 RENDER_NOT_DONE = "Il render non è ancora finito, o è fallito: non c'è audio da giudicare."
 JUDGMENT_NOT_FOUND = "Giudizio non trovato."
@@ -119,6 +121,18 @@ class SimilarSong(BaseModel):
     id: uuid.UUID
     title: str
     similarity: float
+
+
+class ExampleView(BaseModel):
+    """A song piezo comes with, to copy into the library."""
+
+    id: str
+    title: str
+    description: dict[str, str]
+    use: str
+    tempo_bpm: float
+    duration_s: float
+    track_count: int
 
 
 class NewSong(BaseModel):
@@ -221,6 +235,39 @@ async def get_songs(user: CurrentUser, session: SessionDep) -> list[SongSummary]
         SongSummary(**song_summary(row, renders.get(row.id, []), judged.get(row.id, [])))
         for row in rows
     ]
+
+
+@router.get("/examples")
+async def get_examples(user: CurrentUser) -> list[ExampleView]:
+    """The songs piezo comes with, in order."""
+    return [
+        ExampleView(
+            id=e.id,
+            title=e.title,
+            description=e.description,
+            use=e.use,
+            tempo_bpm=e.song.tempo_bpm,
+            duration_s=round(e.song.duration_s(), 3),
+            track_count=len(e.song.tracks),
+        )
+        for e in example_songs().values()
+    ]
+
+
+@router.post("/examples/{example_id}", status_code=status.HTTP_201_CREATED)
+async def copy_example(
+    example_id: str, user: CurrentUser, session: SessionDep, catalog: CatalogDep
+) -> SongDocument:
+    """A copy of an example song in the user's library; 409 when the library is full."""
+    try:
+        example = find_example(example_id)
+        row = await create_song(session, user.id, example.title, example.song, catalog)
+    except ExampleNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, EXAMPLE_NOT_FOUND) from None
+    except SongLimit:
+        raise HTTPException(status.HTTP_409_CONFLICT, SONG_LIMIT) from None
+    await session.commit()
+    return SongDocument(id=row.id, title=row.title, version=row.version, document=row.document)
 
 
 @router.get("/{song_id}")

@@ -1,0 +1,56 @@
+{
+  "songs": [
+    {
+      "id": "first-light",
+      "title": "First light",
+      "description": {
+        "en": "A 30-second product teaser: a quiet opening, a drop at 8 s, a breath at 20 s, the last hit at 28 s.",
+        "it": "Un teaser di prodotto da 30 secondi: apertura quieta, drop a 8 s, respiro a 20 s, colpo finale a 28 s."
+      },
+      "use": "video",
+      "cues": [
+        { "name": "opening", "time_s": 0 },
+        { "name": "drop", "time_s": 8 },
+        { "name": "breath", "time_s": 20 },
+        { "name": "finale", "time_s": 24 },
+        { "name": "logo", "time_s": 28 }
+      ]
+    },
+    {
+      "id": "second-cup",
+      "title": "Second cup",
+      "description": {
+        "en": "A warm loop to put under a voice-over: electric piano, round bass, brushed drums, room in the middle for the words.",
+        "it": "Un giro caldo da mettere sotto una voce: piano elettrico, basso rotondo, batteria leggera e spazio al centro per le parole."
+      },
+      "use": "loop",
+      "cues": []
+    },
+    {
+      "id": "last-bus-home",
+      "title": "Last bus home",
+      "description": {
+        "en": "A 38-second synthwave loop for a game: pulsing bass and arpeggio, a melody that enters halfway, no seam at the end.",
+        "it": "Un giro synthwave da 38 secondi per un gioco: basso e arpeggio che pulsano, una melodia che entra a metà, nessuno stacco alla fine."
+      },
+      "use": "loop",
+      "cues": []
+    },
+    {
+      "id": "undertow",
+      "title": "Undertow",
+      "description": {
+        "en": "48 seconds of tension for a trailer: a low pulse, a groove at 13.7 s, silence before the climax at 34.3 s, one last hit.",
+        "it": "48 secondi di tensione per un trailer: una pulsazione bassa, il ritmo a 13,7 s, il vuoto prima del culmine a 34,3 s, un ultimo colpo."
+      },
+      "use": "video",
+      "cues": [
+        { "name": "opening", "time_s": 0 },
+        { "name": "groove", "time_s": 13.714 },
+        { "name": "void", "time_s": 27.429 },
+        { "name": "climax", "time_s": 34.286 },
+        { "name": "title", "time_s": 46.286 }
+      ]
+    }
+  ]
+}

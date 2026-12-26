@@ -1,0 +1,538 @@
+{
+  "tempo_bpm": 140,
+  "length_s": 48.0,
+  "loudness_target": -13,
+  "limiter_db": -1,
+  "tracks": [
+    {
+      "id": "kick",
+      "voice": "factory:kick-hard",
+      "name": "Kick",
+      "gain_db": 0,
+      "clips": [
+        {
+          "start_beat": 32,
+          "length_beats": 32,
+          "loop_beats": 8,
+          "notes": [
+            { "beat": 0, "note": 60, "velocity": 1, "length_beats": 0.2 },
+            { "beat": 2.75, "note": 60, "velocity": 0.7, "length_beats": 0.2 },
+            { "beat": 4, "note": 60, "velocity": 0.95, "length_beats": 0.2 },
+            { "beat": 5.5, "note": 60, "velocity": 0.75, "length_beats": 0.2 },
+            { "beat": 6.75, "note": 60, "velocity": 0.6, "length_beats": 0.2 }
+          ]
+        },
+        {
+          "start_beat": 80,
+          "length_beats": 27,
+          "loop_beats": 8,
+          "notes": [
+            { "beat": 0, "note": 60, "velocity": 1, "length_beats": 0.2 },
+            { "beat": 2.75, "note": 60, "velocity": 0.7, "length_beats": 0.2 },
+            { "beat": 4, "note": 60, "velocity": 0.95, "length_beats": 0.2 },
+            { "beat": 5.5, "note": 60, "velocity": 0.75, "length_beats": 0.2 },
+            { "beat": 6.75, "note": 60, "velocity": 0.6, "length_beats": 0.2 }
+          ]
+        },
+        {
+          "start_beat": 108,
+          "length_beats": 4,
+          "notes": [{ "beat": 0, "note": 60, "velocity": 1, "length_beats": 0.2 }]
+        }
+      ]
+    },
+    {
+      "id": "snare",
+      "voice": "factory:snare-tight",
+      "name": "Snare",
+      "knobs": { "space": 1, "decay": 0.75, "body": 0.8 },
+      "gain_db": 2,
+      "clips": [
+        {
+          "start_beat": 32,
+          "length_beats": 32,
+          "loop_beats": 8,
+          "notes": [
+            { "beat": 2, "note": 60, "velocity": 0.9, "length_beats": 0.2 },
+            { "beat": 6, "note": 60, "velocity": 0.95, "length_beats": 0.2 }
+          ]
+        },
+        {
+          "start_beat": 76,
+          "length_beats": 4,
+          "notes": [
+            { "beat": 0.0, "note": 60, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 0.25, "note": 60, "velocity": 0.29, "length_beats": 0.1 },
+            { "beat": 0.5, "note": 60, "velocity": 0.33, "length_beats": 0.1 },
+            { "beat": 0.75, "note": 60, "velocity": 0.37, "length_beats": 0.1 },
+            { "beat": 1.0, "note": 60, "velocity": 0.41, "length_beats": 0.1 },
+            { "beat": 1.25, "note": 60, "velocity": 0.45, "length_beats": 0.1 },
+            { "beat": 1.5, "note": 60, "velocity": 0.49, "length_beats": 0.1 },
+            { "beat": 1.75, "note": 60, "velocity": 0.53, "length_beats": 0.1 },
+            { "beat": 2.0, "note": 60, "velocity": 0.57, "length_beats": 0.1 },
+            { "beat": 2.25, "note": 60, "velocity": 0.61, "length_beats": 0.1 },
+            { "beat": 2.5, "note": 60, "velocity": 0.65, "length_beats": 0.1 },
+            { "beat": 2.75, "note": 60, "velocity": 0.69, "length_beats": 0.1 },
+            { "beat": 3.0, "note": 60, "velocity": 0.73, "length_beats": 0.1 },
+            { "beat": 3.25, "note": 60, "velocity": 0.77, "length_beats": 0.1 },
+            { "beat": 3.5, "note": 60, "velocity": 0.81, "length_beats": 0.1 }
+          ]
+        },
+        {
+          "start_beat": 80,
+          "length_beats": 27,
+          "loop_beats": 8,
+          "notes": [
+            { "beat": 2, "note": 60, "velocity": 0.95, "length_beats": 0.2 },
+            { "beat": 6, "note": 60, "velocity": 1, "length_beats": 0.2 },
+            { "beat": 7.75, "note": 60, "velocity": 0.4, "length_beats": 0.1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "toms",
+      "voice": "factory:tom-deep",
+      "name": "Toms",
+      "knobs": { "space": 0.6 },
+      "gain_db": -2,
+      "pan": -0.15,
+      "clips": [
+        {
+          "start_beat": 16,
+          "length_beats": 48,
+          "loop_beats": 8,
+          "notes": [
+            { "beat": 1.5, "note": 41, "velocity": 0.6, "length_beats": 0.2 },
+            { "beat": 3, "note": 45, "velocity": 0.5, "length_beats": 0.2 },
+            { "beat": 3.5, "note": 41, "velocity": 0.65, "length_beats": 0.2 },
+            { "beat": 5.25, "note": 41, "velocity": 0.45, "length_beats": 0.2 },
+            { "beat": 6.5, "note": 45, "velocity": 0.6, "length_beats": 0.2 },
+            { "beat": 7, "note": 43, "velocity": 0.7, "length_beats": 0.2 },
+            { "beat": 7.5, "note": 41, "velocity": 0.75, "length_beats": 0.2 }
+          ]
+        },
+        {
+          "start_beat": 80,
+          "length_beats": 27,
+          "loop_beats": 8,
+          "notes": [
+            { "beat": 1.5, "note": 41, "velocity": 0.6, "length_beats": 0.2 },
+            { "beat": 3, "note": 45, "velocity": 0.5, "length_beats": 0.2 },
+            { "beat": 3.5, "note": 41, "velocity": 0.65, "length_beats": 0.2 },
+            { "beat": 5.25, "note": 41, "velocity": 0.45, "length_beats": 0.2 },
+            { "beat": 6.5, "note": 45, "velocity": 0.6, "length_beats": 0.2 },
+            { "beat": 7, "note": 43, "velocity": 0.7, "length_beats": 0.2 },
+            { "beat": 7.5, "note": 41, "velocity": 0.75, "length_beats": 0.2 }
+          ]
+        }
+      ],
+      "level": [
+        { "beat": 16, "value": -14 },
+        { "beat": 32, "value": 0 }
+      ]
+    },
+    {
+      "id": "ticks",
+      "voice": "factory:perc-wood",
+      "name": "Ticks",
+      "gain_db": -3,
+      "pan": 0.3,
+      "clips": [
+        {
+          "start_beat": 8,
+          "length_beats": 56,
+          "loop_beats": 8,
+          "notes": [
+            { "beat": 0.0, "note": 79, "velocity": 0.6, "length_beats": 0.1 },
+            { "beat": 0.5, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 1.0, "note": 84, "velocity": 0.4, "length_beats": 0.1 },
+            { "beat": 1.5, "note": 84, "velocity": 0.3, "length_beats": 0.1 },
+            { "beat": 2.0, "note": 84, "velocity": 0.6, "length_beats": 0.1 },
+            { "beat": 2.5, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 3.0, "note": 84, "velocity": 0.4, "length_beats": 0.1 },
+            { "beat": 3.5, "note": 84, "velocity": 0.3, "length_beats": 0.1 },
+            { "beat": 4.0, "note": 79, "velocity": 0.6, "length_beats": 0.1 },
+            { "beat": 4.5, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 5.0, "note": 84, "velocity": 0.4, "length_beats": 0.1 },
+            { "beat": 5.5, "note": 84, "velocity": 0.3, "length_beats": 0.1 },
+            { "beat": 6.0, "note": 84, "velocity": 0.6, "length_beats": 0.1 },
+            { "beat": 6.5, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 7.0, "note": 84, "velocity": 0.4, "length_beats": 0.1 },
+            { "beat": 7.5, "note": 84, "velocity": 0.3, "length_beats": 0.1 }
+          ]
+        },
+        {
+          "start_beat": 80,
+          "length_beats": 27,
+          "loop_beats": 8,
+          "notes": [
+            { "beat": 0.0, "note": 84, "velocity": 0.5, "length_beats": 0.1 },
+            { "beat": 0.25, "note": 84, "velocity": 0.2, "length_beats": 0.1 },
+            { "beat": 0.5, "note": 84, "velocity": 0.35, "length_beats": 0.1 },
+            { "beat": 0.75, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 1.0, "note": 84, "velocity": 0.5, "length_beats": 0.1 },
+            { "beat": 1.25, "note": 84, "velocity": 0.2, "length_beats": 0.1 },
+            { "beat": 1.5, "note": 84, "velocity": 0.35, "length_beats": 0.1 },
+            { "beat": 1.75, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 2.0, "note": 84, "velocity": 0.5, "length_beats": 0.1 },
+            { "beat": 2.25, "note": 84, "velocity": 0.2, "length_beats": 0.1 },
+            { "beat": 2.5, "note": 84, "velocity": 0.35, "length_beats": 0.1 },
+            { "beat": 2.75, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 3.0, "note": 84, "velocity": 0.5, "length_beats": 0.1 },
+            { "beat": 3.25, "note": 84, "velocity": 0.2, "length_beats": 0.1 },
+            { "beat": 3.5, "note": 84, "velocity": 0.35, "length_beats": 0.1 },
+            { "beat": 3.75, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 4.0, "note": 84, "velocity": 0.5, "length_beats": 0.1 },
+            { "beat": 4.25, "note": 84, "velocity": 0.2, "length_beats": 0.1 },
+            { "beat": 4.5, "note": 84, "velocity": 0.35, "length_beats": 0.1 },
+            { "beat": 4.75, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 5.0, "note": 84, "velocity": 0.5, "length_beats": 0.1 },
+            { "beat": 5.25, "note": 84, "velocity": 0.2, "length_beats": 0.1 },
+            { "beat": 5.5, "note": 84, "velocity": 0.35, "length_beats": 0.1 },
+            { "beat": 5.75, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 6.0, "note": 84, "velocity": 0.5, "length_beats": 0.1 },
+            { "beat": 6.25, "note": 84, "velocity": 0.2, "length_beats": 0.1 },
+            { "beat": 6.5, "note": 84, "velocity": 0.35, "length_beats": 0.1 },
+            { "beat": 6.75, "note": 84, "velocity": 0.25, "length_beats": 0.1 },
+            { "beat": 7.0, "note": 84, "velocity": 0.5, "length_beats": 0.1 },
+            { "beat": 7.25, "note": 84, "velocity": 0.2, "length_beats": 0.1 },
+            { "beat": 7.5, "note": 84, "velocity": 0.35, "length_beats": 0.1 },
+            { "beat": 7.75, "note": 84, "velocity": 0.25, "length_beats": 0.1 }
+          ]
+        }
+      ],
+      "level": [
+        { "beat": 8, "value": -12 },
+        { "beat": 24, "value": 0 }
+      ]
+    },
+    {
+      "id": "pulse",
+      "voice": "factory:bass-pluck",
+      "name": "Pulse",
+      "gain_db": -3,
+      "clips": [
+        {
+          "start_beat": 0,
+          "length_beats": 64,
+          "loop_beats": 16,
+          "notes": [
+            { "beat": 0.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 0.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 1.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 1.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 2.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 2.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 3.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 3.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 4.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 4.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 5.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 5.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 6.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 6.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 7.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 7.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 8.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 8.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 9.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 9.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 10.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 10.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 11.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 11.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 12.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 12.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 13.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 13.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 14.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 14.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 15.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 15.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 }
+          ]
+        },
+        {
+          "start_beat": 80,
+          "length_beats": 27,
+          "loop_beats": 16,
+          "notes": [
+            { "beat": 0.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 0.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 1.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 1.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 2.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 2.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 3.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 3.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 4.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 4.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 5.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 5.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 6.0, "note": 28, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 6.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 7.0, "note": 28, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 7.5, "note": 28, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 8.0, "note": 29, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 8.5, "note": 29, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 9.0, "note": 29, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 9.5, "note": 29, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 10.0, "note": 29, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 10.5, "note": 29, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 11.0, "note": 29, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 11.5, "note": 29, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 12.0, "note": 29, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 12.5, "note": 29, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 13.0, "note": 29, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 13.5, "note": 29, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 14.0, "note": 29, "velocity": 0.85, "length_beats": 0.3 },
+            { "beat": 14.5, "note": 29, "velocity": 0.45, "length_beats": 0.3 },
+            { "beat": 15.0, "note": 29, "velocity": 0.6, "length_beats": 0.3 },
+            { "beat": 15.5, "note": 29, "velocity": 0.45, "length_beats": 0.3 }
+          ]
+        }
+      ],
+      "automation": [
+        {
+          "module": "voice",
+          "param": "brightness",
+          "points": [
+            { "beat": 0, "value": 0.1 },
+            { "beat": 32, "value": 0.45 },
+            { "beat": 48, "value": 0.3 },
+            { "beat": 64, "value": 0.6 },
+            { "beat": 80, "value": 0.55 },
+            { "beat": 104, "value": 0.8 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reese",
+      "voice": "factory:bass-reese",
+      "name": "Reese",
+      "gain_db": -1.5,
+      "clips": [
+        {
+          "start_beat": 32,
+          "length_beats": 32,
+          "notes": [
+            { "beat": 0, "note": 28, "velocity": 0.85, "length_beats": 7.6 },
+            { "beat": 8, "note": 29, "velocity": 0.85, "length_beats": 5.8 },
+            { "beat": 14, "note": 31, "velocity": 0.8, "length_beats": 1.8 },
+            { "beat": 16, "note": 28, "velocity": 0.85, "length_beats": 7.6 },
+            { "beat": 24, "note": 38, "velocity": 0.8, "length_beats": 3.8 },
+            { "beat": 28, "note": 29, "velocity": 0.85, "length_beats": 3.8 }
+          ]
+        },
+        {
+          "start_beat": 80,
+          "length_beats": 27,
+          "notes": [
+            { "beat": 0, "note": 28, "velocity": 0.85, "length_beats": 7.6 },
+            { "beat": 8, "note": 29, "velocity": 0.85, "length_beats": 5.8 },
+            { "beat": 14, "note": 31, "velocity": 0.8, "length_beats": 1.8 },
+            { "beat": 16, "note": 28, "velocity": 0.85, "length_beats": 7.6 },
+            { "beat": 24, "note": 38, "velocity": 0.8, "length_beats": 3.8 }
+          ]
+        },
+        {
+          "start_beat": 108,
+          "length_beats": 4,
+          "notes": [{ "beat": 0, "note": 28, "velocity": 0.9, "length_beats": 3 }]
+        }
+      ],
+      "automation": [
+        {
+          "module": "voice",
+          "param": "brightness",
+          "points": [
+            { "beat": 32, "value": 0.4 },
+            { "beat": 63, "value": 0.6 },
+            { "beat": 80, "value": 0.45 },
+            { "beat": 107, "value": 0.85 },
+            { "beat": 108, "value": 0.5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cluster",
+      "voice": "factory:strings-wide",
+      "name": "Cluster",
+      "knobs": { "attack": 0.6 },
+      "gain_db": 2.5,
+      "clips": [
+        {
+          "start_beat": 16,
+          "length_beats": 16,
+          "notes": [
+            { "beat": 0.0, "note": 64, "velocity": 0.4, "length_beats": 15.5 },
+            { "beat": 0.0, "note": 71, "velocity": 0.384, "length_beats": 15.5 }
+          ]
+        },
+        {
+          "start_beat": 48,
+          "length_beats": 16,
+          "notes": [
+            { "beat": 0.0, "note": 64, "velocity": 0.5, "length_beats": 15.5 },
+            { "beat": 0.0, "note": 65, "velocity": 0.48, "length_beats": 15.5 },
+            { "beat": 0.0, "note": 71, "velocity": 0.5, "length_beats": 15.5 }
+          ]
+        },
+        {
+          "start_beat": 64,
+          "length_beats": 16,
+          "notes": [
+            { "beat": 0.0, "note": 64, "velocity": 0.55, "length_beats": 7.8 },
+            { "beat": 0.0, "note": 65, "velocity": 0.528, "length_beats": 7.8 },
+            { "beat": 0.0, "note": 71, "velocity": 0.55, "length_beats": 7.8 },
+            { "beat": 8.0, "note": 64, "velocity": 0.7, "length_beats": 7.6 },
+            { "beat": 8.0, "note": 65, "velocity": 0.672, "length_beats": 7.6 },
+            { "beat": 8.0, "note": 70, "velocity": 0.7, "length_beats": 7.6 },
+            { "beat": 8.0, "note": 76, "velocity": 0.672, "length_beats": 7.6 }
+          ]
+        },
+        {
+          "start_beat": 80,
+          "length_beats": 27,
+          "notes": [
+            { "beat": 0.0, "note": 52, "velocity": 0.75, "length_beats": 7.8 },
+            { "beat": 0.0, "note": 59, "velocity": 0.72, "length_beats": 7.8 },
+            { "beat": 0.0, "note": 64, "velocity": 0.75, "length_beats": 7.8 },
+            { "beat": 0.0, "note": 67, "velocity": 0.72, "length_beats": 7.8 },
+            { "beat": 8.0, "note": 53, "velocity": 0.75, "length_beats": 7.8 },
+            { "beat": 8.0, "note": 57, "velocity": 0.72, "length_beats": 7.8 },
+            { "beat": 8.0, "note": 60, "velocity": 0.75, "length_beats": 7.8 },
+            { "beat": 8.0, "note": 65, "velocity": 0.72, "length_beats": 7.8 },
+            { "beat": 16.0, "note": 52, "velocity": 0.8, "length_beats": 7.8 },
+            { "beat": 16.0, "note": 59, "velocity": 0.768, "length_beats": 7.8 },
+            { "beat": 16.0, "note": 64, "velocity": 0.8, "length_beats": 7.8 },
+            { "beat": 16.0, "note": 71, "velocity": 0.768, "length_beats": 7.8 },
+            { "beat": 24.0, "note": 53, "velocity": 0.85, "length_beats": 2.8 },
+            { "beat": 24.0, "note": 60, "velocity": 0.816, "length_beats": 2.8 },
+            { "beat": 24.0, "note": 65, "velocity": 0.85, "length_beats": 2.8 },
+            { "beat": 24.0, "note": 72, "velocity": 0.816, "length_beats": 2.8 }
+          ]
+        },
+        {
+          "start_beat": 108,
+          "length_beats": 4,
+          "notes": [
+            { "beat": 0.0, "note": 52, "velocity": 0.8, "length_beats": 2.2 },
+            { "beat": 0.0, "note": 59, "velocity": 0.768, "length_beats": 2.2 },
+            { "beat": 0.0, "note": 64, "velocity": 0.8, "length_beats": 2.2 },
+            { "beat": 0.0, "note": 76, "velocity": 0.768, "length_beats": 2.2 }
+          ]
+        }
+      ],
+      "automation": [
+        {
+          "module": "voice",
+          "param": "brightness",
+          "points": [
+            { "beat": 16, "value": 0.15 },
+            { "beat": 64, "value": 0.3 },
+            { "beat": 79, "value": 0.7 },
+            { "beat": 80, "value": 0.55 },
+            { "beat": 107, "value": 0.75 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bell",
+      "voice": "factory:bell-clear",
+      "name": "Bell",
+      "knobs": { "space": 0.8, "decay": 0.7 },
+      "gain_db": 1.5,
+      "pan": 0.2,
+      "clips": [
+        {
+          "start_beat": 4,
+          "length_beats": 60,
+          "loop_beats": 16,
+          "notes": [
+            { "beat": 0, "note": 76, "velocity": 0.6, "length_beats": 0.5 },
+            { "beat": 1.5, "note": 77, "velocity": 0.45, "length_beats": 0.5 },
+            { "beat": 11, "note": 71, "velocity": 0.5, "length_beats": 0.5 }
+          ]
+        },
+        {
+          "start_beat": 64,
+          "length_beats": 12,
+          "notes": [
+            { "beat": 0, "note": 76, "velocity": 0.6, "length_beats": 0.5 },
+            { "beat": 3.5, "note": 77, "velocity": 0.5, "length_beats": 0.5 },
+            { "beat": 7, "note": 83, "velocity": 0.45, "length_beats": 0.5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "riser",
+      "voice": "factory:fx-riser",
+      "name": "Riser",
+      "knobs": { "length": 0.6 },
+      "gain_db": -1,
+      "clips": [
+        {
+          "start_beat": 24,
+          "length_beats": 8,
+          "notes": [{ "beat": 0, "note": 60, "velocity": 0.6, "length_beats": 7.9 }]
+        },
+        {
+          "start_beat": 64,
+          "length_beats": 16,
+          "notes": [{ "beat": 0, "note": 60, "velocity": 0.9, "length_beats": 15.5 }]
+        }
+      ]
+    },
+    {
+      "id": "impact",
+      "voice": "factory:fx-impact",
+      "name": "Impact",
+      "gain_db": 0,
+      "clips": [
+        {
+          "start_beat": 0,
+          "length_beats": 8,
+          "notes": [{ "beat": 0, "note": 60, "velocity": 0.6, "length_beats": 1 }]
+        },
+        {
+          "start_beat": 32,
+          "length_beats": 8,
+          "notes": [{ "beat": 0, "note": 60, "velocity": 0.9, "length_beats": 1 }]
+        },
+        {
+          "start_beat": 64,
+          "length_beats": 8,
+          "notes": [{ "beat": 0, "note": 60, "velocity": 0.7, "length_beats": 1 }]
+        },
+        {
+          "start_beat": 80,
+          "length_beats": 8,
+          "notes": [{ "beat": 0, "note": 60, "velocity": 1, "length_beats": 1 }]
+        },
+        {
+          "start_beat": 108,
+          "length_beats": 4,
+          "notes": [{ "beat": 0, "note": 60, "velocity": 1, "length_beats": 1 }]
+        }
+      ]
+    },
+    {
+      "id": "air",
+      "voice": "factory:fx-texture",
+      "name": "Air",
+      "gain_db": 4,
+      "clips": [
+        {
+          "start_beat": 0,
+          "length_beats": 80,
+          "notes": [{ "beat": 0, "note": 64, "velocity": 0.7, "length_beats": 78 }]
+        }
+      ]
+    }
+  ]
+}

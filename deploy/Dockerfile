@@ -124,9 +124,10 @@ COPY engine/bindings/python engine/bindings/python
 # The Studio pages: the MCP server hands them to the LLM (get_study_page).
 COPY engine/modules/docs engine/modules/docs
 # The demos the page and the MCP server list and open (patches/demos, shared with the page), and
-# the voices piezo comes with.
+# the voices and songs piezo comes with.
 COPY patches/demos patches/demos
 COPY patches/voices patches/voices
+COPY patches/songs patches/songs
 COPY --from=engine /src/build/engine.wasm engine/engine.wasm
 RUN /app/.venv/bin/python -m compileall -q app alembic engine/bindings/python
 ENV PATH=/app/.venv/bin:${PATH} \
@@ -136,6 +137,7 @@ ENV PATH=/app/.venv/bin:${PATH} \
     MODULE_DOCS=/app/engine/modules/docs \
     DEMOS_DIR=/app/patches/demos \
     VOICES_DIR=/app/patches/voices \
+    SONGS_DIR=/app/patches/songs \
     CLAP_DIR=/app/models/clap \
     FORWARDED_ALLOW_IPS=127.0.0.1
 USER piezo

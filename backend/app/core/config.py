@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     demos_dir: Path = REPO_ROOT / "patches" / "demos"
     # The voices piezo comes with (app/library/factory.py).
     voices_dir: Path = REPO_ROOT / "patches" / "voices"
+    # The songs it comes with (app/songs/examples.py).
+    songs_dir: Path = REPO_ROOT / "patches" / "songs"
     # The CLAP export (scripts/export_clap.py, `make clap`): without it renders get no
     # embedding and search by description answers 503.
     clap_dir: Path = REPO_ROOT / "backend" / "models" / "clap"

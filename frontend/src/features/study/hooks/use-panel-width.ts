@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { say } from "@engine/locale";
 
 const KEY = "piezo.study.width";
 const DEFAULT = 460;
@@ -54,7 +55,7 @@ export function usePanelWidth() {
   const handle = {
     role: "separator",
     "aria-orientation": "vertical" as const,
-    "aria-label": "Larghezza di Studio",
+    "aria-label": say("Studio width", "Larghezza di Studio"),
     "aria-valuemin": MIN,
     "aria-valuemax": limit,
     "aria-valuenow": width,

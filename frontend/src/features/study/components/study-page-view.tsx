@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from "react";
+import { read, say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { BEHAVIORS, familyOf } from "../../catalog/lib/characteristics";
 import { FAMILY_INK } from "../lib/family-ink";
 import { headingId, renderMarkdown } from "../lib/markdown";
-import { GUIDE_ORDER, studyPage, type StudyPage } from "../lib/study-pages";
+import { GUIDE_ORDER } from "../lib/doc-files";
+import { studyPage, type StudyPage } from "../lib/study-pages";
 
 interface Props {
   page: StudyPage;
@@ -32,25 +34,28 @@ export function StudyPageView({ page, catalog, onOpen }: Props) {
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
       {spec && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-b border-line px-5 py-3 text-[12px] text-ink-muted">
-          <dt className="text-ink-faint">Famiglia</dt>
+          <dt className="text-ink-faint">{say("Family", "Famiglia")}</dt>
           <dd>
             <span className={FAMILY_INK[spec.family] ?? "text-ink"}>{familyOf(spec).label}</span>,{" "}
             {familyOf(spec).description}
           </dd>
-          <dt className="text-ink-faint">Comportamento</dt>
+          <dt className="text-ink-faint">{say("Behavior", "Comportamento")}</dt>
           <dd>
-            <span className="text-ink">{BEHAVIORS[spec.behavior]?.label ?? spec.behavior}</span>,{" "}
-            {BEHAVIORS[spec.behavior]?.description}
+            <span className="text-ink">{read(BEHAVIORS[spec.behavior].label)}</span>,{" "}
+            {read(BEHAVIORS[spec.behavior].description)}
           </dd>
-          <dt className="text-ink-faint">In inglese</dt>
+          <dt className="text-ink-faint">{say("On other synths", "In inglese")}</dt>
           <dd>
-            <span className="text-ink">{spec.jargon}</span>, il nome che trovi su manuali e altri
-            synth
+            <span className="text-ink">{spec.jargon}</span>
+            {say(", the name you find in manuals", ", il nome che trovi su manuali e altri synth")}
           </dd>
         </dl>
       )}
       {page.section === "guide" && rendered.headings.length >= OUTLINE_FROM && (
-        <nav aria-label="In questa pagina" className="border-b border-line px-5 py-2.5">
+        <nav
+          aria-label={say("On this page", "In questa pagina")}
+          className="border-b border-line px-5 py-2.5"
+        >
           <ul className="flex flex-wrap gap-x-1 gap-y-1">
             {rendered.headings.map((heading, i) => (
               <li key={heading}>
@@ -70,15 +75,23 @@ export function StudyPageView({ page, catalog, onOpen }: Props) {
         </nav>
       )}
       <article className="flex max-w-[62ch] flex-col gap-3 px-5 py-4 text-[13.5px] text-ink-muted">
-        {rendered.body.length > 0 ? rendered.body : <p>Questa pagina è ancora vuota.</p>}
+        {rendered.body.length > 0 ? (
+          rendered.body
+        ) : (
+          <p>{say("This page is still empty.", "Questa pagina è ancora vuota.")}</p>
+        )}
       </article>
       {(previous || next) && (
         <nav
-          aria-label="Pagine della guida"
+          aria-label={say("Guide pages", "Pagine della guida")}
           className="flex justify-between gap-3 border-t border-line px-5 py-3 text-[12px]"
         >
-          <NeighborLink page={previous} label="Pagina prima" onOpen={onOpen} />
-          <NeighborLink page={next} label="Pagina dopo" onOpen={onOpen} end />
+          <NeighborLink
+            page={previous}
+            label={say("Page before", "Pagina prima")}
+            onOpen={onOpen}
+          />
+          <NeighborLink page={next} label={say("Page after", "Pagina dopo")} onOpen={onOpen} end />
         </nav>
       )}
     </div>

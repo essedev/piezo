@@ -3,7 +3,8 @@ import { catalog } from "../../../test/catalog";
 import { pageLinks } from "./markdown";
 import { documentedTypes, moduleDoc } from "./module-docs";
 import { searchPages } from "./search";
-import { allPages, GUIDE_ORDER, guideFileIds, guidePages, studyPage } from "./study-pages";
+import { GUIDE_ORDER } from "./doc-files";
+import { allPages, guideFileIds, guidePages, studyPage } from "./study-pages";
 
 const FORBIDDEN = [/—/, /§/];
 

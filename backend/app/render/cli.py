@@ -28,11 +28,12 @@ from app.songs.render import embed_missing_songs
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="app.render.cli", description="Render di piezo.")
+    parser = argparse.ArgumentParser(prog="app.render.cli", description="The renders of piezo.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("embed-missing", help="calcola gli embedding CLAP che mancano")
+    commands.add_parser("embed-missing", help="computes the missing CLAP embeddings")
     commands.add_parser(
-        "refresh-features", help="rifà le feature di una versione vecchia dall'audio salvato"
+        "refresh-features",
+        help="measures again the features of an old version from the stored audio",
     )
     return parser
 
@@ -43,18 +44,18 @@ async def run(
     """Runs one command against the database of the given session factory; the exit code."""
     command = _parser().parse_args(argv).command
     if command == "refresh-features":
-        print(f"feature ricalcolate: {await refresh_features(sessions)}", file=stdout)
+        print(f"features measured again: {await refresh_features(sessions)}", file=stdout)
         return 0
     try:
         done = await embed_missing(sessions)
         songs = await embed_missing_songs(sessions)
     except ClapUnavailable as error:
-        print(f"CLAP non disponibile: {error}", file=stdout)
+        print(f"CLAP not available: {error}", file=stdout)
         return 1
-    print(f"embedding calcolati: {done.embedded}", file=stdout)
-    print(f"embedding dei brani calcolati: {songs}", file=stdout)
+    print(f"embeddings computed: {done.embedded}", file=stdout)
+    print(f"embeddings of songs computed: {songs}", file=stdout)
     if done.failed:
-        print(f"falliti ({len(done.failed)}): {', '.join(map(str, done.failed))}", file=stdout)
+        print(f"failed ({len(done.failed)}): {', '.join(map(str, done.failed))}", file=stdout)
         return 1
     return 0
 

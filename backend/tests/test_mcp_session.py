@@ -191,7 +191,7 @@ async def test_list_open_and_save(sessions: async_sessionmaker[AsyncSession]) ->
             failed, error = await call_tool(client, token, "open_patch", arguments)
             assert failed and text in error, (arguments, error)
         failed, error = await call_tool(client, token, "save_patch", {"name": "   "})
-        assert failed and "vuoto" in error
+        assert failed and "cannot be empty" in error
 
 
 async def test_library_reads_need_only_patch_read(

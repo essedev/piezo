@@ -9,6 +9,7 @@ from the network (parse_graph), with every problem in the message.
 
 from typing import Any
 
+from app.core.locale import say
 from app.engine.catalog import Catalog
 from app.library.service import InvalidPatch, parse_graph
 from app.patch.arrange import arrange
@@ -27,7 +28,9 @@ def given_patch(graph: Any, catalog: Catalog) -> Patch:
     An older schema_version is migrated like any stored patch; a missing one means the current.
     """
     if not isinstance(graph, dict):
-        raise InvalidPatch("patch non valida: serve un oggetto JSON")
+        raise InvalidPatch(
+            say("invalid patch: a JSON object is needed", "patch non valida: serve un oggetto JSON")
+        )
     data: dict[str, Any] = {"schema_version": PATCH_SCHEMA_VERSION, "cables": [], **graph}
     definitions = data.get("definitions")
     if isinstance(definitions, dict):

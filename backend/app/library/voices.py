@@ -18,6 +18,7 @@ from sqlalchemy import ColumnElement, cast, func, literal, select
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locale import say
 from app.engine.catalog import Catalog
 from app.library.factory import FACTORY_PREFIX, FactoryVoice, factory_voices
 from app.library.service import (
@@ -112,7 +113,12 @@ async def find_voice(
         raise VoiceNotFound(voice_id) from None
     patch = parse_graph(row.graph, catalog)
     if not is_voice(patch):
-        raise NotAVoice("non è una voce: servono almeno un'Uscita e nessuna sub-patch dentro")
+        raise NotAVoice(
+            say(
+                "it is not a voice: it needs at least one Outlet and no sub-patches inside",
+                "non è una voce: servono almeno un'Uscita e nessuna sub-patch dentro",
+            )
+        )
     return Voice(str(row.id), row.name, patch, Taste())
 
 

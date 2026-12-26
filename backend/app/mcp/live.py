@@ -84,7 +84,7 @@ async def commit(call: McpCall, change: Change, *, create: bool = False) -> Outc
                     )
                 )
         else:
-            call.hub.broadcast(user_id, change_message(committed, call.client_name))
+            call.hub.broadcast(user_id, change_message(committed, call.access.client_name))
     return outcome
 
 

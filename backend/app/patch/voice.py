@@ -8,6 +8,7 @@ aligned. The MCP tools and the voices API use it; the page does the same in Type
 import re
 import unicodedata
 
+from app.core.locale import say
 from app.engine.catalog import Catalog
 from app.patch.operation_models import AddModule, Operation, SetDefinition
 from app.patch.operations import free_module_id
@@ -31,9 +32,19 @@ def voice_definition(patch: Patch, name: str, source_patch_id: str) -> Definitio
     """A saved patch as a definition: its modules, cables, layout and exposed knobs, its name,
     and the link to it. Scenes and tempo stay behind: they belong to a patch that plays."""
     if patch.definitions:
-        raise NotAVoice("contiene sub-patch, e le sub-patch non si annidano")
+        raise NotAVoice(
+            say(
+                "holds sub-patches, and sub-patches do not nest",
+                "contiene sub-patch, e le sub-patch non si annidano",
+            )
+        )
     if not any(m.type == OUTLET for m in patch.modules):
-        raise NotAVoice("non ha Uscite: dentro un'altra patch non si sentirebbe")
+        raise NotAVoice(
+            say(
+                "has no Outlets: inside another patch it would not be heard",
+                "non ha Uscite: dentro un'altra patch non si sentirebbe",
+            )
+        )
     inside = InnerPatch(
         modules=patch.modules, cables=patch.cables, layout=patch.layout, macros=patch.macros
     )
@@ -91,6 +102,11 @@ def refresh_voice_ops(patch: Patch, definition_id: str, voice: Patch) -> list[Op
     its name stays the one the patch gave it."""
     definition = (patch.definitions or {}).get(definition_id)
     if definition is None or definition.source_patch_id is None:
-        raise NotAVoice("la sub-patch non viene dalla libreria")
+        raise NotAVoice(
+            say(
+                "the sub-patch does not come from the library",
+                "la sub-patch non viene dalla libreria",
+            )
+        )
     fresh = voice_definition(voice, definition.name, definition.source_patch_id)
     return [SetDefinition(id=definition_id, definition=fresh)]

@@ -206,7 +206,7 @@ async def test_embed_missing_fills_in_renders_made_without_clap(
     without = await committed_moment(sessions, user.id, PLUCK, "senza")
     out = io.StringIO()
     assert await cli.run(["embed-missing"], sessions, stdout=out) == 1
-    assert "CLAP non disponibile" in out.getvalue() and "make clap" in out.getvalue()
+    assert "CLAP not available" in out.getvalue() and "make clap" in out.getvalue()
     monkeypatch.undo()
     runtime.forget()
 
@@ -218,7 +218,7 @@ async def test_embed_missing_fills_in_renders_made_without_clap(
         await session.commit()
     out = io.StringIO()
     assert await cli.run(["embed-missing"], sessions, stdout=out) == 0, out.getvalue()
-    assert "embedding calcolati:" in out.getvalue()
+    assert "embeddings computed:" in out.getvalue()
     async with sessions() as session:
         for moment_id in (without, outdated):
             render, audio = await stored(session, moment_id)

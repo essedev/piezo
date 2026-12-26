@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locale import say
 from app.library.service import PatchNotFound
 from app.patch.models import PatchFolder, SavedPatch
 
@@ -43,9 +44,16 @@ def checked_folder_name(name: str) -> str:
     """The name with its spaces collapsed; InvalidFolderName when empty or too long."""
     cleaned = " ".join(name.split())
     if not cleaned:
-        raise InvalidFolderName("il nome della cartella non può essere vuoto")
+        raise InvalidFolderName(
+            say("the folder name cannot be empty", "il nome della cartella non può essere vuoto")
+        )
     if len(cleaned) > MAX_FOLDER_NAME:
-        raise InvalidFolderName(f"il nome della cartella supera i {MAX_FOLDER_NAME} caratteri")
+        raise InvalidFolderName(
+            say(
+                f"the folder name is longer than {MAX_FOLDER_NAME} characters",
+                f"il nome della cartella supera i {MAX_FOLDER_NAME} caratteri",
+            )
+        )
     return cleaned
 
 

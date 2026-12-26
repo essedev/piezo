@@ -7,10 +7,12 @@ it is written. The threshold is the user's (a preference of the account), DEFAUL
 until they tune it.
 """
 
+import re
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locale import say
 from app.songs.models import SavedSong
 from app.songs.taste import similar_songs
 from app.users.models import User
@@ -26,9 +28,29 @@ def threshold_of(user: User) -> float:
 
 
 def reason(nearest: SavedSong, likeness: float) -> str:
-    """Why a draft is discarded for its likeness to a song, for the user."""
-    number = f"{likeness:.2f}".replace(".", ",")
-    return f"somiglia troppo a «{nearest.title}» (somiglianza {number})"
+    """Why a draft is discarded for its likeness to a song, as it is stored: in English, since
+    nobody is asking while the render is measured."""
+    return f'too close to "{nearest.title}" (likeness {likeness:.2f})'
+
+
+# A reason written by `reason`, or in Italian by a piezo that spoke only that.
+_TOO_CLOSE = (
+    re.compile(r'too close to "(.*)" \(likeness (\d[.]\d\d)\)', re.DOTALL),
+    re.compile(r"somiglia troppo a «(.*)» \(somiglianza (\d,\d\d)\)", re.DOTALL),
+)
+
+
+def reason_text(stored: str | None) -> str | None:
+    """Why a draft was discarded, for who asks: the reason above in their language, one written
+    by the user or by an agent as it is."""
+    for pattern in _TOO_CLOSE:
+        if found := pattern.fullmatch(stored or ""):
+            title, likeness = found[1], found[2].replace(",", ".")
+            return say(
+                f'too close to "{title}" (likeness {likeness})',
+                f"somiglia troppo a «{title}» (somiglianza {likeness.replace('.', ',')})",
+            )
+    return stored
 
 
 async def measure_novelty(session: AsyncSession, song: SavedSong) -> bool:

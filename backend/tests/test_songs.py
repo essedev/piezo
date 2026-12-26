@@ -80,13 +80,13 @@ def test_a_loop_repeats_its_notes_until_the_clip_ends() -> None:
         (3.5, 60, 0.25),
     ]
     assert made.duration_s() == 3.75 + 2.0
-    with pytest.raises(ValueError, match="dopo la fine del giro"):
+    with pytest.raises(ValueError, match="after the end of the loop"):
         song(clips=[{**clip(0, [(1.5, 60, 0.5)]), "loop_beats": 1}])
-    with pytest.raises(ValueError, match="più lungo della clip"):
+    with pytest.raises(ValueError, match="the loop is longer than the clip"):
         song(clips=[{**clip(0, [(0, 60, 0.5)], length=2), "loop_beats": 4}])
     # Notes are counted as played: a short loop over a long clip can be too many.
     many = song(clips=[{**clip(0, [(0, 60, 0.01)], length=8000), "loop_beats": 0.25}])
-    assert any("note, al più" in e for e in song_errors(many, get_catalog()))
+    assert any("notes, at most" in e for e in song_errors(many, get_catalog()))
 
 
 def test_a_loop_sounds_as_the_notes_written_out() -> None:
@@ -144,12 +144,12 @@ def test_song_errors_name_every_problem() -> None:
     errors = song_errors(song(automation=[curve, wide]), catalog)
     assert any("nope" in e for e in errors) and any("shape" in e for e in errors)
     long = song(length_beats=1000)
-    assert any("dura" in e for e in song_errors(long, catalog))
+    assert any("the song lasts" in e for e in song_errors(long, catalog))
     twice = Song.model_validate({"tracks": [{"id": "a", "name": "A", "patch": patch_json()}] * 2})
-    assert any("ripetuto" in e for e in song_errors(twice, catalog))
-    with pytest.raises(ValueError, match="dopo la fine della clip"):
+    assert any("repeated id" in e for e in song_errors(twice, catalog))
+    with pytest.raises(ValueError, match="after the end of the clip"):
         song(clips=[clip(0, [(4, 60, 1)])])
-    with pytest.raises(ValueError, match="in ordine"):
+    with pytest.raises(ValueError, match="in order of beat"):
         song(automation=[{**wide, "points": [{"beat": 2, "value": 0}, {"beat": 1, "value": 0}]}])
 
 
@@ -384,4 +384,4 @@ async def test_a_restart_fails_the_renders_it_interrupted(
     await fail_interrupted(sessions)
     async with sessions() as session:
         failed = await session.get(SongRender, row.id)
-    assert failed is not None and failed.status == "failed" and failed.error == INTERRUPTED
+    assert failed is not None and failed.status == "failed" and failed.error == INTERRUPTED.en

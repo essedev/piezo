@@ -69,8 +69,15 @@ class Presence(_Message):
     notes: list[Annotated[int, Field(ge=0, le=127)]] = Field(max_length=128)
 
 
+class Language(_Message):
+    """The language the page speaks: the reasons of the refusals that follow are in it."""
+
+    type: Literal["language"]
+    language: Literal["en", "it"]
+
+
 type ClientMessage = Annotated[
-    Apply | Undo | Redo | Init | Arrange | Presence, Field(discriminator="type")
+    Apply | Undo | Redo | Init | Arrange | Presence | Language, Field(discriminator="type")
 ]
 
 CLIENT_MESSAGE: TypeAdapter[ClientMessage] = TypeAdapter(ClientMessage)

@@ -74,8 +74,10 @@ async def user(sessions: async_sessionmaker[AsyncSession]) -> User:
 
 @asynccontextmanager
 async def browser(app: FastAPI, origin: str | None = ORIGIN) -> AsyncIterator[AsyncClient]:
-    """A client on the app with its own cookie jar, like a browser profile."""
-    headers = {"Origin": origin} if origin else {}
+    """A client on the app with its own cookie jar, like a browser profile, in Italian."""
+    headers = {"X-Piezo-Language": "it"}
+    if origin:
+        headers["Origin"] = origin
     async with AsyncClient(
         transport=ASGIWebSocketTransport(app), base_url="http://test", headers=headers
     ) as client:
@@ -303,6 +305,27 @@ async def test_concurrent_edits_converge(
         assert snapshot["patch"] == replayed.to_json()
         params = snapshot["patch"]["modules"][2]["params"]
         assert (params["cutoff"], params["resonance"]) == (200.0 + count - 1, (count - 1) / 100)
+
+
+async def test_a_page_that_switches_language_reads_the_next_refusals_in_it(
+    make_app: Callable[..., FastAPI], user: User
+) -> None:
+    app = make_app()
+    async with browser(app) as client:
+        await log_in(client, user)
+        async with socket(client) as switched, socket(client) as other:
+            for ws in (switched, other):
+                await joined_empty(ws)
+            await switched.send_text("not json")
+            assert (await receive(switched))["error"] == "messaggio non valido"
+            await switched.send_json({"type": "language", "language": "en"})
+            await switched.send_text("not json")
+            assert (await receive(switched))["error"] == "invalid message"
+            # Another page of the same user keeps its own.
+            await other.send_text("not json")
+            assert (await receive(other))["error"] == "messaggio non valido"
+            await other.send_json({"type": "language", "language": "fr"})
+            assert (await receive(other))["error"] == "messaggio non valido"
 
 
 async def test_undo_and_redo_across_clients(make_app: Callable[..., FastAPI], user: User) -> None:

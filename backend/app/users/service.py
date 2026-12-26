@@ -10,12 +10,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.passwords import check_strength, hash_password
 from app.auth.sessions import revoke_user_sessions
+from app.core.locale import say
 from app.oauth.tokens import revoke_user_grants
 from app.users.models import User
 
 
 class UserError(Exception):
     """An account operation that cannot be done, with a message for the operator."""
+
+
+def _no_active_user(email: str) -> str:
+    known = normalize_email(email)
+    return say(f"no active user with email {known}", f"nessun utente attivo con email {known}")
 
 
 def normalize_email(email: str) -> str:
@@ -26,7 +32,7 @@ def normalize_email(email: str) -> str:
 def _check_email(email: str) -> None:
     local, at, domain = email.partition("@")
     if not (local and at and domain) or "@" in domain or any(c.isspace() for c in email):
-        raise UserError(f"email non valida: {email!r}")
+        raise UserError(say(f"invalid email: {email!r}", f"email non valida: {email!r}"))
 
 
 async def active_user(session: AsyncSession, email: str) -> User | None:
@@ -41,10 +47,15 @@ async def create_user(session: AsyncSession, email: str, display_name: str, pass
     email = normalize_email(email)
     _check_email(email)
     if not display_name.strip():
-        raise UserError("il nome non può essere vuoto")
+        raise UserError(say("the name cannot be empty", "il nome non può essere vuoto"))
     check_strength(password)
     if await active_user(session, email) is not None:
-        raise UserError(f"esiste già un utente con email {email}")
+        raise UserError(
+            say(
+                f"there is already a user with email {email}",
+                f"esiste già un utente con email {email}",
+            )
+        )
     user = User(
         email=email, display_name=display_name.strip(), password_hash=await hash_password(password)
     )
@@ -58,7 +69,7 @@ async def set_password(session: AsyncSession, email: str, password: str, now: da
     check_strength(password)
     user = await active_user(session, email)
     if user is None:
-        raise UserError(f"nessun utente attivo con email {normalize_email(email)}")
+        raise UserError(_no_active_user(email))
     user.password_hash = await hash_password(password)
     await revoke_user_sessions(session, user.id, now)
     await session.flush()
@@ -69,7 +80,7 @@ async def deactivate_user(session: AsyncSession, email: str, now: datetime) -> U
     """Soft-deletes the user and revokes every access they granted, in one transaction."""
     user = await active_user(session, email)
     if user is None:
-        raise UserError(f"nessun utente attivo con email {normalize_email(email)}")
+        raise UserError(_no_active_user(email))
     user.deleted_at = now
     await revoke_user_sessions(session, user.id, now)
     # MCP clients lose their grants in the same transaction: every token they hold dies.

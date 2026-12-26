@@ -22,7 +22,7 @@ from app.oauth import scopes
 from app.oauth.resource import AccessContext, missing_scopes
 from app.patch.service import Author
 
-UNNAMED_CLIENT = "Un client MCP"
+UNNAMED_CLIENT = "An MCP client"
 
 
 @dataclass(frozen=True)

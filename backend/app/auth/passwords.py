@@ -10,6 +10,8 @@ from functools import cache
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
+from app.core.locale import say
+
 MIN_PASSWORD_LENGTH = 12
 
 _hasher = PasswordHasher()
@@ -22,7 +24,12 @@ class WeakPassword(ValueError):
 def check_strength(password: str) -> None:
     """Raises WeakPassword when the password is under the minimum length."""
     if len(password) < MIN_PASSWORD_LENGTH:
-        raise WeakPassword(f"la password deve avere almeno {MIN_PASSWORD_LENGTH} caratteri")
+        raise WeakPassword(
+            say(
+                f"the password needs at least {MIN_PASSWORD_LENGTH} characters",
+                f"la password deve avere almeno {MIN_PASSWORD_LENGTH} caratteri",
+            )
+        )
 
 
 async def hash_password(password: str) -> str:

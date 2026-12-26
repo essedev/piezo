@@ -55,6 +55,9 @@ async def test_a_draft_like_a_song_already_made_is_discarded_with_the_reason(
 
         failed, seen = await call_tool(page, token, "get_round", {"round_id": first})
         assert not failed and seen["novelty_threshold"] == DEFAULT_THRESHOLD
+        # The same reason for the agent, in English.
+        reasons = {d["title"]: d["discard_reason"] for d in seen["drafts"]}
+        assert reasons["Uguale"].startswith('too close to "Bordone"')
         assert {d["title"]: d["nearest_song_id"] for d in seen["drafts"]}["Uguale"] == made
 
         # A lower threshold lets a close draft through; a draft nobody chose is not "made".

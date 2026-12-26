@@ -191,10 +191,10 @@ def test_without_scene_events_the_curves_stay_on_the_patch_knobs() -> None:
 
 
 def test_scene_events_are_checked() -> None:
-    with pytest.raises(ValueError, match="ordine di battito"):
+    with pytest.raises(ValueError, match="the scene events go in order of beat"):
         song(scenes=[{"beat": 4, "scene": "aspra"}, {"beat": 2, "scene": "calma"}])
     made = song(scenes=[{"beat": 0, "scene": "nebbia"}])
-    assert any("non ha le scene nebbia" in e for e in song_errors(made, get_catalog()))
+    assert any("has no scenes nebbia" in e for e in song_errors(made, get_catalog()))
     assert song_errors(song(scenes=[{"beat": 0, "scene": "calma"}]), get_catalog()) == []
 
 
@@ -300,7 +300,7 @@ async def test_an_agent_writes_scene_events_into_a_track(
             "set_track",
             {"song_id": song_id, "track": {"id": "lead", "scenes": [{"beat": 0, "scene": "x"}]}},
         )
-        assert failed and "non ha le scene x" in error
+        assert failed and "has no scenes x" in error
         failed, read = await call_tool(
             client, token, "get_song", {"song_id": song_id, "track_id": "lead"}
         )

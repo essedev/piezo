@@ -20,6 +20,7 @@ from app.auth.origin import origin_allowed
 from app.auth.sessions import SESSION_LIFETIME, ResolvedSession, resolve_web_session
 from app.core.config import get_settings
 from app.core.db import get_session
+from app.core.locale import say
 from app.users.models import User
 
 COOKIE_NAME = "piezo_session"
@@ -58,7 +59,9 @@ async def current_user(
     token = request.cookies.get(COOKIE_NAME)
     resolved = await resolve_web_session(session, token, datetime.now(UTC)) if token else None
     if token is None or resolved is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "accesso richiesto")
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, say("login required", "accesso richiesto")
+        )
     if resolved.touched:
         await session.commit()
         # The cookie follows the server-side expiry, or the browser would drop it first.

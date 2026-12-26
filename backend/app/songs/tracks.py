@@ -7,6 +7,7 @@ import numpy as np
 import soundfile
 from numpy.typing import NDArray
 
+from app.core.locale import Text, read
 from app.engine.catalog import get_catalog
 from app.moments.sequence import notes_sound
 from app.render.curve import Segment, levels
@@ -19,6 +20,11 @@ from app.songs.schema import DEFAULT_TAIL_S, Song, Track
 from app.songs.timeline import track_notes, track_params
 
 Channel = NDArray[np.float32]
+
+ENGINE_CHANGED = Text(
+    "the engine changed during the render: render again",
+    "il motore è cambiato durante il render: rifallo",
+)
 
 
 def track_gains(gain_db: float, pan: float) -> tuple[float, float]:
@@ -64,7 +70,7 @@ def render_track(
         play_s = end + min(DEFAULT_TAIL_S, end)
     left, right, version = play(patch, notes, play_s, params)
     if version != engine:
-        raise RenderFailed("il motore è cambiato durante il render: rifallo")
+        raise RenderFailed(read(ENGINE_CHANGED))
     gain_left, gain_right = track_gains(track.gain_db, track.pan)
     left *= np.float32(gain_left)
     right *= np.float32(gain_right)

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.audio.models import AudioFile
 from app.audio.service import AUDIO_PATH, find_audio, unexpired
 from app.core.db import get_session
+from app.core.locale import say
 from app.songs.exports import MISSING, stems_download, wav_response
 from app.songs.models import SongRender
 
@@ -31,7 +32,10 @@ async def get_audio_file(token: str, session: SessionDep) -> Response:
     """The file, as an attachment; 404 when the link is unknown or expired."""
     row = await find_audio(session, token) if len(token) <= MAX_TOKEN else None
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "link scaduto o inesistente")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            say("this link has expired or does not exist", "link scaduto o inesistente"),
+        )
     return Response(
         content=row.content,
         media_type=row.media_type,

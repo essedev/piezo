@@ -145,7 +145,7 @@ class SongRender(Record):
     loop: Mapped[bool] = mapped_column(server_default=text("false"))
     status: Mapped[str] = mapped_column(Text)
     progress: Mapped[float] = mapped_column(Double)
-    # Why it failed, for the user.
+    # Why it failed, in English: failure_text (app/songs/render.py) says it to the page.
     error: Mapped[str | None] = mapped_column(Text)
     # The measures of the mix and of each track, once done (app/songs/render.py).
     report: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

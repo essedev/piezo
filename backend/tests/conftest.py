@@ -91,7 +91,8 @@ def catalog() -> Catalog:
 
 @pytest.fixture
 async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
-    """An HTTP client on the app, with the test's session and a page Origin by default."""
+    """An HTTP client on the app, with the test's session and the headers of a
+    page in Italian by default."""
 
     async def test_session() -> AsyncIterator[AsyncSession]:
         yield session
@@ -101,7 +102,7 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         async with AsyncClient(
             transport=ASGITransport(app=app),
             base_url="http://test",
-            headers={"Origin": get_settings().allowed_origins[0]},
+            headers={"Origin": get_settings().allowed_origins[0], "X-Piezo-Language": "it"},
         ) as http:
             yield http
     finally:

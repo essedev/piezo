@@ -318,7 +318,7 @@ async def play_test_note_tool(
                 "to open piezo and switch the audio on.",
             }
         )
-    message = play_note_message(note, velocity, duration_ms, call.client_name)
+    message = play_note_message(note, velocity, duration_ms, call.access.client_name)
     for page in pages:
         page.send(message)
     detail = (

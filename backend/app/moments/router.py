@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.core.db import get_session
+from app.core.locale import Text, read, say
 from app.engine.catalog import Catalog, get_catalog
 from app.library.service import InvalidPatch, PatchNotFound, get_patch, parse_graph
 from app.moments import service
@@ -48,12 +49,21 @@ router = APIRouter(prefix="/api/moments")
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 
-NOT_FOUND = "momento non trovato"
-RENDER_NOT_FOUND = "render non trovato"
-ANNOTATION_NOT_FOUND = "giudizio non trovato"
-NO_LIVE_PATCH = "non c'è ancora una patch dal vivo da cui prendere il momento"
-LIVE_MOVED = "la patch dal vivo è cambiata mentre registravi: riprova"
-LIBRARY_FULL = f"hai già {service.MAX_MOMENTS_PER_USER} momenti: eliminane qualcuno"
+NOT_FOUND = Text("moment not found", "momento non trovato")
+RENDER_NOT_FOUND = Text("render not found", "render non trovato")
+ANNOTATION_NOT_FOUND = Text("judgment not found", "giudizio non trovato")
+NO_LIVE_PATCH = Text(
+    "there is no live patch yet to take the moment from",
+    "non c'è ancora una patch dal vivo da cui prendere il momento",
+)
+LIVE_MOVED = Text(
+    "the live patch changed while you were recording: try again",
+    "la patch dal vivo è cambiata mentre registravi: riprova",
+)
+LIBRARY_FULL = Text(
+    f"you already have {service.MAX_MOMENTS_PER_USER} moments: delete some",
+    f"hai già {service.MAX_MOMENTS_PER_USER} momenti: eliminane qualcuno",
+)
 
 
 def _unprocessable(message: str) -> HTTPException:
@@ -79,7 +89,7 @@ async def _moment(session: AsyncSession, user: CurrentUser, moment_id: uuid.UUID
     try:
         return await service.get_moment(session, user.id, moment_id)
     except service.MomentNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
 
 
 @router.get("")
@@ -93,7 +103,7 @@ async def get_moments(
     try:
         rows = await service.list_moments(session, user.id, limit=limit + 1, before=before)
     except service.MomentNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     page = rows[:limit]
     ids = [m.id for m in page]
     renders = await renders_of(session, ids)
@@ -126,9 +136,9 @@ async def post_moment(
     if body.patch is None:
         live = await find_live_patch(session, user.id)
         if live is None:
-            raise HTTPException(status.HTTP_409_CONFLICT, NO_LIVE_PATCH)
+            raise HTTPException(status.HTTP_409_CONFLICT, read(NO_LIVE_PATCH))
         if body.live_version is not None and live.version != body.live_version:
-            raise HTTPException(status.HTTP_409_CONFLICT, LIVE_MOVED)
+            raise HTTPException(status.HTTP_409_CONFLICT, read(LIVE_MOVED))
         patch = Patch.model_validate(live.patch)
         patch_id = live.document_id
     else:
@@ -139,7 +149,9 @@ async def post_moment(
         except InvalidPatch as error:
             raise _unprocessable(str(error)) from None
         except PatchNotFound:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "patch non trovata") from None
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND, say("patch not found", "patch non trovata")
+            ) from None
     try:
         moment = await service.create_moment(
             session,
@@ -153,7 +165,7 @@ async def post_moment(
         )
         await ensure_render(session, moment)
     except service.MomentLimit:
-        raise HTTPException(status.HTTP_409_CONFLICT, LIBRARY_FULL) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, read(LIBRARY_FULL)) from None
     except RenderFailed as error:
         raise _unprocessable(str(error)) from None
     await session.commit()
@@ -174,7 +186,7 @@ async def retitle(
     try:
         moment = await service.rename_moment(session, user.id, moment_id, clean_title(body.title))
     except service.MomentNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     await session.commit()
     return await _detail(session, moment)
 
@@ -185,7 +197,7 @@ async def delete_one(moment_id: uuid.UUID, user: CurrentUser, session: SessionDe
     try:
         await service.delete_moment(session, user.id, moment_id)
     except service.MomentNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     await session.commit()
 
 
@@ -215,7 +227,7 @@ async def get_audio(
         render = await get_render(session, moment_id, render_id)
         audio = await audio_of(session, render)
     except RenderNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, RENDER_NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(RENDER_NOT_FOUND)) from None
     return Response(
         content=audio.content,
         media_type=audio.media_type,
@@ -235,7 +247,12 @@ async def annotate(
     words = clean_words(body.words)
     note = clean_note(body.note)
     if body.valence is None and body.arousal is None and not words and note is None:
-        raise _unprocessable("un giudizio vuoto: dai valenza, attivazione, parole o una nota")
+        raise _unprocessable(
+            say(
+                "an empty judgment: give valence, arousal, words or a note",
+                "un giudizio vuoto: dai valenza, attivazione, parole o una nota",
+            )
+        )
     render_id = body.render_id
     try:
         if render_id is not None:
@@ -244,7 +261,7 @@ async def annotate(
             latest = (await renders_of(session, [moment.id])).get(moment.id, [])
             render_id = latest[0].id if latest else None
     except RenderNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, RENDER_NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(RENDER_NOT_FOUND)) from None
     annotation = await service.add_annotation(
         session,
         moment,
@@ -266,7 +283,7 @@ async def delete_annotation(
     try:
         await service.delete_annotation(session, user.id, moment_id, annotation_id)
     except service.MomentNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(NOT_FOUND)) from None
     except service.AnnotationNotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, ANNOTATION_NOT_FOUND) from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, read(ANNOTATION_NOT_FOUND)) from None
     await session.commit()

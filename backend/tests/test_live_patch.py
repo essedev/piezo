@@ -89,7 +89,7 @@ async def test_rejected_changes_leave_no_trace(session: AsyncSession, catalog: C
     before = dict(live.patch)
     remove = ops({"op": "remove_module", "id": "prisma-1"})
 
-    with pytest.raises(OperationError, match="non esiste"):
+    with pytest.raises(OperationError, match="there is no module"):
         await apply_change(
             session, user.id, ops({"op": "remove_module", "id": "nope"}), PAGE, catalog
         )

@@ -23,6 +23,7 @@ from starlette.websockets import WebSocketDisconnect
 from app.auth.deps import websocket_session
 from app.auth.sessions import web_session_active
 from app.core.db import get_sessionmaker
+from app.core.locale import Text, read, set_locale
 from app.engine.catalog import Catalog, get_catalog
 from app.live.hub import POLICY_VIOLATION, Connection, LiveHub, hub_of
 from app.live.protocol import (
@@ -31,6 +32,7 @@ from app.live.protocol import (
     Arrange,
     ClientMessage,
     Init,
+    Language,
     Presence,
     Undo,
     change_message,
@@ -62,9 +64,9 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 Sessions = async_sessionmaker[AsyncSession]
-NO_LIVE_PATCH = "la patch dal vivo non c'è ancora"
-UNREADABLE = "messaggio non valido"
-ALREADY_ARRANGED = "i moduli sono già in ordine"
+NO_LIVE_PATCH = Text("there is no live patch yet", "la patch dal vivo non c'è ancora")
+UNREADABLE = Text("invalid message", "messaggio non valido")
+ALREADY_ARRANGED = Text("the modules are already in order", "i moduli sono già in ordine")
 
 
 @router.websocket("/ws/live")
@@ -138,12 +140,12 @@ class _Channel:
                     return
                 text = message.get("text")
                 if text is None:
-                    await self._reject(None, UNREADABLE)
+                    await self._reject(None, read(UNREADABLE))
                     continue
                 try:
                     parsed = CLIENT_MESSAGE.validate_json(text)
                 except ValidationError:
-                    await self._reject(None, UNREADABLE)
+                    await self._reject(None, read(UNREADABLE))
                     continue
                 await self._handle(parsed)
 
@@ -164,6 +166,10 @@ class _Channel:
             self.connection.audio = message.audio
             self.connection.notes = tuple(sorted(set(message.notes)))
             return
+        if isinstance(message, Language):
+            # The messages are handled in one task: the language lasts until the next one.
+            set_locale(message.language)
+            return
         async with self.hub.lock(self.user_id):
             if isinstance(message, Init):
                 await self._init(message)
@@ -176,7 +182,7 @@ class _Channel:
             except AlreadyApplied:
                 await self._reject(request_id, None)
             except LivePatchNotFound:
-                await self._reject(request_id, NO_LIVE_PATCH)
+                await self._reject(request_id, read(NO_LIVE_PATCH))
             except OperationError as error:
                 await self._reject(request_id, str(error))
             else:
@@ -207,7 +213,7 @@ class _Channel:
                 *arrange_operations(Patch.model_validate(live.patch), self.catalog)
             ]
             if not moves:
-                raise OperationError(ALREADY_ARRANGED)
+                raise OperationError(read(ALREADY_ARRANGED))
             return await apply_change(
                 session, self.user_id, moves, self.author, self.catalog, request_id=message.id
             )

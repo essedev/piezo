@@ -5,8 +5,9 @@ piezo makes its first account in the page, app/auth/first_account.py).
     uv run python -m app.users.cli set-password --email ada@example.com
     uv run python -m app.users.cli deactivate --email ada@example.com
 
-The password is asked without echo, twice; --password-stdin reads it from the first line of
-standard input instead, for scripts (the E2E setup). Exit code 0 on success, 1 on error.
+Its messages are in English. The password is asked without echo, twice; --password-stdin reads
+it from the first line of standard input instead, for scripts (the E2E setup). Exit code 0 on
+success, 1 on error.
 """
 
 import argparse
@@ -24,16 +25,16 @@ from app.users.service import UserError, create_user, deactivate_user, set_passw
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="app.users.cli", description="Account di piezo.")
+    parser = argparse.ArgumentParser(prog="app.users.cli", description="The accounts of piezo.")
     commands = parser.add_subparsers(dest="command", required=True)
-    create = commands.add_parser("create", help="crea un utente")
+    create = commands.add_parser("create", help="creates a user")
     create.add_argument("--email", required=True)
-    create.add_argument("--name", required=True, help="nome visualizzato")
+    create.add_argument("--name", required=True, help="the name to show")
     create.add_argument("--password-stdin", action="store_true")
-    reset = commands.add_parser("set-password", help="cambia la password e chiude le sessioni")
+    reset = commands.add_parser("set-password", help="changes the password and closes the sessions")
     reset.add_argument("--email", required=True)
     reset.add_argument("--password-stdin", action="store_true")
-    deactivate = commands.add_parser("deactivate", help="disattiva un utente e i suoi accessi")
+    deactivate = commands.add_parser("deactivate", help="deactivates a user and their logins")
     deactivate.add_argument("--email", required=True)
     return parser
 
@@ -42,8 +43,8 @@ def _read_password(from_stdin: bool, stdin: TextIO) -> str:
     if from_stdin:
         return stdin.readline().rstrip("\r\n")
     password = getpass.getpass("Password: ")
-    if getpass.getpass("Ripeti la password: ") != password:
-        raise UserError("le due password non coincidono")
+    if getpass.getpass("Repeat the password: ") != password:
+        raise UserError("the two passwords do not match")
     return password
 
 
@@ -62,16 +63,16 @@ async def run(
                 case "create":
                     password = _read_password(args.password_stdin, stdin)
                     user = await create_user(session, args.email, args.name, password)
-                    message = f"creato {user.email} ({user.id})"
+                    message = f"created {user.email} ({user.id})"
                 case "set-password":
                     password = _read_password(args.password_stdin, stdin)
                     user = await set_password(session, args.email, password, now)
-                    message = f"password cambiata per {user.email}, sessioni chiuse"
+                    message = f"password changed for {user.email}, sessions closed"
                 case _:
                     user = await deactivate_user(session, args.email, now)
-                    message = f"disattivato {user.email}, accessi revocati"
+                    message = f"deactivated {user.email}, logins revoked"
     except (UserError, WeakPassword) as error:
-        print(f"errore: {error}", file=sys.stderr)
+        print(f"error: {error}", file=sys.stderr)
         return 1
     print(message, file=stdout)
     return 0

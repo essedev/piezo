@@ -168,7 +168,7 @@ async def test_embed_missing_measures_songs_rendered_without_clap(
 
         out = io.StringIO()
         assert await cli.run(["embed-missing"], sessions, stdout=out) == 0, out.getvalue()
-        assert "embedding dei brani calcolati: 1" in out.getvalue()
+        assert "embeddings of songs computed: 1" in out.getvalue()
         async with sessions() as session:
             song = await session.get(SavedSong, song_id)
             render = await session.scalar(select(SongRender).where(SongRender.song_id == song_id))

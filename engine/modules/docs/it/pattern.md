@@ -7,9 +7,9 @@ Una corona di sedici grani da far scorrere fra le dita, uno a ogni colpo del Clo
 
 A ogni fronte di salita del Clock il Rosario va al passo successivo, fino a Passi, poi ricomincia. Se il passo è Attivo e passa il suo Caso, apre il Gate per la sua Durata, una parte del tempo fra due colpi del Clock: 0,5 è metà passo, 1 tutto il passo meno un campione, così il passo dopo riparte. Il primo passo, quando il Rosario non sa ancora quanto dura un passo, tiene il Gate aperto quanto il Clock.
 
-L'Altezza è la Nota del passo, la Velocità è 1 sui passi con l'Accento e Senza accento sugli altri: portata alla Cv di una [Valvola](vca) o a un parametro, fa i colpi forti e quelli deboli.
+L'Altezza è la Nota del passo, la Velocità è 1 sui passi con l'Accento e Senza accento sugli altri: portata al Controllo di una [Valvola](vca) o a un parametro, fa i colpi forti e quelli deboli.
 
-Il Caso si tira a ogni passo con un generatore con il suo Seme, lo stesso nella pagina e nei render: con lo stesso Seme il Rosario salta sempre gli stessi passi. Si tira anche sui passi spenti, così cambiare un passo non sposta i salti degli altri.
+Il Caso si tira a ogni passo con un generatore con il suo Seme, lo stesso nella pagina e nei render: ripartendo da capo con lo stesso Seme, il Rosario salta gli stessi passi negli stessi giri. Si tira anche sui passi spenti, così cambiare un passo non sposta i salti degli altri.
 
 ## Controlli
 
@@ -34,6 +34,6 @@ Ogni manopola si può anche muovere con un cavo collegato direttamente a lei.
 
 ## Da provare
 
-- Un Pendolo in sedicesimi, il Gate a un [Tamburo](drum), la Velocità alla Cv di una Valvola dopo il Tamburo: accenti sul primo e sul quinto passo, Senza accento a 0,4, ed ecco un charleston che respira.
-- Caso a 0,6 sui passi dispari: lo stesso ritmo che a ogni giro perde qualche colpo, sempre gli stessi finché non cambi il Seme.
-- Durate corte sui passi pari e lunghe sui dispari verso un [Respiro](env) con Sustain alto: un basso che alterna note staccate e legate.
+- Un Pendolo in sedicesimi, il Gate a un [Tamburo](drum), la Velocità al Controllo di una Valvola dopo il Tamburo: accenti sul primo e sul quinto passo, Senza accento a 0,4, ed ecco un charleston che respira.
+- Caso a 0,6 sui passi dispari: lo stesso ritmo, che a ogni giro perde colpi diversi. Il Seme decide quali: a ogni ascolto sono gli stessi, finché non lo cambi.
+- Durate corte sui passi pari e lunghe sui dispari verso un [Respiro](env) con Sostegno alto: un basso che alterna note staccate e legate.

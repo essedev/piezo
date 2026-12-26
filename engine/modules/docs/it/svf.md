@@ -10,8 +10,8 @@ Un suono è fatto di tante frequenze, dalla fondamentale agli armonici acuti. La
 ## Controlli
 
 - **Taglio**: la frequenza attorno a cui la Lente divide il suono, in hertz.
-- **Risonanza**: quanto la Lente enfatizza le frequenze vicine al taglio. A zero non c'è nessun picco; verso il massimo il filtro fischia e un suono che cade proprio sul taglio esce molto più forte: abbassa il volume prima di salire.
-- **Quantità modulazione**: di quante ottave il segnale sulla presa CV taglio sposta il taglio. Negativa, lo sposta al contrario.
+- **Risonanza**: quanto la Lente enfatizza le frequenze vicine al taglio. A zero non c'è nessun picco; verso il massimo il filtro fischia e un suono che cade proprio sul taglio esce molto più forte: abbassa il volume prima di salire. Nel Notch, invece, alzarla stringe il buco.
+- **Quantità modulazione**: di quante ottave il segnale sulla presa CV taglio sposta il taglio. Parte da zero, e a zero il segnale non fa niente; negativa, sposta il taglio al contrario.
 
 ## Prese
 
@@ -26,4 +26,4 @@ Un suono è fatto di tante frequenze, dalla fondamentale agli armonici acuti. La
 
 - Un [Cristallo](osc) nella Lente, il Passa-banda all'[Altoparlante](output) e una [Marea](lfo) lenta nel CV taglio con Quantità modulazione a 2: la fascia scorre su e giù e il suono sembra parlare.
 - Passa-basso a sinistra e Passa-alto a destra dell'Altoparlante: lo stesso suono si apre in due, il corpo da una parte e il brillio dall'altra.
-- Risonanza a 0,8 e il Notch al posto del Passa-basso: con un [Respiro](env) nel CV taglio il buco corre attraverso il suono a ogni nota, come un phaser.
+- Risonanza a zero, dove il buco è più largo, e il Notch all'Altoparlante: con un [Respiro](env) nel CV taglio e Quantità modulazione a 3 il buco corre attraverso il suono a ogni nota, come un phaser.

@@ -23,4 +23,4 @@ Tiene in memoria il suono e lo rimanda fuori dopo il Tempo scelto. Una parte di 
 
 - Tempo pari a tre ottavi del Pendolo (a 120 bpm sono 0,75 s): le eco cadono fuori battuta e intrecciano la melodia con sé stessa.
 - Ripetizioni a 0,85 e Tono a 1500 Hz: le note si allungano in una scia scura che dura secondi.
-- Una Marea lentissima, attraverso una Leva, sul Tempo non si può: il Tempo non ha una presa. Giralo a mano mentre suona, per sentire il nastro che si piega.
+- Gira il Tempo mentre suona, per sentire il nastro che si piega. Poi lascialo fare a una [Marea](lfo) lenta: un cavo può finire anche su una manopola, e con una profondità piccola l'eco ondeggia appena, come un nastro consumato.

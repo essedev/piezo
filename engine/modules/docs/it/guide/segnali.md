@@ -13,7 +13,7 @@ Un valore che si muove lentamente o resta fermo, e dice a un altro modulo come c
 
 ## Gate, rosa
 
-Un segnale che vale solo acceso o spento, 1 o 0. Il gate della Tastiera resta acceso finché tieni premuto un tasto; il [Pendolo](clock) manda impulsi brevi, uno per battito. Il gate dice quando succede qualcosa: quando una nota inizia, quando finisce, quando avanzare di un passo.
+Un segnale che vale solo acceso o spento, 1 o 0. Il gate della Tastiera resta acceso finché tieni premuto un tasto; il [Pendolo](clock) manda impulsi regolari, accesi per metà del tempo e spenti per l'altra metà. Il gate dice quando succede qualcosa: quando una nota inizia, quando finisce, quando avanzare di un passo.
 
 ## L'altezza delle note
 

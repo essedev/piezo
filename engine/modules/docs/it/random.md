@@ -21,4 +21,4 @@ Quando arriva un impulso sulla presa Clock sceglie un valore a caso e lo tiene f
 ## Da provare
 
 - Manda l'Uscita all'Altezza del Cristallo con Su note acceso: una melodia che si inventa da sola.
-- Mandala a CV taglio del Prisma: il timbro cambia a ogni battito.
+- Mandala a CV taglio del Prisma, con Quantità modulazione a 2: il timbro cambia a ogni battito.

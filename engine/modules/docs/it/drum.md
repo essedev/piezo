@@ -25,6 +25,6 @@ Ogni volta che il Gate si apre parte un colpo. Il corpo è un'onda tonda che par
 
 ## Da provare
 
-- Un [Pendolo](clock) a 120 bpm con Suddivisione 1 sul Gate, e il Tamburo con i valori di partenza: una cassa dritta, un colpo per battito. Con un [Ingranaggio](divider) in mezzo batte un colpo su due.
+- Un [Pendolo](clock) a 120 bpm con Suddivisione 1 sul Gate, e il Tamburo con i valori di partenza: una cassa dritta, un colpo per battito. Con un [Ingranaggio](divider) in mezzo, Rapporto a 2, batte un battito sì e uno no.
 - Per un rullante: Intonazione -5, Durata 0,25 s, Caduta 0,1, Rumore 0,6. Per un charleston: Durata 0,08 s, Rumore e Tono al massimo, e una [Moneta](coin) prima del Gate perché qualche colpo salti.
 - Il [Carillon](sequencer) sull'Altezza e il suo gate sul Gate, Intonazione -12 e Caduta 0,2: un basso percussivo che suona la melodia, come quelli delle vecchie drum machine.

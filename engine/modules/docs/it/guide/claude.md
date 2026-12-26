@@ -12,6 +12,7 @@ Claude parla con piezo attraverso MCP, un protocollo con cui un assistente usa s
 - Leggere la patch, il catalogo dei moduli e le pagine di Studio, le stesse che leggi tu.
 - Aggiungere e togliere moduli, collegare e scollegare cavi, girare le manopole, disporre i moduli.
 - Elencare le tue patch e le demo, aprirne una, salvare quando glielo chiedi.
+- Comporre brani a più tracce, o proporne più versioni che poi scegli tu fra le **Bozze**.
 - Controllare la patch senza ascoltarla, per trovare quello che la terrebbe in silenzio.
 - Renderizzare la patch con lo stesso motore del browser e misurarla: volume, brillantezza, ruvidità, attacco, altezza, tonalità, tempo.
 - Leggere i tuoi momenti salvati e i giudizi che gli hai dato, per capire cosa senti tu in un suono.

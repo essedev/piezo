@@ -5,7 +5,7 @@ La marea sale e scende così piano che non la vedi muoversi, ma dopo un'ora la s
 
 ## Come funziona
 
-È un oscillatore come il Cristallo, ma lentissimo: invece di vibrare centinaia di volte al secondo compie un giro in qualche secondo, o in qualche minuto. Non si ascolta, si collega: la sua Uscita è un segnale di controllo che va da -1 a 1, da mandare dove qualcosa deve muoversi da solo. In gergo è un LFO, low frequency oscillator.
+È un oscillatore come il Cristallo, ma lentissimo: invece di vibrare centinaia di volte al secondo compie un giro in qualche secondo, anche in più di un minuto. Non si ascolta, si collega: la sua Uscita è un segnale di controllo che va da -1 a 1, da mandare dove qualcosa deve muoversi da solo. In gergo è un LFO, low frequency oscillator.
 
 La Forma sceglie il modo in cui sale e scende. Da sinistra a destra: sinusoide, morbida e regolare; triangolo, che sale e scende dritto; dente di sega, che sale piano e ricade di colpo; quadra, che salta fra due valori; caso morbido, che a ogni giro sceglie un punto nuovo e ci scivola. Nelle posizioni intermedie le forme vicine si mescolano.
 
@@ -23,6 +23,6 @@ La Forma sceglie il modo in cui sale e scende. Da sinistra a destra: sinusoide, 
 
 ## Da provare
 
-- Velocità 0,07 e Uscita al CV taglio del Prisma: il filtro si apre e si chiude in circa otto battute.
+- Velocità 0,07 e Uscita al CV taglio del Prisma, con Quantità modulazione a 2: il filtro si apre e si chiude in circa otto battute.
 - Forma tutta a destra, Velocità 0,3 e Uscita al CV forma del Cristallo: il timbro cambia sempre, senza mai ripetersi.
-- Uscita in una Leva con Quantità 0,02 e poi all'Altezza: un vibrato leggero.
+- Velocità 5 e Uscita in una Leva con Quantità 0,02 e poi all'Altezza: un vibrato leggero.

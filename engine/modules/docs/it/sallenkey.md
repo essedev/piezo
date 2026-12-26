@@ -10,10 +10,10 @@ Come il [Prisma](ladder) e la [Lente](svf), la Brace lascia passare una parte de
 ## Controlli
 
 - **Taglio**: la frequenza oltre la quale il suono si attenua, in hertz.
-- **Risonanza**: quanto il filtro enfatizza le frequenze vicine al taglio. Da 0,9 in su la Brace fischia da sola, anche senza niente in ingresso.
+- **Risonanza**: quanto il filtro enfatizza le frequenze vicine al taglio. Da 0,9 in su basta un suono qualunque per accenderla, e poi la Brace fischia da sola, anche quando l'ingresso torna in silenzio.
 - **Spinta**: quanto forte il suono entra nella saturazione, in decibel. A zero la colora appena, in alto la riempie di armonici e la schiaccia.
 - **Modo**: passa-basso, che tiene i bassi e scurisce, o passa-alto, che tiene gli acuti e assottiglia.
-- **Quantità modulazione**: di quante ottave il segnale sulla presa CV taglio sposta il taglio. Negativa, lo sposta al contrario.
+- **Quantità modulazione**: di quante ottave il segnale sulla presa CV taglio sposta il taglio. Parte da zero, e a zero il segnale non fa niente; negativa, sposta il taglio al contrario.
 
 ## Prese
 
@@ -24,5 +24,5 @@ Come il [Prisma](ladder) e la [Lente](svf), la Brace lascia passare una parte de
 ## Da provare
 
 - Un [Cristallo](osc) grave nella Brace, Risonanza a 0,85 e Spinta a 18: con un [Respiro](env) nel CV taglio e Quantità modulazione a 3 ogni nota ruggisce e si richiude.
-- Risonanza al massimo e niente in ingresso: la Brace diventa un oscillatore. Collega l'Altezza della [Tastiera](keyboard) a CV taglio con Quantità modulazione a 1 e suonala.
+- Risonanza al massimo e un solo colpo corto nell'ingresso, per esempio un [Tamburo](drum), per accenderla: la Brace diventa un oscillatore e non smette più. Collega l'Altezza della [Tastiera](keyboard) a CV taglio con Quantità modulazione a 1 e suonala.
 - Modo passa-alto, Taglio a 400 Hz e Risonanza a 0,7 su un accordo della [Grotta](reverb): il riverbero perde il fango dei bassi e resta un alone metallico.

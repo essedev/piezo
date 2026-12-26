@@ -10,7 +10,7 @@ Il suono passa attraverso una fila di stadi, fino a otto per lato. Ogni stadio l
 ## Controlli
 
 - **Ampiezza**: quanto sono lunghi i ritardi. Bassa, la nuvola è stretta e un po' metallica; alta, il colpo si allarga fino a un decimo di secondo e oltre.
-- **Diffusione**: quanto ogni stadio rimescola il suono. A zero gli stadi lo lasciano passare com'è, verso il massimo l'attacco si scioglie del tutto.
+- **Diffusione**: quanto ogni stadio rimescola il suono. A zero gli stadi lo ritardano soltanto, e l'attacco resta netto; verso il massimo si scioglie del tutto.
 - **Stadi**: quanti stadi usare, da 1 a 8. Ognuno in più rende la nuvola più fitta e un po' più lunga; cambiarlo mentre suona non fa scatti.
 - **Movimento**: quanto i ritardi ondeggiano piano nel tempo. Toglie quel suono di tubo che una nuvola ferma può avere, e la rende viva.
 - **Mix**: quanta nebbia rispetto al suono diretto. A zero passa solo il suono com'è, a uno solo la nuvola.

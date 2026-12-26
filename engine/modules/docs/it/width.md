@@ -9,7 +9,7 @@ Un suono stereo si può dividere in due parti: quello che i due lati hanno in co
 
 ## Controlli
 
-- **Larghezza**: quanto è aperto il suono. A zero tutto al centro, a uno com'era, a due più largo. Oltre l'uno i lati si fanno così diversi che, ascoltati in mono, perdono un po' di corpo.
+- **Larghezza**: quanto è aperto il suono. A zero tutto al centro, a uno com'era, a due più largo. Quello che aggiungi ai lati si sente solo in stereo: in mono i lati si annullano e resta il centro.
 - **Bilanciamento**: sposta il peso fra i due lati, abbassando quello da cui ti allontani. Al centro i due lati restano come sono.
 
 ## Prese

@@ -9,13 +9,13 @@ I tasti sono disposti come quelli di un pianoforte, su due file:
 
 - La fila centrale suona i tasti bianchi: A è il Do, poi S, D, F, G, H, J, K per Re, Mi, Fa, Sol, La, Si e il Do sopra. L e il tasto dopo la L arrivano al Re e al Mi sopra.
 - La fila sopra suona i neri: W, E tra Do, Re e Mi, poi T, Y, U tra Fa, Sol, La e Si, O e P nell'ottava sopra.
-- Z abbassa di un'ottava, X alzala. All'inizio A è il Do centrale, e puoi scendere o salire di tre ottave.
+- Z abbassa di un'ottava, X alza. All'inizio A è il Do centrale, e puoi scendere o salire di tre ottave.
 
 I tasti contano per la loro posizione, non per la lettera stampata: su una tastiera italiana il tasto dopo la L è la ò. Dalla tastiera del computer ogni nota ha la stessa forza; la **Velocità** cambia solo con una tastiera MIDI.
 
-## Una nota alla volta
+## Una nota alla volta, o più insieme
 
-La Tastiera è monofonica: suona una nota alla volta. Se ne premi un'altra mentre tieni la prima vince l'ultima, e lasciandola torni a quella di prima.
+Appena aggiunta, la Tastiera è monofonica: suona una nota alla volta. Se ne premi un'altra mentre tieni la prima vince l'ultima, e lasciandola torni a quella di prima. Per suonare accordi alza la sua manopola **Voci**, fino a 16.
 
 ## Tastiere MIDI
 

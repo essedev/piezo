@@ -5,11 +5,12 @@ Quello che vedi sul canvas è la patch aperta. Come in un editor di testo, apri 
 
 ## Il menu principale
 
-Dopo il login arrivi al menu principale, che puoi riaprire dal menu File o con ⌘O. Ci trovi tre cose:
+Dopo il login arrivi al menu principale, che puoi riaprire dal menu File o con ⌘O. Ci trovi:
 
 - **Patch aperta**: quella su cui stai lavorando, con **Riprendi** per tornarci.
 - **Le mie patch**: le patch che hai salvato, da aprire, rinominare, duplicare o eliminare. Con **Nuova cartella** le raggruppi: **Sposta**, su una patch, la mette in una cartella o la tira fuori. Una cartella si apre e si chiude con un clic sul suo nome; eliminarla non cancella le patch, che tornano fuori dalle cartelle.
 - **Nuova patch**: una patch vuota oppure una delle demo, ognuna con una riga su cosa insegna.
+- **Brani**, **Bozze** e **I miei momenti**: la musica che hai scritto, le versioni proposte da un agente e quello che hai registrato suonando.
 
 ## Salvare
 

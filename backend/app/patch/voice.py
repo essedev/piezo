@@ -1,4 +1,4 @@
-"""Voices (docs/features/subpatch.md #Libreria delle voci): saved patches with the face of a
+"""Voices (docs/features/subpatch.md #Voice library (S5)): saved patches with the face of a
 sub-patch, copied into a patch as a definition that keeps the link to where it came from.
 
 The Python twin of frontend/src/features/subpatch/lib/voice.ts; contracts/voices keeps the two
@@ -18,11 +18,11 @@ MAX_DEFINITION_NAME = 60
 
 
 class NotAVoice(ValueError):
-    """A saved patch that cannot become a sub-patch; the message is for the user, in Italian."""
+    """A saved patch that cannot become a sub-patch; the message is for the user."""
 
 
 def is_voice(patch: Patch) -> bool:
-    """Whether a patch can enter another as a sub-patch: an Uscita to be heard through, and no
+    """Whether a patch can enter another as a sub-patch: an Outlet to be heard through, and no
     sub-patches of its own (they do not nest)."""
     return not patch.definitions and any(m.type == OUTLET for m in patch.modules)
 

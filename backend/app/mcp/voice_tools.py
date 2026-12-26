@@ -1,4 +1,4 @@
-"""The voice tools of the MCP server (docs/features/subpatch.md #Libreria delle voci): the voices
+"""The voice tools of the MCP server (docs/features/subpatch.md #Voice library (S5)): the voices
 of the factory and the saved patches that enter another as sub-patches, what the user thought of
 the music they played in, and the writes that put one in the live patch, bring it up to date or
 save one.

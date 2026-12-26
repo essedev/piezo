@@ -1,8 +1,8 @@
-"""The library of voices (docs/features/subpatch.md #Libreria delle voci): the saved patches that
+"""The library of voices (docs/features/subpatch.md #Voice library (S5)): the saved patches that
 can enter another as a sub-patch and the ones piezo comes with (app/library/factory.py), with
 what the user thought of the music they played in.
 
-A voice is not judged on its own: it has no notes, and an Ingresso plays nothing alone. Its
+A voice is not judged on its own: it has no notes, and an Inlet plays nothing alone. Its
 judgments are those of the moments and song renders that used it, through a definition copied
 from it (source_patch_id) or a moment played on the voice itself. Nothing is stored apart: the
 link is in the patches the judgments are of.
@@ -75,7 +75,7 @@ async def list_voices(session: AsyncSession, user_id: uuid.UUID, catalog: Catalo
     """The user's voices and the factory's, the most liked first; then the user's own by name,
     then the factory's in its order."""
     voices: list[Voice] = []
-    # Only the patches with an Uscita are read whole.
+    # Only the patches with an Outlet are read whole.
     candidates = [
         row.id for row in await list_patches(session, user_id) if OUTLET in row.module_types
     ]

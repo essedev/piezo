@@ -1,10 +1,10 @@
 """HTTP endpoints of the user's songs for the page, under /api/songs (cookie session, CSRF guard).
 
 Songs are written by MCP clients (app/mcp/song_tools.py) and by hand in the page, which reads
-and saves the whole document (docs/features/songs.md #La pagina); the page also lists songs,
+and saves the whole document (docs/features/songs.md #The page (P5)); the page also lists songs,
 plays the mix of their renders and records the user's judgments, which only this API creates.
 Judging a render keeps it (app/songs/taste.py). Another user's song and a deleted one answer
-404; problems the user can fix answer 409 or 422 with a readable `detail` in Italian.
+404; problems the user can fix answer 409 or 422 with a readable `detail`.
 """
 
 import uuid

@@ -1,6 +1,6 @@
 """The MCP tools on the user's saved moments, with their measures and judgments: list_moments,
 get_moment, search_moments by description. All patch:read: only the user saves moments and
-judges them, from the page (docs/ARCHITECTURE.md#Decisioni chiave). Renders of patches are in
+judges them, from the page (docs/ARCHITECTURE.md#Key decisions). Renders of patches are in
 app/mcp/render_tools.py.
 """
 

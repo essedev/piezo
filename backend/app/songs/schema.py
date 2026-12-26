@@ -38,7 +38,7 @@ METER_UNITS = (1, 2, 4, 8, 16)
 
 
 class InvalidSong(ValueError):
-    """A song that cannot be saved or rendered; the message is for the user, in Italian."""
+    """A song that cannot be saved or rendered; the message is for the user."""
 
 
 class SongModel(BaseModel):
@@ -141,7 +141,7 @@ class Automation(SongModel):
 
 
 class SceneEvent(SongModel):
-    """A scene of the track's patch recalled at a beat (docs/features/scenes.md #Brani): its
+    """A scene of the track's patch recalled at a beat (docs/features/scenes.md #Songs (S4)): its
     knobs glide to the scene's values over morph_beats, its choices change on the next bar."""
 
     beat: Annotated[float, Field(ge=0, description="When the recall starts.")]
@@ -249,7 +249,7 @@ def _ends(clip: Clip) -> list[float]:
 
 
 def song_errors(song: Song, catalog: Catalog) -> list[str]:
-    """Every problem of a song beyond its shape, as sentences in Italian; empty when valid."""
+    """Every problem of a song beyond its shape, as sentences for the user; empty when valid."""
     errors: list[str] = []
     seen: set[str] = set()
     for track in song.tracks:

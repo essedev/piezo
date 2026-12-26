@@ -1,4 +1,4 @@
-"""Scene events in songs (docs/features/scenes.md #Brani): how they turn knobs over a track,
+"""Scene events in songs (docs/features/scenes.md #Songs (S4)): how they turn knobs over a track,
 against curves, through exposed knobs, and that a song with them sounds like the same song
 with the curves written by hand."""
 

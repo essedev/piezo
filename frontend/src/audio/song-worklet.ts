@@ -1,4 +1,4 @@
-// AudioWorklet processor that plays a song (docs/features/songs.md #La pagina): one engine per
+// AudioWorklet processor that plays a song (docs/features/songs.md #The page (P5)): one engine per
 // track (song-track.ts), each fed its notes and parameter changes block by block, as
 // renderMoment does, so a track sounds sample for sample as the backend renders it. The tracks
 // are summed by their gains, balance and level steps, as the backend's mix: no limiter here,

@@ -1,5 +1,5 @@
 """The drafts of the teaser round balanced with the measures of a render (docs/features/songs.md
-#Equilibrio del mix), as an agent would: a copy of each draft, its tracks' gains moved until the
+#Mix balance), as an agent would: a copy of each draft, its tracks' gains moved until the
 mix's balance warnings go, then brought to a loudness target. The mixes go to out/ next to the
 first ones, as "<draft>-bilanciata.flac", for listening side by side.
 

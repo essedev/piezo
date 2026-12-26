@@ -1,4 +1,4 @@
-"""The messages of the live session on /ws/live (docs/features/live-session.md#Protocollo).
+"""The messages of the live session on /ws/live (docs/features/live-session.md#Protocol).
 
 Client messages are parsed with Pydantic, as strictly as the operations they carry; server
 messages are plain JSON objects built here, so their shape is in one place.
@@ -51,7 +51,7 @@ class Init(_Message):
 
 
 class Arrange(_Message):
-    """Lay the modules out by signal flow ("Disponi"): one undoable change of moves."""
+    """Lay the modules out by signal flow ("Arrange modules"): one undoable change of moves."""
 
     type: Literal["arrange"]
     # Chosen by the client, as for apply: its own change and a resend are recognized by it.

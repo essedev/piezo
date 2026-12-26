@@ -1,4 +1,4 @@
-// The typed client of the library of voices (docs/features/subpatch.md #Libreria delle voci):
+// The typed client of the library of voices (docs/features/subpatch.md #Voice library (S5)):
 // the factory's and the saved patches that can enter a patch as sub-patches, with their taste.
 import type { Patch } from "@engine/patch";
 import { apiCall } from "../../../lib/api-client";

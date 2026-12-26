@@ -1,4 +1,4 @@
-"""The mix of a song beyond each track's fixed gain and balance (docs/features/songs.md #Mix):
+"""The mix of a song beyond each track's fixed gain and balance (docs/features/songs.md #Mix (P3)):
 a track's level curve, the limiter on the mix and the loudness it is brought to.
 
 The level and limiter act after the engine, as the gain does.

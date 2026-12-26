@@ -1,4 +1,4 @@
-// The song laid out in time (docs/features/songs.md #La pagina): a row per track with its clips
+// The song laid out in time (docs/features/songs.md #The page (P5)): a row per track with its clips
 // and their notes, its curves and its scene events over a ruler of bars, and the playhead.
 import { barBeats, playedNotes, type Song, type SongTrack } from "@engine/song";
 import { BEAT_PX, shownBeats } from "../lib/layout";

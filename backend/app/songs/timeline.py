@@ -3,12 +3,12 @@
 The rule of moments applies after this (render_moment in the engine's bindings): this module
 only turns beats into seconds. A clip cuts the notes it holds at its end; an automation curve
 becomes steps every AUTOMATION_STEP_S along its ramps, which the modules smooth as they do a
-knob turned by hand. The page will play songs with the same rule (docs/features/songs.md).
+knob turned by hand. The page plays songs with the same rule (docs/features/songs.md).
 
-Scene events (docs/features/scenes.md #Brani) are worked out on the unrolled patch, as a recall
-in the page: each knob a scene moves glides from the value it has at that instant, its choices
-change on the next bar of the song. On a knob that a curve and scenes both move, whichever
-started last holds it.
+Scene events (docs/features/scenes.md #Songs (S4)) are worked out on the unrolled patch, as a
+recall in the page: each knob a scene moves glides from the value it has at that instant, its
+choices change on the next bar of the song. On a knob that a curve and scenes both move,
+whichever started last holds it.
 """
 
 import itertools

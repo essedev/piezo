@@ -1,4 +1,4 @@
-// Voices (docs/features/subpatch.md #Libreria delle voci): saved patches with the face of a
+// Voices (docs/features/subpatch.md #Voice library (S5)): saved patches with the face of a
 // sub-patch, copied into a patch as a definition that keeps the link to where it came from.
 // The TypeScript twin of backend/app/patch/voice.py; contracts/voices keeps the two aligned.
 import type { Catalog } from "@engine/piezo_engine";
@@ -17,7 +17,7 @@ import { freeDefinitionId } from "./subpatch";
 /** A saved patch that cannot become a sub-patch; the message is for the user. */
 export class NotAVoice extends Error {}
 
-/** Whether a patch can enter another as a sub-patch: an Uscita to be heard through, and no
+/** Whether a patch can enter another as a sub-patch: an Outlet to be heard through, and no
  * sub-patches of its own (they do not nest). */
 export function isVoice(patch: Patch): boolean {
   return !patch.definitions && patch.modules.some((m) => m.type === OUTLET);

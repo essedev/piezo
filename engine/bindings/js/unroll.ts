@@ -1,5 +1,5 @@
 // Unrolling: a patch with sub-patches becomes the modules and cables the engine knows
-// (docs/features/subpatch.md #Srotolamento). Erasable TypeScript only: Node runs this file.
+// (docs/features/subpatch.md #Unrolling). Erasable TypeScript only: Node runs this file.
 // Mirrors backend/app/patch/unroll.py; the shared cases in contracts/unroll keep the two aligned.
 import type { Catalog, ParamSpec } from "./piezo_engine.ts";
 import {

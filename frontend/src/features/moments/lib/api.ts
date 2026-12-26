@@ -1,4 +1,4 @@
-// The typed client of the moments (docs/features/moments.md #API della pagina): the library
+// The typed client of the moments (docs/features/moments.md #Page API): the library
 // under /api/moments, a render's FLAC, and the user's judgments.
 import { apiCall } from "../../../lib/api-client";
 import type { MomentNote } from "./recorder";

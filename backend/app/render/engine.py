@@ -23,7 +23,7 @@ from app.patch.schema import Patch
 from app.patch.unroll import unroll_patch, unrolled_params
 from app.render.features import measure
 
-# The page's AudioContext runs at 48 kHz (docs/ARCHITECTURE.md#Audio nel browser).
+# The page's AudioContext runs at 48 kHz (docs/ARCHITECTURE.md#Audio in the browser).
 RENDER_SAMPLE_RATE = 48000
 AUDIO_MEDIA_TYPE = "audio/flac"
 
@@ -31,7 +31,7 @@ _one_at_a_time = asyncio.Lock()
 
 
 class RenderFailed(Exception):
-    """The engine refused the moment (too many notes at one instant); the message is Italian."""
+    """The engine refused the moment (too many notes at one instant), said for the user."""
 
 
 @dataclass(frozen=True)

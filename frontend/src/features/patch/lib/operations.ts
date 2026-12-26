@@ -1,7 +1,7 @@
 // Every change to a patch is an operation: plain data with an inverse. The canvas and the
 // MCP tools (M3) produce the same operations, so undo, history and sync work for both. Since
 // v4 most operations take `definition`: they then apply inside that sub-patch definition
-// (docs/features/subpatch.md #Operazioni).
+// (docs/features/subpatch.md #Operations).
 import type { Catalog } from "@engine/piezo_engine";
 import {
   LABEL_MAX,

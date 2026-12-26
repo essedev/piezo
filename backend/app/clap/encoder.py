@@ -4,7 +4,7 @@ space where the cosine says how well a description fits a sound.
 The files come from scripts/export_clap.py (make clap in development, a stage of
 deploy/Dockerfile in production): the two encoders, the tokenizer and a manifest that names the
 checkpoint and the export they come from. The embeddings match transformers on torch within
-1e-5 of cosine (docs/ARCHITECTURE.md#Decisioni chiave).
+1e-5 of cosine (docs/ARCHITECTURE.md#Key decisions).
 """
 
 import json

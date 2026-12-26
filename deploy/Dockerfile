@@ -81,7 +81,7 @@ EXPOSE 4695
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
   CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4695/"]
 
-# CLAP for the backend's embeddings (docs/ARCHITECTURE.md#Decisioni chiave): the checkpoint at a
+# CLAP for the backend's embeddings (docs/ARCHITECTURE.md#Key decisions): the checkpoint at a
 # pinned revision, every file checked by SHA-256, exported to ONNX and checked against torch by
 # the same script as `make clap`. Only the ONNX files move on: torch stays in this stage. The
 # registry cache keeps it, so it runs again only when the script, app/clap or the probes change.

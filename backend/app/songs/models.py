@@ -109,7 +109,7 @@ class SavedSong(Entity):
     draft_status: Mapped[str | None] = mapped_column(Text)
     discard_reason: Mapped[str | None] = mapped_column(Text)
     # How far a draft's sound is from the songs already made (1 minus the highest likeness),
-    # the closest of them, and the version measured (docs/features/drafts.md#Novità (G5)).
+    # the closest of them, and the version measured (docs/features/drafts.md#Novelty (G5)).
     novelty: Mapped[float | None] = mapped_column(Double)
     nearest_song_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("song.id"))
     novelty_version: Mapped[int | None] = mapped_column(Integer)
@@ -145,7 +145,7 @@ class SongRender(Record):
     loop: Mapped[bool] = mapped_column(server_default=text("false"))
     status: Mapped[str] = mapped_column(Text)
     progress: Mapped[float] = mapped_column(Double)
-    # Why it failed, in Italian, for the user.
+    # Why it failed, for the user.
     error: Mapped[str | None] = mapped_column(Text)
     # The measures of the mix and of each track, once done (app/songs/render.py).
     report: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

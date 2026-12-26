@@ -1,4 +1,4 @@
-// Scenes in the page (docs/features/scenes.md #Pagina): what a new scene keeps, which scene the
+// Scenes in the page (docs/features/scenes.md #Page): what a new scene keeps, which scene the
 // knobs are on now, and free ids.
 import type { Catalog } from "@engine/piezo_engine";
 import { SUB_PREFIX, moduleSpec, patchCatalog, sceneKey, type Patch } from "@engine/patch";

@@ -12,8 +12,8 @@ namespace piezo {
 inline constexpr int kBlock = 32;
 
 // A cable carries up to this many voices, each kBlock samples after the previous one. A module
-// that receives several voices runs one copy of itself per voice (ARCHITECTURE #Polifonia sui
-// cavi): modules never know they are polyphonic.
+// that receives several voices runs one copy of itself per voice (ARCHITECTURE #Polyphony on
+// cables): modules never know they are polyphonic.
 inline constexpr int kMaxVoices = 16;
 
 // What a port carries: audio, a control voltage (pitch, envelopes, random values) or a gate

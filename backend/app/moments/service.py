@@ -3,7 +3,7 @@
 Every query filters on the owner and on deleted_at, so a user never reaches another user's
 moments nor their own deleted ones: both look like a missing moment. A moment is created only
 by a gesture of the user in the page (app/moments/router.py): the MCP tools read moments and
-render patches, they never save one (docs/ARCHITECTURE.md#Decisioni chiave).
+render patches, they never save one (docs/ARCHITECTURE.md#Key decisions).
 """
 
 import uuid

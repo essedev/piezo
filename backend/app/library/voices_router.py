@@ -1,6 +1,6 @@
 """HTTP endpoints of the library of voices, under /api/voices (cookie session): the voices the
 page can put in a patch as sub-patches, the user's and the factory's, with their taste, and each
-one as an instrument for the track of a song (docs/features/subpatch.md #Libreria delle voci)."""
+one as an instrument for the track of a song (docs/features/subpatch.md #Voice library (S5))."""
 
 from typing import Annotated, Any
 

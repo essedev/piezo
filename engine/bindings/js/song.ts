@@ -1,4 +1,4 @@
-// A song as what the engine plays (docs/features/songs.md #Dai battiti al motore): each track's
+// A song as what the engine plays (docs/features/songs.md #From beats to the engine): each track's
 // notes and parameter changes in seconds, its level steps, the song's length. Erasable
 // TypeScript only. Mirrors backend/app/songs/timeline.py and the song model of
 // backend/app/songs/schema.py; contracts/songs keeps the two aligned, number for number, since

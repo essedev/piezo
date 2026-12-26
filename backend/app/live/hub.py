@@ -1,6 +1,6 @@
 """The open live sockets of this process, by user: who receives a change, and in what order.
 
-One process holds every socket (docs/features/live-session.md#Processo). Each user has an
+One process holds every socket (docs/features/live-session.md#Process). Each user has an
 asyncio lock: a message is handled and its result queued to every socket of the user while
 holding it, so all sockets see the changes in version order. Each socket has its own outbox and
 writer task, so a slow socket never holds up the others.

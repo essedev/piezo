@@ -1,4 +1,4 @@
-"""The voices piezo comes with (docs/features/subpatch.md #Voci di fabbrica): patches/voices at
+"""The voices piezo comes with (docs/features/subpatch.md #Factory voices): patches/voices at
 the repo root (settings.voices_dir), ready to play in anyone's songs and patches from day one.
 
 manifest.json lists them in order, with what a composer needs to choose one: its role, what it

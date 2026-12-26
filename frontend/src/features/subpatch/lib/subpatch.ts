@@ -1,4 +1,4 @@
-// Sub-patches in the page (docs/features/subpatch.md #Pagina): the inside of a definition shown
+// Sub-patches in the page (docs/features/subpatch.md #Page): the inside of a definition shown
 // as a patch of its own, operations bound to a definition, and a sub-patch made from a
 // selection of modules as one group of operations.
 import type { Catalog } from "@engine/piezo_engine";

@@ -2,7 +2,7 @@
 // how long it was held, timed from the first note. Pure, the clock is passed in, so the rules
 // (limits, held notes, a key pressed again) are tested without a browser.
 
-/** A note of a moment, as the backend stores it (docs/features/moments.md #Il momento). */
+/** A note of a moment, as the backend stores it (docs/features/moments.md #The moment). */
 export interface MomentNote {
   time_s: number;
   note: number;

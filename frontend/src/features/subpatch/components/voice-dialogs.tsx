@@ -1,4 +1,4 @@
-// The library of voices in the page (docs/features/subpatch.md #Libreria delle voci): choosing
+// The library of voices in the page (docs/features/subpatch.md #Voice library (S5)): choosing
 // a voice to put in the patch, bringing a copy up to date, saving a sub-patch as a voice.
 import { useState } from "react";
 import type { Catalog } from "@engine/piezo_engine";

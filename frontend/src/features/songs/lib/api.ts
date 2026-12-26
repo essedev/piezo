@@ -1,4 +1,4 @@
-// The typed client of the song document (docs/features/songs.md #La pagina): the page starts a
+// The typed client of the song document (docs/features/songs.md #The page (P5)): the page starts a
 // song, reads it whole and saves it whole, with the version it read.
 import type { Song } from "@engine/song";
 import { apiCall } from "../../../lib/api-client";

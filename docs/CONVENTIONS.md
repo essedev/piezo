@@ -12,7 +12,7 @@ This is a public repository: its prose is in English, whatever language the work
 | Code comments, docstrings, test names | English |
 | `docs/`, `CLAUDE.md`, `.claude/rules/` | English |
 | `README.md` | English; `README.it.md` mirrors it in Italian, in the same commit |
-| The page and the Studio sheets | English and Italian; a new string arrives in both |
+| The page and the Studio pages | English and Italian; a new string arrives in both |
 | Names of modules, jacks and knobs | Italian in the engine's `piezo_*` declarations, English in `engine/modules/labels.en.json`, in the same commit |
 | `docs/concepts/` | Italian: archived mockups, in the language of the page they showed |
 
@@ -50,8 +50,8 @@ The words of the domain and the one rendering each has. Prose and comments use t
 | Draft | Bozza | A song proposed in a round |
 | Round | Giro | The drafts proposed together for one intent |
 | Commitment | Impegno | What a draft binds itself to, so drafts differ by construction |
-| Novelty | Novità | How far a draft sounds from the songs already made |
-| Sheet | Scheda | The Studio page of a module |
+| Novelty | Novità | How far a draft sounds from the songs already made <!-- prose-allow --> |
+| Studio page | Scheda | The page that explains a module, or a chapter of the guide |
 | Wave | Ondata | A group of milestones of December 2026 (wave 1 to wave 3); not the modulated delay module, also called Wave |
 
 Modules have a character name next to the technical one: Crystal (Cristallo) is the oscillator, Prism (Prisma) the low-pass filter, Pendulum (Pendolo) the clock. The English names are in `engine/modules/labels.en.json`, the Italian ones in the `piezo_label` of each module; docs and comments use the English one. Module ids in a patch come from the Italian name (`cristallo-1`).
@@ -66,7 +66,7 @@ The codes M1 to M9, G1 to G5, S1 to S5 and P1 to P5 in the docs, comments and te
 - Patch v4 (`engine/bindings/js/patch.ts`): a saved patch carries every parameter of every module, so a default changed in the catalog does not change how old patches sound; the layout (module positions) is a separate section and never enters the sound. The color of a cable is not in the patch: it is the signal of its outlet, from the catalog. A cable that ends on a parameter carries its depth (`amount`), one that ends on an inlet does not; frames are in `layout.frames`, absent when there are none; a module type never uses the same id for a parameter and an inlet (the engine's catalog checks it)
 - The demos are JSON files in `patches/demos/`, shared by page and backend: `manifest.json` gives order, title and description, each demo is the patch in `<id>.json` (missing parameters take the default). The first one is the patch of whoever opens piezo for the first time. Whether a demo moves by itself is never written down: it is derived from its modules. A test plays them with the engine and checks that the label tells the truth and that manifest and files match
 - Opening a saved patch or a demo, and starting a new one, go through the server (`/api/live/open` and `/api/live/new`, `open_patch` over MCP): a `replace_patch` change that can be undone and switches the document ([live-session](features/live-session.md) #Document). Over unsaved changes the server refuses until the caller says to discard them. The page asks with its unsaved changes dialog (save, discard, cancel) before opening or starting another patch, and that is the only confirmation before a patch change, because it is the only point where the user's work is in no document; even discarded changes come back with an undo. No automatic copies in the library
-- Module ids are always `<character name>-<n>` in lowercase ASCII (`cristallo-1`, `cristallo-2`): they do not repeat the technical type and say which instance it is; on the module the subtitle is always "technical type · id". The jargon term ("sample and hold") is in `piezo_jargon` and appears in the Studio sheet
+- Module ids are always `<character name>-<n>` in lowercase ASCII (`cristallo-1`, `cristallo-2`): they do not repeat the technical type and say which instance it is; on the module the subtitle is always "technical type · id". The jargon term ("sample and hold") is in `piezo_jargon` and appears in the Studio page
 - Every change to the patch is an operation with its inverse; a new operation arrives with the test that applies it and undoes it back to the starting patch
 - Operations have two implementations, `frontend/src/features/patch/lib/operations.ts` and `backend/app/patch/operations.py`, with the same results, the same inverses and the same error messages. `contracts/operations/` keeps them aligned: one JSON file per operation, each case with a starting patch, operations, and the expected patch and inverse, or the expected error; named starting patches are in `contracts/patches/`. The same files run in Vitest (`operations.shared.test.ts`) and in pytest (`test_operations_shared.py`), which also check that the inverse leads back to the starting patch. Expected results are written by hand, never copied from the output of one of the two implementations. A case one side does not honor yet is skipped only there, with the reason
 - The patch schema exists in TypeScript (`engine/bindings/js/patch.ts`) and in Pydantic (`backend/app/patch/schema.py`, strict models: no extra fields, no conversions)
@@ -79,7 +79,7 @@ The codes M1 to M9, G1 to G5, S1 to S5 and P1 to P5 in the docs, comments and te
 - A mixer declares `piezo_mixes_voices "true"`: the engine sums the voices it receives and runs it once, like the Speaker, so the effects after it are not multiplied per voice
 - A module with a random generator has a `seed` parameter: the engine shifts it by itself for every voice after the first (Faust in `faust_module.h`, C++ with `set_voice`), so voices do not repeat each other and a single voice sounds as before
 - Every type in the catalog must withstand its extremes: `engine/tests/modules` plays it with a signal in every inlet, with the knobs at default, minimum and maximum, and wants outputs that are finite, within wide limits, and not silent at the default
-- Every module, Faust or C++, has its sheet in `engine/modules/docs/<type>.md`: title equal to the character name, technical name on the second line, and every control and jack explained in bold. A test checks it
+- Every module, Faust or C++, has its Studio page in `engine/modules/docs/<type>.md`: title equal to the character name, technical name on the second line, and every control and jack explained in bold. A test checks it
 - In the audio path (`process()`): no allocations, locks, exceptions or I/O
 - Every parameter has a declared range and default, and is interpolated to avoid clicks
 - Bit-exact determinism: the same patch, sequence and seed produce the same samples in the browser and in the backend. Hence:

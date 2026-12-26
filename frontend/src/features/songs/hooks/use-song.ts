@@ -2,7 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Song } from "@engine/song";
 import { errorMessage } from "../../../lib/api-client";
-import { createSong, fetchSongDocument, fetchSongs, saveSongDocument } from "../lib/api";
+import {
+  copyExampleSong,
+  createSong,
+  fetchExampleSongs,
+  fetchSongDocument,
+  fetchSongs,
+  saveSongDocument,
+} from "../lib/api";
 
 /** The query key of every song query: a change to a song refreshes them all. */
 export const SONGS_KEY = ["songs"] as const;
@@ -17,6 +24,24 @@ export function useCreateSong() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (title: string) => createSong(title),
+    onSettled: () => client.invalidateQueries({ queryKey: SONGS_KEY }),
+  });
+}
+
+/** The songs piezo comes with: they change only with a new version of piezo. */
+export function useExampleSongs() {
+  return useQuery({
+    queryKey: ["example-songs"],
+    queryFn: fetchExampleSongs,
+    staleTime: Infinity,
+  });
+}
+
+/** Copying an example among the user's songs. */
+export function useCopyExample() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => copyExampleSong(id),
     onSettled: () => client.invalidateQueries({ queryKey: SONGS_KEY }),
   });
 }

@@ -88,3 +88,22 @@ test("a factory voice becomes a track that plays, with nothing saved before", as
   await expect(page.getByText(/^[1-9],\d \/ /)).toBeVisible();
   await page.getByRole("button", { name: "Ferma" }).click();
 });
+
+test("an example song opens as a copy of one's own, and plays", async ({ page }) => {
+  await page.goto("/");
+  const examples = page.getByRole("list", { name: "Brani di esempio" });
+  await expect(examples.getByRole("button")).toHaveCount(4);
+  await examples.getByRole("button", { name: "Apri l'esempio Second cup" }).click();
+  await expect(page).toHaveURL(/\/songs\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Second cup" })).toBeVisible();
+  await expect(page.getByRole("group", { name: /^Traccia / })).toHaveCount(7);
+  await picture(page, "brano-di-esempio");
+  await page.getByRole("button", { name: "Suona" }).click();
+  await expect(page.getByText(/^[1-9],\d \/ /)).toBeVisible();
+  await page.getByRole("button", { name: "Ferma" }).click();
+
+  // Among the user's songs now, and the example is still there to copy.
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Apri il brano Second cup" })).toBeVisible();
+  await expect(examples.getByRole("button")).toHaveCount(4);
+});

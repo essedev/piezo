@@ -104,7 +104,6 @@ export function PatchCanvas({
         edgeTypes={edgeTypes}
         style={MINIMAP_VARS}
         ariaLabelConfig={labels}
-        proOptions={{ hideAttribution: true }}
         onPaneClick={(event) => {
           if (event.detail !== 2 || !onPaneDoubleClick) return;
           const screen = { x: event.clientX, y: event.clientY };

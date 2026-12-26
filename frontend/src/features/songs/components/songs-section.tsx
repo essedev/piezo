@@ -5,10 +5,11 @@ import { errorMessage } from "../../../lib/api-client";
 import { Section, SectionNote } from "../../home/components/section";
 import { formatModified } from "../../home/lib/dates";
 import { useCreateSong, useSongs } from "../hooks/use-song";
+import { ExampleSongs } from "./example-songs";
 
 const seconds = (value: number) => formatNumber(value, { maximumFractionDigits: 0 });
 
-/** "Brani": the user's songs, to open and write, and a new one to start. */
+/** "Brani": the user's songs, to open and write, a new one to start, the examples to copy. */
 export function SongsSection({ onOpen }: { onOpen: (id: string) => void }) {
   const query = useSongs();
   const create = useCreateSong();
@@ -78,6 +79,7 @@ export function SongsSection({ onOpen }: { onOpen: (id: string) => void }) {
             ))}
           </ul>
         )}
+        <ExampleSongs onOpen={onOpen} />
       </Section>
     </section>
   );

@@ -3,6 +3,7 @@ name = "piezo-backend"
 version = "0.1.0"
 description = "piezo backend: accounts, live patch, MCP and offline renders"
 requires-python = ">=3.14"
+license = "MIT"
 dependencies = [
     "alembic>=1.20.1",
     "argon2-cffi>=25.1.0",

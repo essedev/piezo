@@ -71,7 +71,7 @@ test: test-engine test-frontend test-backend test-e2e
 
 # Same samples whatever the chunk size, and the same in Node (browser) and wasmtime (backend).
 test-engine: engine
-	node --test engine/tests/identity/identity.test.ts engine/tests/modules/modules.test.ts engine/tests/modules/displays.test.ts engine/tests/modules/analysis.test.ts engine/tests/modules/listening.test.ts
+	node --test engine/tests/identity/identity.test.ts engine/tests/modules/modules.test.ts engine/tests/modules/displays.test.ts engine/tests/modules/analysis.test.ts engine/tests/modules/listening.test.ts engine/tests/modules/study.test.ts
 	$(PYTEST) -q engine/tests/identity
 
 # Frontend unit tests (Vitest), against the catalog of the built engine.

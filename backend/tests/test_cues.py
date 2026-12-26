@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.songs.cues import CueSheet, CueSheetInput, fit_tempo, judged_kind, onset_check
+from app.songs.mixing import frames_of
 from tests.mcp_support import access_token, browser, call_tool, mcp_app
 from tests.test_auth import log_in
 from tests.test_drafts import draft
@@ -94,6 +95,13 @@ def test_cues_in_seconds_and_a_sheet_of_cuts_alone() -> None:
     # A length between two frames stays what it is: the song takes it from here.
     between = CueSheetInput.model_validate({"length_s": 23.976, "cues": cuts}).sheet()
     assert between.duration_s() == pytest.approx(23.976, abs=1e-6)
+    # To the sample: 48001 of them, one less a hundredth of a millisecond before.
+    short = CueSheetInput.model_validate({"length_s": 1.0000105, "cues": [{"time_s": 0.5}]})
+    assert frames_of(round(short.sheet().duration_s(), 9), 48000) == 48001
+    instant = CueSheetInput.model_validate({"length_s": 0.02, "cues": [{"time_s": 0.01}]})
+    assert instant.sheet().duration_s() == pytest.approx(0.02, abs=1e-9)
+    with pytest.raises(ValueError, match="either as length_s or as frames"):
+        CueSheetInput.model_validate({"length_s": 24, "frames": 700, "cues": cuts})
     late = [{"time_s": 24.01, "kind": "cut"}]
     with pytest.raises(ValueError, match="past the end"):
         CueSheetInput.model_validate({"length_s": 24, "cues": late})

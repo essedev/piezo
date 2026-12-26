@@ -139,7 +139,8 @@ def master(
     """The mix as it leaves the song: brought to loudness_target LUFS, then limited. A target
     always limits (at limiter_db, or DEFAULT_CEILING_DB), since raising the level raises the
     peaks; the limiter takes a little loudness back, so the gain is measured again once on what
-    it gave and corrected. A silent mix is left as it is."""
+    it gave and corrected. A mix whose loudness cannot be measured (silent, or under 400 ms) is only
+    limited."""
     ceiling = (
         limiter_db if limiter_db is not None or loudness_target is None else DEFAULT_CEILING_DB
     )
@@ -152,7 +153,8 @@ def master(
     assert ceiling is not None
     measured = loudness_lufs(left, right, sample_rate)
     if measured is None:
-        return Mastered(left, right)
+        # Silent, or too short to tell its loudness: the peaks are held all the same.
+        return limit(left, right, ceiling, sample_rate, loop=loop)
 
     def raised(gain_db: float) -> Mastered:
         gain = np.float32(10.0 ** (gain_db / 20.0))

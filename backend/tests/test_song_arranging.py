@@ -110,8 +110,12 @@ def test_what_the_master_did_to_a_mix() -> None:
     assert loud.gain_db > 0 and np.abs(loud.left).max() <= 10 ** (-30 / 20) + 1e-6
     raised_peak = 20 * np.log10(np.abs(calm).max()) + loud.gain_db
     assert loud.limited_db == pytest.approx(raised_peak + 30, abs=0.1)
+    # Too short to have a loudness: the peaks are held all the same.
+    blip = peaky[RENDER_SAMPLE_RATE - 4800 : RENDER_SAMPLE_RATE + 4800]
+    brief = master(blip, blip, RENDER_SAMPLE_RATE, -7.96, -14)
+    assert brief.gain_db == 0 and brief.limited_db == pytest.approx(6.0, abs=0.1)
     silence = np.zeros(4800, dtype=np.float32)
-    assert master(silence, silence, RENDER_SAMPLE_RATE, None, -14).gain_db == 0
+    assert master(silence, silence, RENDER_SAMPLE_RATE, None, -14).limited_db == 0
 
 
 async def test_arranging_a_song_against_a_video(

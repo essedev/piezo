@@ -46,7 +46,7 @@ class CueSheet(BaseModel):
 
     fps: Annotated[float, Field(gt=0, le=240)]
     # Whole for a video tool; a length given in seconds may end between two frames.
-    frames: Annotated[float, Field(ge=1)]
+    frames: Annotated[float, Field(gt=0)]
     cues: Annotated[list[Cue], Field(max_length=MAX_CUES)] = []
 
     @model_validator(mode="after")
@@ -100,6 +100,8 @@ class CueSheetInput(BaseModel):
     def _one_time_each(self) -> CueSheetInput:
         if any((c.time_s is None) == (c.frame is None) for c in self.cues):
             raise ValueError("give every cue either time_s or frame")
+        if self.frames is not None and self.length_s is not None:
+            raise ValueError("give the length either as length_s or as frames")
         self.sheet()
         return self
 
@@ -107,8 +109,9 @@ class CueSheetInput(BaseModel):
         """The same cues in frames, as piezo keeps them."""
 
         def frame_at(time_s: float) -> float:
-            # Not to a whole frame: the song takes its exact length from here.
-            return round(time_s * self.fps, 6)
+            # Not to a whole frame: the song takes its exact length from here, to the sample. The
+            # rounding only hides the last digits of the product.
+            return round(time_s * self.fps, 9)
 
         cues = [
             Cue(

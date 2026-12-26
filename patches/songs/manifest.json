@@ -9,11 +9,11 @@
       },
       "use": "video",
       "cues": [
-        { "name": "opening", "time_s": 0 },
-        { "name": "drop", "time_s": 8 },
-        { "name": "breath", "time_s": 20 },
-        { "name": "finale", "time_s": 24 },
-        { "name": "logo", "time_s": 28 }
+        { "time_s": 0, "kind": "section", "label": "opening" },
+        { "time_s": 8, "kind": "accent", "label": "drop" },
+        { "time_s": 20, "kind": "section", "label": "breath" },
+        { "time_s": 24, "kind": "accent", "label": "finale" },
+        { "time_s": 28, "kind": "accent", "label": "logo" }
       ]
     },
     {
@@ -45,11 +45,11 @@
       },
       "use": "video",
       "cues": [
-        { "name": "opening", "time_s": 0 },
-        { "name": "groove", "time_s": 13.714 },
-        { "name": "void", "time_s": 27.429 },
-        { "name": "climax", "time_s": 34.286 },
-        { "name": "title", "time_s": 46.286 }
+        { "time_s": 0, "kind": "section", "label": "opening" },
+        { "time_s": 13.714, "kind": "accent", "label": "groove" },
+        { "time_s": 27.429, "kind": "section", "label": "void" },
+        { "time_s": 34.286, "kind": "accent", "label": "climax" },
+        { "time_s": 46.286, "kind": "accent", "label": "title" }
       ]
     }
   ]

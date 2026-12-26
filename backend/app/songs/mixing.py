@@ -8,6 +8,7 @@ the mix's peaks under a ceiling, looking a little ahead so the gain is down befo
 """
 
 import math
+from dataclasses import dataclass, replace
 
 import numpy as np
 from numpy.typing import NDArray
@@ -65,6 +66,17 @@ def wrap_tail(channel: NDArray[np.float32], frames: int, rate: int) -> NDArray[n
     return body
 
 
+@dataclass(frozen=True)
+class Mastered:
+    """A mix after its loudness target and its limiter, with what they did to it."""
+
+    left: NDArray[np.float32]
+    right: NDArray[np.float32]
+    # How much the target raised the mix (negative: lowered), and the most the limiter held back.
+    gain_db: float = 0.0
+    limited_db: float = 0.0
+
+
 def limit(
     left: NDArray[np.float32],
     right: NDArray[np.float32],
@@ -72,12 +84,12 @@ def limit(
     sample_rate: int,
     *,
     loop: bool = False,
-) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+) -> Mastered:
     """The mix with its peaks held under ceiling_db: the gain falls before a peak, by looking
     LIMITER_LOOKAHEAD_S ahead, and comes back over LIMITER_RELEASE_S."""
     frames = len(left)
     if frames == 0:
-        return left, right
+        return Mastered(left, right)
     ceiling = 10.0 ** (ceiling_db / 20.0)
     peak = np.maximum(np.abs(left), np.abs(right)).astype(np.float64)
     blocks = math.ceil(frames / LIMITER_BLOCK)
@@ -107,27 +119,12 @@ def limit(
         np.interp(np.arange(frames), centers, gains, period=frames if loop else None),
         np.repeat(gains, LIMITER_BLOCK)[:frames],
     ).astype(np.float32)
-    return left * per_sample, right * per_sample
+    held = 20 * math.log10(max(float(per_sample.min()), 1e-6))
+    return Mastered(left * per_sample, right * per_sample, limited_db=abs(held))
 
 
 # The ceiling of the limiter a loudness target turns on when the song sets none.
 DEFAULT_CEILING_DB = -1.0
-
-
-def master_moves(before: NDArray[np.float32], after: NDArray[np.float32]) -> dict[str, float]:
-    """What master did to one channel: how much the loudness target raised it (`gain_db`) and the
-    most the limiter then held it back (`limited_db`), read from the samples loud enough to
-    tell."""
-    heard = np.abs(before) > 1e-3
-    if not heard.any():
-        return {"gain_db": 0.0, "limited_db": 0.0}
-    ratio = np.abs(after[heard]) / np.abs(before[heard])
-    # The limiter only takes away, so what it left alone shows the whole gain.
-    gain, least = float(ratio.max()), max(float(ratio.min()), 1e-6)
-    return {
-        "gain_db": round(20 * math.log10(max(gain, 1e-6)), 1),
-        "limited_db": round(20 * math.log10(max(gain, 1e-6) / least), 1),
-    }
 
 
 def master(
@@ -138,7 +135,7 @@ def master(
     loudness_target: float | None,
     *,
     loop: bool = False,
-) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+) -> Mastered:
     """The mix as it leaves the song: brought to loudness_target LUFS, then limited. A target
     always limits (at limiter_db, or DEFAULT_CEILING_DB), since raising the level raises the
     peaks; the limiter takes a little loudness back, so the gain is measured again once on what
@@ -148,20 +145,20 @@ def master(
     )
     if loudness_target is None:
         return (
-            (left, right)
+            Mastered(left, right)
             if ceiling is None
             else limit(left, right, ceiling, sample_rate, loop=loop)
         )
     assert ceiling is not None
     measured = loudness_lufs(left, right, sample_rate)
     if measured is None:
-        return left, right
-    gain = 10.0 ** ((loudness_target - measured) / 20.0)
-    out_left, out_right = limit(
-        left * np.float32(gain), right * np.float32(gain), ceiling, sample_rate, loop=loop
-    )
-    reached = loudness_lufs(out_left, out_right, sample_rate)
-    if reached is None:
-        return out_left, out_right
-    gain *= 10.0 ** ((loudness_target - reached) / 20.0)
-    return limit(left * np.float32(gain), right * np.float32(gain), ceiling, sample_rate, loop=loop)
+        return Mastered(left, right)
+
+    def raised(gain_db: float) -> Mastered:
+        gain = np.float32(10.0 ** (gain_db / 20.0))
+        out = limit(left * gain, right * gain, ceiling, sample_rate, loop=loop)
+        return replace(out, gain_db=gain_db)
+
+    first = raised(loudness_target - measured)
+    reached = loudness_lufs(first.left, first.right, sample_rate)
+    return first if reached is None else raised(first.gain_db + loudness_target - reached)

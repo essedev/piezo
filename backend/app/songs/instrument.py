@@ -114,12 +114,12 @@ def instrument_patch(
         },
     }
     made = given_patch(graph, catalog)
-    return with_space(made, space, catalog) if space else made
+    return made if space is None else with_space(made, space, catalog)
 
 
 def with_space(patch: Patch, amount: float, catalog: Catalog) -> Patch:
-    """An instrument with this much room around its voice: the room is built the first time, then
-    only its return moves."""
+    """An instrument with this much room around its voice: the room is built the first time, also
+    with none of it to hear yet (a curve may open it), then only its return moves."""
     modules = {m.id for m in patch.modules}
     if SPACE in modules:
         return _with_params(patch, {SPACE: {SPACE_PARAM: amount}})
@@ -136,6 +136,15 @@ def with_space(patch: Patch, amount: float, catalog: Catalog) -> Patch:
     sends = zip(dict.fromkeys(outlets), ("in1", "in2"), strict=False)
     graph["cables"] += [_cable(VOICE, outlet, "send", channel) for outlet, channel in sends]
     graph["cables"] += [_cable(*ends) for ends in SPACE_CABLES]
+    fed = {c.to.port for c in patch.cables if c.to.module == SPEAKER}
+    if "right" not in fed:
+        # The speaker sends its left inlet to both sides only while the right one is free: the
+        # room takes it, so a voice with one outlet needs its own cable there.
+        graph["cables"] += [
+            _cable(c.from_.module, c.from_.port, SPEAKER, "right")
+            for c in patch.cables
+            if c.to.module == SPEAKER and c.to.port == "left"
+        ]
     return given_patch(graph, catalog)
 
 
@@ -202,9 +211,7 @@ def set_instrument(
             raise NotAnInstrument(f'the track has no keyboard called "{KEYS}"')
         params[KEYS] = {"voices": float(polyphony)}
     changed = _with_params(patch, params)
-    if space is None or (space == 0 and space_of(patch) == 0):
-        return changed
-    return with_space(changed, space, catalog)
+    return changed if space is None else with_space(changed, space, catalog)
 
 
 def checked_knobs(macros: list[Macro], knobs: Mapping[str, float], name: str) -> dict[str, float]:

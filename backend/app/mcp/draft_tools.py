@@ -286,7 +286,7 @@ async def fit_tempo_tool(
 
     return as_text(
         {
-            "duration_s": round(sheet.duration_s(), 4),
+            "duration_s": round(sheet.duration_s(), 6),
             "fitted": named(True),
             "ignored": named(False),
             "tempos": fits,

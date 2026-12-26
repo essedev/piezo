@@ -589,19 +589,24 @@ def _example(example_id: str) -> ExampleSong:
         raise ToolError(f'No example song "{example_id}": see list_example_songs.') from None
 
 
+def _example_cues(example: ExampleSong) -> dict[str, Any] | None:
+    if not example.cues:
+        return None
+    return {"length_s": example.song.duration_s(), "cues": list(example.cues)}
+
+
 async def get_example_song_tool(example_id: ExampleId) -> str:
-    """An example song whole, as the arguments of create_song that make it, with the cues its
-    sections land on. A model of form, levels and automation: learn from it, do not hand its notes
-    over as new music."""
+    """An example song whole: `create_song` holds the arguments that make it, `cues` (when it goes
+    with a picture) the ones fit_tempo and render_song take. A model of form, levels and
+    automation: learn from it, do not hand its notes over as new music."""
     current_call(scopes.READ)
     example = _example(example_id)
     return as_text(
         {
-            "title": example.title,
             "description": example.description["en"],
             "use": example.use,
-            "cues": list(example.cues),
-            "create_song": example.arrangement,
+            "cues": _example_cues(example),
+            "create_song": {"title": example.title, **example.arrangement},
         }
     )
 

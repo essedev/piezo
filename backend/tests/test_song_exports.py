@@ -33,7 +33,7 @@ def test_loop_follows_the_original_waveform_through_the_seam() -> None:
     assert abs(wrapped[RATE - 1] - wrapped[RATE]) <= 0.021
     # A peak at the start reduces the gain on the previous lap, too.
     wrapped[:100] = 2
-    limited, _ = limit(wrapped, wrapped, -1, RATE, loop=True)
+    limited = limit(wrapped, wrapped, -1, RATE, loop=True).left
     assert abs(limited[-1]) <= 0.45 * abs(wrapped[-1])
 
 

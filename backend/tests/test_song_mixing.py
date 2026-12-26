@@ -48,11 +48,10 @@ def test_the_limiter_holds_the_peaks_and_leaves_the_quiet_alone() -> None:
     loud = (2.0 * np.sin(2 * math.pi * 110 * t)).astype(np.float32)
     quiet = (0.5 * np.sin(2 * math.pi * 110 * t)).astype(np.float32)
     ceiling = 10 ** (-1 / 20)
-    left, right = limit(loud, loud, -1.0, RATE)
-    assert np.abs(left).max() <= ceiling + 1e-6 and np.abs(right).max() <= ceiling + 1e-6
+    held = limit(loud, loud, -1.0, RATE)
+    assert max(np.abs(held.left).max(), np.abs(held.right).max()) <= ceiling + 1e-6
     # Below the ceiling it does nothing, sample for sample.
-    left, _ = limit(quiet, quiet, -1.0, RATE)
-    assert np.array_equal(left, quiet)
+    assert np.array_equal(limit(quiet, quiet, -1.0, RATE).left, quiet)
 
 
 async def test_an_agent_fades_a_track_and_limits_the_mix(

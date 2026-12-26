@@ -60,7 +60,7 @@ from app.render.engine import (
 )
 from app.render.features import measure
 from app.render.loudness import balance_warnings, band_shares, loudness_lufs
-from app.songs.mixing import frames_of, master, master_moves
+from app.songs.mixing import frames_of, master
 from app.songs.models import SavedSong, SongRender
 from app.songs.novelty import measure_novelty
 from app.songs.schema import Song
@@ -336,12 +336,12 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
         del stem_left, stem_right
         await _progress(sessions, render_id, (index + 1) / (len(playing) + 1))
     assert left is not None and right is not None
-    mix_left, mix_right = await one_at_a_time(
+    mastered = await one_at_a_time(
         lambda: master(
             left, right, RENDER_SAMPLE_RATE, song.limiter_db, song.loudness_target, loop=loop
         )
     )
-    moves = await one_at_a_time(partial(master_moves, left, mix_left))
+    mix_left, mix_right = mastered.left, mastered.right
     mix_lufs = await one_at_a_time(lambda: loudness_lufs(mix_left, mix_right, RENDER_SAMPLE_RATE))
     mix_bands = await one_at_a_time(lambda: band_shares(mix_left, mix_right, RENDER_SAMPLE_RATE))
     features = await one_at_a_time(
@@ -377,7 +377,10 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
             "loudness_lufs": _rounded(mix_lufs),
             "bands": mix_bands,
             "balance": balance_warnings(mix_bands, mix_lufs, song.loudness_target),
-            "master": moves,
+            "master": {
+                "gain_db": round(mastered.gain_db, 1),
+                "limited_db": round(mastered.limited_db, 1),
+            },
         },
         "tracks": tracks,
         "muted": [t.id for t in song.tracks if t.muted],

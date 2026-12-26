@@ -35,7 +35,7 @@ class ExampleSong:
     description: dict[str, str]
     # "video": an exact length with something on every cue; "loop": it starts over seamlessly.
     use: str
-    # What lands where: [{name, time_s}].
+    # What lands where, as fit_tempo and render_song take it: [{time_s, kind, label}].
     cues: tuple[dict[str, Any], ...]
     # The arguments of create_song, title aside.
     arrangement: dict[str, Any]

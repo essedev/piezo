@@ -45,7 +45,8 @@ class CueSheet(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     fps: Annotated[float, Field(gt=0, le=240)]
-    frames: Annotated[int, Field(ge=1)]
+    # Whole for a video tool; a length given in seconds may end between two frames.
+    frames: Annotated[float, Field(ge=1)]
     cues: Annotated[list[Cue], Field(max_length=MAX_CUES)] = []
 
     @model_validator(mode="after")
@@ -104,19 +105,26 @@ class CueSheetInput(BaseModel):
 
     def sheet(self) -> CueSheet:
         """The same cues in frames, as piezo keeps them."""
+
+        def frame_at(time_s: float) -> float:
+            # Not to a whole frame: the song takes its exact length from here.
+            return round(time_s * self.fps, 6)
+
         cues = [
             Cue(
-                frame=c.frame if c.frame is not None else round((c.time_s or 0) * self.fps, 4),
+                frame=c.frame if c.frame is not None else frame_at(c.time_s or 0),
                 kind=c.kind,
                 label=c.label,
             )
             for c in self.cues
         ]
-        last = max(c.frame for c in cues)
-        frames = self.frames or math.ceil(
-            last if self.length_s is None else round(self.length_s * self.fps, 4)
-        )
-        return CueSheet(fps=self.fps, frames=max(frames, 1), cues=cues)
+        if self.frames is not None:
+            frames: float = self.frames
+        elif self.length_s is not None:
+            frames = frame_at(self.length_s)
+        else:
+            frames = max(1, math.ceil(max(c.frame for c in cues)))
+        return CueSheet(fps=self.fps, frames=frames, cues=cues)
 
 
 def judged_kind(sheet: CueSheet) -> str:

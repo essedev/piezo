@@ -91,6 +91,12 @@ def test_cues_in_seconds_and_a_sheet_of_cuts_alone() -> None:
     assert checked["accents_within"] is False and checked["worst_accent_ms"] == 200
     # The end of the last cue is the length when none is given.
     assert CueSheetInput.model_validate({"cues": cuts}).sheet().duration_s() == 21
+    # A length between two frames stays what it is: the song takes it from here.
+    between = CueSheetInput.model_validate({"length_s": 23.976, "cues": cuts}).sheet()
+    assert between.duration_s() == pytest.approx(23.976, abs=1e-6)
+    late = [{"time_s": 24.01, "kind": "cut"}]
+    with pytest.raises(ValueError, match="past the end"):
+        CueSheetInput.model_validate({"length_s": 24, "cues": late})
     for wrong in ([{"kind": "cut"}], [{"time_s": 1, "frame": 30}]):
         with pytest.raises(ValueError, match="either time_s or frame"):
             CueSheetInput.model_validate({"cues": wrong})

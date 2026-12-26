@@ -58,10 +58,9 @@ def test_warnings_name_what_sounds_off() -> None:
 
 def test_a_mix_is_brought_to_its_target_under_the_ceiling() -> None:
     quiet = tone(220, -30) + tone(1500, -36)
-    left, right = master(quiet, quiet, RATE, None, -12.0)
-    assert loudness_lufs(left, right, RATE) == pytest.approx(-12.0, abs=0.3)
+    out = master(quiet, quiet, RATE, None, -12.0)
+    assert loudness_lufs(out.left, out.right, RATE) == pytest.approx(-12.0, abs=0.3)
     # A target always limits: at -1 dBFS when the song sets no ceiling.
-    assert np.abs(left).max() <= 10 ** (-1 / 20) + 1e-6
+    assert np.abs(out.left).max() <= 10 ** (-1 / 20) + 1e-6
     # Without a target and a limiter the mix is untouched.
-    same_left, _ = master(quiet, quiet, RATE, None, None)
-    assert same_left is quiet
+    assert master(quiet, quiet, RATE, None, None).left is quiet

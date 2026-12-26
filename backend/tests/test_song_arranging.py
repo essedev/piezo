@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.engine.catalog import get_catalog
 from app.library.factory import factory_voices
 from app.library.given import given_patch
+from app.patch.schema import Patch
 from app.render.engine import RENDER_SAMPLE_RATE, play
 from app.songs.instrument import (
     NotAnInstrument,
@@ -19,7 +20,7 @@ from app.songs.instrument import (
     space_of,
     voice_of,
 )
-from app.songs.mixing import master_moves
+from app.songs.mixing import master
 from tests.mcp_support import access_token, browser, call_tool, mcp_app
 from tests.test_factory_voices import Audio, rms_db
 from tests.test_mcp_tools import sessions
@@ -53,10 +54,33 @@ def test_a_room_adds_a_tail_and_leaves_the_voice_as_it_is(voice_id: str, note: i
     assert rms_db(wet.left[late], wet.right[late]) > rms_db(dry.left[late], dry.right[late]) + 5
 
 
+def test_a_room_with_nothing_of_it_in_the_mix_changes_nothing() -> None:
+    # The room takes the speaker's right inlet, which a voice with one outlet leaves free.
+    for voice_id in ("factory:kick-round", "factory:pluck-string", "factory:bass-sub"):
+        closed = set_instrument(voice_patch(voice_id), get_catalog(), space=0)
+        # It is there, for a curve to open.
+        assert any(m.id == "space" for m in closed.modules) and space_of(closed) == 0
+        dry, wet = (struck(patch, 48) for patch in (voice_patch(voice_id), closed))
+        assert np.array_equal(dry.left, wet.left) and np.array_equal(dry.right, wet.right)
+
+
+def test_a_room_around_a_voice_with_one_outlet_stays_in_the_middle() -> None:
+    catalog = get_catalog()
+    stereo = voice_patch("factory:kick-round").to_json()
+    stereo["cables"] = [c for c in stereo["cables"] if c["to"]["port"] != "right"]
+    mono = Patch.model_validate(stereo)
+    dry, wet = (struck(p, 48) for p in (mono, set_instrument(mono, catalog, space=0.3)))
+    hit = slice(0, RENDER_SAMPLE_RATE // 50)
+    assert rms_db(wet.left[hit], wet.left[hit]) == pytest.approx(
+        rms_db(wet.right[hit], wet.right[hit]), abs=0.5
+    )
+    assert np.allclose(dry.right[hit], wet.right[hit], atol=0.05)
+
+
 def test_the_room_is_built_once_then_only_turned() -> None:
     catalog = get_catalog()
     plain = voice_patch("factory:kick-round")
-    assert space_of(plain) == 0 and set_instrument(plain, catalog, space=0) == plain
+    assert space_of(plain) == 0 and set_instrument(plain, catalog) == plain
     roomy = set_instrument(plain, catalog, space=0.3)
     assert space_of(roomy) == 0.3 and own_modules(roomy) == []
     louder = set_instrument(roomy, catalog, space=0.6)
@@ -72,12 +96,22 @@ def test_the_room_is_built_once_then_only_turned() -> None:
 
 
 def test_what_the_master_did_to_a_mix() -> None:
-    wave = np.linspace(-0.5, 0.5, 1001, dtype=np.float32)
-    assert master_moves(wave, wave) == {"gain_db": 0.0, "limited_db": 0.0}
-    raised = np.clip(wave * 2, -0.5, 0.5)
-    assert master_moves(wave, raised) == {"gain_db": 6.0, "limited_db": 6.0}
-    silence = np.zeros(10, dtype=np.float32)
-    assert master_moves(silence, silence) == {"gain_db": 0.0, "limited_db": 0.0}
+    seconds = np.arange(RENDER_SAMPLE_RATE * 2) / RENDER_SAMPLE_RATE
+    calm = (0.1 * np.sin(2 * np.pi * 440 * seconds)).astype(np.float32)
+    # The peak is on the right alone: what the limiter does there counts as much.
+    peaky = calm.copy()
+    peaky[RENDER_SAMPLE_RATE : RENDER_SAMPLE_RATE + 480] *= 8
+    untouched = master(calm, calm, RENDER_SAMPLE_RATE, -1, None)
+    assert (untouched.gain_db, untouched.limited_db) == (0, 0)
+    held = master(calm, peaky, RENDER_SAMPLE_RATE, -7.96, None)
+    assert held.gain_db == 0 and held.limited_db == pytest.approx(6.0, abs=0.1)
+    # The gain is the one given, also where the limiter never lets go.
+    loud = master(calm, calm, RENDER_SAMPLE_RATE, -30, -14)
+    assert loud.gain_db > 0 and np.abs(loud.left).max() <= 10 ** (-30 / 20) + 1e-6
+    raised_peak = 20 * np.log10(np.abs(calm).max()) + loud.gain_db
+    assert loud.limited_db == pytest.approx(raised_peak + 30, abs=0.1)
+    silence = np.zeros(4800, dtype=np.float32)
+    assert master(silence, silence, RENDER_SAMPLE_RATE, None, -14).gain_db == 0
 
 
 async def test_arranging_a_song_against_a_video(

@@ -51,7 +51,8 @@ def mix(example: ExampleSong) -> tuple[Any, Any]:
     left = reduce(np.add, (t[0] for t in tracks))
     right = reduce(np.add, (t[1] for t in tracks))
     loop = example.use == "loop"
-    return master(left, right, RATE, song.limiter_db, song.loudness_target, loop=loop)
+    mastered = master(left, right, RATE, song.limiter_db, song.loudness_target, loop=loop)
+    return mastered.left, mastered.right
 
 
 def write_mp3(path: Path, left: Any, right: Any) -> None:

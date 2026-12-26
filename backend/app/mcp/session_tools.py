@@ -79,10 +79,10 @@ async def check_patch_tool() -> str:
 
 
 async def arrange_tool(idempotency_key: IdempotencyKey = None, note: Note = None) -> str:
-    """Lays the modules out by signal flow, as the page's "Disponi" does: columns left to right
-    (sources and time, then sound, timbre, dynamics, the output last), modules in a column
-    stacked without overlaps. Only positions change, never the sound; one undo step. Use it
-    after adding several modules, or when the user asks for order."""
+    """Lays the modules out by signal flow, as the page's "Arrange modules" does: columns left
+    to right (sources and time, then sound, timbre, dynamics, the output last), modules in a
+    column stacked without overlaps. Only positions change, never the sound; one undo step. Use
+    it after adding several modules, or when the user asks for order."""
     call = current_call(scopes.WRITE)
     if idempotency_key is not None and (earlier := await earlier_change(call, idempotency_key)):
         return already(earlier)

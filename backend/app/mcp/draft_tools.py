@@ -105,7 +105,7 @@ async def start_round_tool(
     to different premises (a genre, a tempo, a palette, a rule), so they differ by
     construction, not by chance. Then write each draft with create_song, passing round_id and
     its commitments, render each with render_song, and tell the user to listen and choose in
-    the page (Bozze): the choice and the judgment are theirs. Before proposing, read what they
+    the page (Drafts): the choice and the judgment are theirs. Before proposing, read what they
     liked: list_songs, search_songs, list_moments."""
     call = current_call(scopes.WRITE)
     try:

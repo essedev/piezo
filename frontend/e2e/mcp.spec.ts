@@ -29,7 +29,7 @@ test("an MCP client adds a module that the open page shows, with a notice", asyn
     idempotency_key: randomBytes(8).toString("hex"),
   });
   expect(added.isError, JSON.stringify(added.data)).toBe(false);
-  expect(added.data).toMatchObject({ module_id: "cristallo-2", label: "Cristallo" });
+  expect(added.data).toMatchObject({ module_id: "cristallo-2", label: "Crystal" });
 
   const node = workspace.locator('.react-flow__node[data-id="cristallo-2"]');
   await expect(node).toBeVisible();

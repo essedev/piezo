@@ -25,8 +25,10 @@ class Settings(BaseSettings):
     # The engine the browser runs: the backend reads the module catalog from the same binary.
     engine_wasm: Path = REPO_ROOT / "engine" / "build" / "engine.wasm"
     engine_bindings: Path = REPO_ROOT / "engine" / "bindings" / "python"
-    # The Studio pages of the module types, which the MCP server hands to the LLM.
+    # The Studio pages, a folder per language (en, it), which the MCP server hands to the LLM.
     module_docs: Path = REPO_ROOT / "engine" / "modules" / "docs"
+    # The English names of modules, jacks and parameters (app/engine/labels.py).
+    module_labels: Path = REPO_ROOT / "engine" / "modules" / "labels.en.json"
     # The demo patches, shared with the page: a manifest (order, title, description) and one
     # patch file per demo.
     demos_dir: Path = REPO_ROOT / "patches" / "demos"

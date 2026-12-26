@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.engine.catalog import get_catalog
 from app.live.protocol import play_note_message
 from app.mcp.context import McpCall, current_call
-from app.mcp.describe import free_position
+from app.mcp.describe import free_position, module_names
 from app.mcp.live import Outcome, commit, earlier_change, kind_of, live_state
 from app.mcp.live import request_id as request_id_of
 from app.mcp.read_tools import as_text
@@ -159,8 +159,8 @@ async def apply_operations_tool(
     remove_frame, replace_patch. A
     connect into a parameter needs its amount (-1 to 1); set_amount changes it. The list
     applies in order as one step, all or nothing, and is one undo step. The user sees and
-    hears it at once. Module ids are `<label>-<n>` in lowercase ASCII (cristallo-2); a new
-    module needs a free id and a canvas position. add_module fills in every parameter you
+    hears it at once. Module ids are `<label_it>-<n>` in lowercase ASCII (cristallo-2); a
+    new module needs a free id and a canvas position. add_module fills in every parameter you
     leave out with its default."""
     call = current_call(scopes.WRITE)
     if idempotency_key is not None and (earlier := await earlier_change(call, idempotency_key)):
@@ -196,7 +196,7 @@ async def add_module_tool(
     expected_version: ExpectedVersion = None,
     note: Note = None,
 ) -> str:
-    """Adds one module, picking its id (the next free `<label>-<n>`) and a free spot on the
+    """Adds one module, picking its id (the next free `<label_it>-<n>`) and a free spot on the
     canvas: beside `near`, or to the right of the patch. Returns the new id, to use in connect
     and set_param with apply_operations. Same step, history and undo as apply_operations. A
     sub-patch instance is a module of type sub:<definition id>; with `definition` the module
@@ -236,7 +236,7 @@ async def add_module_tool(
         earlier = await earlier_change(call, idempotency_key or "")
         assert earlier is not None
         return already(earlier, module_id=_added_id(earlier))
-    return result(outcome, module_id=op.id, label=spec.label, kind=spec.kind)
+    return result(outcome, module_id=op.id, **module_names(spec))
 
 
 def _added_id(change: PatchChange) -> str | None:
@@ -305,7 +305,7 @@ async def play_test_note_tool(
     duration_ms: Annotated[int, Field(ge=50, le=4000, description="How long it is held.")] = 600,
 ) -> str:
     """Asks the user's open piezo pages to play a short note on the patch's keyboard modules
-    (Tastiera), as if the user pressed a key: the way to make a patch without a clock sound.
+    (Keyboard), as if the user pressed a key: the way to make a patch without a clock sound.
     The audio plays in the user's browser: ask the user what they hear. To measure the sound
     yourself, use render_patch. Nothing is written to the patch or its history."""
     call = current_call(scopes.WRITE)

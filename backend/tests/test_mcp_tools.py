@@ -79,22 +79,27 @@ async def test_catalog_and_study_pages(sessions: async_sessionmaker[AsyncSession
         assert not failed
         osc = next(m for m in catalog["modules"] if m["type"] == "osc")
         assert (osc["label"], osc["kind"], osc["family"], osc["behavior"]) == (
-            "Cristallo",
-            "oscillatore",
+            "Crystal",
+            "oscillator",
             "sound",
             "active",
         )
+        assert osc["label_it"] == "Cristallo"
         assert osc["jargon"]
-        assert osc["outputs"] == [{"id": "out", "label": "Uscita", "signal": "audio"}]
+        assert osc["outputs"] == [{"id": "out", "label": "Out", "signal": "audio"}]
         assert osc["inputs"] == [
-            {"id": "pitch", "label": "Altezza", "signal": "control"},
-            {"id": "shape_cv", "label": "CV forma", "signal": "control"},
+            {"id": "pitch", "label": "Pitch", "signal": "control"},
+            {"id": "shape_cv", "label": "Shape CV", "signal": "control"},
         ]
         clock = next(m for m in catalog["modules"] if m["type"] == "clock")
         assert [p["signal"] for p in clock["outputs"]] == ["gate"]
         assert set(catalog["signals"]) == {"audio", "control", "gate", "connecting"}
         tune = next(p for p in osc["params"] if p["id"] == "tune")
         assert {"min", "max", "default", "unit", "label"} <= tune.keys()
+        steps = next(m for m in catalog["modules"] if m["type"] == "sequencer")["params"]
+        assert {p["unit"] for p in steps} == {"note", "steps", ""}
+        scale = next(m for m in catalog["modules"] if m["type"] == "quantizer")["params"][0]
+        assert scale["options"][:2] == ["chromatic", "major"]
 
         failed, study = await call_tool(client, token, "get_study_page", {"page": "osc"})
         assert not failed
@@ -119,10 +124,11 @@ async def test_a_write_creates_the_live_patch_and_records_the_client(
         token, user = await access_token(app, sessions)
         failed, added = await call_tool(client, token, "add_module", {"module_type": "osc"})
         assert not failed, added
-        assert (added["module_id"], added["label"], added["version"]) == (
-            "cristallo-1",
+        assert (added["module_id"], added["version"]) == ("cristallo-1", 1)
+        assert (added["label"], added["label_it"], added["kind"]) == (
+            "Crystal",
             "Cristallo",
-            1,
+            "oscillator",
         )
         assert "empty patch" in added["detail"]
         failed, second = await call_tool(
@@ -136,7 +142,7 @@ async def test_a_write_creates_the_live_patch_and_records_the_client(
         # Beside the oscillator, on its row, not on top of it.
         assert positions["prisma-1"]["y"] == positions["cristallo-1"]["y"]
         assert positions["prisma-1"]["x"] > positions["cristallo-1"]["x"] + 180
-        assert any("Cristallo (oscillatore)" in line for line in live["summary"])
+        assert any("Crystal (oscillator)" in line for line in live["summary"])
 
         rows = await history_rows(sessions, user)
         async with sessions() as session:

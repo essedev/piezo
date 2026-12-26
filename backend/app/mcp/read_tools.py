@@ -70,12 +70,12 @@ def as_text(data: Any) -> str:
 
 
 async def get_catalog_tool() -> str:
-    """Every module type piezo has: character name (label) and technical kind, the usual
-    jargon, family and behavior, parameters with range, default and unit, input and output
-    ports with the signal each carries or expects (audio, control, gate), and the footprint:
-    the module's size on the canvas and where its jacks are. Use the `type` ids in
-    operations, and the label and kind when you talk to the user. The catalog does not change
-    while you work: read it once."""
+    """Every module type piezo has: character name (label) and technical kind, the name the
+    page shows when the user has it in Italian (label_it), the usual jargon, family and
+    behavior, parameters with range, default and unit, input and output ports with the signal
+    each carries or expects (audio, control, gate), and the footprint: the module's size on the
+    canvas and where its jacks are. Use the `type` ids in operations, and the label and kind
+    when you talk to the user. The catalog does not change while you work: read it once."""
     current_call(scopes.READ)
     catalog = get_catalog()
     return as_text(

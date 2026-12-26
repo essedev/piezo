@@ -1,0 +1,37 @@
+# Glossary
+the words of the synth, in short
+
+- **ADSR**: Attack, Decay, Sustain, Release, the four stages of an envelope. See the [Breath](env).
+- **Attenuverter**: a module that shrinks, stretches or flips a control signal. The [Lever](attenuverter).
+- **Beating**: the slow wavering you hear when two notes are almost the same. See the [Crystal](osc).
+- **bpm**: beats per minute, the measure of tempo. See the [Pendulum](clock).
+- **Clock**: a signal of regular pulses that moves the other modules forward. See [Signals](segnali).
+- **Clock divider**: a module that gets a slower pulse out of a fast one. The [Gear](divider).
+- **Cutoff**: the frequency past which a filter turns the sound down. See the [Prism](ladder).
+- **CV**: control voltage, the classic name for control signals. See [Signals](segnali).
+- **Delay**: an echo that repeats the sound after a chosen time. The [Valley](delay).
+- **Envelope**: the shape a sound takes over time, from its birth until it dies away. See the [Breath](env).
+- **Filter**: a module that lets some frequencies through and turns others down. The [Prism](ladder) is a low-pass filter.
+- **Gate**: a signal that is on or off, and says when a note starts and ends. See [Signals](segnali).
+- **Harmonics**: the higher frequencies that go with a note and give it its color. The [Prism](ladder) takes them away.
+- **Jack**: the socket a cable plugs into. See [Modules, jacks and cables](moduli-prese-cavi).
+- **LFO**: low-frequency oscillator, a wave too slow to hear that moves the other modules. The [Tide](lfo).
+- **MCP**: the protocol through which Claude uses piezo. See [Working with Claude](claude).
+- **MIDI**: the language electronic instruments use to exchange notes. See [Playing](suonare).
+- **Modes**: the scales you get by starting from a different note of the major scale, such as Dorian or Lydian. See the [Staff](quantizer).
+- **Modular**: a synth made of separate modules, connected with cables. See the [Introduction](introduzione).
+- **Monophonic**: playing one note at a time. See [Playing](suonare).
+- **Octave**: the distance between a note and the same note higher up, twice the frequency. In pitch it is one unit.
+- **Offset**: a fixed value added to a signal, to move it up or down. See the [Lever](attenuverter).
+- **Oscillator**: the module that vibrates and makes the raw sound. The [Crystal](osc).
+- **Patch**: the modules and cables together, that is the instrument you have built. See [Patches and documents](patch-documenti).
+- **Pentatonic**: a scale of five notes, without semitones, that never clashes. See the [Staff](quantizer).
+- **Quantizer**: a module that snaps a signal to the notes of a scale. The [Staff](quantizer).
+- **Resonance**: the emphasis a filter puts on the frequencies near the cutoff. See the [Prism](ladder).
+- **Reverb**: the tail of a sound bouncing around in a space. The [Cave](reverb).
+- **Sample and hold**: taking a value and holding it still until the next pulse. See the [Die](random).
+- **Semitone**: the smallest step between two notes, a twelfth of an octave.
+- **Sequencer**: a module that repeats a sequence of notes, one step per clock tick. The [Music Box](sequencer).
+- **VCA**: voltage-controlled amplifier, decides how much sound gets through. The [Valve](vca).
+- **VCF**: voltage-controlled filter. The [Prism](ladder).
+- **VCO**: voltage-controlled oscillator. The [Crystal](osc).

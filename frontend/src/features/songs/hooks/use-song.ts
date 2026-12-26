@@ -14,6 +14,9 @@ import {
 /** The query key of every song query: a change to a song refreshes them all. */
 export const SONGS_KEY = ["songs"] as const;
 
+// How often the open song is looked at for changes made elsewhere.
+const FOLLOW_EVERY_MS = 5000;
+
 /** The user's songs. */
 export function useSongs() {
   return useQuery({ queryKey: [...SONGS_KEY, "list"], queryFn: fetchSongs });
@@ -56,7 +59,7 @@ export function useSongEditor(id: string) {
   const query = useQuery({
     queryKey: [...SONGS_KEY, "document", id],
     queryFn: () => fetchSongDocument(id),
-    // The page's own edits are the truth while it is open: no refetch behind its back.
+    // Loaded again only below, when nothing of the page's own is waiting to be saved.
     staleTime: Infinity,
   });
   const [edited, setEdited] = useState<Song | null>(null);
@@ -113,6 +116,43 @@ export function useSongEditor(id: string) {
       setFailure(null);
     },
   });
+
+  // An agent may be changing the song meanwhile: its version is looked at now and then, and on
+  // coming back to the page. A newer one is loaded, unless there are edits of the page's own: those
+  // are saved, or refused, first.
+  const listed = useQuery({
+    queryKey: [...SONGS_KEY, "list"],
+    queryFn: fetchSongs,
+    refetchInterval: FOLLOW_EVERY_MS,
+  });
+  const { refetch } = listed;
+  useEffect(() => {
+    const look = () => void refetch();
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, [refetch]);
+  const newest = listed.data?.find((s) => s.id === id)?.version;
+  useEffect(() => {
+    if (newest === undefined || saving || failure) return;
+    if (version.current === null || newest <= version.current) return;
+    const before = latest.current;
+    let current = true;
+    void fetchSongDocument(id).then(
+      (fresh) => {
+        if (!current || latest.current !== before) return;
+        if (version.current === null || fresh.version <= version.current) return;
+        latest.current = fresh.document;
+        version.current = fresh.version;
+        setEdited(null);
+        client.setQueryData([...SONGS_KEY, "document", id], fresh);
+      },
+      // Not reached: the next look tries again.
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [client, id, newest, saving, failure, listed.dataUpdatedAt]);
 
   return {
     query,

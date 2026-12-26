@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { resetLivePatch } from "./live-patch.ts";
 import { clearSavedPatches, savePatch } from "./saved-patches.ts";
-import { clearSongs } from "./songs.ts";
+import { changeSong, clearSongs } from "./songs.ts";
 
 test.beforeEach(async () => {
   await resetLivePatch();
@@ -100,11 +100,18 @@ test("an example song opens as a copy of one's own, and plays", async ({ page })
   await picture(page, "brano-di-esempio");
   await page.getByRole("button", { name: "Suona" }).click();
   await expect(page.getByText(/^[1-9],\d \/ /)).toBeVisible();
-  // The level in the bar is the song's: the open patch, silent meanwhile, stays under 0.15.
-  const level = page.locator("[data-level=left]");
-  await expect
-    .poll(async () => Number(/\((.*)\)/.exec((await level.getAttribute("style")) ?? "")?.[1]))
-    .toBeGreaterThan(0.2);
+  // The level in the bar is the song's: the open patch, silent meanwhile, stays under 0.15. Its
+  // peaks last a moment, so the highest of a few seconds counts.
+  const highest = await page.evaluate(async () => {
+    const level = document.querySelector("[data-level=left]")!;
+    let most = 0;
+    for (const start = performance.now(); performance.now() - start < 5000;) {
+      await new Promise(requestAnimationFrame);
+      most = Math.max(most, Number(/\((.*)\)/.exec(level.getAttribute("style") ?? "")?.[1]));
+    }
+    return most;
+  });
+  expect(highest).toBeGreaterThan(0.2);
   // The audio was off before: it goes off again, instead of leaving the open patch playing.
   await page.getByRole("button", { name: "Ferma" }).click();
   await expect(page.getByRole("button", { name: "Stato dell'audio: spento" })).toBeVisible();
@@ -113,4 +120,76 @@ test("an example song opens as a copy of one's own, and plays", async ({ page })
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Apri il brano Second cup" })).toBeVisible();
   await expect(examples.getByRole("button")).toHaveCount(4);
+});
+
+async function openExample(page: Page): Promise<void> {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Apri l'esempio Second cup" }).click();
+  await expect(page.getByRole("heading", { name: "Second cup" })).toBeVisible();
+}
+
+// Counts what the page opens, with the worklet slow to load: time to click again, or to leave.
+async function watchAudio(page: Page): Promise<() => Promise<{ states: string[]; songs: number }>> {
+  await page.addInitScript(() => {
+    const contexts: AudioContext[] = [];
+    let songs = 0;
+    const load = AudioWorklet.prototype.addModule;
+    AudioWorklet.prototype.addModule = async function (...given) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      return load.apply(this, given);
+    };
+    window.AudioContext = class extends AudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        contexts.push(this);
+      }
+    };
+    window.AudioWorkletNode = class extends AudioWorkletNode {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        if (name === "piezo-song") songs++;
+      }
+    };
+    Object.assign(window, {
+      heardAudio: () => ({ states: contexts.map((c) => c.state), songs }),
+    });
+  });
+  return () =>
+    page.evaluate(() =>
+      (window as unknown as { heardAudio: () => { states: string[]; songs: number } }).heardAudio(),
+    );
+}
+
+test("a song asked for twice plays once, and one left while it starts never plays", async ({
+  page,
+}) => {
+  const audio = await watchAudio(page);
+  await openExample(page);
+  await page.getByRole("button", { name: "Suona" }).dblclick();
+  await expect(page.getByText(/^[1-9],\d \/ /)).toBeVisible();
+  expect(await audio()).toEqual({ states: ["running"], songs: 1 });
+  await page.getByRole("button", { name: "Ferma" }).click();
+  await expect(page.getByRole("button", { name: "Stato dell'audio: spento" })).toBeVisible();
+
+  // Back to the menu while the audio is still starting: it goes off by itself, unheard.
+  await page.getByRole("button", { name: "Suona" }).click();
+  await page.getByRole("button", { name: "Tutti i brani" }).click();
+  await expect(page.getByRole("button", { name: "Nuovo brano" })).toBeVisible();
+  await expect.poll(audio).toEqual({ states: ["closed", "closed"], songs: 1 });
+});
+
+test("a song an agent changes meanwhile shows its new version in the open page", async ({
+  page,
+}) => {
+  await openExample(page);
+  await expect(page.getByLabel("Tempo")).toHaveValue("84");
+  const id = page.url().split("/").at(-1)!;
+  await changeSong(id, (song) => ({ ...song, tempo_bpm: 91 }));
+  await expect(page.getByLabel("Tempo")).toHaveValue("91", { timeout: 10_000 });
+
+  // The page's next change builds on it, without a conflict.
+  await page.getByLabel("Tempo").fill("92");
+  await expect(page.getByRole("status").filter({ hasText: "Salvato" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Tempo")).toHaveValue("92");
 });

@@ -6,7 +6,7 @@ piezo is a modular synth for instrumental electronic music (electronica, soundtr
 
 ## Current state
 
-Online at https://synth.esse.dev, with MCP on `/mcp` behind OAuth 2.1, and installable by anyone ([SELF_HOSTING](SELF_HOSTING.md)). A patch can be played, edited with an agent and saved as a document; it can be structured with sub-patches, voices and scenes; moments are recorded, rendered, measured and judged; songs are composed by MCP clients or by hand in the page, rendered with a measured mix and exported.
+Online at https://synth.esse.dev, with MCP on `/mcp` behind OAuth 2.1, and installable by anyone ([SELF_HOSTING](SELF_HOSTING.md)). A patch can be played, edited with an agent and saved as a document; it can be structured with sub-patches, voices and scenes; moments are recorded, rendered, measured and judged; songs are composed by MCP clients or by hand in the page, on 32 factory voices or on patches of one's own, rendered with a measured mix, checked against the cuts of a video and exported. The page and the Studio are in English and Italian.
 
 The diagnosis of December 3, 2026 ([concept](concepts/concept-d-musica.html), in Italian) was that piezo could produce a song but could not choose what to produce. The work that followed was ordered in three waves, each closed by a real proof. The code of all three is done ([CYCLES](CYCLES.md) #Cycle 10, #Cycle 11, #Cycle 12); what is left needs the user's ear. The next code milestone is not chosen: it is picked from the [BACKLOG](BACKLOG.md).
 

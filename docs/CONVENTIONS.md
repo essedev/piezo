@@ -12,7 +12,8 @@ This is a public repository: its prose is in English, whatever language the work
 | Code comments, docstrings, test names | English |
 | `docs/`, `CLAUDE.md`, `.claude/rules/` | English |
 | `README.md` | English; `README.it.md` mirrors it in Italian, in the same commit |
-| The page and the Studio pages | English and Italian; a new string arrives in both |
+| The page, the backend's messages to it and the Studio pages | English and Italian; a new string arrives in both, with `say(en, it)`, or as a `Text` if it is a constant ([ARCHITECTURE](ARCHITECTURE.md) #The page speaks English and Italian, MCP only English) |
+| MCP tools and the command line | English only |
 | Names of modules, jacks and knobs | Italian in the engine's `piezo_*` declarations, English in `engine/modules/labels.en.json`, in the same commit |
 | `docs/concepts/` | Italian: archived mockups, in the language of the page they showed |
 

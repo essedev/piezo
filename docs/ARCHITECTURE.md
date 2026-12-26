@@ -98,6 +98,14 @@ After login you land on the main menu (the open patch, which can be played right
 
 Every block declares its controls (knobs, switches, jacks) and their layout; the UI draws them from there, and the style is a theme of its own. The definitive skin ([features/ui-skin.md](features/ui-skin.md)) can thus come later without touching the rest.
 
+### The page speaks English and Italian, MCP only English
+
+Every text the page shows exists in both languages, side by side where it is used: `say(en, it)` at the moment of showing it, a `Text` pair for a constant read later (`engine/bindings/js/locale.ts`, `backend/app/core/locale.py`). A missing translation is thus a type error, and whoever changes a sentence sees the other one. The page starts in Italian if the browser prefers it, in English otherwise; a choice made at the login or in View > Features stays with the browser and with the account (`preferences.language`).
+
+The page tells the backend its language with the `X-Piezo-Language` header and with a `language` message on the live socket; without them the browser's `Accept-Language` decides. MCP clients always get English: a model reads it best, and answers the user in theirs. What is stored (why a render failed, why a draft was discarded) is stored in English and translated when read.
+
+Module ids keep coming from the Italian name (`cristallo-1`): changing them would break every saved patch, and the order of the calculations follows them. Rejected: a library of translations with keys and files per language, which for two languages adds a step between a sentence and the place where it is read.
+
 ### Emotions without fine-tuning
 
 The LLM reasons on three levels: measured audio features (brightness, roughness, attack, register, mode, tempo) mapped to valence and arousal; text-audio embeddings (CLAP) to search by description and measure the distance from the intent; the user's judgments retrieved as examples. A personal model trained on the judgments comes only when there are enough of them. Of the three, the mapping of features to valence and arousal is still open work ([BACKLOG](BACKLOG.md) #Emotions).

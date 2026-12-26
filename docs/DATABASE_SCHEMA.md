@@ -28,7 +28,7 @@ Who uses piezo. Registration is closed: accounts are created with a command, and
 | email | TEXT | lowercase (`CHECK` constraint), unique among users not deleted |
 | password_hash | TEXT | argon2 |
 | display_name | TEXT | |
-| preferences | JSONB | `{"features": {id: bool}}`: the optional features of the page the user turned on or off, written by `PUT /api/me/preferences` (`backend/app/users/preferences.py`). Empty until something changes: the list of features and the defaults are in the page (`frontend/src/features/preferences/lib/features.ts`), and a missing feature stays on. `novelty_threshold`, optional, is the novelty threshold of drafts, which the backend reads too (`backend/app/songs/novelty.py`, 0.12 if missing) |
+| preferences | JSONB | `{"features": {id: bool}}`: the optional features of the page the user turned on or off, written by `PUT /api/me/preferences` (`backend/app/users/preferences.py`). Empty until something changes: the list of features and the defaults are in the page (`frontend/src/features/preferences/lib/features.ts`), and a missing feature stays on. `novelty_threshold`, optional, is the novelty threshold of drafts, which the backend reads too (`backend/app/songs/novelty.py`, 0.12 if missing). `language`, optional, is the page's language (`en` or `it`) once the user has chosen it |
 
 ### web_session
 

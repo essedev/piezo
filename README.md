@@ -33,6 +33,8 @@ piezo sits in between. The agent writes a score, not a sound file, and an engine
 
 ## What is inside
 
+![A patch on the canvas: modules, cables colored by signal, the catalog on the left](docs/images/canvas.webp)
+
 - **A modular synth**: 50 modules on an endless canvas, from oscillators and ladder filters to reverbs, sequencers and chance. Sub-patches, scenes, several voices at once.
 - **32 ready voices**: kicks, basses, leads, pads, keys and effects, leveled to sit together, each with a few knobs that matter.
 - **Songs**: up to 16 tracks and 5 minutes, automation curves, a limiter and a loudness target. They export as WAV and FLAC, as separate tracks and as seamless loops.
@@ -65,7 +67,7 @@ Ask for music the way you would brief a person:
 
 Then listen in the page and answer in plain words: "the kick is too dry", "more air in the first six seconds". The page has the song too: mute a track, change its notes, download it.
 
-Or leave the agent out: open a demo, press Play, pull a cable and hear what happens. The computer keyboard plays notes on `A S D F G H J K L`.
+Or leave the agent out: open a demo, press Start, pull a cable and hear what happens. The computer keyboard plays notes on `A S D F G H J K L`.
 
 ## What it is not
 

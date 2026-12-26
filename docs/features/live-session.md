@@ -55,6 +55,7 @@ WebSocket on `/ws/live`, authenticated by the page's cookie, with a check of the
 From the client:
 - `apply`: an `id` chosen by the client (the page uses a UUID), `base_version`, `ops`, optional `coalesce_key`.
 - `undo`, `redo`.
+- `language`: `en` or `it`, the language of the reasons of the refusals that follow; the page sends it when the socket opens and when the user changes it.
 - `init`: `patch`. Sent only if the server said the user has no live patch yet: it becomes their patch at version 0, untitled and without changes. The page sends the patch an earlier version of piezo had left in the browser, if there is one and the server accepts it, otherwise the first demo; then it removes it from the browser.
 - `arrange`: an `id` chosen by the client, as for `apply`. The "Arrange modules" command: the server arranges the modules by signal flow (`backend/app/patch/arrange.py`) and applies the moves as a single change of `move_module`s, which comes back to everyone as a `change` with that `id`. If the modules are already in order it answers `reject` with an error that says so; an `id` already applied gets a `reject` with `error` `null`, like an `apply` sent again.
 - `presence`: `audio` (boolean, the page's audio is on), `notes` (the MIDI notes held now, from 0 to 127, at most 128). Sent at every change of either, also when the audio goes off (`audio: false`, `notes: []`). No answer; an invalid message gets the usual `reject`.
@@ -82,7 +83,7 @@ Under `/api`, with the page's cookie and the `Origin` check like the rest (unsaf
 - `POST /api/live/save`: `{}`. Overwrites the open document; 409 if the patch is untitled.
 - `POST /api/live/save-as`: `{name}`. Creates the saved patch, child of the open document, and opens it; 422 for a name that is empty or over 120 characters, 409 with a full library.
 - `GET /api/live/footprints`: `{modules: {id: {width, height, inputs: {port: {x, y}}, outputs: {...}}}}`, the footprint of every module of the live patch in canvas units (px at zoom 1) and the center of every jack, from the top left corner of the module. The formula is in `backend/app/patch/footprint.py`, and `frontend/e2e/footprint.spec.ts` compares it with the page.
-- `GET /api/demos`: `[{id, title, description, module_types}]`, in the order of the manifest (`patches/demos/manifest.json`).
+- `GET /api/demos`: `[{id, title, description, module_types}]`, title and description as `{en, it}`, in the order of the manifest (`patches/demos/manifest.json`).
 - Library (`/api/patches`): besides list, read, create, rename and delete, `POST /api/patches/{id}/duplicate` with `{name?}` creates a copy, child of the original, with a suffix on its name if none is given. The list is ordered by last save (`updated_at`). Renaming or deleting the open document sends the `document` message to the pages; deleting it leaves the live patch untitled and with unsaved changes.
 
 ## Process

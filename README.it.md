@@ -33,6 +33,8 @@ piezo sta in mezzo. L'agente scrive una partitura, non un file audio, e un motor
 
 ## Cosa c'è dentro
 
+![Una patch sul canvas: i moduli, i cavi colorati per segnale, il catalogo a sinistra](docs/images/canvas.webp)
+
 - **Un synth modulare**: 50 moduli su un canvas senza bordi, dagli oscillatori ai filtri ladder, fino a riverberi, sequencer e caso. Sotto-patch, scene, più voci insieme.
 - **32 voci pronte**: casse, bassi, lead, pad, tasti ed effetti, livellate per stare insieme, ognuna con le poche manopole che contano.
 - **Brani**: fino a 16 tracce e 5 minuti, curve di automazione, un limiter e un volume finale da raggiungere. Si esportano in WAV e FLAC, a tracce separate e come loop senza stacco.
@@ -65,7 +67,7 @@ Chiedi la musica come la chiederesti a una persona:
 
 Poi ascolta nella pagina e rispondi a parole tue: "la cassa è troppo secca", "più aria nei primi sei secondi". Il brano è anche nella pagina: togli una traccia, cambia le note, scaricalo.
 
-Oppure lascia stare l'agente: apri una demo, premi Play, stacca un cavo e senti cosa succede. La tastiera del computer suona le note su `A S D F G H J K L`.
+Oppure lascia stare l'agente: apri una demo, premi Avvia, stacca un cavo e senti cosa succede. La tastiera del computer suona le note su `A S D F G H J K L`.
 
 ## Cosa non è
 

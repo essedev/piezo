@@ -51,5 +51,5 @@ Without scene events curves remain changes on the patch's knobs, as before: song
 - `contracts/operations/`: the operations on scenes, the recall and its inverse, the values removed with a module.
 - `contracts/glide/`: the steps of the glide (straight lines, integer steps, zero duration, logarithmic scale), in Vitest and in pytest.
 - Worklet (Vitest with the real engine): the glide reaches the value in `morph_s`, stepped parameters change on the right beat of a Pendulum.
-- Backend (`backend/tests/test_song_scenes.py`): glide, choices on the bar, exposed knobs, a recall during a glide, curve against scene, errors; a song with scene events rendered identical to the same song with the equivalent curves written by hand; with real Postgres and tokens an agent writes the events with `create_song` and `set_track` and renders.
+- Backend (`backend/tests/test_song_scenes.py`): glide, choices on the bar, exposed knobs, a recall during a glide, curve against scene, errors; a song with scene events rendered identical to the same song with the equivalent curves written by hand; with real Postgres and tokens an agent writes the events with `create_song` and `set_tracks` and renders.
 - E2E: save two scenes, recall them with a glide, undo.

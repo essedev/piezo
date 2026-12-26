@@ -2,6 +2,13 @@
 
 Log of the closed units of work, from the most recent. The codes in brackets (M1 to M9, G1 to G5, S1 to S5, P1 to P5) are the milestones the rest of the docs cite. The decisions are in [ARCHITECTURE](ARCHITECTURE.md) #Key decisions and in [DECISIONS](DECISIONS.md); what is left to do in [ROADMAP](ROADMAP.md) and [BACKLOG](BACKLOG.md).
 
+## Cycle 15: useful to someone who has never seen it
+
+- **Built**: self-hosting with one Compose command and the first account made in the page ([SELF_HOSTING](SELF_HOSTING.md)); 32 factory voices that a track names by id ([features/subpatch.md](features/subpatch.md) #Factory voices); four example songs, in the page, over MCP and in the README ([features/songs.md](features/songs.md) #Example songs); page, Studio and MCP in English next to Italian; the documentation in English, the MIT license and the checks a public repository needs.
+- **Built after a proof**: an agent that had never seen piezo scored a 24-second video with cuts at 6, 14 and 21 seconds, over MCP alone: 39 calls, 2 refused, every hit within a millisecond of its cut. What it stumbled on became `set_tracks`, `restore_song`, `space`, cues in seconds with cuts that count, a render that says which tracks start on a cue, a catalog of 19 KB instead of 64 and instructions that start from music.
+- **Learned**: measures find what a list of features does not. A bass line with every note alike moved by 10 dB, because two oscillators in unison cancelled each other; the wave of a kick at 30 Hz passed for new sounds and a cue looked missed; playing a song in the page left the open patch sounding when it ended. All three passed the tests of the time, and each has its own now.
+- **Decided**: piezo is not a workstation for a musician but an instrument for whoever directs an agent, first of all a developer who needs the music of a video or a loop for a game. It keeps no language model inside.
+
 ## Cycle 14: exporting a finished song
 
 - **Built**: a song's length in seconds (`length_s`), exact for a video; the render started from the song's page and from the drafts; the mix in FLAC and 24-bit WAV, the tracks in a ZIP, the seamless loop. The separate tracks now include gain, balance and level, so that their sum is the mix before final loudness and limiter. A judgment keeps the mix for its owner and lets the public links expire ([features/songs.md](features/songs.md) #Formats and loops).

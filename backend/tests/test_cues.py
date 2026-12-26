@@ -2,12 +2,13 @@
 beat, the onsets of a render against the cues, and a round on cues whose drafts report how their
 accents land (real Postgres, real renders)."""
 
+from itertools import pairwise
 from typing import Any
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.songs.cues import CueSheet, fit_tempo, onset_check
+from app.songs.cues import CueSheet, CueSheetInput, fit_tempo, judged_kind, onset_check
 from tests.mcp_support import access_token, browser, call_tool, mcp_app
 from tests.test_auth import log_in
 from tests.test_drafts import draft
@@ -33,9 +34,14 @@ SHEET: dict[str, Any] = {
 def test_the_tempo_that_puts_the_accents_on_the_beat() -> None:
     sheet = CueSheet.model_validate(SHEET)
     best, *rest = fit_tempo(sheet, low_bpm=100, high_bpm=140)
-    # Half a second is a beat at 120 BPM: the accents fall on beats 1, 3 and 6.
+    # Half a second is a beat at 120 BPM: the cues fall on beats 1, 2, 3 and 6.
     assert best["tempo_bpm"] == 120.0 and best["worst_ms"] == 0
-    assert best["accent_beats"] == [1.0, 3.0, 6.0]
+    assert best["cue_beats"] == [1.0, 2.0, 3.0, 6.0]
+    accents = fit_tempo(sheet, low_bpm=100, high_bpm=140, kinds=["accent"])[0]
+    assert accents["cue_beats"] == [1.0, 3.0, 6.0]
+    # Proposals worth choosing from, not one tempo and its neighbours.
+    tempos = sorted(f["tempo_bpm"] for f in (best, *rest))
+    assert all(b / a > 1.025 for a, b in pairwise(tempos))
     assert all(r["worst_ms"] >= best["worst_ms"] for r in rest)
     assert best["phase_beats"] == 0
     # On sixteenths more tempos fit; the best is still exact.
@@ -70,6 +76,26 @@ def test_onsets_against_the_cues() -> None:
     assert nothing["accents_within"] is False and nothing["worst_accent_ms"] is None
     with pytest.raises(ValueError, match="past the end"):
         CueSheet.model_validate({**SHEET, "cues": [{"frame": 121, "kind": "accent"}]})
+
+
+def test_cues_in_seconds_and_a_sheet_of_cuts_alone() -> None:
+    cuts = [{"time_s": t, "kind": "cut"} for t in (6, 14, 21)]
+    sheet = CueSheetInput.model_validate({"length_s": 24, "cues": cuts}).sheet()
+    assert (sheet.duration_s(), [sheet.seconds(c.frame) for c in sheet.cues]) == (24, [6, 14, 21])
+    # Without accents the cuts are what the music is judged on.
+    assert judged_kind(sheet) == "cut" and fit_tempo(sheet)[0]["worst_ms"] == 0
+    checked = onset_check(
+        sheet, [6.0, 14.01, 20.8], tracks={"hit": [6.0, 14.01], "bass": [0.0, 6.001]}
+    )
+    assert [c["tracks"] for c in checked["cues"]] == [["hit", "bass"], ["hit"], []]
+    assert checked["accents_within"] is False and checked["worst_accent_ms"] == 200
+    # The end of the last cue is the length when none is given.
+    assert CueSheetInput.model_validate({"cues": cuts}).sheet().duration_s() == 21
+    for wrong in ([{"kind": "cut"}], [{"time_s": 1, "frame": 30}]):
+        with pytest.raises(ValueError, match="either time_s or frame"):
+            CueSheetInput.model_validate({"cues": wrong})
+    with pytest.raises(ValueError, match="past the end"):
+        CueSheetInput.model_validate({"length_s": 5, "cues": cuts})
 
 
 async def test_a_round_on_cues_reports_how_its_drafts_hit_the_accents(

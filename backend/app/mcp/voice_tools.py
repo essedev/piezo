@@ -113,7 +113,7 @@ async def list_voices_tool(
     """The voices to compose with, instead of wiring oscillators from scratch: the factory's,
     ready to play for every role, and the user's own (saved patches with an outlet and no
     sub-patches inside). A song's track takes one by its id (`voice` in create_song and
-    set_track); add_voice puts one in the live patch. Each has its knobs and its taste, the
+    set_tracks); add_voice puts one in the live patch. Each has its knobs and its taste, the
     user's judgments of the moments and song renders that used it (`liked` counts those with a
     positive valence). The most liked come first; `in_live_patch` names the definition when the
     live patch already holds a copy."""
@@ -219,7 +219,7 @@ async def refresh_voice_tool(
     note: Note = None,
 ) -> str:
     """Brings a sub-patch of the live patch up to the voice it was copied from, read again from
-    the library ("aggiorna dalla libreria"): every instance changes, knobs and jacks that are
+    the library ("update from the library"): every instance changes, knobs and jacks that are
     gone are let go, as one undo step. The definition keeps its name."""
     call = current_call(scopes.WRITE)
     if idempotency_key is not None and (earlier := await earlier_change(call, idempotency_key)):

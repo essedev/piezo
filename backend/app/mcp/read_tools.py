@@ -17,6 +17,7 @@ from app.library.service import PatchNotFound, get_patch
 from app.mcp.context import UNNAMED_CLIENT, McpCall, current_call
 from app.mcp.describe import (
     catalog_entry,
+    catalog_line,
     footprint_note,
     module_boxes,
     operation_summary,
@@ -69,24 +70,39 @@ def as_text(data: Any) -> str:
     return json.dumps(data, ensure_ascii=False)
 
 
-async def get_catalog_tool() -> str:
-    """Every module type piezo has: character name (label) and technical kind, the name the
-    page shows when the user has it in Italian (label_it), the usual jargon, family and
-    behavior, parameters with range, default and unit, input and output ports with the signal
-    each carries or expects (audio, control, gate), and the footprint: the module's size on the
-    canvas and where its jacks are. Use the `type` ids in operations, and the label and kind
-    when you talk to the user. The catalog does not change while you work: read it once."""
+async def get_catalog_tool(
+    types: Annotated[
+        list[str] | None,
+        Field(
+            description="Only these module types, in full: also the jargon, the behavior, the "
+            "labels and steps of ports and parameters, and the footprint, the module's size on "
+            "the canvas and where its jacks are."
+        ),
+    ] = None,
+) -> str:
+    """Every module type piezo has, in short: character name (label) and technical kind, the name
+    the page shows when the user has it in Italian (label_it), family, input and output ports with
+    the signal each carries or expects (audio, control, gate), and each parameter with its range
+    and default. Use the `type`, port and parameter ids in operations and patches, and the label
+    and kind when you talk to the user. The catalog does not change while you work: read it once,
+    and `types` for the details of a few. To make music with ready voices you do not need it."""
     current_call(scopes.READ)
     catalog = get_catalog()
-    return as_text(
-        {
-            "modules": [catalog_entry(spec) for spec in catalog.modules],
-            "families": FAMILIES,
-            "behaviors": BEHAVIORS,
-            "signals": SIGNALS,
-            "footprint": footprint_note(),
-        }
-    )
+    if types is None:
+        return as_text(
+            {
+                "modules": [catalog_line(spec) for spec in catalog.modules],
+                "families": FAMILIES,
+                "signals": SIGNALS,
+            }
+        )
+    specs = []
+    for module_type in types:
+        spec = catalog.module(module_type)
+        if spec is None:
+            raise ToolError(f'No module type "{module_type}": call get_catalog without types.')
+        specs.append(catalog_entry(spec))
+    return as_text({"modules": specs, "behaviors": BEHAVIORS, "footprint": footprint_note()})
 
 
 async def get_patch_tool(

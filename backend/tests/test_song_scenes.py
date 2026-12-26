@@ -297,8 +297,8 @@ async def test_an_agent_writes_scene_events_into_a_track(
         failed, error = await call_tool(
             client,
             token,
-            "set_track",
-            {"song_id": song_id, "track": {"id": "lead", "scenes": [{"beat": 0, "scene": "x"}]}},
+            "set_tracks",
+            {"song_id": song_id, "tracks": [{"id": "lead", "scenes": [{"beat": 0, "scene": "x"}]}]},
         )
         assert failed and "non ha le scene x" in error
         failed, read = await call_tool(

@@ -260,18 +260,20 @@ async def test_an_agent_arranges_with_voices_named_by_their_id(
         assert all(t["loudness_lufs"] > -45 for t in done["tracks"])
 
         async def change(track: dict[str, Any]) -> tuple[bool, Any]:
-            return await call_tool(client, token, "set_track", {**song, "track": track})
+            return await call_tool(client, token, "set_tracks", {**song, "tracks": [track]})
 
         # A knob, then the polyphony: the rest of the track stays.
         failed, turned = await change({"id": "bass", "knobs": {"decay": 0.9}})
         assert not failed, turned
-        assert turned["track"]["knobs"]["decay"] == 0.9
-        assert turned["track"]["knobs"]["brightness"] == 0.8 and turned["track"]["notes"] == 2
+        assert turned["tracks"][0]["knobs"]["decay"] == 0.9
+        assert (
+            turned["tracks"][0]["knobs"]["brightness"] == 0.8 and turned["tracks"][0]["notes"] == 2
+        )
         failed, thin = await change({"id": "chords", "polyphony": 2})
         assert not failed and "holds up to 4 notes but plays 2" in thin["warnings"][0]
         # Another voice under the same notes.
         failed, swapped = await change({"id": "bass", "voice": "factory:lead-saw"})
-        assert not failed and swapped["track"]["voice"] == "factory:lead-saw"
+        assert not failed and swapped["tracks"][0]["voice"] == "factory:lead-saw"
         assert any("outside the 55 to 88" in w for w in swapped["warnings"])
 
         for track, reason in (

@@ -89,7 +89,8 @@ _WRITE: list[tuple[str, str, Callable[..., Any]]] = [
 # Changes of a song replace what was there, without undo: clients may ask the user first.
 _REPLACE: list[tuple[str, str, Callable[..., Any]]] = [
     ("update_song", "Change a song's tempo, meter or length", song_tools.update_song_tool),
-    ("set_track", "Add or change a track of a song", song_tools.set_track_tool),
+    ("set_tracks", "Add or change tracks of a song", song_tools.set_tracks_tool),
+    ("restore_song", "Bring back what a render heard", song_tools.restore_song_tool),
     ("remove_track", "Remove a track from a song", song_tools.remove_track_tool),
     ("delete_song", "Delete a song", song_tools.delete_song_tool),
 ]

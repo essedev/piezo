@@ -9,7 +9,7 @@
       "voice": "factory:kick-round",
       "name": "Kick",
       "knobs": { "punch": 0.5 },
-      "gain_db": -1,
+      "gain_db": -0.5,
       "clips": [
         {
           "start_beat": 16,
@@ -158,7 +158,7 @@
       "id": "bass",
       "voice": "factory:bass-round",
       "name": "Bass",
-      "gain_db": -2,
+      "gain_db": 2,
       "clips": [
         {
           "start_beat": 16,

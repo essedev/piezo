@@ -7,7 +7,7 @@ by an MCP client lands beside its neighbour instead of on top of it.
 
 from typing import Any
 
-from app.engine.catalog import Catalog, ModuleSpec
+from app.engine.catalog import Catalog, ModuleSpec, ParamSpec
 from app.engine.labels import in_english
 from app.patch.footprint import Footprint, footprint
 from app.patch.operation_models import (
@@ -130,6 +130,25 @@ def catalog_entry(spec: ModuleSpec) -> dict[str, Any]:
         ],
         # Measured on the Italian names, as arrange and free_position do.
         "footprint": footprint(spec).to_json(),
+    }
+
+
+def catalog_line(spec: ModuleSpec) -> dict[str, Any]:
+    """A module type in short: everything needed to wire it and set it, a line per parameter."""
+    english = in_english(spec)
+
+    def param(p: ParamSpec) -> str:
+        choices = ", ".join(f"{i:g} {o}" for i, o in enumerate(p.options, start=round(p.min)))
+        span = choices or f"{p.min:g} to {p.max:g}{f' {p.unit}' if p.unit else ''}"
+        return f"{span}{', log' if p.scale == 'log' else ''}; default {p.default:g}"
+
+    return {
+        "type": spec.type,
+        **module_names(spec),
+        "family": spec.family,
+        "inputs": {p.id: p.signal for p in english.inputs},
+        "outputs": {p.id: p.signal for p in english.outputs},
+        "params": {p.id: param(p) for p in english.params},
     }
 
 

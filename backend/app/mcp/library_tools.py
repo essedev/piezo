@@ -67,7 +67,7 @@ Folder = Annotated[
 
 
 async def list_patches_tool() -> str:
-    """The user's saved patches ("Le mie patch"), last saved first, with their id, name, folder,
+    """The user's saved patches, last saved first, with their id, name, folder,
     when they were saved and which one is open in the live patch; the folders of the library;
     and the demos, with id, title and description. Open a patch or a demo with open_patch."""
     call = current_call(scopes.READ)

@@ -2,6 +2,7 @@
 shared undo stack, the history with the client, and the broadcast to an open page socket.
 """
 
+import json
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
@@ -75,7 +76,15 @@ async def test_reads_on_a_user_without_a_live_patch_guide_the_model(
 async def test_catalog_and_study_pages(sessions: async_sessionmaker[AsyncSession]) -> None:
     async with mcp_app(sessions) as app, browser(app) as client:
         token, _ = await access_token(app, sessions, scopes=["patch:read"])
-        failed, catalog = await call_tool(client, token, "get_catalog")
+        # In short, every type on a line; in full, the types asked for.
+        failed, brief = await call_tool(client, token, "get_catalog")
+        assert not failed and len(json.dumps(brief)) < 25_000
+        line = next(m for m in brief["modules"] if m["type"] == "osc")
+        assert line["label"] == "Crystal" and "footprint" not in line
+        failed, unknown = await call_tool(client, token, "get_catalog", {"types": ["nope"]})
+        assert failed and 'No module type "nope"' in unknown
+        every = [m["type"] for m in brief["modules"]]
+        failed, catalog = await call_tool(client, token, "get_catalog", {"types": every})
         assert not failed
         osc = next(m for m in catalog["modules"] if m["type"] == "osc")
         assert (osc["label"], osc["kind"], osc["family"], osc["behavior"]) == (
@@ -93,7 +102,7 @@ async def test_catalog_and_study_pages(sessions: async_sessionmaker[AsyncSession
         ]
         clock = next(m for m in catalog["modules"] if m["type"] == "clock")
         assert [p["signal"] for p in clock["outputs"]] == ["gate"]
-        assert set(catalog["signals"]) == {"audio", "control", "gate", "connecting"}
+        assert set(brief["signals"]) == {"audio", "control", "gate", "connecting"}
         tune = next(p for p in osc["params"] if p["id"] == "tune")
         assert {"min", "max", "default", "unit", "label"} <= tune.keys()
         steps = next(m for m in catalog["modules"] if m["type"] == "sequencer")["params"]

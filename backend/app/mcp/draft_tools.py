@@ -16,7 +16,7 @@ from app.mcp.hearing import digest
 from app.mcp.read_tools import as_text
 from app.oauth import scopes
 from app.songs import drafts, taste
-from app.songs.cues import CueSheet, fit_tempo, onset_check
+from app.songs.cues import HITS, CueSheet, CueSheetInput, fit_tempo, onset_check
 from app.songs.models import MAX_INTENT, SavedSong, SongRound
 from app.songs.novelty import DEFAULT_THRESHOLD, threshold_of
 from app.songs.service import SongNotFound, document_of, get_song
@@ -97,8 +97,8 @@ async def start_round_tool(
         ),
     ] = [],  # noqa: B006 - pydantic copies defaults
     cues: Annotated[
-        CueSheet | None,
-        Field(description="The cue sheet of a video the music goes with: fps, frames, cues."),
+        CueSheetInput | None,
+        Field(description="The cues of a video the music goes with, as in fit_tempo."),
     ] = None,
 ) -> str:
     """Opens a round of drafts: several songs proposed together for one intent, each committed
@@ -123,7 +123,7 @@ async def start_round_tool(
                 title=name,
                 intent=" ".join(intent.split()),
                 avoid=lines,
-                cues=cues.model_dump() if cues else None,
+                cues=cues.sheet().model_dump() if cues else None,
             )
         except drafts.RoundLimit:
             raise ToolError(
@@ -212,7 +212,11 @@ async def discard_draft_tool(
 
 async def fit_tempo_tool(
     cues: Annotated[
-        CueSheet | None, Field(description="A cue sheet: fps, frames, cues (frame, kind).")
+        CueSheetInput | None,
+        Field(
+            description='The video\'s cues: {"length_s": 24, "cues": [{"time_s": 6, "kind": "cut", '
+            '"label": "product"}, ...]}, or in frames with fps. Leave out the cue at 0.'
+        ),
     ] = None,
     round_id: Annotated[
         uuid.UUID | None, Field(description="Instead of cues: the cues of this round.")
@@ -221,8 +225,12 @@ async def fit_tempo_tool(
     high_bpm: Annotated[float, Field(ge=20, le=400)] = 180.0,
     subdivision: Annotated[
         int,
-        Field(ge=1, le=8, description="1 puts accents on beats, 2 on eighths, 4 on sixteenths."),
+        Field(ge=1, le=8, description="1 puts cues on beats, 2 on eighths, 4 on sixteenths."),
     ] = 1,
+    kinds: Annotated[
+        list[str] | None,
+        Field(description="The kinds of cue to fit; left out, the accents and the cuts."),
+    ] = None,
     free_phase: Annotated[
         bool,
         Field(
@@ -231,17 +239,18 @@ async def fit_tempo_tool(
         ),
     ] = True,
 ) -> str:
-    """The tempos that put a video's accent cues on the beat: the best five, with the phase
-    of the grid (phase_beats: write the music at phase_beats + k beats from the song's start),
-    how far the worst accent falls from the grid (ms) and each accent's position in beats from
-    the start. Pick one before writing drafts on cues, so the accents are notes on the grid
-    instead of fractions of a beat."""
+    """The tempos that put a video's accents and cuts on the beat: up to five different ones,
+    the best first, with the phase of the grid (phase_beats: write the music at phase_beats + k
+    beats from the song's start), how far the worst cue falls from the grid (ms) and the position
+    in beats from the start of each cue in `fitted` (cue_beats). `ignored` are the cues of other
+    kinds. Pass either cues or round_id. Pick one before writing drafts on cues, so the hits are
+    notes on the grid instead of fractions of a beat."""
     call = current_call(scopes.READ)
     if (cues is None) == (round_id is None):
         raise ToolError("Pass either cues or round_id.")
     if low_bpm >= high_bpm:
         raise ToolError("low_bpm must be below high_bpm.")
-    sheet = cues
+    sheet = None if cues is None else cues.sheet()
     if round_id is not None:
         async with call.sessions() as session:
             try:
@@ -252,13 +261,30 @@ async def fit_tempo_tool(
             raise ToolError("This round has no cues.")
         sheet = CueSheet.model_validate(row.cues)
     assert sheet is not None
+    wanted = kinds or list(HITS)
     fits = fit_tempo(
         sheet,
         low_bpm=low_bpm,
         high_bpm=high_bpm,
         subdivision=subdivision,
         free_phase=free_phase,
+        kinds=wanted,
     )
     if not fits:
-        raise ToolError("No accent cue to fit: the cues need kind 'accent'.")
-    return as_text({"duration_s": round(sheet.duration_s(), 4), "tempos": fits})
+        raise ToolError(f"No cue to fit: none is of kind {' or '.join(wanted)}.")
+
+    def named(fitted: bool) -> list[dict[str, Any]]:
+        return [
+            {"time_s": round(sheet.seconds(c.frame), 4), "kind": c.kind, "label": c.label}
+            for c in sheet.cues
+            if (c.kind in wanted) == fitted
+        ]
+
+    return as_text(
+        {
+            "duration_s": round(sheet.duration_s(), 4),
+            "fitted": named(True),
+            "ignored": named(False),
+            "tempos": fits,
+        }
+    )

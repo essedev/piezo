@@ -69,7 +69,8 @@ def hearing(features: dict[str, Any]) -> list[str]:
     attack, tempo = features["attack"], features["tempo"]
     if attack["attack_ms"] is not None:
         lines.append(f"Attack {attack['attack_ms']} ms over {attack['onsets']} onset(s).")
-    if tempo["bpm"] is not None:
+    # A tempo that was given is no news: only one that was heard says something.
+    if tempo["bpm"] is not None and tempo["source"] != "moment":
         lines.append(f"Tempo {tempo['bpm']} BPM (from the {tempo['source']}).")
     return lines
 

@@ -1,9 +1,9 @@
 """An instrument: the smallest patch that plays a voice from a track's notes.
 
-A keyboard, one instance of the voice, a speaker. It is what an arranger wants when they say "a
-bass here", so a track can name a voice instead of carrying a patch wired by hand. The speaker
-stays at half volume: six chord notes at full velocity must not clip a track before the song's
-fader and master, which bring the level back.
+A keyboard, one instance of the voice, a speaker, and a room beside them when asked. It is what
+an arranger wants when they say "a bass here", so a track can name a voice instead of carrying a
+patch wired by hand. The speaker stays at half volume: six chord notes at full velocity must not
+clip a track before the song's fader and master, which bring the level back.
 """
 
 from collections import Counter
@@ -21,6 +21,29 @@ KEYS = "keys"
 VOICE = "voice"
 SPEAKER = "speaker"
 SPEAKER_VOLUME = 0.5
+# The room around a voice: a send that sums its notes, a low cut that keeps the bass out, the
+# reverb and its return, whose master is how much of it is heard (0 to 1). The voice itself goes
+# straight to the speaker, untouched.
+SPACE = "space"
+SPACE_PARAM = "master"
+SPACE_MODULES: tuple[dict[str, Any], ...] = (
+    {"id": "send", "type": "mixer", "params": {"level1": 1.0, "level2": 1.0}},
+    {"id": "low-cut", "type": "svf", "params": {"cutoff": 180.0, "resonance": 0.0}},
+    {"id": "room", "type": "reverb", "params": {"decay": 1.4, "size": 1.0, "damp": 0.45, "mix": 1}},
+    {
+        "id": SPACE,
+        "type": "mixer",
+        "params": {"level1": 1.0, "level2": 1.0, "pan1": -1.0, "pan2": 1.0},
+    },
+)
+SPACE_CABLES = (
+    ("send", "left", "low-cut", "in"),
+    ("low-cut", "highpass", "room", "in"),
+    ("room", "left", SPACE, "in1"),
+    ("room", "right", SPACE, "in2"),
+    (SPACE, "left", SPEAKER, "left"),
+    (SPACE, "right", SPEAKER, "right"),
+)
 # As many voices as a cable carries.
 MAX_POLYPHONY = 8
 # For a voice the user saved, which does not say: enough for a chord, a melody is none the worse.
@@ -51,8 +74,10 @@ def instrument_patch(
     catalog: Catalog,
     polyphony: int = 1,
     knobs: Mapping[str, float] | None = None,
+    space: float | None = None,
 ) -> Patch:
-    """A patch that plays a voice from its keyboard, its knobs where asked or at their default."""
+    """A patch that plays a voice from its keyboard, its knobs where asked or at their default,
+    with a room around it when `space` says how much."""
     jacks = _keyboard_jacks(voice)
     if not jacks:
         wanted = ", ".join(INLET_NAMES)
@@ -88,7 +113,54 @@ def instrument_patch(
             definition_id: definition.model_dump(mode="json", by_alias=True, exclude_none=True)
         },
     }
+    made = given_patch(graph, catalog)
+    return with_space(made, space, catalog) if space else made
+
+
+def with_space(patch: Patch, amount: float, catalog: Catalog) -> Patch:
+    """An instrument with this much room around its voice: the room is built the first time, then
+    only its return moves."""
+    modules = {m.id for m in patch.modules}
+    if SPACE in modules:
+        return _with_params(patch, {SPACE: {SPACE_PARAM: amount}})
+    outlets = [c.from_.port for c in patch.cables if c.from_.module == VOICE]
+    if not outlets or SPEAKER not in modules or modules & {m["id"] for m in SPACE_MODULES}:
+        raise NotAnInstrument("the track is a patch of its own: add a reverb to it instead")
+    graph = patch.to_json()
+    # The layout is computed again with the new modules in it.
+    graph.pop("layout", None)
+    graph["modules"] += [
+        {**m, "params": {**m["params"], SPACE_PARAM: amount}} if m["id"] == SPACE else m
+        for m in SPACE_MODULES
+    ]
+    sends = zip(dict.fromkeys(outlets), ("in1", "in2"), strict=False)
+    graph["cables"] += [_cable(VOICE, outlet, "send", channel) for outlet, channel in sends]
+    graph["cables"] += [_cable(*ends) for ends in SPACE_CABLES]
     return given_patch(graph, catalog)
+
+
+def _with_params(patch: Patch, params: Mapping[str, Mapping[str, float]]) -> Patch:
+    return patch.model_copy(
+        update={
+            "modules": [
+                m.model_copy(update={"params": {**m.params, **params.get(m.id, {})}})
+                for m in patch.modules
+            ]
+        }
+    )
+
+
+def space_of(patch: Patch) -> float:
+    """How much room an instrument has around its voice."""
+    room = next((m for m in patch.modules if m.id == SPACE), None)
+    return 0.0 if room is None else room.params.get(SPACE_PARAM, 0.0)
+
+
+def own_modules(patch: Patch) -> list[str]:
+    """The modules of an instrument that somebody added or that are missing from the plain one:
+    with any, the track is more than its voice."""
+    room = {m["id"] for m in SPACE_MODULES}
+    return [m.id for m in patch.modules if m.id not in {KEYS, VOICE, SPEAKER, *room}]
 
 
 def voice_of(patch: Patch) -> tuple[PatchModule, list[Macro]] | None:
@@ -110,9 +182,14 @@ def source_of(patch: Patch) -> str | None:
 
 
 def set_instrument(
-    patch: Patch, polyphony: int | None = None, knobs: Mapping[str, float] | None = None
+    patch: Patch,
+    catalog: Catalog,
+    polyphony: int | None = None,
+    knobs: Mapping[str, float] | None = None,
+    space: float | None = None,
 ) -> Patch:
-    """An instrument with another polyphony or other knob values; what is left out stays."""
+    """An instrument with another polyphony, other knob values or another room; what is left out
+    stays."""
     found = voice_of(patch)
     if found is None:
         raise NotAnInstrument("the track does not play a voice: change its patch instead")
@@ -124,14 +201,10 @@ def set_instrument(
         if all(m.id != KEYS for m in patch.modules):
             raise NotAnInstrument(f'the track has no keyboard called "{KEYS}"')
         params[KEYS] = {"voices": float(polyphony)}
-    return patch.model_copy(
-        update={
-            "modules": [
-                m.model_copy(update={"params": {**m.params, **params.get(m.id, {})}})
-                for m in patch.modules
-            ]
-        }
-    )
+    changed = _with_params(patch, params)
+    if space is None or (space == 0 and space_of(patch) == 0):
+        return changed
+    return with_space(changed, space, catalog)
 
 
 def checked_knobs(macros: list[Macro], knobs: Mapping[str, float], name: str) -> dict[str, float]:

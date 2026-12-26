@@ -1,5 +1,5 @@
 // "Aggiungi traccia": a voice between a keyboard and a speaker, or a saved patch of the library,
-// becomes a new track of the song, as for an agent's set_track with voice or patch_id.
+// becomes a new track of the song, as for an agent's set_tracks with voice or patch_id.
 import { useState } from "react";
 import { parsePatch } from "@engine/patch";
 import type { Catalog } from "@engine/piezo_engine";

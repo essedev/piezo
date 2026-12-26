@@ -114,6 +114,22 @@ def limit(
 DEFAULT_CEILING_DB = -1.0
 
 
+def master_moves(before: NDArray[np.float32], after: NDArray[np.float32]) -> dict[str, float]:
+    """What master did to one channel: how much the loudness target raised it (`gain_db`) and the
+    most the limiter then held it back (`limited_db`), read from the samples loud enough to
+    tell."""
+    heard = np.abs(before) > 1e-3
+    if not heard.any():
+        return {"gain_db": 0.0, "limited_db": 0.0}
+    ratio = np.abs(after[heard]) / np.abs(before[heard])
+    # The limiter only takes away, so what it left alone shows the whole gain.
+    gain, least = float(ratio.max()), max(float(ratio.min()), 1e-6)
+    return {
+        "gain_db": round(20 * math.log10(max(gain, 1e-6)), 1),
+        "limited_db": round(20 * math.log10(max(gain, 1e-6) / least), 1),
+    }
+
+
 def master(
     left: NDArray[np.float32],
     right: NDArray[np.float32],

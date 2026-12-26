@@ -246,20 +246,20 @@ async def test_an_agent_makes_changes_and_renders_a_song(
         failed, conflict = await call_tool(
             client,
             token,
-            "set_track",
-            {"song_id": song_id, "track": {"id": "lead", "muted": True}, "expected_version": 9},
+            "set_tracks",
+            {"song_id": song_id, "tracks": [{"id": "lead", "muted": True}], "expected_version": 9},
         )
         assert failed and "version 1" in conflict
         failed, changed = await call_tool(
             client,
             token,
-            "set_track",
-            {"song_id": song_id, "track": {"id": "lead", "muted": True}, "expected_version": 1},
+            "set_tracks",
+            {"song_id": song_id, "tracks": [{"id": "lead", "muted": True}], "expected_version": 1},
         )
         assert not failed, changed
         # Only the track that changed: a client that turned a fader knows the others.
-        assert changed["version"] == 2 and "tracks" not in changed
-        assert changed["track"] == {**made["tracks"][0], "muted": True}
+        assert changed["version"] == 2
+        assert changed["tracks"] == [{**made["tracks"][0], "muted": True}]
 
         failed, alone = await call_tool(
             client, token, "render_song", {"song_id": song_id, "wait_s": 50}
@@ -276,15 +276,19 @@ async def test_an_agent_makes_changes_and_renders_a_song(
         failed, wrong = await call_tool(
             client,
             token,
-            "set_track",
+            "set_tracks",
             {
                 "song_id": song_id,
-                "track": {
-                    "id": "lead",
-                    "automation": [
-                        {"module": "nope-1", "param": "x", "points": [{"beat": 0, "value": 1}]}
-                    ],
-                },
+                "tracks": [
+                    # All or nothing: the good change goes down with the wrong one.
+                    {"id": "bass", "gain_db": -9},
+                    {
+                        "id": "lead",
+                        "automation": [
+                            {"module": "nope-1", "param": "x", "points": [{"beat": 0, "value": 1}]}
+                        ],
+                    },
+                ],
             },
         )
         assert failed and "nothing changed" in wrong and "nope-1" in wrong

@@ -9,6 +9,7 @@ touch the live patch.
 """
 
 import uuid
+from collections.abc import Collection
 from typing import Annotated, Any
 
 from mcp.server.mcpserver.exceptions import ToolError
@@ -37,7 +38,7 @@ from app.patch.service import find_live_patch
 from app.render.curve import InvalidWindow, window_features
 from app.render.engine import RENDER_SAMPLE_RATE, one_at_a_time
 from app.songs import drafts
-from app.songs.cues import CueSheet, onset_check
+from app.songs.cues import CueSheetInput, onset_check
 from app.songs.examples import ExampleNotFound, ExampleSong, example_songs, find_example
 from app.songs.instrument import (
     MAX_POLYPHONY,
@@ -46,9 +47,11 @@ from app.songs.instrument import (
     arrangement_warnings,
     default_polyphony,
     instrument_patch,
+    own_modules,
     polyphony_of,
     set_instrument,
     source_of,
+    space_of,
     voice_of,
 )
 from app.songs.models import SavedSong, SongRender
@@ -133,11 +136,24 @@ class TrackInput(BaseModel):
             f'"{VOICE}" and the knob as param.'
         ),
     ] = None
+    space: Annotated[
+        float | None,
+        Field(
+            ge=0,
+            le=1,
+            description="With a voice: a room around it, from 0 (dry) to 1, for a sound that is "
+            "too dry; 0.1 to 0.3 is usual, 0.3 to 0.6 on a kick or a bass, whose low end stays "
+            "out of the room. It works on every voice, also beside its own knob of that name. To "
+            'move it over the song: automation with module "space", param "master".',
+        ),
+    ] = None
     patch: Annotated[
         dict[str, Any] | None,
         Field(
             description="Instead of a voice, the track's patch as JSON, as in get_patch: modules "
-            "and cables; parameters left out take their default, the layout may be left out."
+            "and cables; parameters left out take their default, the layout may be left out. To "
+            "add a module to a voice, read the track with get_song and track_id, extend its "
+            "patch and send it back here."
         ),
     ] = None
     patch_id: Annotated[
@@ -231,7 +247,7 @@ async def _track_patch(call: McpCall, given: TrackInput) -> tuple[Patch, uuid.UU
         polyphony = given.polyphony or default_polyphony(voice.factory)
         try:
             made = instrument_patch(
-                voice.patch, voice.name, voice.id, catalog, polyphony, given.knobs
+                voice.patch, voice.name, voice.id, catalog, polyphony, given.knobs, given.space
             )
         except NotAnInstrument as error:
             raise ToolError(f'Track "{given.id}": {error}.') from None
@@ -275,11 +291,14 @@ async def _track(call: McpCall, given: TrackInput, existing: Track | None) -> Tr
     }
     if source is not None:
         fields["patch"], fields["source_patch_id"] = source
-    if given.voice is None and (given.polyphony is not None or given.knobs):
+    turned = given.polyphony is not None or given.knobs or given.space is not None
+    if given.voice is None and turned:
         playing = fields.get("patch") or (existing.patch if existing else None)
         if playing is not None:
             try:
-                fields["patch"] = set_instrument(playing, given.polyphony, given.knobs)
+                fields["patch"] = set_instrument(
+                    playing, get_catalog(), given.polyphony, given.knobs, given.space
+                )
             except NotAnInstrument as error:
                 raise ToolError(f'Track "{given.id}": {error}.') from None
     if existing is not None:
@@ -347,6 +366,10 @@ def _brief(track: Track) -> dict[str, Any]:
         data["voice"] = source or module.label
         data["knobs"] = {m.id: round(module.params.get(m.id, m.default), 4) for m in macros}
         data["polyphony"] = polyphony_of(track.patch)
+        if space := space_of(track.patch):
+            data["space"] = round(space, 4)
+        if added := own_modules(track.patch):
+            data["added_modules"] = added
     else:
         data["modules"] = len(track.patch.modules)
     if track.source_patch_id:
@@ -372,10 +395,10 @@ async def _change(
     edit: Any,
     expected_version: int | None,
     title: str | None = None,
-    changed: str | None = None,
+    changed: Collection[str] = (),
 ) -> str:
     """Reads a song for update, applies `edit` (Song -> Song, may await), saves it. Answers with
-    the song's head and, of its tracks, only the one named by `changed`: a client that turned a
+    the song's head and, of its tracks, only those named by `changed`: a client that turned a
     fader knows the rest already."""
     async with call.sessions() as session, session.begin():
         try:
@@ -395,9 +418,8 @@ async def _change(
         except InvalidSong as error:
             raise ToolError(f"Invalid song, nothing changed: {error}.") from None
         data = _head(row, song)
-        track = None if changed is None else song.track(changed)
-        if track is not None:
-            data["track"] = _brief(track)
+        if changed:
+            data["tracks"] = [_brief(t) for t in song.tracks if t.id in changed]
         return as_text(data)
 
 
@@ -464,7 +486,7 @@ async def create_song_tool(
     the live patch), gain, pan, clips of notes and automation curves; the whole song in one call.
     `warnings` in the answer say what would be lost: chords wider than the polyphony, notes
     outside a voice's range.
-    Songs never touch the live patch. Render it with render_song; change it with set_track,
+    Songs never touch the live patch. Render it with render_song; change it with set_tracks,
     remove_track and update_song. Up to 16 tracks and 5 minutes. With round_id and
     commitments it is a draft of a round of proposals (start_round)."""
     call = current_call(scopes.WRITE)
@@ -590,7 +612,7 @@ async def copy_example_song_tool(
         str | None, Field(max_length=480, description="Left out, the example's own.")
     ] = None,
 ) -> str:
-    """Copies an example song into the user's library, to render it or change it with set_track
+    """Copies an example song into the user's library, to render it or change it with set_tracks
     and update_song. Good to show at once what piezo sounds like."""
     call = current_call(scopes.WRITE)
     example = _example(example_id)
@@ -686,31 +708,58 @@ async def update_song_tool(
     return await _change(call, song_id, edit, expected_version, title=name)
 
 
-async def set_track_tool(
+async def set_tracks_tool(
     song_id: SongId,
-    track: Annotated[
-        TrackInput,
+    tracks: Annotated[
+        list[TrackInput],
         Field(
+            min_length=1,
+            max_length=MAX_TRACKS,
             description="A new id adds a track (it needs a voice or a patch); an existing id "
             "changes only the fields you pass, so {id, gain_db} turns a fader and {id, knobs} a "
-            "knob; a new voice or patch replaces what plays."
+            "knob; a new voice or patch replaces what plays.",
         ),
     ],
     expected_version: ExpectedVersion = None,
 ) -> str:
-    """Adds a track to a song or changes one: its voice or patch, knobs, name, gain, pan, mute,
-    clips or automation. Clips and automation are replaced whole when given."""
+    """Adds tracks to a song or changes them, all in one call: voice or patch, knobs, space, name,
+    gain, pan, mute, clips or automation. Clips and automation are replaced whole when given. All
+    or nothing: with one mistake no track changes."""
     call = current_call(scopes.WRITE)
+    ids = [t.id for t in tracks]
+    if len(set(ids)) < len(ids):
+        raise ToolError("The same track id is there twice: put its changes together.")
 
     async def edit(song: Song) -> Song:
-        existing = song.track(track.id)
-        made = await _track(call, track, existing)
-        if existing is None:
-            return song.model_copy(update={"tracks": [*song.tracks, made]})
-        tracks = [made if t.id == track.id else t for t in song.tracks]
-        return song.model_copy(update={"tracks": tracks})
+        by_id = {t.id: t for t in song.tracks}
+        for given in tracks:
+            by_id[given.id] = await _track(call, given, by_id.get(given.id))
+        return song.model_copy(update={"tracks": list(by_id.values())})
 
-    return await _change(call, song_id, edit, expected_version, changed=track.id)
+    return await _change(call, song_id, edit, expected_version, changed=ids)
+
+
+async def restore_song_tool(
+    song_id: SongId,
+    render_id: Annotated[
+        uuid.UUID, Field(description="A render of this song: the version it heard comes back.")
+    ],
+    expected_version: ExpectedVersion = None,
+) -> str:
+    """Brings a song back to what one of its renders heard, as a new version: the way back when a
+    change made it worse. A render lasts a day, or for good once the user has judged it. The title
+    stays."""
+    call = current_call(scopes.WRITE)
+    async with call.sessions() as session:
+        row = await session.get(SongRender, render_id)
+    if row is None or row.user_id != call.access.user_id or row.song_id != song_id:
+        raise ToolError("This song has no such render, or it expired.")
+    heard = Song.model_validate(row.document)
+
+    async def edit(_: Song) -> Song:
+        return heard
+
+    return await _change(call, song_id, edit, expected_version)
 
 
 async def remove_track_tool(
@@ -718,7 +767,7 @@ async def remove_track_tool(
     track_id: Annotated[str, Field(description="The id of one of the song's tracks.")],
     expected_version: ExpectedVersion = None,
 ) -> str:
-    """Removes a track from a song. To silence it and keep it, set_track with muted."""
+    """Removes a track from a song. To silence it and keep it, set_tracks with muted."""
     call = current_call(scopes.WRITE)
 
     async def edit(song: Song) -> Song:
@@ -973,6 +1022,7 @@ async def _render_state(call: McpCall, row: SongRender, detail: bool) -> dict[st
         "loudness_lufs": mix.get("loudness_lufs"),
         "bands": mix.get("bands"),
         "balance": mix.get("balance", []),
+        "master": mix.get("master"),
     }
     if detail:
         data["mix"] |= {
@@ -1016,6 +1066,15 @@ Detail = Annotated[
 ]
 
 
+Cues = Annotated[
+    CueSheetInput | None,
+    Field(
+        description="A video's cues, as in fit_tempo: once done, cue_check says how far the "
+        "nearest sound falls from each and which tracks start there."
+    ),
+]
+
+
 async def render_song_tool(
     song_id: SongId,
     stems: Annotated[
@@ -1031,13 +1090,16 @@ async def render_song_tool(
             "length stays the same."
         ),
     ] = False,
+    cues: Cues = None,
     detail: Detail = False,
 ) -> str:
     """Renders a song's current version with the engine the browser runs: every unmuted track
     mixed in stereo. mix.audio is FLAC, wav_url is 24-bit WAV at 48 kHz. With stems,
     stems_zip_url contains the pre-master tracks. Links expire after one day. The answer measures
-    the mix (loudness, clipping, its share of energy in five bands, `balance` warnings) and each
-    track (loudness as heard in the mix, bands): read them, fix the gains, render again. Polyphonic
+    the mix (loudness, clipping, its share of energy in five bands, `balance` warnings, and in
+    `master` how much the loudness target raised it and the limiter held it back) and each track
+    (loudness with its gain and pan, before the master; bands): compare the tracks with each other,
+    fix the gains, render again. Polyphonic
     patches render at about real time, so a long song takes minutes: this waits up to wait_s
     seconds, then answers with progress. Follow with get_song_render. Reuses matching unexpired
     files."""
@@ -1053,20 +1115,14 @@ async def render_song_tool(
             f"{MAX_PENDING_PER_USER} renders of this user are already running: wait for them "
             "with get_song_render."
         ) from None
-    return await _follow(call, row.id, wait_s, window, detail=detail)
+    return await _follow(call, row.id, wait_s, window, cues, detail)
 
 
 async def get_song_render_tool(
     render_id: Annotated[uuid.UUID, Field(description="The render_id from render_song.")],
     wait_s: Wait = DEFAULT_WAIT_S,
     window: SongWindow = None,
-    cues: Annotated[
-        CueSheet | None,
-        Field(
-            description="A video's cue sheet: once done, how the mix's onsets fall on each cue "
-            "(cue_check)."
-        ),
-    ] = None,
+    cues: Cues = None,
     detail: Detail = False,
 ) -> str:
     """The state of a song render: its progress while it runs (waiting up to wait_s seconds
@@ -1076,12 +1132,18 @@ async def get_song_render_tool(
     return await _follow(call, render_id, wait_s, window, cues, detail)
 
 
+def onsets_of(measured: dict[str, Any]) -> list[float]:
+    """When each sound of a mix or of a track starts, in seconds."""
+    onsets: list[float] = measured["features"]["attack"].get("onset_times_s", [])
+    return onsets
+
+
 async def _follow(
     call: McpCall,
     render_id: uuid.UUID,
     wait_s: int,
     window: BeatWindow | None = None,
-    cues: CueSheet | None = None,
+    cues: CueSheetInput | None = None,
     detail: bool = False,
 ) -> str:
     await wait_render(call.app, render_id, wait_s)
@@ -1093,6 +1155,9 @@ async def _follow(
     if window is not None and row.status == "done":
         data["window"] = await _window(call, row, window)
     if cues is not None and row.status == "done" and row.report is not None:
-        onsets = row.report["mix"]["features"]["attack"].get("onset_times_s", [])
-        data["cue_check"] = onset_check(cues, onsets)
+        data["cue_check"] = onset_check(
+            cues.sheet(),
+            onsets_of(row.report["mix"]),
+            tracks={t["id"]: onsets_of(t) for t in row.report["tracks"]},
+        )
     return as_text(data)

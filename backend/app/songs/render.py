@@ -58,7 +58,7 @@ from app.render.engine import (
 )
 from app.render.features import measure
 from app.render.loudness import balance_warnings, band_shares, loudness_lufs
-from app.songs.mixing import frames_of, master
+from app.songs.mixing import frames_of, master, master_moves
 from app.songs.models import SavedSong, SongRender
 from app.songs.novelty import measure_novelty
 from app.songs.schema import Song
@@ -306,6 +306,7 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
             left, right, RENDER_SAMPLE_RATE, song.limiter_db, song.loudness_target, loop=loop
         )
     )
+    moves = await one_at_a_time(partial(master_moves, left, mix_left))
     mix_lufs = await one_at_a_time(lambda: loudness_lufs(mix_left, mix_right, RENDER_SAMPLE_RATE))
     mix_bands = await one_at_a_time(lambda: band_shares(mix_left, mix_right, RENDER_SAMPLE_RATE))
     features = await one_at_a_time(
@@ -341,6 +342,7 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
             "loudness_lufs": _rounded(mix_lufs),
             "bands": mix_bands,
             "balance": balance_warnings(mix_bands, mix_lufs, song.loudness_target),
+            "master": moves,
         },
         "tracks": tracks,
         "muted": [t.id for t in song.tracks if t.muted],

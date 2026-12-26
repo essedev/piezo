@@ -44,7 +44,7 @@ Without scene events curves remain changes on the patch's knobs, as before: song
 
 - `get_patch` gives scenes and `tempo`; the server's instructions explain that a scene is the way to change a patch's character over time, and that in a song it is written as an event.
 - `apply_operations` accepts `set_scene`, `remove_scene`, `recall_scene`, `set_tempo`. A recall from an MCP client glides in the page like one from the page.
-- `set_track` accepts `scenes` on the tracks of songs.
+- `set_tracks` accepts `scenes` on the tracks of songs.
 
 ## Tests
 

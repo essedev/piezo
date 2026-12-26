@@ -51,8 +51,9 @@ def _track(given: dict[str, Any], voices: dict[str, FactoryVoice], catalog: Cata
         catalog,
         given.get("polyphony") or voice.polyphony,
         given.get("knobs"),
+        given.get("space"),
     )
-    rest = {k: v for k, v in given.items() if k not in ("voice", "polyphony", "knobs")}
+    rest = {k: v for k, v in given.items() if k not in ("voice", "polyphony", "knobs", "space")}
     return Track.model_validate({**rest, "patch": patch})
 
 

@@ -8,7 +8,7 @@
       "id": "kick",
       "voice": "factory:kick-hard",
       "name": "Kick",
-      "gain_db": 0,
+      "gain_db": 2.5,
       "clips": [
         {
           "start_beat": 32,
@@ -39,7 +39,8 @@
           "length_beats": 4,
           "notes": [{ "beat": 0, "note": 60, "velocity": 1, "length_beats": 0.2 }]
         }
-      ]
+      ],
+      "space": 0.3
     },
     {
       "id": "snare",
@@ -211,7 +212,7 @@
       "id": "pulse",
       "voice": "factory:bass-pluck",
       "name": "Pulse",
-      "gain_db": -3,
+      "gain_db": 0,
       "clips": [
         {
           "start_beat": 0,
@@ -311,7 +312,7 @@
       "id": "reese",
       "voice": "factory:bass-reese",
       "name": "Reese",
-      "gain_db": -1.5,
+      "gain_db": 1.5,
       "clips": [
         {
           "start_beat": 32,

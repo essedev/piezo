@@ -141,8 +141,8 @@ class Automation(SongModel):
 
 
 class SceneEvent(SongModel):
-    """A scene of the track's patch recalled at a beat (docs/features/scenes.md #Songs (S4)): its
-    knobs glide to the scene's values over morph_beats, its choices change on the next bar."""
+    """A scene of the track's patch recalled at a beat: its knobs glide to the scene's values over
+    morph_beats, its choices change on the next bar."""
 
     beat: Annotated[float, Field(ge=0, description="When the recall starts.")]
     scene: Annotated[str, Field(description="The id of a scene of the track's patch.")]

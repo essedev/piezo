@@ -102,7 +102,7 @@
       "voice": "factory:bass-round",
       "name": "Bass",
       "knobs": { "decay": 0.35 },
-      "gain_db": -2.5,
+      "gain_db": 2,
       "clips": [
         {
           "start_beat": 0,

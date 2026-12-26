@@ -105,7 +105,7 @@ async def test_check_patch_and_arrange(sessions: async_sessionmaker[AsyncSession
             boxes = live["boxes"]
             assert set(boxes) == {m["id"] for m in live["patch"]["modules"]}
             assert boxes["cristallo-1"]["width"] == 256
-        failed, catalog = await call_tool(client, token, "get_catalog")
+        failed, catalog = await call_tool(client, token, "get_catalog", {"types": ["osc"]})
         osc = next(m for m in catalog["modules"] if m["type"] == "osc")
         assert osc["footprint"]["outputs"]["out"] == {"x": 217, "y": 169.5}
 

@@ -120,7 +120,7 @@
       "voice": "factory:bass-round",
       "name": "Bass",
       "knobs": { "brightness": 0.4, "bend": 0.25 },
-      "gain_db": -3.5,
+      "gain_db": 1,
       "clips": [
         {
           "start_beat": 0,
@@ -259,7 +259,7 @@
       "voice": "factory:mallet-warm",
       "name": "Marimba",
       "knobs": { "space": 0.6 },
-      "gain_db": 0,
+      "gain_db": -1,
       "pan": 0.3,
       "clips": [
         {

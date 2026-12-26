@@ -1,4 +1,4 @@
-// A, Cristallo: piezo's quartz with five shards around it, refracting the music.
+// A, Crystal: piezo's quartz with five shards around it, refracting the music.
 import { CRYSTAL, FULL } from "../shaders";
 import type { SceneFactory } from "./scene";
 

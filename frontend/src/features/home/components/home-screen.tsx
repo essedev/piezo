@@ -36,8 +36,8 @@ interface Props {
 }
 
 /**
- * The main menu after login: the patch open right now, "Le mie patch", the ways to start a new
- * one, the drafts an agent proposed ("Bozze") and "I miei momenti". Opening anything replaces
+ * The main menu after login: the patch open right now, "My patches", the ways to start a new
+ * one, the drafts an agent proposed ("Drafts") and "My moments". Opening anything replaces
  * the live patch (undoable) and goes to the workspace.
  */
 export function HomeScreen(props: Props) {

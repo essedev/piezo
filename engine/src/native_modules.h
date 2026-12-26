@@ -85,7 +85,7 @@ class Output final : public Module {
   bool right_connected_ = false;
 };
 
-// The Carillon: an eight-step sequencer. Each rising edge on the clock input moves to the next
+// The Music Box: an eight-step sequencer. Each rising edge on the clock input moves to the next
 // step, which sets the pitch (semitones from C4) and lets the gate through while the clock
 // stays high, if the step is on. A rising edge on reset goes back to the first step.
 class Sequencer final : public Module {

@@ -10,7 +10,7 @@ points to. From backend/:
 
     PYTHONPATH=. uv run python ../experiments/teaser-round/compose.py [email]
 
-The round shows in the page under Bozze for that account (default demo@piezo.local).
+The round shows in the page under Drafts for that account (default demo@piezo.local).
 """
 
 import asyncio

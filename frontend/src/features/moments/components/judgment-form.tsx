@@ -11,7 +11,7 @@ interface Props {
   past: Pick<Judgment, "valence" | "arousal">[];
   // Saves the judgment of the render the user listens to.
   onSave: (judgment: Judgment) => Promise<unknown>;
-  // The label of the button, "Salva giudizio" when left out.
+  // The label of the button, "Save judgment" when left out.
   saveLabel?: string;
 }
 

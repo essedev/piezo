@@ -40,7 +40,7 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await status.click();
   await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
   await expect(panel).toHaveCount(0);
-  // The Pendulum drives the Carillon: the instrument plays on its own.
+  // The Pendulum drives the Music Box: the instrument plays on its own.
   await expect.poll(() => leftLevel(page), { timeout: 3000 }).toBeGreaterThan(0.05);
 
   // A cable has the color of the signal it carries, from its output: audio, control or gate.
@@ -138,13 +138,13 @@ test("the canvas edits the patch the engine plays", async ({ page }) => {
   await notice.getByRole("button", { name: "Annulla" }).click();
   await expect(sequencer).toHaveCount(1);
 
-  // "Voce semplice" again, from the File menu this time.
+  // "Simple voice" again, from the File menu this time.
   await page.getByRole("menuitem", { name: "File" }).click();
   await page.getByRole("menuitem", { name: "Menu principale" }).click();
   await page.getByRole("button", { name: /Voce semplice/ }).click();
   await unsaved.getByRole("button", { name: "Non salvare" }).click();
 
-  // "Voce semplice" waits for the keyboard.
+  // "Simple voice" waits for the keyboard.
   await expect(page).toHaveURL(/\/patch$/);
   await expect(page.getByRole("heading", { name: "Respiro" })).toBeVisible();
   await expect(sequencer).toHaveCount(0);

@@ -146,7 +146,7 @@ export function pruned(state: ListeningState, patch: Patch, layers: Layer[]): Li
   return { muted: new Set(muted), soloed: new Set(soloed), probe };
 }
 
-/** "Cristallo 2" for cristallo-2: the name the user reads on the device, with its number. */
+/** "Crystal 2" for cristallo-2: the name the user reads on the device, with its number. */
 export function moduleName(patch: Patch, catalog: Catalog, id: string): string {
   const type = patch.modules.find((m) => m.id === id)?.type;
   const label = type ? moduleSpec(catalog, type)?.label : undefined;

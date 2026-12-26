@@ -23,7 +23,7 @@ interface Props {
 }
 
 /**
- * "Le mie patch": every saved patch with open, rename, duplicate, move and delete, grouped in
+ * "My patches": every saved patch with open, rename, duplicate, move and delete, grouped in
  * folders once the user has some; the patches in none come last.
  */
 export function LibrarySection({ library, catalog, actions, onDuplicate }: Props) {

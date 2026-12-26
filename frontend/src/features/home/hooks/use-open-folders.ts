@@ -1,4 +1,4 @@
-// Which folders of "Le mie patch" this browser keeps open: a view setting, remembered across
+// Which folders of "My patches" this browser keeps open: a view setting, remembered across
 // reloads, closed by default so that a folder tidies the list.
 import { useCallback, useState } from "react";
 

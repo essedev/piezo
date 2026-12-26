@@ -30,7 +30,7 @@ export const BEHAVIORS: Record<Behavior, { label: string; description: string }>
   live: { label: "dal vivo", description: "lo muovi tu, suonando" },
 };
 
-/** Signal kinds, in legend order, with their Italian name: cables and jacks take their color. */
+/** Signal kinds, in legend order, with their name in the page: cables and jacks take their color. */
 export const SIGNALS: { id: SignalKind; label: string }[] = [
   { id: "audio", label: "audio" },
   { id: "control", label: "controllo" },

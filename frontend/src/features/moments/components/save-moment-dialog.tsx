@@ -16,7 +16,7 @@ interface Props {
 const one = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
 
 /**
- * After a recording, or for a capture: a title, how long the moment lasts, and "Salva momento".
+ * After a recording, or for a capture: a title, how long the moment lasts, and "Save moment".
  * The moment is the live patch as it is now; if it changed since the recording ended, the
  * server refuses and the user chooses whether to save it anyway.
  */

@@ -135,7 +135,7 @@ class PatchFolder(Entity):
 
 
 class SavedPatch(Entity):
-    """A patch in the user's library ("Le mie patch"), with where it comes from.
+    """A patch in the user's library ("My patches"), with where it comes from.
 
     A document: the live patch opens it, and saving overwrites its graph.
     """

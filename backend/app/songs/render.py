@@ -80,7 +80,7 @@ class TooManyRenders(Exception):
 
 
 class SongFailed(Exception):
-    """A song that cannot be rendered as it is; the message is for the user, in Italian."""
+    """A song that cannot be rendered as it is; the message is for the user."""
 
 
 def tasks_of(app: Starlette) -> dict[uuid.UUID, asyncio.Task[None]]:

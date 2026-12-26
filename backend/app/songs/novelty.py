@@ -26,7 +26,7 @@ def threshold_of(user: User) -> float:
 
 
 def reason(nearest: SavedSong, likeness: float) -> str:
-    """Why a draft is discarded for its likeness to a song, in Italian, for the user."""
+    """Why a draft is discarded for its likeness to a song, for the user."""
     number = f"{likeness:.2f}".replace(".", ",")
     return f"somiglia troppo a «{nearest.title}» (somiglianza {number})"
 

@@ -1,5 +1,5 @@
-"""What the control modules do, heard on the real engine.wasm: Marea (LFO), Ingranaggio (clock
-divider), Leva (attenuverter) and the CV inputs of Cristallo's shape and Prisma's resonance.
+"""What the control modules do, heard on the real engine.wasm: Tide (LFO), Gear (clock
+divider), Lever (attenuverter) and the CV inputs of Crystal's shape and Prism's resonance.
 
 Each patch sends a control signal straight to the output, which scales it by its default
 volume, so the samples read back as the signal itself.

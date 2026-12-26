@@ -16,13 +16,13 @@ import {
   renameSavedPatch,
 } from "../lib/api";
 
-/** The query key of "Le mie patch": every change to the library invalidates it. */
+/** The query key of "My patches": every change to the library invalidates it. */
 export const LIBRARY_KEY = ["library"] as const;
 
 // Under the library's key: whatever refreshes the patches refreshes the folders too.
 const FOLDERS_KEY = [...LIBRARY_KEY, "folders"] as const;
 
-/** "Le mie patch" from the server, with its folders, and every change to them. */
+/** "My patches" from the server, with its folders, and every change to them. */
 export function useLibrary() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: LIBRARY_KEY, queryFn: fetchLibrary });
@@ -74,7 +74,7 @@ export function useLibrary() {
 let migration: Promise<string | null> | null = null;
 
 /**
- * Moves the copies an older piezo kept in this browser to "Le mie patch", once after login;
+ * Moves the copies an older piezo kept in this browser to "My patches", once after login;
  * returns what the user should know about it, if anything.
  */
 export function useLegacyMigration(catalog: Catalog): string | null {

@@ -23,7 +23,7 @@ __all__ = ["sessions"]  # fixture
 
 
 def voice_graph(shape: float = 0.3) -> dict[str, Any]:
-    """A bass voice: an Ingresso for the pitch, an oscillator, an Uscita, a knob for its tune."""
+    """A bass voice: an Inlet for the pitch, an oscillator, an Outlet, a knob for its tune."""
     return {
         "schema_version": 4,
         "modules": [
@@ -120,7 +120,7 @@ async def test_voices_take_the_taste_of_the_music_they_played_in(
             )
         failed, listed = await call_tool(page, token, "list_voices", {})
         assert not failed, listed
-        # A patch that plays alone, with no Uscita, is not a voice; untried voices by name.
+        # A patch that plays alone, with no Outlet, is not a voice; untried voices by name.
         assert [v["name"] for v in own(listed)] == ["Basso", "Pad"]
         assert listed["voices"][0]["inputs"] == [{"id": "altezza", "label": "Altezza"}]
         assert listed["voices"][0]["knobs"][0]["id"] == "intonazione"

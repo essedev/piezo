@@ -1,4 +1,4 @@
-"""The user's library of saved patches ("Le mie patch"): table `patch`, one owner per row.
+"""The user's library of saved patches ("My patches"): table `patch`, one owner per row.
 
 Every query filters on the owner and on deleted_at, so a user never reaches another user's
 rows nor their own deleted ones: both look like a missing patch. A graph is checked like the
@@ -31,7 +31,7 @@ class PatchNotFound(Exception):
 
 
 class InvalidPatch(Exception):
-    """The graph is not a valid patch; the message is for the user, in Italian."""
+    """The graph is not a valid patch; the message is for the user."""
 
 
 class LibraryFull(Exception):

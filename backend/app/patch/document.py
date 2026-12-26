@@ -2,8 +2,8 @@
 
 live_patch.document_id is the saved patch being edited (None: untitled) and saved_version the
 version of the live patch when it was last saved or opened. An untitled patch opened from a
-demo or a moment keeps its title (live_patch.title), shown as its name and proposed by "Salva
-con nome"; saving gives it a document, whose name replaces the title. The patch is dirty when
+demo or a moment keeps its title (live_patch.title), shown as its name and proposed by "Save
+as"; saving gives it a document, whose name replaces the title. The patch is dirty when
 its version differs, or when its content is saved nowhere (saved_version None). Opening a
 document or starting a new patch is a replace_patch change that also records the document
 before and after it (patch_change.document_switch), so undoing and redoing it bring the

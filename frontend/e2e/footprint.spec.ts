@@ -30,7 +30,7 @@ function everyType(): unknown {
   const ladder = catalog.modules.find((spec) => spec.type === "ladder");
   if (ladder) specs.push({ spec: ladder, n: "1234567890" });
   const modules = specs.map(({ spec, n }) => ({
-    // Lowercase ASCII, as the page names modules: "Oblò" is oblo-1.
+    // Lowercase ASCII, as the page names modules, accents dropped.
     id: `${spec.label
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")

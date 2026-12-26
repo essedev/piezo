@@ -133,6 +133,27 @@ test("the language changes from Features, at once, and is found after a reload",
   await expect(page.getByRole("heading", { name: "Prism" })).toBeVisible();
 });
 
+test("a language chosen before the preferences are here leaves the others as they are", async ({
+  page,
+}) => {
+  const reached: (() => void)[] = [];
+  await page.route("**/api/me/preferences", async (route) => {
+    if (route.request().method() === "GET") {
+      await new Promise<void>((resolve) => reached.push(resolve));
+      return route.fulfill({ json: { features: { layers: false } } });
+    }
+    return route.fulfill({ json: route.request().postDataJSON() });
+  });
+  await page.goto("/patch");
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Features…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Italiano" }).click();
+  await expect(page.getByRole("dialog", { name: "Funzioni" })).toBeVisible();
+  const kept = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("preferences"));
+  reached.forEach((answer) => answer());
+  expect((await kept).postDataJSON()).toEqual({ features: { layers: false }, language: "it" });
+});
+
 test("the main menu reads in English, with a library, demos and its dialogs", async ({ page }) => {
   await savePatch("Slow bass");
   await page.goto("/");

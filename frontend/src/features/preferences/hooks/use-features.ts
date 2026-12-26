@@ -16,28 +16,33 @@ export interface Features {
   error: Error | null;
 }
 
+type Change = (current: Preferences) => Preferences;
+
 /** The user's preferences and the way to change some of them, shown at once. */
 function usePreferences() {
   const client = useQueryClient();
   // Until the answer comes, and if it never does, every feature is on, as for a new user.
   const query = useQuery({ queryKey: PREFERENCES_KEY, queryFn: fetchPreferences });
+  // The whole preferences go back to the server, with what is not changed as it is: a change
+  // made before they are here waits for them, or it would take the others away.
   const mutation = useMutation({
-    mutationFn: savePreferences,
-    onMutate: async (next: Preferences) => {
+    mutationFn: (_change: Change) => savePreferences(client.getQueryData(PREFERENCES_KEY)!),
+    onMutate: async (change: Change) => {
+      const loaded = await client.ensureQueryData({
+        queryKey: PREFERENCES_KEY,
+        queryFn: fetchPreferences,
+      });
       await client.cancelQueries({ queryKey: PREFERENCES_KEY });
-      const previous = client.getQueryData<Preferences>(PREFERENCES_KEY);
-      client.setQueryData(PREFERENCES_KEY, next);
+      const previous = client.getQueryData<Preferences>(PREFERENCES_KEY) ?? loaded;
+      client.setQueryData(PREFERENCES_KEY, change(previous));
       return { previous };
     },
-    onError: (_error, _next, context) => {
-      client.setQueryData(PREFERENCES_KEY, context?.previous);
+    onError: (_error, _change, context) => {
+      if (context) client.setQueryData(PREFERENCES_KEY, context.previous);
     },
     onSuccess: (stored) => client.setQueryData(PREFERENCES_KEY, stored),
   });
-  // The whole preferences go back to the server: what is not changed stays as it is.
-  const update = (change: (current: Preferences) => Preferences) =>
-    mutation.mutate(change(client.getQueryData<Preferences>(PREFERENCES_KEY) ?? { features: {} }));
-  return { data: query.data, update, error: mutation.error };
+  return { data: query.data, update: mutation.mutate, error: mutation.error };
 }
 
 export function useFeatures(): Features {

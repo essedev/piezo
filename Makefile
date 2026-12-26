@@ -88,6 +88,7 @@ test-e2e: engine db-migrate
 	cd frontend && pnpm test:e2e
 
 lint:
+	python3 scripts/check-prose.py .
 	cd frontend && pnpm lint
 	$(RUFF) check $(PY_SOURCES)
 	$(BACKEND) ruff check .

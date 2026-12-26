@@ -14,7 +14,7 @@ docker compose -f compose.selfhost.yml up -d --wait
 
 Then open http://localhost:4696.
 
-The images are downloaded from the releases. When there is no published image for the version you ask for, Compose builds it from the checkout instead, compiling the audio engine and its compiler: expect several minutes and about 5 GB of free disk the first time.
+The images are downloaded from the releases. When there is no published image for the version you ask for, Compose prints an error from the registry (`denied` or `not found`) and goes on to build it from the checkout, compiling the audio engine and its compiler: expect several minutes and about 7 GB of free disk the first time.
 
 The stack comes back by itself after a restart of the computer, as long as Docker starts. `docker compose -f compose.selfhost.yml down` stops it and keeps your data; the same `up` starts it again.
 
@@ -154,7 +154,8 @@ From then on use only the public address, on that computer too. MCP clients conn
 This removes piezo **with everything you made in it**; take a [backup](#back-up-and-restore) if you may want it back:
 
 ```bash
-docker compose -f compose.selfhost.yml down --volumes --rmi all
+docker compose -f compose.selfhost.yml down --volumes
+docker image rm $(docker image ls -q ghcr.io/essedev/piezo-selfhost)
 ```
 
-Without `--volumes` the data stays, and a later `up` finds it again.
+Without `--volumes` the data stays, and a later `up` finds it again. If the images were built on your computer, `docker builder prune` frees the build cache too, that of your other projects included.

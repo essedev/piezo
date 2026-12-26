@@ -1,0 +1,1511 @@
+{
+  "keyboard": {
+    "label": "Keyboard",
+    "kind": "live notes",
+    "inputs": {},
+    "outputs": {
+      "pitch": "Pitch",
+      "gate": "Gate",
+      "velocity": "Velocity"
+    },
+    "params": {
+      "voices": {
+        "label": "Voices"
+      }
+    }
+  },
+  "osc": {
+    "label": "Crystal",
+    "kind": "oscillator",
+    "inputs": {
+      "pitch": "Pitch",
+      "shape_cv": "Shape CV"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "tune": {
+        "label": "Tune"
+      },
+      "shape": {
+        "label": "Shape"
+      },
+      "level": {
+        "label": "Level"
+      },
+      "drift": {
+        "label": "Drift"
+      }
+    }
+  },
+  "ladder": {
+    "label": "Prism",
+    "kind": "low-pass filter",
+    "inputs": {
+      "in": "In",
+      "cutoff_cv": "Cutoff CV",
+      "resonance_cv": "Resonance CV"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "cutoff": {
+        "label": "Cutoff"
+      },
+      "resonance": {
+        "label": "Resonance"
+      },
+      "cv_amount": {
+        "label": "Modulation amount"
+      }
+    }
+  },
+  "env": {
+    "label": "Breath",
+    "kind": "envelope",
+    "inputs": {
+      "gate": "Gate"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "attack": {
+        "label": "Attack"
+      },
+      "decay": {
+        "label": "Decay"
+      },
+      "sustain": {
+        "label": "Sustain"
+      },
+      "release": {
+        "label": "Release"
+      }
+    }
+  },
+  "vca": {
+    "label": "Valve",
+    "kind": "amplifier",
+    "inputs": {
+      "in": "In",
+      "cv": "Control"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "gain": {
+        "label": "Gain"
+      }
+    }
+  },
+  "clock": {
+    "label": "Pendulum",
+    "kind": "clock",
+    "inputs": {},
+    "outputs": {
+      "tick": "Tick"
+    },
+    "params": {
+      "bpm": {
+        "label": "Tempo"
+      },
+      "division": {
+        "label": "Division"
+      }
+    }
+  },
+  "attenuverter": {
+    "label": "Lever",
+    "kind": "scale and shift",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "amount": {
+        "label": "Amount"
+      },
+      "shift": {
+        "label": "Shift"
+      }
+    }
+  },
+  "lfo": {
+    "label": "Tide",
+    "kind": "slow oscillator",
+    "inputs": {
+      "reset": "Reset"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "rate": {
+        "label": "Rate"
+      },
+      "shape": {
+        "label": "Shape"
+      },
+      "amount": {
+        "label": "Depth"
+      },
+      "seed": {
+        "label": "Seed"
+      }
+    }
+  },
+  "divider": {
+    "label": "Gear",
+    "kind": "divider",
+    "inputs": {
+      "clock": "Clock",
+      "reset": "Reset"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "ratio": {
+        "label": "Ratio"
+      }
+    }
+  },
+  "quantizer": {
+    "label": "Staff",
+    "kind": "quantizer",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out",
+      "change": "Change"
+    },
+    "params": {
+      "scale": {
+        "label": "Scale",
+        "options": [
+          "chromatic",
+          "major",
+          "minor",
+          "Dorian",
+          "Phrygian",
+          "Lydian",
+          "Mixolydian",
+          "major pentatonic",
+          "minor pentatonic",
+          "whole tone"
+        ]
+      },
+      "root": {
+        "label": "Root",
+        "options": [
+          "C",
+          "C#",
+          "D",
+          "Eb",
+          "E",
+          "F",
+          "F#",
+          "G",
+          "Ab",
+          "A",
+          "Bb",
+          "B"
+        ]
+      }
+    }
+  },
+  "coin": {
+    "label": "Coin",
+    "kind": "chance gate",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "probability": {
+        "label": "Probability"
+      },
+      "seed": {
+        "label": "Seed"
+      }
+    }
+  },
+  "delay": {
+    "label": "Valley",
+    "kind": "echo",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "time": {
+        "label": "Time"
+      },
+      "feedback": {
+        "label": "Feedback"
+      },
+      "tone": {
+        "label": "Tone"
+      },
+      "mix": {
+        "label": "Mix"
+      }
+    }
+  },
+  "reverb": {
+    "label": "Cave",
+    "kind": "reverb",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "left": "Left",
+      "right": "Right"
+    },
+    "params": {
+      "decay": {
+        "label": "Decay"
+      },
+      "size": {
+        "label": "Size"
+      },
+      "damp": {
+        "label": "Damping"
+      },
+      "mix": {
+        "label": "Mix"
+      }
+    }
+  },
+  "diffuser": {
+    "label": "Fog",
+    "kind": "diffuser",
+    "inputs": {
+      "in": "Left",
+      "in_right": "Right"
+    },
+    "outputs": {
+      "left": "Left",
+      "right": "Right"
+    },
+    "params": {
+      "size": {
+        "label": "Size"
+      },
+      "diffusion": {
+        "label": "Diffusion"
+      },
+      "stages": {
+        "label": "Stages"
+      },
+      "motion": {
+        "label": "Motion"
+      },
+      "mix": {
+        "label": "Mix"
+      }
+    }
+  },
+  "chorus": {
+    "label": "Flock",
+    "kind": "chorus",
+    "inputs": {
+      "in": "Left",
+      "in_right": "Right"
+    },
+    "outputs": {
+      "left": "Left",
+      "right": "Right"
+    },
+    "params": {
+      "rate": {
+        "label": "Rate"
+      },
+      "depth": {
+        "label": "Depth"
+      },
+      "delay": {
+        "label": "Delay"
+      },
+      "feedback": {
+        "label": "Feedback"
+      },
+      "mix": {
+        "label": "Mix"
+      }
+    }
+  },
+  "moddelay": {
+    "label": "Wave",
+    "kind": "modulated delay",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "left": "Left",
+      "right": "Right"
+    },
+    "params": {
+      "time": {
+        "label": "Time"
+      },
+      "rate": {
+        "label": "Rate"
+      },
+      "depth": {
+        "label": "Depth"
+      },
+      "feedback": {
+        "label": "Feedback"
+      },
+      "mix": {
+        "label": "Mix"
+      }
+    }
+  },
+  "pitchshift": {
+    "label": "Mirage",
+    "kind": "pitch shifter",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "shift": {
+        "label": "Shift"
+      },
+      "window": {
+        "label": "Window"
+      },
+      "feedback": {
+        "label": "Feedback"
+      },
+      "mix": {
+        "label": "Mix"
+      }
+    }
+  },
+  "width": {
+    "label": "Fan",
+    "kind": "stereo widener",
+    "inputs": {
+      "in": "Left",
+      "in_right": "Right"
+    },
+    "outputs": {
+      "left": "Left",
+      "right": "Right"
+    },
+    "params": {
+      "width": {
+        "label": "Width"
+      },
+      "balance": {
+        "label": "Balance"
+      }
+    }
+  },
+  "panner": {
+    "label": "Seesaw",
+    "kind": "panner",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "left": "Left",
+      "right": "Right"
+    },
+    "params": {
+      "pan": {
+        "label": "Position"
+      }
+    }
+  },
+  "mixer": {
+    "label": "River",
+    "kind": "mixer",
+    "inputs": {
+      "in1": "Channel 1",
+      "in2": "Channel 2",
+      "in3": "Channel 3",
+      "in4": "Channel 4"
+    },
+    "outputs": {
+      "left": "Left",
+      "right": "Right"
+    },
+    "params": {
+      "level1": {
+        "label": "Level 1"
+      },
+      "level2": {
+        "label": "Level 2"
+      },
+      "level3": {
+        "label": "Level 3"
+      },
+      "level4": {
+        "label": "Level 4"
+      },
+      "pan1": {
+        "label": "Pan 1"
+      },
+      "pan2": {
+        "label": "Pan 2"
+      },
+      "pan3": {
+        "label": "Pan 3"
+      },
+      "pan4": {
+        "label": "Pan 4"
+      },
+      "master": {
+        "label": "Master"
+      }
+    }
+  },
+  "compressor": {
+    "label": "Dam",
+    "kind": "compressor",
+    "inputs": {
+      "in": "Left",
+      "in_right": "Right"
+    },
+    "outputs": {
+      "left": "Left",
+      "right": "Right"
+    },
+    "params": {
+      "threshold": {
+        "label": "Threshold"
+      },
+      "ratio": {
+        "label": "Ratio"
+      },
+      "attack": {
+        "label": "Attack"
+      },
+      "release": {
+        "label": "Release"
+      },
+      "makeup": {
+        "label": "Makeup"
+      }
+    }
+  },
+  "svf": {
+    "label": "Lens",
+    "kind": "multimode filter",
+    "inputs": {
+      "in": "In",
+      "cutoff_cv": "Cutoff CV"
+    },
+    "outputs": {
+      "lowpass": "Low-pass",
+      "bandpass": "Band-pass",
+      "highpass": "High-pass",
+      "notch": "Notch"
+    },
+    "params": {
+      "cutoff": {
+        "label": "Cutoff"
+      },
+      "resonance": {
+        "label": "Resonance"
+      },
+      "cv_amount": {
+        "label": "Modulation amount"
+      }
+    }
+  },
+  "sallenkey": {
+    "label": "Ember",
+    "kind": "saturated filter",
+    "inputs": {
+      "in": "In",
+      "cutoff_cv": "Cutoff CV"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "cutoff": {
+        "label": "Cutoff"
+      },
+      "resonance": {
+        "label": "Resonance"
+      },
+      "drive": {
+        "label": "Drive"
+      },
+      "mode": {
+        "label": "Mode",
+        "options": [
+          "low-pass",
+          "high-pass"
+        ]
+      },
+      "cv_amount": {
+        "label": "Modulation amount"
+      }
+    }
+  },
+  "folder": {
+    "label": "Origami",
+    "kind": "wavefolder",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "fold": {
+        "label": "Folds"
+      },
+      "symmetry": {
+        "label": "Symmetry"
+      },
+      "mix": {
+        "label": "Mix"
+      },
+      "level": {
+        "label": "Level"
+      }
+    }
+  },
+  "drive": {
+    "label": "Furnace",
+    "kind": "saturator",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "drive": {
+        "label": "Drive"
+      },
+      "shape": {
+        "label": "Curve",
+        "options": [
+          "soft",
+          "hard",
+          "asymmetric"
+        ]
+      },
+      "tone": {
+        "label": "Tone"
+      },
+      "mix": {
+        "label": "Mix"
+      },
+      "level": {
+        "label": "Level"
+      }
+    }
+  },
+  "comb": {
+    "label": "Reed",
+    "kind": "comb filter",
+    "inputs": {
+      "in": "In",
+      "pitch": "Pitch"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "tune": {
+        "label": "Tune"
+      },
+      "feedback": {
+        "label": "Resonance"
+      },
+      "damp": {
+        "label": "Damping"
+      },
+      "mix": {
+        "label": "Mix"
+      }
+    }
+  },
+  "crusher": {
+    "label": "Mosaic",
+    "kind": "bitcrusher",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "bits": {
+        "label": "Bits"
+      },
+      "rate": {
+        "label": "Sample rate"
+      },
+      "mix": {
+        "label": "Mix"
+      }
+    }
+  },
+  "noise": {
+    "label": "Wind",
+    "kind": "noise",
+    "inputs": {},
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "color": {
+        "label": "Color",
+        "options": [
+          "white",
+          "pink",
+          "brown"
+        ]
+      },
+      "level": {
+        "label": "Level"
+      },
+      "seed": {
+        "label": "Seed"
+      }
+    }
+  },
+  "pluck": {
+    "label": "String",
+    "kind": "plucked string",
+    "inputs": {
+      "pitch": "Pitch",
+      "gate": "Gate"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "tune": {
+        "label": "Tune"
+      },
+      "decay": {
+        "label": "Decay"
+      },
+      "brightness": {
+        "label": "Brightness"
+      },
+      "position": {
+        "label": "Position"
+      },
+      "level": {
+        "label": "Level"
+      },
+      "seed": {
+        "label": "Seed"
+      }
+    }
+  },
+  "modal": {
+    "label": "Bell",
+    "kind": "modal resonator",
+    "inputs": {
+      "in": "In",
+      "pitch": "Pitch"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "tune": {
+        "label": "Tune"
+      },
+      "decay": {
+        "label": "Decay"
+      },
+      "brightness": {
+        "label": "Brightness"
+      },
+      "structure": {
+        "label": "Structure"
+      },
+      "level": {
+        "label": "Level"
+      }
+    }
+  },
+  "fm": {
+    "label": "Orbit",
+    "kind": "FM oscillator",
+    "inputs": {
+      "pitch": "Pitch",
+      "fm": "FM"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "tune": {
+        "label": "Tune"
+      },
+      "ratio": {
+        "label": "Ratio"
+      },
+      "index": {
+        "label": "Index"
+      },
+      "feedback": {
+        "label": "Feedback"
+      },
+      "level": {
+        "label": "Level"
+      }
+    }
+  },
+  "drum": {
+    "label": "Drum",
+    "kind": "percussion",
+    "inputs": {
+      "gate": "Gate",
+      "pitch": "Pitch"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "tune": {
+        "label": "Tune"
+      },
+      "decay": {
+        "label": "Decay"
+      },
+      "sweep": {
+        "label": "Sweep"
+      },
+      "noise": {
+        "label": "Noise"
+      },
+      "tone": {
+        "label": "Tone"
+      },
+      "level": {
+        "label": "Level"
+      },
+      "seed": {
+        "label": "Seed"
+      }
+    }
+  },
+  "samplehold": {
+    "label": "Snapshot",
+    "kind": "sample and hold",
+    "inputs": {
+      "in": "In",
+      "clock": "Clock"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "mode": {
+        "label": "Mode",
+        "options": [
+          "sample",
+          "track"
+        ]
+      }
+    }
+  },
+  "slew": {
+    "label": "Honey",
+    "kind": "slew limiter",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "rise": {
+        "label": "Rise"
+      },
+      "fall": {
+        "label": "Fall"
+      },
+      "shape": {
+        "label": "Shape",
+        "options": [
+          "linear",
+          "exponential"
+        ]
+      }
+    }
+  },
+  "math": {
+    "label": "Abacus",
+    "kind": "math",
+    "inputs": {
+      "a": "A",
+      "b": "B"
+    },
+    "outputs": {
+      "out": "Out",
+      "product": "Product",
+      "minimum": "Minimum",
+      "maximum": "Maximum"
+    },
+    "params": {
+      "scale": {
+        "label": "Scale"
+      },
+      "offset": {
+        "label": "Offset"
+      }
+    }
+  },
+  "crossfade": {
+    "label": "Swing",
+    "kind": "crossfader",
+    "inputs": {
+      "a": "A",
+      "b": "B"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "mix": {
+        "label": "Blend"
+      },
+      "curve": {
+        "label": "Curve",
+        "options": [
+          "linear",
+          "equal power"
+        ]
+      }
+    }
+  },
+  "comparator": {
+    "label": "Threshold",
+    "kind": "comparator",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "gate": "Gate",
+      "inverse": "Inverse"
+    },
+    "params": {
+      "threshold": {
+        "label": "Level"
+      },
+      "hysteresis": {
+        "label": "Hysteresis"
+      }
+    }
+  },
+  "logic": {
+    "label": "Crossing",
+    "kind": "logic gates",
+    "inputs": {
+      "a": "A",
+      "b": "B"
+    },
+    "outputs": {
+      "and": "AND",
+      "or": "OR",
+      "xor": "XOR",
+      "not": "Not A"
+    },
+    "params": {}
+  },
+  "function": {
+    "label": "Arc",
+    "kind": "function generator",
+    "inputs": {
+      "trigger": "Trigger",
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out",
+      "end": "End"
+    },
+    "params": {
+      "rise": {
+        "label": "Rise"
+      },
+      "fall": {
+        "label": "Fall"
+      },
+      "curve": {
+        "label": "Curve"
+      },
+      "loop": {
+        "label": "Loop"
+      }
+    }
+  },
+  "burst": {
+    "label": "Hail",
+    "kind": "burst",
+    "inputs": {
+      "trigger": "Trigger"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "count": {
+        "label": "Count"
+      },
+      "spacing": {
+        "label": "Spacing"
+      },
+      "width": {
+        "label": "Width"
+      },
+      "accel": {
+        "label": "Acceleration"
+      }
+    }
+  },
+  "gatelength": {
+    "label": "Hourglass",
+    "kind": "gate length",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "delay": {
+        "label": "Delay"
+      },
+      "length": {
+        "label": "Length"
+      }
+    }
+  },
+  "router": {
+    "label": "Crossroads",
+    "kind": "note router",
+    "inputs": {
+      "pitch": "Pitch",
+      "gate": "Gate",
+      "velocity": "Velocity"
+    },
+    "outputs": {
+      "pitch": "Pitch",
+      "gate": "Gate",
+      "velocity": "Velocity"
+    },
+    "params": {
+      "low": {
+        "label": "From note"
+      },
+      "high": {
+        "label": "To note"
+      },
+      "tuning": {
+        "label": "Tuning",
+        "options": [
+          "as it comes",
+          "from the first note"
+        ]
+      }
+    }
+  },
+  "sequencer": {
+    "label": "Music Box",
+    "kind": "8-step sequencer",
+    "inputs": {
+      "clock": "Clock",
+      "reset": "Reset"
+    },
+    "outputs": {
+      "pitch": "Pitch",
+      "gate": "Gate"
+    },
+    "params": {
+      "note1": {
+        "label": "Note 1",
+        "unit": "note"
+      },
+      "note2": {
+        "label": "Note 2",
+        "unit": "note"
+      },
+      "note3": {
+        "label": "Note 3",
+        "unit": "note"
+      },
+      "note4": {
+        "label": "Note 4",
+        "unit": "note"
+      },
+      "note5": {
+        "label": "Note 5",
+        "unit": "note"
+      },
+      "note6": {
+        "label": "Note 6",
+        "unit": "note"
+      },
+      "note7": {
+        "label": "Note 7",
+        "unit": "note"
+      },
+      "note8": {
+        "label": "Note 8",
+        "unit": "note"
+      },
+      "on1": {
+        "label": "On 1"
+      },
+      "on2": {
+        "label": "On 2"
+      },
+      "on3": {
+        "label": "On 3"
+      },
+      "on4": {
+        "label": "On 4"
+      },
+      "on5": {
+        "label": "On 5"
+      },
+      "on6": {
+        "label": "On 6"
+      },
+      "on7": {
+        "label": "On 7"
+      },
+      "on8": {
+        "label": "On 8"
+      },
+      "length": {
+        "label": "Length",
+        "unit": "steps"
+      }
+    }
+  },
+  "pattern": {
+    "label": "Rosary",
+    "kind": "16-step sequencer",
+    "inputs": {
+      "clock": "Clock",
+      "reset": "Reset"
+    },
+    "outputs": {
+      "pitch": "Pitch",
+      "gate": "Gate",
+      "velocity": "Velocity"
+    },
+    "params": {
+      "note1": {
+        "label": "Note 1",
+        "unit": "note"
+      },
+      "note2": {
+        "label": "Note 2",
+        "unit": "note"
+      },
+      "note3": {
+        "label": "Note 3",
+        "unit": "note"
+      },
+      "note4": {
+        "label": "Note 4",
+        "unit": "note"
+      },
+      "note5": {
+        "label": "Note 5",
+        "unit": "note"
+      },
+      "note6": {
+        "label": "Note 6",
+        "unit": "note"
+      },
+      "note7": {
+        "label": "Note 7",
+        "unit": "note"
+      },
+      "note8": {
+        "label": "Note 8",
+        "unit": "note"
+      },
+      "note9": {
+        "label": "Note 9",
+        "unit": "note"
+      },
+      "note10": {
+        "label": "Note 10",
+        "unit": "note"
+      },
+      "note11": {
+        "label": "Note 11",
+        "unit": "note"
+      },
+      "note12": {
+        "label": "Note 12",
+        "unit": "note"
+      },
+      "note13": {
+        "label": "Note 13",
+        "unit": "note"
+      },
+      "note14": {
+        "label": "Note 14",
+        "unit": "note"
+      },
+      "note15": {
+        "label": "Note 15",
+        "unit": "note"
+      },
+      "note16": {
+        "label": "Note 16",
+        "unit": "note"
+      },
+      "on1": {
+        "label": "On 1"
+      },
+      "on2": {
+        "label": "On 2"
+      },
+      "on3": {
+        "label": "On 3"
+      },
+      "on4": {
+        "label": "On 4"
+      },
+      "on5": {
+        "label": "On 5"
+      },
+      "on6": {
+        "label": "On 6"
+      },
+      "on7": {
+        "label": "On 7"
+      },
+      "on8": {
+        "label": "On 8"
+      },
+      "on9": {
+        "label": "On 9"
+      },
+      "on10": {
+        "label": "On 10"
+      },
+      "on11": {
+        "label": "On 11"
+      },
+      "on12": {
+        "label": "On 12"
+      },
+      "on13": {
+        "label": "On 13"
+      },
+      "on14": {
+        "label": "On 14"
+      },
+      "on15": {
+        "label": "On 15"
+      },
+      "on16": {
+        "label": "On 16"
+      },
+      "accent1": {
+        "label": "Accent 1"
+      },
+      "accent2": {
+        "label": "Accent 2"
+      },
+      "accent3": {
+        "label": "Accent 3"
+      },
+      "accent4": {
+        "label": "Accent 4"
+      },
+      "accent5": {
+        "label": "Accent 5"
+      },
+      "accent6": {
+        "label": "Accent 6"
+      },
+      "accent7": {
+        "label": "Accent 7"
+      },
+      "accent8": {
+        "label": "Accent 8"
+      },
+      "accent9": {
+        "label": "Accent 9"
+      },
+      "accent10": {
+        "label": "Accent 10"
+      },
+      "accent11": {
+        "label": "Accent 11"
+      },
+      "accent12": {
+        "label": "Accent 12"
+      },
+      "accent13": {
+        "label": "Accent 13"
+      },
+      "accent14": {
+        "label": "Accent 14"
+      },
+      "accent15": {
+        "label": "Accent 15"
+      },
+      "accent16": {
+        "label": "Accent 16"
+      },
+      "length1": {
+        "label": "Length 1"
+      },
+      "length2": {
+        "label": "Length 2"
+      },
+      "length3": {
+        "label": "Length 3"
+      },
+      "length4": {
+        "label": "Length 4"
+      },
+      "length5": {
+        "label": "Length 5"
+      },
+      "length6": {
+        "label": "Length 6"
+      },
+      "length7": {
+        "label": "Length 7"
+      },
+      "length8": {
+        "label": "Length 8"
+      },
+      "length9": {
+        "label": "Length 9"
+      },
+      "length10": {
+        "label": "Length 10"
+      },
+      "length11": {
+        "label": "Length 11"
+      },
+      "length12": {
+        "label": "Length 12"
+      },
+      "length13": {
+        "label": "Length 13"
+      },
+      "length14": {
+        "label": "Length 14"
+      },
+      "length15": {
+        "label": "Length 15"
+      },
+      "length16": {
+        "label": "Length 16"
+      },
+      "chance1": {
+        "label": "Chance 1"
+      },
+      "chance2": {
+        "label": "Chance 2"
+      },
+      "chance3": {
+        "label": "Chance 3"
+      },
+      "chance4": {
+        "label": "Chance 4"
+      },
+      "chance5": {
+        "label": "Chance 5"
+      },
+      "chance6": {
+        "label": "Chance 6"
+      },
+      "chance7": {
+        "label": "Chance 7"
+      },
+      "chance8": {
+        "label": "Chance 8"
+      },
+      "chance9": {
+        "label": "Chance 9"
+      },
+      "chance10": {
+        "label": "Chance 10"
+      },
+      "chance11": {
+        "label": "Chance 11"
+      },
+      "chance12": {
+        "label": "Chance 12"
+      },
+      "chance13": {
+        "label": "Chance 13"
+      },
+      "chance14": {
+        "label": "Chance 14"
+      },
+      "chance15": {
+        "label": "Chance 15"
+      },
+      "chance16": {
+        "label": "Chance 16"
+      },
+      "steps": {
+        "label": "Steps",
+        "unit": "steps"
+      },
+      "soft": {
+        "label": "Unaccented"
+      },
+      "seed": {
+        "label": "Seed"
+      }
+    }
+  },
+  "random": {
+    "label": "Die",
+    "kind": "random values",
+    "inputs": {
+      "clock": "Clock"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "amount": {
+        "label": "Range"
+      },
+      "quantize": {
+        "label": "On notes"
+      },
+      "seed": {
+        "label": "Seed"
+      }
+    }
+  },
+  "euclid": {
+    "label": "Loom",
+    "kind": "Euclidean rhythm",
+    "inputs": {
+      "clock": "Clock",
+      "reset": "Reset"
+    },
+    "outputs": {
+      "out": "Out"
+    },
+    "params": {
+      "steps": {
+        "label": "Steps",
+        "unit": "steps"
+      },
+      "hits": {
+        "label": "Hits"
+      },
+      "rotate": {
+        "label": "Rotation",
+        "unit": "steps"
+      }
+    }
+  },
+  "turing": {
+    "label": "Memory",
+    "kind": "shift register",
+    "inputs": {
+      "clock": "Clock"
+    },
+    "outputs": {
+      "out": "Out",
+      "gate": "Gate"
+    },
+    "params": {
+      "length": {
+        "label": "Length",
+        "unit": "steps"
+      },
+      "change": {
+        "label": "Change"
+      },
+      "range": {
+        "label": "Range"
+      },
+      "polarity": {
+        "label": "Start",
+        "options": [
+          "center",
+          "zero"
+        ]
+      },
+      "seed": {
+        "label": "Seed"
+      }
+    }
+  },
+  "output": {
+    "label": "Speaker",
+    "kind": "output",
+    "inputs": {
+      "left": "Left",
+      "right": "Right"
+    },
+    "outputs": {},
+    "params": {
+      "volume": {
+        "label": "Volume"
+      }
+    }
+  },
+  "scope": {
+    "label": "Porthole",
+    "kind": "oscilloscope",
+    "inputs": {
+      "in": "A",
+      "in_b": "B"
+    },
+    "outputs": {},
+    "params": {
+      "window": {
+        "label": "Window"
+      },
+      "zoom": {
+        "label": "Zoom"
+      }
+    }
+  },
+  "spectrum": {
+    "label": "Rainbow",
+    "kind": "spectrum",
+    "inputs": {
+      "in": "In"
+    },
+    "outputs": {},
+    "params": {
+      "smoothing": {
+        "label": "Smoothing"
+      }
+    }
+  }
+}

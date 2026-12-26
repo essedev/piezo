@@ -67,7 +67,7 @@ Chiedi la musica come la chiederesti a una persona:
 
 > Scrivi con piezo la musica per un video di lancio di 24 secondi. Tagli a 6, 14 e 21 secondi, il logo a 21. Minimale e sicura, niente melodia fino al secondo taglio. Renderizzala e dammi il WAV.
 
-Poi ascolta nella pagina e rispondi a parole tue: "la cassa è troppo secca", "più aria nei primi sei secondi". Il brano è anche nella pagina: togli una traccia, cambia le note, poi Crea render sotto Esporta audio e scarica il WAV (24 bit), il FLAC o le tracce separate. Suona, nella pagina, è una bozza: il volume finale e il limiter stanno nel render.
+Poi ascolta nella pagina e rispondi a parole tue: "la cassa è troppo secca", "più aria nei primi sei secondi". Il brano è anche nella pagina: silenzia una traccia, cambia le note, poi Crea render sotto Esporta audio e scarica il WAV (24 bit), il FLAC o le tracce separate. Suona, nella pagina, è una bozza: il volume finale e il limiter stanno nel render.
 
 Oppure lascia stare l'agente: apri una demo, premi Avvia, stacca un cavo e senti cosa succede. La tastiera del computer suona le note su `A S D F G H J K L`.
 

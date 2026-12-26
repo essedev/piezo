@@ -1,6 +1,6 @@
 # Third-party notices
 
-piezo is under the [MIT license](LICENSE). What it carries from others keeps its own license, listed here with the notices those licenses ask to pass on. This file, the license and the texts in [`licenses/`](licenses) are in both published images: in `/srv/licenses` of the page's (also at `/licenses/` of a running piezo) and in `/app/licenses` of the backend's.
+piezo is under the [MIT license](LICENSE). What it carries from others keeps its own license, listed here with the notices those licenses ask to pass on. This file, the license and the texts in [`licenses/`](licenses) are in both published images: in `/srv` of the page's (a running piezo serves this file at `/THIRD_PARTY_NOTICES.md`) and in `/app` of the backend's.
 
 ## In the audio engine (`engine.wasm`)
 
@@ -18,7 +18,7 @@ piezo is under the [MIT license](LICENSE). What it carries from others keeps its
 | What | License | Notice |
 |------|---------|--------|
 | [Geist and Geist Mono](https://github.com/vercel/geist-font) fonts | [SIL Open Font License 1.1](licenses/OFL-1.1-Geist.txt) | Copyright 2024 The Geist Project Authors |
-| JavaScript packages | Each its own | Collected by the build in `licenses/packages.md` of the page |
+| JavaScript packages | Each its own | Collected by the build of the page, served at `/licenses/packages.md` |
 
 ## In the backend
 

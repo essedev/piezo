@@ -27,9 +27,9 @@ piezo sta in mezzo. L'agente scrive una partitura, non un file audio, e un motor
 
 - **Cade sulle immagini.** Una durata esatta in secondi, un tempo scelto sui tuoi tagli e la misura di quanti millisecondi manca ogni colpo.
 - **Si modifica.** "Meno basso", "la campana solo alla fine", "un accordo più scuro a 0:20" cambiano una traccia e lasciano il resto com'era.
-- **Si ripete.** Lo stesso brano dà ogni volta gli stessi campioni, e la pagina usa proprio il motore che lo renderizza.
-- **L'agente ascolta con i numeri.** Ogni render torna con il volume percepito, l'energia per banda e il livello di ogni battuta: così può correggere un mix spento o tutto bassi prima che tu lo ascolti.
-- **Ci puoi mettere le mani.** Ogni suono è una patch: aprila, gira le manopole, sposta i cavi, suonala da una tastiera MIDI.
+- **Si ripete.** Con la stessa versione del motore un brano dà ogni volta gli stessi campioni, e la pagina usa proprio il motore che lo renderizza.
+- **L'agente ascolta con i numeri.** Ogni render torna con il volume percepito e l'energia per banda, e con il livello di ogni battuta se chiede il dettaglio: così può correggere un mix spento o tutto bassi prima che tu lo ascolti.
+- **Ci puoi mettere le mani.** Ogni voce è una patch: mettila sul canvas, aprila, gira le manopole, sposta i cavi, suonala da una tastiera MIDI.
 
 ## Cosa c'è dentro
 
@@ -39,22 +39,24 @@ piezo sta in mezzo. L'agente scrive una partitura, non un file audio, e un motor
 - **32 voci pronte**: casse, bassi, lead, pad, tasti ed effetti, livellate per stare insieme, ognuna con le poche manopole che contano.
 - **Brani**: fino a 16 tracce e 5 minuti, curve di automazione, un limiter e un volume finale da raggiungere. Si esportano in WAV e FLAC, a tracce separate e come loop senza stacco.
 - **Bozze**: quando non sai cosa vuoi, l'agente propone da due a quattro direzioni diverse e scegli a orecchio.
-- **Un server MCP**: tutto quello che c'è qui sopra, per qualsiasi client che parla MCP. Quello che l'agente fa su una patch aperta compare sul canvas mentre succede, e un tasto lo annulla.
+- **Un server MCP**: tutto quello che c'è qui sopra, per qualsiasi client che parla MCP su Streamable HTTP con OAuth. Quello che l'agente fa sulla patch aperta compare sul canvas mentre succede, e Cmd/Ctrl+Z lo annulla; un brano può tornare a quello che ha suonato in uno dei suoi render.
 - **Lo Studio**: una pagina per ogni modulo e una guida alla sintesi da zero, in inglese e in italiano. L'agente legge le stesse pagine.
 
 ## Installazione
 
-Servono [Docker](https://docs.docker.com/get-docker/) e Chrome.
+Servono Git, [Docker](https://docs.docker.com/get-docker/) con Compose e Chrome.
 
 ```bash
 git clone https://github.com/essedev/piezo.git && cd piezo
 docker compose -f compose.selfhost.yml up -d --wait
 ```
 
-Apri http://localhost:4696 e crea il tuo account: resta sul tuo computer. Poi collega il tuo agente, qui Claude Code:
+Il primo avvio scarica le immagini. Se per la tua versione non ci sono le costruisce dai sorgenti: ci vogliono diversi minuti e circa 7 GB di disco.
+
+Apri http://localhost:4696 e crea il tuo account, con una password di almeno 12 caratteri: resta sul tuo computer. Poi collega il tuo agente, qui Claude Code:
 
 ```bash
-claude mcp add --transport http piezo http://localhost:4696/mcp
+claude mcp add --scope user --transport http piezo http://localhost:4696/mcp
 ```
 
 Lancia `/mcp` dentro Claude Code, scegli piezo e approva l'accesso nel browser. Impostazioni, aggiornamenti, backup e un dominio tuo sono in [Self-hosting](docs/SELF_HOSTING.md) (in inglese).
@@ -65,13 +67,13 @@ Chiedi la musica come la chiederesti a una persona:
 
 > Scrivi con piezo la musica per un video di lancio di 24 secondi. Tagli a 6, 14 e 21 secondi, il logo a 21. Minimale e sicura, niente melodia fino al secondo taglio. Renderizzala e dammi il WAV.
 
-Poi ascolta nella pagina e rispondi a parole tue: "la cassa è troppo secca", "più aria nei primi sei secondi". Il brano è anche nella pagina: togli una traccia, cambia le note, scaricalo.
+Poi ascolta nella pagina e rispondi a parole tue: "la cassa è troppo secca", "più aria nei primi sei secondi". Il brano è anche nella pagina: togli una traccia, cambia le note, poi Crea render sotto Esporta audio e scarica il WAV (24 bit), il FLAC o le tracce separate. Suona, nella pagina, è una bozza: il volume finale e il limiter stanno nel render.
 
 Oppure lascia stare l'agente: apri una demo, premi Avvia, stacca un cavo e senti cosa succede. La tastiera del computer suona le note su `A S D F G H J K L`.
 
 ## Cosa non è
 
-- Fa musica sintetica e strumentale. Niente voce cantata, niente campioni, niente registrazione.
+- Fa musica sintetica e strumentale. Niente voce cantata, niente campioni, niente registrazione audio.
 - Non è un programma da studio completo: niente plugin, niente banco di missaggio, un solo tempo per brano.
 - Dentro non c'è nessun modello linguistico: chi compone è l'agente che colleghi, e la musica è buona quanto riuscite a farla insieme.
 - Vuole Chrome. Safari non ha Web MIDI, e gli altri browser non sono provati.
@@ -93,7 +95,7 @@ make dev      # http://localhost:4690
 make check    # formato, lint, tipi, build e test
 ```
 
-Il primo `make dev` scarica ed esporta anche il modello CLAP, circa 600 MB, che trova i suoni da una descrizione.
+Il primo `make dev` prepara anche il modello CLAP, che trova i suoni da una descrizione: circa 600 MB una volta esportato, di più da scaricare.
 
 - [Architettura](docs/ARCHITECTURE.md), [decisioni](docs/DECISIONS.md) e [schema del database](docs/DATABASE_SCHEMA.md)
 - [Convenzioni e glossario](docs/CONVENTIONS.md)
@@ -103,4 +105,4 @@ Il primo `make dev` scarica ed esporta anche il modello CLAP, circa 600 MB, che 
 
 [MIT](LICENSE), comprese le voci e i brani di esempio. Quello che fai con piezo è tuo.
 
-Il motore è costruito con le [librerie di Faust](https://github.com/grame-cncm/faustlibraries), e la ricerca per descrizione usa [CLAP di LAION](https://huggingface.co/laion/clap-htsat-unfused) (Apache 2.0), scaricato quando lo costruisci. Ognuno tiene la sua licenza.
+Il motore è costruito con le [librerie di Faust](https://github.com/grame-cncm/faustlibraries), e la ricerca per descrizione usa [CLAP di LAION](https://huggingface.co/laion/clap-htsat-unfused). Ogni parte scritta da altri tiene la sua licenza, elencata nelle [note sulle terze parti](THIRD_PARTY_NOTICES.md).

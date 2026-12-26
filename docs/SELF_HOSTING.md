@@ -1,10 +1,10 @@
 # Self-hosting piezo
 
-piezo runs on your own computer with Docker and Chrome, nothing else to install: the page, the backend with its MCP server, and a Postgres database, in one Compose file, [`compose.selfhost.yml`](../compose.selfhost.yml).
+piezo runs on your own computer with Docker and Chrome, nothing else to run: the page, the backend with its MCP server, and a Postgres database, in one Compose file, [`compose.selfhost.yml`](../compose.selfhost.yml).
 
 ## Start
 
-You need [Docker](https://docs.docker.com/get-docker/) (Docker Desktop, OrbStack, or Docker Engine with the Compose plugin) and Chrome: piezo uses Web MIDI and low-latency audio as Chrome offers them, and other browsers are not supported.
+You need Git, [Docker](https://docs.docker.com/get-docker/) (Docker Desktop, OrbStack, or Docker Engine with the Compose plugin) and Chrome: piezo uses Web MIDI and low-latency audio as Chrome offers them, and other browsers are not supported.
 
 ```bash
 git clone https://github.com/essedev/piezo.git
@@ -51,8 +51,10 @@ Each account has its own patches, moments and songs.
 piezo is also an MCP server: an agent can read and change the patch you have open, compose songs and propose drafts. With Claude Code:
 
 ```bash
-claude mcp add --transport http piezo http://localhost:4696/mcp
+claude mcp add --scope user --transport http piezo http://localhost:4696/mcp
 ```
+
+`--scope user` makes it available in every project of yours, not only in the folder you run the command from.
 
 Then run `/mcp` inside Claude Code and choose piezo: the browser opens, you log in and approve what the client may do. Connected clients are listed in the page, where you can revoke them.
 

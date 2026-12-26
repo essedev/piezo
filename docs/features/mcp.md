@@ -111,7 +111,7 @@ Both:
 
 ## Connecting a client
 
-- Claude Code: `claude mcp add --transport http piezo https://synth.esse.dev/mcp` (locally `http://localhost:4690/mcp`, with `make dev` running), then `/mcp` inside Claude Code to log in: the consent page opens.
+- Claude Code: `claude mcp add --scope user --transport http piezo https://synth.esse.dev/mcp` (locally `http://localhost:4690/mcp`, with `make dev` running), then `/mcp` inside Claude Code to log in: the consent page opens.
 - MCP Inspector: `npx @modelcontextprotocol/inspector`, Streamable HTTP transport, URL as above, direct connection from the page; the OAuth flow starts from the authentication button. In production the Inspector's origin (`http://localhost:6274`) is already among the allowed ones.
 
 ## Tests

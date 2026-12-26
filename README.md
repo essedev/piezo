@@ -27,9 +27,9 @@ piezo sits in between. The agent writes a score, not a sound file, and an engine
 
 - **It lands on the picture.** An exact length in seconds, a tempo fitted to your cuts, and a check of how many milliseconds each hit is off.
 - **It can be edited.** "Less bass", "the bell only at the end", "a darker chord at 0:20" change one track and leave the rest as it was.
-- **It repeats.** The same song renders to the same samples every time, and the page runs the very engine that renders it.
-- **The agent hears in numbers.** Every render comes back with loudness, energy by band and the level of each bar, so it can fix a mix that is dull or all bass before you listen.
-- **You can put your hands on it.** Every sound is a patch: open it, turn the knobs, move the cables, play it from a MIDI keyboard.
+- **It repeats.** With the same version of the engine a song renders to the same samples every time, and the page runs the very engine that renders it.
+- **The agent hears in numbers.** Every render comes back with loudness and energy by band, and the level of each bar when it asks for detail, so it can fix a mix that is dull or all bass before you listen.
+- **You can put your hands on it.** Every voice is a patch: put it on the canvas, open it, turn the knobs, move the cables, play it from a MIDI keyboard.
 
 ## What is inside
 
@@ -39,22 +39,24 @@ piezo sits in between. The agent writes a score, not a sound file, and an engine
 - **32 ready voices**: kicks, basses, leads, pads, keys and effects, leveled to sit together, each with a few knobs that matter.
 - **Songs**: up to 16 tracks and 5 minutes, automation curves, a limiter and a loudness target. They export as WAV and FLAC, as separate tracks and as seamless loops.
 - **Drafts**: when you don't know what you want, the agent proposes two to four different directions and you pick by ear.
-- **An MCP server**: everything above, for any client that speaks MCP. What the agent does to an open patch appears on the canvas while it happens, and one key undoes it.
+- **An MCP server**: everything above, for any client that speaks MCP over Streamable HTTP with OAuth. What the agent does to the open patch appears on the canvas while it happens, and Cmd/Ctrl+Z undoes it; a song can go back to what one of its renders heard.
 - **The Studio**: a page for every module and a guide to synthesis from zero, in English and Italian. The agent reads the same pages.
 
 ## Install
 
-You need [Docker](https://docs.docker.com/get-docker/) and Chrome.
+You need Git, [Docker](https://docs.docker.com/get-docker/) with Compose, and Chrome.
 
 ```bash
 git clone https://github.com/essedev/piezo.git && cd piezo
 docker compose -f compose.selfhost.yml up -d --wait
 ```
 
-Open http://localhost:4696 and create your account: it stays on your computer. Then connect your agent, here Claude Code:
+The first start downloads the images. If there are none for your version it builds them from the sources, which takes several minutes and about 7 GB of disk.
+
+Open http://localhost:4696 and create your account, with a password of at least 12 characters: it stays on your computer. Then connect your agent, here Claude Code:
 
 ```bash
-claude mcp add --transport http piezo http://localhost:4696/mcp
+claude mcp add --scope user --transport http piezo http://localhost:4696/mcp
 ```
 
 Run `/mcp` inside Claude Code, choose piezo and approve the access in the browser. Settings, updates, backups and a domain of your own are in [Self-hosting](docs/SELF_HOSTING.md).
@@ -65,13 +67,13 @@ Ask for music the way you would brief a person:
 
 > Write the music for a 24-second launch video with piezo. Cuts at 6, 14 and 21 seconds, the logo at 21. Minimal and confident, no melody until the second cut. Render it and give me the WAV.
 
-Then listen in the page and answer in plain words: "the kick is too dry", "more air in the first six seconds". The page has the song too: mute a track, change its notes, download it.
+Then listen in the page and answer in plain words: "the kick is too dry", "more air in the first six seconds". The page has the song too: mute a track, change its notes, then Render under Export audio and download the WAV (24 bit), the FLAC or the separate tracks. Play in the page is a draft: the final loudness and the limiter are in the render.
 
 Or leave the agent out: open a demo, press Start, pull a cable and hear what happens. The computer keyboard plays notes on `A S D F G H J K L`.
 
 ## What it is not
 
-- It makes synthetic, instrumental music. There are no vocals, no samples and no recording.
+- It makes synthetic, instrumental music. There are no vocals, no samples and no audio recording.
 - It is not a full music workstation: no plugins, no mixing desk, one tempo per song.
 - There is no language model inside: the composer is the agent you connect, and the music is as good as the two of you make it.
 - It needs Chrome. Safari has no Web MIDI, and other browsers are not tested.
@@ -93,7 +95,7 @@ make dev      # http://localhost:4690
 make check    # format, lint, types, build and tests
 ```
 
-The first `make dev` also downloads and exports the CLAP model, about 600 MB, which finds sounds by description.
+The first `make dev` also prepares the CLAP model, which finds sounds by description: about 600 MB once exported, more to download.
 
 - [Architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) and [database schema](docs/DATABASE_SCHEMA.md)
 - [Conventions and glossary](docs/CONVENTIONS.md)
@@ -103,4 +105,4 @@ The first `make dev` also downloads and exports the CLAP model, about 600 MB, wh
 
 [MIT](LICENSE), the voices and the example songs included. What you make with piezo is yours.
 
-The engine is built with the [Faust libraries](https://github.com/grame-cncm/faustlibraries), and the search by description uses [LAION's CLAP](https://huggingface.co/laion/clap-htsat-unfused) (Apache 2.0), downloaded when you build it. Each keeps its own license.
+The engine is built with the [Faust libraries](https://github.com/grame-cncm/faustlibraries), and the search by description uses [LAION's CLAP](https://huggingface.co/laion/clap-htsat-unfused). Each part by others keeps its own license, in the [third-party notices](THIRD_PARTY_NOTICES.md).

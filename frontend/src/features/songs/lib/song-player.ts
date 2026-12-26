@@ -1,4 +1,4 @@
-// A song made ready for the song worklet (docs/features/songs.md #La pagina): each track that
+// A song made ready for the song worklet (docs/features/songs.md #The page (P5)): each track that
 // plays as its unrolled patch and its events in samples, as the backend hands them to the
 // engine (app/render/engine.py), plus its gains and level steps for the mix.
 import type { Catalog } from "@engine/piezo_engine";

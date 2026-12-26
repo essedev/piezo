@@ -1,4 +1,4 @@
-// Knobs moving by themselves in the worklet (docs/features/scenes.md #Come suona un richiamo):
+// Knobs moving by themselves in the worklet (docs/features/scenes.md #How a recall sounds):
 // a recalled scene's knobs gliding step by step, and its choices waiting for the next bar of
 // the tempo's clock. Plain code over a small engine interface, so it is tested without audio.
 import { glideSteps } from "@engine/glide";

@@ -1,4 +1,4 @@
-// The move of "Le mie patch" an older piezo kept in the browser to the server, once after
+// The move of "My patches" an older piezo kept in the browser to the server, once after
 // login (uploadLegacyCopies).
 import type { Catalog } from "@engine/piezo_engine";
 import { parsePatch, type Patch } from "@engine/patch";

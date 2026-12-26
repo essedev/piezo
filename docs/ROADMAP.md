@@ -1,20 +1,20 @@
 # Roadmap
 
-## Perimetro
+## Perimeter
 
-piezo è un synth modulare per musica elettronica strumentale (elettronica, colonne sonore, techno, ambient), con un agente come collaboratore. Fuori dal perimetro: voce, campioni, registrazione di strumenti, mix e master da DAW. Brani con voce e strumenti acustici sono un altro prodotto (campioni, modelli generativi esterni, mix e master).
+piezo is a modular synth for instrumental electronic music (electronica, soundtracks, techno, ambient), with an agent as collaborator. Outside the perimeter: voice, samples, recording of instruments, mixing and mastering as in a DAW. Songs with voice and acoustic instruments are another product (samples, external generative models, mixing and mastering).
 
-## Stato corrente
+## Current state
 
-Dopo l'ondata 3, il render di un brano misura l'equilibrio del mix (volume percepito, bande, avvisi) e lo porta a un volume finale ([features/songs.md](features/songs.md) #Equilibrio del mix, [CYCLES.md](CYCLES.md) #Ciclo 13). L'ondata 3 ha portato la comodità di produzione ([features/songs.md](features/songs.md)): clip ripetute, livello delle tracce e limitatore sul mix, il Crocevia per un kit su una traccia, il Rosario a 16 passi, e il brano nella pagina (M8b) con timeline, piano roll e un motore per traccia. L'ondata 2 aveva portato la struttura delle patch (M9): sub-patch con manopole esposte e la libreria delle voci ([features/subpatch.md](features/subpatch.md)), scene della patch e scene nei brani ([features/scenes.md](features/scenes.md)). L'ondata 1 il codice del gusto ([features/drafts.md](features/drafts.md)): misure nel tempo, brani giudicabili, giri di bozze con impegni scelti nella pagina, il vincolo di novità e il ponte con Motio sui cue di un video. Prima, M8a, il brano senza UI a tracce che i client MCP creano e renderizzano in background ([features/songs.md](features/songs.md)), il pannello Livelli, le funzioni opzionali per account, il rack completo di M6 e M5: momenti, render offline con lo stesso `engine.wasm`, feature audio, giudizi ed embedding CLAP ([features/moments.md](features/moments.md)). Online su https://synth.esse.dev con OAuth 2.1 e MCP su `/mcp`.
+Online at https://synth.esse.dev, with MCP on `/mcp` behind OAuth 2.1, and installable by anyone ([SELF_HOSTING](SELF_HOSTING.md)). A patch can be played, edited with an agent and saved as a document; it can be structured with sub-patches, voices and scenes; moments are recorded, rendered, measured and judged; songs are composed by MCP clients or by hand in the page, rendered with a measured mix and exported.
 
-Diagnosi del 3 dicembre 2026 ([concept](concepts/concept-d-musica.html)): piezo sa produrre un brano ma non sa scegliere cosa produrre. La libreria del gusto è vuota (nessun momento giudicato in produzione), il ciclo che la userebbe (M7) non era iniziato, e i brani veri finiscono in patch enormi cablate a mano. Il lavoro è ordinato in tre ondate, ognuna chiusa da una prova vera; dell'ondata 1 restano la prova e i giudizi dell'utente, le ondate 2 e 3 sono chiuse dalle loro prove ([CYCLES.md](CYCLES.md) #Ciclo 11, #Ciclo 12), con gli ascolti dell'utente ancora da fare. La prossima milestone di codice non è scelta: si pesca dal BACKLOG.
+The diagnosis of December 3, 2026 ([concept](concepts/concept-d-musica.html), in Italian) was that piezo could produce a song but could not choose what to produce. The work that followed was ordered in three waves, each closed by a real proof. The code of all three is done ([CYCLES](CYCLES.md) #Cycle 10, #Cycle 11, #Cycle 12); what is left needs the user's ear. The next code milestone is not chosen: it is picked from the [BACKLOG](BACKLOG.md).
 
-Restano da fare a mano la prova di M5 in produzione ([features/moments.md](features/moments.md) #Prova a mano), quella di M4 con Claude Code vero ([features/mcp.md](features/mcp.md) #Collegare un client), il distacco dei cavi per lo spinotto con mouse e trackpad, e una tastiera MIDI vera. Storia dei cicli in [CYCLES.md](CYCLES.md), architettura in [ARCHITECTURE.md](ARCHITECTURE.md), idee e lavoro futuro in [BACKLOG.md](BACKLOG.md).
+## Next milestones
 
-## Prossime milestone
-
-- [ ] **Ondata 1, il gusto: M7 ridotto**. Il ciclo creativo per i brani: bozze che divergono per costruzione e un vincolo di novità, sopra misure nel tempo e giudizi. Compone un client MCP (Claude Code); piezo salva bozze, impegni e giudizi. Un LLM dentro piezo (OpenRouter) solo quando la pagina dovrà proporre bozze da sola. Si chiude con il teaser di Motio rifatto con piezo e confrontato all'orecchio con il generatore di Motio. In ordine:
-  - [ ] G1: trenta momenti giudicati all'orecchio dall'utente, dalle demo, dalle patch generative e dal kit del teaser (lavoro dell'utente, con la lista dei candidati preparata)
-  - [ ] La prova, composta (`experiments/teaser-round/compose.py`, accenti verificati anche da Motio): l'ascolto delle tre bozze contro la musica del generatore di Motio (il primo, il 4 dicembre, le ha trovate piene di bassi e basse di volume: le copie bilanciate da `balance.py` sono in `out/` accanto alle prime), la scelta e il giudizio nella pagina, la taratura della soglia di novità (oggi 0,12, mai tarata)
-- [ ] **Ondata 3, la comodità di produzione**: P1-P5 fatte e la prova eseguita come E2E ([CYCLES.md](CYCLES.md) #Ciclo 12). Resta l'ascolto dell'utente: scrivere un brano a mano nella pagina e sentirlo
+- [ ] **Wave 1, taste**
+  - [ ] G1: thirty moments judged by ear by the user, from the demos, the generative patches and the kit of the teaser
+  - [ ] The proof (`experiments/teaser-round/compose.py`): listening to the three drafts against the music the video was made with, choosing and judging one in the page, tuning the novelty threshold (0.12, never tuned). A first listening, on December 4, found them full of bass and low in volume: `balance.py` makes balanced copies next to the first ones
+- [ ] **Wave 2, structure of patches**: listening to the two mixes of the proof (`experiments/patch-test-voices/compose.py`)
+- [ ] **Wave 3, comfort of production**: writing a song by hand in the page and listening to it
+- [ ] **Manual tests**: M5 in production ([features/moments.md](features/moments.md) #Manual test), M4 with a real Claude Code ([features/mcp.md](features/mcp.md) #Connecting a client), detaching cables by the plug with mouse and trackpad, a real MIDI keyboard

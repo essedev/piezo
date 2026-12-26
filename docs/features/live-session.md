@@ -1,98 +1,98 @@
-# Sessione dal vivo
+# Live session
 
-Stato: realizzata in M3 (vedi [ROADMAP](../ROADMAP.md)): server in `backend/app/live/` e `backend/app/patch/`, pagina in `frontend/src/features/patch/` (`lib/live-session.ts` e `hooks/use-patch-session.ts`). Il perché del backend padrone della patch è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave; qui stanno protocollo e regole.
+The server is in `backend/app/live/` and `backend/app/patch/`, the page in `frontend/src/features/patch/` (`lib/live-session.ts` and `hooks/use-patch-session.ts`). Why the backend owns the patch is in [ARCHITECTURE](../ARCHITECTURE.md) #Key decisions; here are the protocol and its rules.
 
-## Modello
+## Model
 
-- Ogni utente ha una patch dal vivo (`live_patch`) con un numero di versione che cresce di uno a ogni modifica. Il backend è l'unico che la cambia: applica le operazioni, scrive patch, versione e riga di cronologia (`patch_change`) nella stessa transazione, poi avvisa tutti i client collegati.
-- I client sono pari: una o più schede del browser e i client MCP ([mcp](mcp.md)). Nessuno ha una corsia preferenziale.
-- La pagina suona la sua copia locale: chi gira una manopola sente il cambio subito, senza aspettare il server.
+- Every user has a live patch (`live_patch`) with a version number that grows by one at every change. Only the backend changes it: it applies the operations, writes patch, version and history row (`patch_change`) in the same transaction, then tells every connected client.
+- Clients are peers: one or more browser tabs and the MCP clients ([mcp](mcp.md)). None has a fast lane.
+- The page plays its local copy: whoever turns a knob hears the change at once, without waiting for the server.
 
-## Documento
+## Document
 
-La patch dal vivo modifica un documento: una patch salvata in "Le mie patch" oppure una patch senza nome. Il perché del modello (documento modificabile, non istantanee immutabili) è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave; i campi sono in [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) (`live_patch.document_id`, `saved_version`, `patch_change.document_switch`), la logica in `backend/app/patch/document.py` e `backend/app/library/documents.py`.
+The live patch edits a document: a patch saved in "My patches", or an untitled patch. Why the model is an editable document and not immutable snapshots is in [ARCHITECTURE](../ARCHITECTURE.md) #Key decisions; the fields are in [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) (`live_patch.document_id`, `saved_version`, `patch_change.document_switch`), the logic in `backend/app/patch/document.py` and `backend/app/library/documents.py`.
 
-- **Documento e modifiche non salvate.** `document_id` è la patch salvata aperta (vuoto: senza nome), `saved_version` la versione della patch dal vivo quando è stata salvata o aperta l'ultima volta. Ci sono modifiche non salvate quando la versione è diversa, o quando il contenuto non sta da nessuna parte (`saved_version` vuoto, per esempio dopo aver eliminato il documento aperto). Una patch nuova, vuota o da una demo, è senza nome e senza modifiche. Una patch senza nome aperta da una demo tiene il titolo della demo (`live_patch.title`): è il nome che mostra, e "Salva come" lo propone; salvarla le dà un documento, il cui nome prende il posto del titolo. Il titolo sta nei due lati di `document_switch`, così annulla e ripeti lo riportano.
-- **Aprire e iniziare.** Aprire una patch salvata o una demo, o iniziare una patch nuova, sostituisce la patch dal vivo con una sola modifica `replace_patch`: si annulla, resta in cronologia e arriva alle pagine come una `change`. Nella stessa transazione cambia il documento. Sopra modifiche non salvate si rifiuta (409, o il risultato del tool), finché chi chiede non dice di scartarle (`discard_unsaved`): la pagina lo chiede all'utente. Non c'è più la copia automatica prima di caricare un modello.
-- **Annullare un'apertura** torna al documento di prima, con le sue modifiche non salvate se c'erano; ripeterla torna al documento aperto. Dopo ogni annulla o ripeti su un documento, se il contenuto è di nuovo uguale al grafo salvato le modifiche non salvate spariscono. Per una patch senza nome questo confronto non c'è: annullare fino al punto di partenza la lascia "modificata", un falso allarme innocuo.
-- **Salvare** sovrascrive il grafo del documento aperto (`updated_at` cambia); su una patch senza nome si rifiuta: serve **Salva come**, che crea una patch nuova figlia del documento aperto (`parent_id`, la genealogia) e la apre. Salvare non è una modifica della patch: non tocca versione né cronologia, e le pagine ricevono un messaggio `document`. Lo stesso messaggio arriva quando il documento aperto viene rinominato o eliminato.
+- **Document and unsaved changes.** `document_id` is the open saved patch (empty: untitled), `saved_version` the version of the live patch when it was last saved or opened. There are unsaved changes when the version differs, or when the content is saved nowhere (`saved_version` empty, for example after deleting the open document). A new patch, empty or from a demo, is untitled and has no changes. An untitled patch opened from a demo keeps the demo's title (`live_patch.title`): it is the name shown, and "Save as" suggests it; saving gives it a document, whose name takes the place of the title. The title is on both sides of `document_switch`, so undo and redo bring it back.
+- **Opening and starting.** Opening a saved patch or a demo, or starting a new patch, replaces the live patch with a single `replace_patch` change: it can be undone, stays in the history and reaches the pages as a `change`. The document changes in the same transaction. Over unsaved changes it is refused (409, or the tool's result) until the caller says to discard them (`discard_unsaved`): the page asks the user. No automatic copy is made.
+- **Undoing an opening** goes back to the previous document, with its unsaved changes if there were any; redoing it goes back to the opened document. After every undo or redo on a document, if the content is again equal to the saved graph the unsaved changes go away. An untitled patch has no such comparison: undoing all the way back to the start leaves it "changed", a harmless false alarm.
+- **Saving** overwrites the graph of the open document (`updated_at` changes); on an untitled patch it is refused: that takes **Save as**, which creates a new patch, child of the open document (`parent_id`, the genealogy), and opens it. Saving is not a change to the patch: it touches neither version nor history, and the pages receive a `document` message. The same message arrives when the open document is renamed or deleted.
 
-## Presenza
+## Presence
 
-Ogni pagina dice al server se il suo audio è acceso e quali note sono premute, con un messaggio `presence` a ogni cambio. Il server lo tiene in memoria, sulla connessione, senza rispondere e senza scrivere nel database; lo legge il tool MCP `get_session`. Una pagina che si chiude esce dal conto.
+Every page tells the server whether its audio is on and which notes are held, with a `presence` message at every change. The server keeps it in memory, on the connection, without answering and without writing to the database; the MCP tool `get_session` reads it. A page that closes leaves the count.
 
-## Pagina: stato confermato e modifiche in attesa
+## The page: confirmed state and pending changes
 
-La pagina tiene due cose:
-- la **patch confermata**, cioè l'ultima versione ricevuta dal server;
-- le **modifiche in attesa**, cioè i gruppi di operazioni inviati e non ancora confermati, in ordine.
+The page holds two things:
+- the **confirmed patch**, the last version received from the server;
+- the **pending changes**, the groups of operations sent and not yet confirmed, in order.
 
-La patch che si vede e si sente è quella confermata con sopra le modifiche in attesa, riapplicate in ordine. Ogni volta che arriva una modifica, propria o di un altro client, la pagina aggiorna la confermata, toglie dalla coda il gruppo confermato se è il suo, e riapplica gli altri. Un gruppo che non si applica più sulla nuova base viene scartato in silenzio, perché il server lo rifiuterà comunque.
+The patch that is seen and heard is the confirmed one with the pending changes reapplied on top, in order. Whenever a change arrives, its own or another client's, the page updates the confirmed patch, takes the confirmed group out of the queue if it is its own, and reapplies the others. A group that no longer applies to the new base is dropped silently, because the server will refuse it anyway.
 
-## Concorrenza: si applica sulla versione corrente
+## Concurrency: applied to the current version
 
-Il server applica ogni gruppo sulla patch com'è in quel momento, non sulla versione che il client aveva visto. Le operazioni hanno senso anche su una base più nuova: due manopole diverse, un modulo spostato mentre un altro client collega un cavo. Un gruppo viene rifiutato solo se non è valido sulla patch corrente, per esempio un cavo verso un modulo appena tolto. Il client manda comunque la versione che aveva visto: serve ai log e al confronto stretto che un client MCP chiede con `expected_version`.
+The server applies every group to the patch as it is at that moment, not to the version the client had seen. Operations make sense on a newer base too: two different knobs, a module moved while another client connects a cable. A group is refused only if it is not valid on the current patch, for example a cable to a module that was just removed. The client still sends the version it had seen: it serves the logs, and the strict comparison an MCP client asks for with `expected_version`.
 
-Scartato il rifiuto per versione diversa: con l'LLM e chi suona al lavoro insieme, ogni modifica arrivata nel mezzo farebbe tornare indietro una manopola sotto le dita.
+Rejected: refusing on a version mismatch. With the LLM and the player at work together, every change arriving in between would turn a knob back under the player's fingers.
 
-## Annulla e ripeti
+## Undo and redo
 
-- La pila è una sola per patch, condivisa da tutti i client e da tutti gli autori: annulla toglie l'ultima modifica, chiunque l'abbia fatta. La patch è un oggetto solo, e chi suona deve poter togliere con Cmd+Z quello che l'LLM ha appena aggiunto.
-- Scartato l'annulla per autore: annullare una modifica vecchia sopra modifiche più nuove può fallire o dare un risultato che nessuno ha mai visto. Con la pila unica l'inverso dell'ultima modifica si applica sempre, perché ogni cambio passa dalla pila, sostituzioni di patch comprese.
-- Annulla e ripeti sono a loro volta modifiche: alzano la versione, finiscono in `patch_change` con `undoes` o `redoes` e si trasmettono come le altre. Una modifica nuova svuota la pila di ripeti.
-- La pila ha al massimo 500 voci: le più vecchie escono dalla pila ma restano nella cronologia.
-- La pila si ricostruisce dal database: un riavvio del backend non la perde. Sta nelle righe di `patch_change` (campo `stack`, vedi [DATABASE_SCHEMA](../DATABASE_SCHEMA.md)), non in memoria.
-- Annulla e ripeti non sono ottimistici: la pagina li chiede al server e mostra il risultato quando arriva. Viaggiano sullo stesso canale delle modifiche, quindi arrivano dopo quelle già inviate.
+- There is one stack per patch, shared by all clients and all authors: undo removes the last change, whoever made it. The patch is a single object, and the player must be able to remove with Cmd+Z what the LLM has just added.
+- Rejected: undo per author. Undoing an old change under newer ones can fail, or give a result nobody has ever seen. With a single stack the inverse of the last change always applies, because every change goes through the stack, patch replacements included.
+- Undo and redo are changes in turn: they raise the version, end up in `patch_change` with `undoes` or `redoes` and are broadcast like the others. A new change empties the redo stack.
+- The stack holds at most 500 entries: the oldest leave the stack but stay in the history.
+- The stack is rebuilt from the database: a restart of the backend does not lose it. It lives in the rows of `patch_change` (field `stack`, see [DATABASE_SCHEMA](../DATABASE_SCHEMA.md) #patch_change), not in memory.
+- Undo and redo are not optimistic: the page asks the server and shows the result when it arrives. They travel on the same channel as the changes, so they arrive after those already sent.
 
-## Raggruppamento
+## Grouping
 
-Le modifiche continue, come una manopola trascinata o un modulo spostato, portano una chiave di raggruppamento. Il server unisce una modifica a quella precedente se hanno la stessa chiave, lo stesso autore e lo stesso client, se sono passati meno di 800 ms e se nel mezzo non c'è altro. Ne resta un solo passo di annulla, con l'inverso della prima e le operazioni dell'ultima: le chiavi si usano solo per operazioni che impostano un valore, dove conta l'ultimo. Mentre trascina, la pagina manda al massimo un aggiornamento ogni 50 ms per chiave, e sempre l'ultimo valore quando il gesto finisce.
+Continuous changes, such as a dragged knob or a moved module, carry a grouping key. The server merges a change into the previous one if they have the same key, the same author and the same client, if less than 800 ms have passed and if there is nothing else in between. What remains is a single undo step, with the inverse of the first and the operations of the last: keys are used only for operations that set a value, where the last one counts. While dragging, the page sends at most one update every 50 ms per key, and always the last value when the gesture ends.
 
-## Protocollo
+## Protocol
 
-WebSocket su `/ws/live`, autenticato dal cookie della pagina, con controllo dell'`Origin` all'apertura. Messaggi JSON con un campo `type`.
+WebSocket on `/ws/live`, authenticated by the page's cookie, with a check of the `Origin` on opening. JSON messages with a `type` field.
 
-Dal client:
-- `apply`: `id` scelto dal client (la pagina usa un UUID), `base_version`, `ops`, `coalesce_key` facoltativa.
+From the client:
+- `apply`: an `id` chosen by the client (the page uses a UUID), `base_version`, `ops`, optional `coalesce_key`.
 - `undo`, `redo`.
-- `init`: `patch`. Si manda solo se il server ha detto che l'utente non ha ancora una patch dal vivo: diventa la sua patch alla versione 0, senza nome e senza modifiche. La pagina manda la patch che una versione precedente di piezo aveva lasciato nel browser, se c'è e il server la accetta, altrimenti la prima demo; poi la toglie dal browser.
-- `arrange`: `id` scelto dal client, come per `apply`. Il comando "Disponi": il server dispone i moduli per flusso del segnale (`backend/app/patch/arrange.py`) e applica gli spostamenti come una sola modifica di `move_module`, che torna a tutti come `change` con quell'`id`. Se i moduli sono già in ordine risponde `reject` con l'errore "i moduli sono già in ordine"; un `id` già applicato ha `reject` con `error` `null`, come una `apply` rimandata.
-- `presence`: `audio` (booleano, l'audio della pagina è acceso), `notes` (le note MIDI premute ora, da 0 a 127, al massimo 128). Si manda a ogni cambio di uno dei due, anche quando l'audio si spegne (`audio: false`, `notes: []`). Nessuna risposta; un messaggio non valido ha il solito `reject`.
+- `init`: `patch`. Sent only if the server said the user has no live patch yet: it becomes their patch at version 0, untitled and without changes. The page sends the patch an earlier version of piezo had left in the browser, if there is one and the server accepts it, otherwise the first demo; then it removes it from the browser.
+- `arrange`: an `id` chosen by the client, as for `apply`. The "Arrange modules" command: the server arranges the modules by signal flow (`backend/app/patch/arrange.py`) and applies the moves as a single change of `move_module`s, which comes back to everyone as a `change` with that `id`. If the modules are already in order it answers `reject` with an error that says so; an `id` already applied gets a `reject` with `error` `null`, like an `apply` sent again.
+- `presence`: `audio` (boolean, the page's audio is on), `notes` (the MIDI notes held now, from 0 to 127, at most 128). Sent at every change of either, also when the audio goes off (`audio: false`, `notes: []`). No answer; an invalid message gets the usual `reject`.
 
-Dal server:
-- `snapshot`: `version`, `patch` (o `null` se non c'è ancora), `can_undo`, `can_redo`, `client`, `document`. Arriva all'apertura, a ogni riconnessione e, dopo un `init` riuscito, a tutte le schede dell'utente. `client` è l'id che il server ha dato a questa connessione (`page:…`): la pagina riconosce le sue modifiche da `client` e `id`. `document` è `{id, name, dirty}`: l'id e il nome della patch salvata aperta (per una patch senza nome `id` è `null` e `name` il titolo della demo da cui viene, o `null`) e se ci sono modifiche non salvate.
-- `change`: `version`, `ops`, `kind` (`do`, `undo`, `redo`), `actor`, `client`, `client_name` (il nome del client MCP che l'ha fatta, `null` per la pagina), `id` della `apply` che l'ha prodotta (`null` per annulla e ripeti della pagina; per un client MCP la sua chiave di idempotenza con il prefisso del client), `note` (il perché che il client MCP ha dato, al più 160 caratteri nella lingua dell'utente, `null` se non c'è), `can_undo`, `can_redo`, `document` come nello `snapshot`, dopo la modifica. Arriva a tutte le schede dell'utente, nello stesso ordine di versione. Le modifiche fatte dall'API HTTP (aprire, iniziare) hanno `client` `null`: nessuna scheda le riconosce come sue.
-- `document`: `version` (quella corrente della patch, che non cambia), `document` come nello `snapshot`. Il documento è cambiato senza una modifica della patch: salvato, salvato come, rinominato o eliminato. Arriva a tutte le schede dell'utente, nell'ordine delle modifiche.
-- `test_note`: `note` (MIDI), `velocity`, `duration_ms`, `client_name`. Un client MCP chiede di suonare una nota di prova: la pagina la suona sulle tastiere della patch se l'audio è acceso. Non è una modifica e non tocca versione né cronologia.
-- `reject`: `id`, `error` con il messaggio dell'operazione, `version` corrente (`null` se la patch dal vivo non c'è ancora). Solo a chi ha mandato il messaggio. `id` è `null` per annulla e ripeti con la pila vuota, per un `init` non valido e per un messaggio illeggibile. `error` è `null` in un caso solo: una `apply` con un `id` già nella cronologia, cioè rimandata dopo una riconnessione quando il server l'aveva già applicata; lo `snapshot` la contiene già, e la pagina la toglie dalla coda in silenzio.
+From the server:
+- `snapshot`: `version`, `patch` (or `null` if there is none yet), `can_undo`, `can_redo`, `client`, `document`. It arrives on opening, at every reconnection and, after a successful `init`, to all the user's tabs. `client` is the id the server gave to this connection (`page:…`): the page recognizes its own changes by `client` and `id`. `document` is `{id, name, dirty}`: the id and name of the open saved patch (for an untitled patch `id` is `null` and `name` the title of the demo it comes from, or `null`) and whether there are unsaved changes.
+- `change`: `version`, `ops`, `kind` (`do`, `undo`, `redo`), `actor`, `client`, `client_name` (the name of the MCP client that made it, `null` for the page), the `id` of the `apply` that produced it (`null` for the page's undo and redo; for an MCP client its idempotency key with the client's prefix), `note` (the reason the MCP client gave, at most 160 characters in the user's language, `null` if missing), `can_undo`, `can_redo`, `document` as in the `snapshot`, after the change. It arrives to all the user's tabs, in the same order of versions. Changes made by the HTTP API (open, new) have `client` `null`: no tab recognizes them as its own.
+- `document`: `version` (the current one of the patch, which does not change), `document` as in the `snapshot`. The document changed without a change to the patch: saved, saved as, renamed or deleted. It arrives to all the user's tabs, in the order of the changes.
+- `test_note`: `note` (MIDI), `velocity`, `duration_ms`, `client_name`. An MCP client asks for a test note: the page plays it on the patch's keyboards if the audio is on. It is not a change and touches neither version nor history.
+- `reject`: `id`, `error` with the message of the operation, current `version` (`null` if there is no live patch yet). Only to whoever sent the message. `id` is `null` for undo and redo with an empty stack, for an invalid `init` and for an unreadable message. `error` is `null` in one case only: an `apply` with an `id` already in the history, that is sent again after a reconnection when the server had already applied it; the `snapshot` already contains it, and the page silently takes it out of the queue.
 
-Un secondo `init`, da una scheda arrivata seconda, non ha risposta: lo `snapshot` della prima ha già raggiunto anche lei.
+A second `init`, from a tab that came second, gets no answer: the `snapshot` of the first has already reached that tab too.
 
-Riconnessione: la pagina riceve un nuovo `snapshot`, lo prende come patch confermata e rimanda le modifiche ancora in attesa. Mentre il canale è chiuso si può continuare a suonare e modificare: le modifiche aspettano in coda, e la pagina mostra che è scollegata ("Scollegato dal server, riconnessione in corso"). Riprova con attese che raddoppiano da mezzo secondo a dieci. Se arriva una `change` con una versione che non segue quella confermata, o che non si applica, la pagina chiude il canale e riparte da uno `snapshot`.
+Reconnection: the page receives a new `snapshot`, takes it as the confirmed patch and sends the changes still pending again. While the channel is closed one can keep playing and editing: changes wait in the queue, and the page shows that it is disconnected and reconnecting. It retries with waits that double from half a second to ten. If a `change` arrives with a version that does not follow the confirmed one, or that does not apply, the page closes the channel and starts again from a `snapshot`.
 
-Chiusura con 1008: la sessione di login non vale (all'apertura) o non vale più. La pagina non riprova e torna al login. Il logout chiude subito i canali della sua sessione; una revoca da un altro processo (cambio password o disattivazione dal comando degli account) o la scadenza si scoprono al controllo periodico, ogni 30 secondi (`live_session_check_seconds`).
+Close with 1008: the login session is not valid (on opening) or no longer valid. The page does not retry and goes back to the login. Logging out closes the channels of its session at once; a revocation from another process (password change or deactivation from the accounts command) or an expiry is found by the periodic check, every 30 seconds (`live_session_check_seconds`).
 
-## API HTTP del documento
+## HTTP API of the document
 
-Sotto `/api`, con il cookie della pagina e il controllo dell'`Origin` come il resto (le richieste non sicure vogliono un corpo JSON, anche `{}`). Errori con `detail` leggibile in italiano. Ogni scrittura prende il lock dell'utente fino alla trasmissione, così pagine e client MCP vedono modifiche e documenti in ordine (`backend/app/library/live_api.py`).
+Under `/api`, with the page's cookie and the `Origin` check like the rest (unsafe requests want a JSON body, even `{}`). Errors carry a `detail` written for the user. Every write takes the user's lock until the broadcast, so pages and MCP clients see changes and documents in order (`backend/app/library/live_api.py`).
 
-- `GET /api/live/document`: `{id, name, dirty, version}`; senza patch dal vivo `{null, null, false, 0}`.
-- `POST /api/live/open`: `{patch_id}`, `{demo_id}` oppure `{moment_id}` (uno solo), `discard_unsaved` facoltativo (`false`). La patch di un momento si apre come una demo: senza nome, con il titolo del momento ("Momento del <giorno>" se non ne ha uno). Risponde come `GET /api/live/document`. 409 con `detail` e `document` se ci sono modifiche non salvate e `discard_unsaved` è falso; 404 per una patch, una demo o un momento che non c'è; 422 per un corpo con più fonti o nessuna.
-- `POST /api/live/new`: `{demo_id?, discard_unsaved?}`. Una patch senza nome, vuota o dalla demo; 409 e 404 come sopra.
-- `POST /api/live/save`: `{}`. Sovrascrive il documento aperto; 409 se la patch è senza nome ("usa Salva come").
-- `POST /api/live/save-as`: `{name}`. Crea la patch salvata figlia del documento aperto e la apre; 422 per un nome vuoto o oltre i 120 caratteri, 409 con la libreria piena.
-- `GET /api/live/footprints`: `{modules: {id: {width, height, inputs: {porta: {x, y}}, outputs: {...}}}}`, l'ingombro di ogni modulo della patch dal vivo in unità del canvas (px a zoom 1) e il centro di ogni presa, dall'angolo in alto a sinistra del modulo. La formula sta in `backend/app/patch/footprint.py`, e `frontend/e2e/footprint.spec.ts` la confronta con la pagina.
-- `GET /api/demos`: `[{id, title, description, module_types}]`, nell'ordine del manifest (`patches/demos/manifest.json`).
-- Libreria (`/api/patches`): oltre a lista, lettura, creazione, rinomina ed eliminazione, `POST /api/patches/{id}/duplicate` con `{name?}` crea una copia figlia dell'originale ("<nome> (copia)" senza nome). La lista è in ordine di ultimo salvataggio (`updated_at`). Rinominare o eliminare il documento aperto manda il messaggio `document` alle pagine; eliminarlo lascia la patch dal vivo senza nome e con modifiche non salvate.
+- `GET /api/live/document`: `{id, name, dirty, version}`; without a live patch `{null, null, false, 0}`.
+- `POST /api/live/open`: `{patch_id}`, `{demo_id}` or `{moment_id}` (one only), optional `discard_unsaved` (`false`). The patch of a moment opens like a demo: untitled, with the moment's title (its date if it has none). Answers like `GET /api/live/document`. 409 with `detail` and `document` if there are unsaved changes and `discard_unsaved` is false; 404 for a patch, demo or moment that does not exist; 422 for a body with several sources or none.
+- `POST /api/live/new`: `{demo_id?, discard_unsaved?}`. An untitled patch, empty or from the demo; 409 and 404 as above.
+- `POST /api/live/save`: `{}`. Overwrites the open document; 409 if the patch is untitled.
+- `POST /api/live/save-as`: `{name}`. Creates the saved patch, child of the open document, and opens it; 422 for a name that is empty or over 120 characters, 409 with a full library.
+- `GET /api/live/footprints`: `{modules: {id: {width, height, inputs: {port: {x, y}}, outputs: {...}}}}`, the footprint of every module of the live patch in canvas units (px at zoom 1) and the center of every jack, from the top left corner of the module. The formula is in `backend/app/patch/footprint.py`, and `frontend/e2e/footprint.spec.ts` compares it with the page.
+- `GET /api/demos`: `[{id, title, description, module_types}]`, in the order of the manifest (`patches/demos/manifest.json`).
+- Library (`/api/patches`): besides list, read, create, rename and delete, `POST /api/patches/{id}/duplicate` with `{name?}` creates a copy, child of the original, with a suffix on its name if none is given. The list is ordered by last save (`updated_at`). Renaming or deleting the open document sends the `document` message to the pages; deleting it leaves the live patch untitled and with unsaved changes.
 
-## Processo
+## Process
 
-Un solo processo backend tiene i canali aperti e distribuisce le modifiche in memoria. Se un giorno i processi diventano più di uno, la distribuzione passa da Postgres (`LISTEN/NOTIFY`), senza cambiare il protocollo.
+A single backend process holds the open channels and distributes the changes in memory. If the processes ever become more than one, the distribution goes through Postgres (`LISTEN/NOTIFY`), without changing the protocol.
 
-## Test
+## Tests
 
-- I casi condivisi in `contracts/` coprono le operazioni; annulla, ripeti e raggruppamento hanno i loro test sul server, con Postgres vero.
-- Concorrenza: due client che modificano insieme convergono sulla stessa patch, e un gruppo non più valido viene rifiutato senza toccare il resto.
-- Riavvio: pila di annulla e patch tornano uguali dopo un riavvio del backend.
-- E2E: due schede sulla stessa patch, una modifica nell'una si vede e si sente nell'altra; annulla dall'altra scheda.
-- Documento (`backend/tests/test_documents.py`): ciclo di vita con salva e salva come, modifiche non salvate e annulla che le toglie, apertura rifiutata e forzata, annulla e ripeti di un'apertura, rinomina ed eliminazione del documento aperto, duplica, demo, ingombri, presenza e `arrange`.
+- The shared cases in `contracts/` cover the operations; undo, redo and grouping have their own tests on the server, with a real Postgres.
+- Concurrency: two clients editing together converge on the same patch, and a group that is no longer valid is refused without touching the rest.
+- Restart: undo stack and patch come back the same after a restart of the backend.
+- E2E: two tabs on the same patch, a change in one is seen and heard in the other; undo from the other tab.
+- Document (`backend/tests/test_documents.py`): the life cycle with save and save as, unsaved changes and the undo that clears them, an opening refused and forced, undo and redo of an opening, renaming and deleting the open document, duplicates, demos, footprints, presence and `arrange`.

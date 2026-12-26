@@ -1,5 +1,5 @@
 // The search field of the Studio index: titles and summaries first, then the text of the
-// pages, ignoring case and accents ("velocita" finds "Velocità").
+// pages, ignoring case and accents (typing the plain letter finds the accented one).
 import type { StudyPage } from "./study-pages";
 
 /** A page that matches, and where: the title block, or the text with a snippet around it. */

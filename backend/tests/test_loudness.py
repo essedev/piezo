@@ -1,4 +1,4 @@
-"""Loudness and balance of a render (docs/features/songs.md #Equilibrio del mix): LUFS against
+"""Loudness and balance of a render (docs/features/songs.md #Mix balance): LUFS against
 the standard's reference tone, the share of energy per band, the warnings, and a mix brought to
 a loudness target under its limiter."""
 

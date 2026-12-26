@@ -49,7 +49,7 @@ export interface PatchSession {
   redo: () => void;
   // Test notes asked by MCP clients; returns the way to stop listening.
   onTestNote: (listener: TestNoteListener) => () => void;
-  // "Disponi": resolves null once the modules moved, or the server's reason when they did not.
+  // "Arrange modules": resolves null once the modules moved, or the server's reason when they did not.
   arrange: () => Promise<string | null>;
   // Tells the server whether the audio runs and which notes are held (for MCP clients).
   presence: (audio: boolean, notes: number[]) => void;

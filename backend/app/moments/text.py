@@ -1,7 +1,7 @@
 """Titles, words and notes of moments and annotations, cleaned and checked for the API.
 
 Spaces are collapsed and empty text becomes None (or no word); text too long answers 422 with
-a readable message in Italian.
+a readable message.
 """
 
 from fastapi import HTTPException, status

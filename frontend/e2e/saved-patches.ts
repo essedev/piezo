@@ -1,5 +1,5 @@
 // The E2E user's saved patches and folders live on the server and outlive every test: the
-// tests that look at "Le mie patch" start from an empty library, through the same API as the
+// tests that look at "My patches" start from an empty library, through the same API as the
 // page.
 import { BASE_URL } from "./account.ts";
 import { firstTemplate, sessionCookie } from "./live-patch.ts";

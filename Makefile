@@ -88,6 +88,7 @@ test-e2e: engine db-migrate
 	cd frontend && pnpm test:e2e
 
 lint:
+	python3 scripts/check-prose.py .
 	cd frontend && pnpm lint
 	$(RUFF) check $(PY_SOURCES)
 	$(BACKEND) ruff check .
@@ -117,9 +118,10 @@ check: format-check lint typecheck build test
 clean:
 	rm -rf $(ENGINE_BUILD) frontend/dist frontend/public/engine.wasm
 
-# Production runs on terra, deployed by .github/workflows/deploy.yml on every push to main (README,
-# Produzione). prod-* run the same stack here, images built locally, behind a stand-in for terra's
-# Caddy on https://localhost:4694 (deploy/docker-compose.local.yml); terra-* act on the server.
+# Production is deployed by .github/workflows/deploy.yml on every push to main. prod-* run the same
+# stack here, images built locally, behind a stand-in for the server's shared proxy on
+# https://localhost:4694 (deploy/docker-compose.local.yml); terra-* act on the production server
+# (`terra`, a host of the maintainer's SSH configuration).
 PROD := docker compose -p piezo-prod -f docker-compose.prod.yml -f deploy/docker-compose.local.yml \
 	--env-file deploy/smoke.env
 TERRA_APP := cd ~/apps/piezo && docker compose
@@ -158,7 +160,7 @@ selfhost-smoke:
 terra-logs:
 	ssh terra '$(TERRA_APP) logs --follow --tail 200'
 
-# An account on terra (registration is closed); the password is asked without echo.
+# An account in production (registration is closed); the password is asked without echo.
 terra-user-create:
 	@test -n "$(email)" -a -n "$(name)" || { echo 'usage: make terra-user-create email=... name="..."'; exit 1; }
 	ssh -t terra "$(TERRA_APP) exec backend python -m app.users.cli create --email $$(printf %q '$(email)') --name $$(printf %q '$(name)')"

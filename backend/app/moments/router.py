@@ -4,7 +4,7 @@ Saving a moment is the user's gesture: only this API creates moments and annotat
 an MCP client. A moment is rendered when it is saved, in the same transaction, so every moment
 has the audio the user then listens to and labels; POST .../render renders it again only when
 the engine changed. Another user's moment and a deleted one answer 404. Problems the user can
-fix answer 422 or 409 with a readable `detail` in Italian.
+fix answer 422 or 409 with a readable `detail`.
 """
 
 import uuid

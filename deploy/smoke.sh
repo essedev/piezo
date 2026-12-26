@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds and starts the production stack locally under its own compose project: the images of
-# docker-compose.prod.yml built here, behind a stand-in for terra's Caddy on https://localhost:4694
-# (deploy/docker-compose.local.yml). Checks what the browser and the backend need from the two
-# proxies, then tears it down with its volumes. The dev compose (project "piezo") is never touched.
+# docker-compose.prod.yml built here, behind a stand-in for the server's shared proxy on
+# https://localhost:4694 (deploy/docker-compose.local.yml). Checks what the browser and the backend
+# need from the two proxies, then tears it down with its volumes. The dev compose (project "piezo")
+# is never touched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . deploy/checks.sh
@@ -56,7 +57,7 @@ health=$(curl -sk --max-time 10 "$BASE/health")
 expect "/health through the proxy" "$health" '"status":"ok".*"database":true'
 expect "/api/me without a session is 401" "$(head_of "$BASE/api/me" | status)" '^401$'
 
-# M4 routes: a JSON answer from FastAPI (404 until M4) proves they reach the backend, not the page.
+# The MCP and OAuth routes: a JSON answer from FastAPI proves they reach the backend, not the page.
 for path in /mcp /authorize /.well-known/oauth-authorization-server; do
 	answer=$(head_of "$BASE$path" -X POST -H 'Content-Type: application/json' --data '{}')
 	expect "$path reaches the backend" "$(header content-type <<<"$answer")" '^application/json'
@@ -88,7 +89,7 @@ served=$(curl -sk --max-time 10 "$BASE/engine.wasm" | shasum -a 256 | cut -d' ' 
 backend=$(compose exec -T backend sha256sum /app/engine/engine.wasm | cut -d' ' -f1)
 expect "page and backend share one engine.wasm ($served)" "$backend" "^$served\$"
 
-# The client address the backend sees (access log, login throttle) is the visitor's: on terra
+# The client address the backend sees (access log, login throttle) is the visitor's: in production
 # Cloudflare's CF-Connecting-IP, read by the proxy, never an X-Forwarded-For the visitor wrote.
 curl -sk --max-time 10 -o /dev/null "$BASE/api/me?probe=cf" \
 	-H 'CF-Connecting-IP: 203.0.113.7' -H 'X-Forwarded-For: 198.51.100.66'

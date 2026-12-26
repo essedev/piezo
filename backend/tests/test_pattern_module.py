@@ -1,4 +1,4 @@
-"""Rosario, the sixteen-step sequencer (P4), with the browser's engine: its gate and velocity
+"""Rosary, the sixteen-step sequencer (P4), with the browser's engine: its gate and velocity
 read sample by sample through the speaker, driven by a clock at sixteenths of 120 BPM (a step
 every 6000 samples)."""
 
@@ -30,7 +30,7 @@ def cable(a: str, b: str) -> dict[str, Any]:
 
 
 def played(seconds: float, **params: float) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
-    """The Rosario's gate on the left, its velocity on the right."""
+    """The Rosary's gate on the left, its velocity on the right."""
     modules = [
         module("pendolo-1", "clock", bpm=120, division=4),
         module("rosario-1", "pattern", **params),

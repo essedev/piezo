@@ -3,7 +3,7 @@ import { completePatch, putLivePatch, resetLivePatch } from "./live-patch.ts";
 
 test.beforeEach(resetLivePatch);
 
-// Two drones summed by the Fiume into the Altoparlante: two layers.
+// Two drones summed by the River into the Speaker: two layers.
 const duo = {
   schema_version: 3,
   modules: [

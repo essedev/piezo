@@ -269,7 +269,7 @@ export function CanvasMenu(props: Props) {
 }
 
 // On a sub-patch instance: bring its copy up to date from the voice it came from, or save it
-// as a voice when it has an Uscita to be heard through.
+// as a voice when it has an Outlet to be heard through.
 function voiceItems(
   voices: VoiceMenu | null,
   patch: Patch,

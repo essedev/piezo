@@ -22,7 +22,7 @@ DEFAULT_TAIL_S = 2.0
 
 
 class InvalidSequence(ValueError):
-    """Notes or a duration that make no moment; the message is for the user, in Italian."""
+    """Notes or a duration that make no moment; the message is for the user."""
 
 
 class Note(BaseModel):

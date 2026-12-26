@@ -1,4 +1,4 @@
-"""Crocevia, the note router (P2), with the browser's engine: one keyboard playing a drum kit,
+"""Crossroads, the note router (P2), with the browser's engine: one keyboard playing a drum kit,
 each drum on its own note, the voices of a polyphonic keyboard routed one by one."""
 
 from typing import Any
@@ -23,7 +23,7 @@ def cable(a: str, b: str) -> dict[str, Any]:
 
 
 def kit(*notes: int) -> dict[str, Any]:
-    """A keyboard with four voices, a Crocevia per note, each to a drum of its own."""
+    """A keyboard with four voices, a Crossroads per note, each to a drum of its own."""
     modules = [module("tastiera-1", "keyboard", voices=4)]
     modules.append(module("altoparlante-1", "output"))
     cables = []

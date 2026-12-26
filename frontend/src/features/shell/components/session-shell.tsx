@@ -90,7 +90,7 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
   // A render plays on the engine's context: the click on play starts it if it is off.
   const ensureEngine = () =>
     playback.running ? Promise.resolve(playback.running) : playback.start();
-  // The click on Registra is a gesture too: the audio starts with the recording, so the user
+  // The click on Record is a gesture too: the audio starts with the recording, so the user
   // hears what they play.
   const record = () => {
     if (recorder.recording) return recorder.stop();

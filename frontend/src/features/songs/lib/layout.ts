@@ -7,7 +7,7 @@ export const BEAT_PX = 18;
 
 const NAMES = ["Do", "Do♯", "Re", "Re♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
 
-/** A MIDI note as the page names it: 60 is Do4, as on the Carillon. */
+/** A MIDI note as the page names it: 60 is Do4, as on the Music Box. */
 export function noteName(note: number): string {
   return `${NAMES[note % 12]}${Math.floor(note / 12) - 1}`;
 }

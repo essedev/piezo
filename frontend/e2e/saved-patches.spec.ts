@@ -16,7 +16,7 @@ test("save as, then rename, duplicate, delete and open again from the main menu"
   await expect(page.getByRole("heading", { name: "Prisma" })).toBeVisible();
   const title = page.getByLabel("Patch aperta");
 
-  // The user's own work: the first demo plus a second Cristallo, not saved yet.
+  // The user's own work: the first demo plus a second Crystal, not saved yet.
   const added = page.locator('.react-flow__node[data-id="cristallo-2"]');
   await page.getByRole("navigation").getByRole("button", { name: "Cristallo" }).click();
   await expect(added).toBeVisible();

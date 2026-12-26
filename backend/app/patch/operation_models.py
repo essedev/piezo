@@ -1,7 +1,7 @@
 """The operations as data: one Pydantic model per kind, mirroring Operation in operations.ts.
 
 Since patch v4 the operations on modules, cables, frames and names take `definition`: they then
-apply inside that sub-patch definition (docs/features/subpatch.md#Operazioni).
+apply inside that sub-patch definition (docs/features/subpatch.md#Operations).
 """
 
 from typing import Annotated, Any, Literal

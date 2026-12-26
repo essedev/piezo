@@ -29,7 +29,7 @@ test("record a moment, find it in the library, listen, judge it and open its pat
   await page.goto("/patch");
   await expect(page.getByLabel("Patch aperta")).toHaveText("Voce semplice");
 
-  // Registra starts the audio too; the computer keyboard plays three notes.
+  // Record starts the audio too; the computer keyboard plays three notes.
   await page.getByRole("button", { name: "Registra" }).click();
   await expect(page.getByRole("button", { name: /^Stato dell'audio: in funzione/ })).toBeVisible();
   const timer = page.getByRole("timer", { name: "Durata della registrazione" });

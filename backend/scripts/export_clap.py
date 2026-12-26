@@ -19,7 +19,7 @@
 # explicit = true
 # ///
 """Exports LAION's CLAP (laion/clap-htsat-unfused) to ONNX for the backend, which runs it with
-onnxruntime and no torch (docs/ARCHITECTURE.md#Decisioni chiave).
+onnxruntime and no torch (docs/ARCHITECTURE.md#Key decisions).
 
     uv run --script backend/scripts/export_clap.py --out backend/models/clap
 

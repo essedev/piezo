@@ -4,7 +4,7 @@ MAX_NAME_LENGTH = 120
 
 
 class InvalidName(ValueError):
-    """A name that is empty or too long; the message is for the user, in Italian."""
+    """A name that is empty or too long; the message is for the user."""
 
 
 def checked_name(name: str) -> str:

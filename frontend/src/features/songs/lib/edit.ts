@@ -1,5 +1,6 @@
-// What the page changes in a song by hand (docs/features/songs.md #La pagina), as pure functions
-// on the document: the page saves the result whole, and the backend checks it as any song.
+// What the page changes in a song by hand (docs/features/songs.md #The page (P5)), as pure
+// functions on the document: the page saves the result whole, and the backend checks it as
+// any song.
 import type { Patch } from "@engine/patch";
 import { barBeats, type Clip, type ClipNote, type Song, type SongTrack } from "@engine/song";
 

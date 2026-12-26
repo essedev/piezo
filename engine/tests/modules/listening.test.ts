@@ -12,7 +12,7 @@ const ENGINE_DIR = fileURLToPath(new URL("../../", import.meta.url));
 const wasm = new WebAssembly.Module(readFileSync(`${ENGINE_DIR}build/engine.wasm`));
 const FRAMES = 4096;
 
-// Two tones a fifth apart summed by the Fiume into the Altoparlante.
+// Two tones a fifth apart summed by the River into the Speaker.
 const duo: PatchSound = {
   modules: [
     { id: "high", type: "fm", params: { index: 0, level: 0.5, tune: 7 } },

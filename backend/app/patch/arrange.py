@@ -1,7 +1,7 @@
 """Arrange: a tidy layout of a patch by signal flow, left to right, without overlaps.
 
-Used by the MCP tool `arrange` and by the page's "Disponi" (the `arrange` message of the live
-socket); both apply the result as move_module operations in one undoable change. Pure and
+Used by the MCP tool `arrange` and by the page's "Arrange modules" (the `arrange` message of the
+live socket); both apply the result as move_module operations in one undoable change. Pure and
 deterministic: the same patch gives the same layout whatever the order of its modules.
 
 The modules go in columns (layers). A module sits one column right of the furthest module that

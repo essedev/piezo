@@ -1,5 +1,5 @@
 // The E2E user's moments live on the server and outlive every test: the tests that record one
-// start from an empty "I miei momenti", through the same API as the page.
+// start from an empty "My moments", through the same API as the page.
 import { BASE_URL } from "./account.ts";
 import { sessionCookie } from "./live-patch.ts";
 

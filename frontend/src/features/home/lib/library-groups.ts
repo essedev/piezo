@@ -1,4 +1,4 @@
-// "Le mie patch" in groups: one per folder, by name, then the patches out of every folder.
+// "My patches" in groups: one per folder, by name, then the patches out of every folder.
 // Pure: each group keeps the library's order, the last saved first.
 import type { Folder, SavedPatchSummary } from "../../documents/lib/api";
 

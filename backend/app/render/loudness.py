@@ -1,5 +1,5 @@
 """How loud a render sounds and how its energy spreads over the spectrum (docs/features/songs.md
-#Equilibrio del mix): integrated loudness in LUFS (ITU-R BS.1770-4: K-weighting, 400 ms blocks
+#Mix balance): integrated loudness in LUFS (ITU-R BS.1770-4: K-weighting, 400 ms blocks
 with 75% overlap, absolute gate at -70 LUFS, relative gate 10 LU under), the share of energy in
 five bands, and the warnings an agent balancing a mix needs.
 
@@ -35,7 +35,7 @@ BANDS: tuple[tuple[str, float, float], ...] = (
     ("air", 8000.0, 20000.0),
 )
 
-# What the warnings call out, from listening to the first drafts and Berlin minimal (4/12/2026):
+# What the warnings call out, from listening to the first drafts and a techno track (4/12/2026):
 # rules of thumb for electronic music, to be tuned with the user's judgments.
 BASS_HEAVY_SHARE = 65.0
 DARK_SHARE = 5.0

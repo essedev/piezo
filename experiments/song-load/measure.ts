@@ -1,5 +1,5 @@
 /**
- * How many engines the audio thread holds (docs/features/songs.md #La pagina): the page plays a
+ * How many engines the audio thread holds (docs/features/songs.md #The page (P5)): the page plays a
  * song with one engine per track, all in one AudioWorklet, so the cost of a track is the cost
  * of an engine. Renders the heaviest track of "Patch Test, Berlin minimal" (the lead: two
  * clocks, two sequencers, an echo and a room) in 128-frame blocks, as the worklet does, with

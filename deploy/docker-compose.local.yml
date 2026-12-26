@@ -1,7 +1,8 @@
 # The production stack on this machine, for `make prod-smoke` and `make prod-build`: on top of
 # docker-compose.prod.yml it builds the images here instead of pulling them, makes `web` a network
-# of its own, and puts in front a stand-in for terra's Caddy (deploy/terra-edge.Caddyfile) on
-# https://localhost:4694. Never copied to terra (deploy/manifest).
+# of its own, and puts in front a stand-in for the server's shared proxy
+# (deploy/terra-edge.Caddyfile) on https://localhost:4694. Never copied to the server
+# (deploy/manifest).
 # Paths are relative to the repo root, the directory of the first compose file.
 
 x-backend-build: &backend-build
@@ -24,8 +25,9 @@ services:
       dockerfile: deploy/Dockerfile
       target: proxy
 
-  # What terra's Caddy does for piezo, minus the origin secret: TLS, waiting on the alias during a
-  # recreate, the body cap. Its own image pin: the same minor as terra's (caddy:2.11-alpine).
+  # What the server's shared proxy does for piezo, minus the origin secret: TLS, waiting on the
+  # alias during a recreate, the body cap. Its own image pin: the same minor as the server's
+  # (caddy:2.11-alpine).
   edge:
     image: caddy:2.11.9-alpine
     volumes:

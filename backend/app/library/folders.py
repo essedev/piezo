@@ -1,4 +1,4 @@
-"""Folders of the user's library: one level, to group saved patches ("Le mie patch").
+"""Folders of the user's library: one level, to group saved patches ("My patches").
 
 Like the patches, every query filters on the owner and on deleted_at, so another user's folder
 and a deleted one look like a missing folder. Deleting a folder (soft) takes its patches out of
@@ -36,7 +36,7 @@ class TooManyFolders(Exception):
 
 
 class InvalidFolderName(ValueError):
-    """A folder name that is empty or too long; the message is for the user, in Italian."""
+    """A folder name that is empty or too long; the message is for the user."""
 
 
 def checked_folder_name(name: str) -> str:

@@ -67,7 +67,7 @@ from app.patch.unroll import unroll_patch
 
 
 class OperationError(Exception):
-    """An operation that cannot apply to this patch; the message is for the user, in Italian.
+    """An operation that cannot apply to this patch; the message is for the user.
 
     index is the position of the failing operation in the group apply_operations received.
     """

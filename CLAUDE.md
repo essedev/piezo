@@ -1,75 +1,76 @@
-# piezo - Istruzioni per Claude
+# piezo - Instructions for agents
 
-## Cos'è
+## What it is
 
-Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e collegati su un canvas illimitato, comandabile anche via MCP, un motore audio unico per browser e backend, una libreria personale di suoni etichettati per emozione. Il perché delle scelte è in `docs/ARCHITECTURE.md`.
+A modular software synth for Chrome, co-created with an LLM: DSP blocks placed and connected on an unlimited canvas, driven over MCP too, a single audio engine for browser and backend, a personal library of sounds labeled by emotion. The reasons for the choices are in `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`.
 
-## Stack e layout
+Public repository: code, comments, docs and commits in English; README.md is mirrored in README.it.md in the same commit.
 
-- `engine/`: C++20 + blocchi Faust; un solo build WASM (Emscripten), usato dal browser e dal backend (wasmtime)
+## Stack and layout
+
+- `engine/`: C++20 + Faust blocks; a single WASM build (Emscripten), used by the browser and by the backend (wasmtime)
 - `frontend/`: React + TS strict + Vite, AudioWorklet, Web MIDI
-- `backend/`: Python 3.14 con `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict e ruff; per feature in `app/` (`core`, `engine`, `patch`, `live`, `library`, `moments`, `render`, `songs`, `audio`, `clap`, `users`, `auth`, `oauth`, `mcp`); server MCP su `/mcp` (specifica 2026-07-28, SDK Python 2.x) con il server di autorizzazione OAuth 2.1 nello stesso backend (`docs/features/mcp.md`). In arrivo: LLM via OpenRouter
-- DB: PostgreSQL 18 + pgvector in Docker Compose (`docker-compose.yml`, credenziali in `.env.example`)
-- `contracts/`: casi di test condivisi fra TypeScript e Python, una cartella per ogni logica che vive nelle due lingue (`ls contracts`)
-- `experiments/`: prove fuori dal prodotto, ognuna con il comando per lanciarla in testa allo script e l'output in `out/` non versionato (`video-intro`: l'intro di un video suonata da piezo, il pad e la colonna Vetro, a confronto in `ab.html`; `teaser-round`: un client MCP compone il teaser di Motio come giro di tre bozze sui suoi cue, la prova dell'ondata 1, e `balance.py` le bilancia con le misure del render; `patch-test-voices`: Berlin minimal riscritto con voci e scene accanto all'originale, la prova dell'ondata 2; `song-load`: quanto costa al thread audio un motore per traccia)
+- `backend/`: Python 3.14 with `uv`, FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2, mypy strict and ruff; by feature in `app/`; MCP server on `/mcp` (specification 2026-07-28, Python SDK 2.x) with the OAuth 2.1 authorization server in the same backend (`docs/features/mcp.md`)
+- DB: PostgreSQL 18 + pgvector in Docker Compose (`docker-compose.yml`, credentials in `.env.example`)
+- `contracts/`: test cases shared by TypeScript and Python, one folder per logic that lives in both languages (`ls contracts`)
+- `experiments/`: trials outside the product, each with the command to run it at the top of the script and its output in `out/`, not versioned
 
-Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692, installazione in proprio 4696 (4697 nel suo smoke).
+Ports: Vite 4690, FastAPI 4691, Postgres 4692, production stack locally 4694, self-hosted installation 4696 (4697 in its smoke test).
 
-## Comandi
+## Commands
 
-- `make install`: controlla i tool del README, installa le dipendenze del frontend (con Chromium per Playwright) e del backend
-- `make dev`: compila `engine.wasm` (copiato in `frontend/public/`), avvia Postgres, applica le migrazioni e avvia insieme FastAPI con reload su 4691 e Vite su 4690; `make dev-be` e `make dev-fe` uno solo dei due
-- `make user-create email=... name="..."`: crea un account (la registrazione è chiusa), chiede la password senza eco; cambio password e disattivazione con `cd backend && uv run python -m app.users.cli set-password|deactivate --email ...`
-- `make engine`: solo il build del motore
-- `make clap`: il modello CLAP in `backend/models/clap/` (scarica, verifica ed esporta in ONNX con `backend/scripts/export_clap.py`, torch solo lì); se c'è già non fa niente. `cd backend && uv run python -m app.render.cli embed-missing` calcola gli embedding che mancano, in produzione `make terra-embed-missing`; `refresh-features` (`make terra-refresh-features`) rifà le feature di una `FEATURES_VERSION` vecchia dall'audio salvato
-- `make db-up`, `make db-migrate`, `make db-revision msg="..."`: Postgres in Docker, `alembic upgrade head`, nuova migrazione autogenerata
-- `make test`: identità del motore (Node e wasmtime), test Vitest del frontend, test pytest del backend, E2E Playwright in Chromium (avvia o riusa backend e Vite; il progetto `setup` crea l'utente `e2e@piezo.test` nel database di sviluppo e fa login); `make test-backend` solo il backend
-- `make check`: format, lint, typecheck, build e test; prima di ogni push
-- `make prod-smoke`, `make prod-up`: lo stack di produzione in locale su https://localhost:4694, dietro un Caddy che fa le veci di quello di terra (immagini da `deploy/Dockerfile`)
-- `make selfhost-smoke`: `compose.selfhost.yml` come lo avvia chi installa piezo in proprio (primo account e demo in Chromium con `frontend/e2e-selfhost`, client MCP, riavvio), in un progetto Compose suo; `docs/SELF_HOSTING.md`. Un tag `v*` pubblica le sue immagini (`.github/workflows/release.yml`)
-- Produzione su terra (`synth.esse.dev`): deploy automatico al push su `main` (`.github/workflows/deploy.yml`); `make terra-user-create email=... name="..."`, `make terra-logs`
+- `make install`: checks the tools listed in the README, installs the dependencies of the frontend (with Chromium for Playwright) and of the backend
+- `make dev`: builds `engine.wasm` (copied to `frontend/public/`), starts Postgres, applies the migrations and starts FastAPI with reload on 4691 and Vite on 4690; `make dev-be` and `make dev-fe` for one of the two
+- `make user-create email=... name="..."`: creates an account (registration is closed), asks for the password without echo; password change and deactivation with `cd backend && uv run python -m app.users.cli set-password|deactivate --email ...`
+- `make engine`: only the engine build
+- `make clap`: the CLAP model in `backend/models/clap/` (downloads, verifies and exports it to ONNX with `backend/scripts/export_clap.py`, the only place with torch); it does nothing if it is there. `cd backend && uv run python -m app.render.cli embed-missing` computes the missing embeddings, in production `make terra-embed-missing`; `refresh-features` (`make terra-refresh-features`) redoes the features of an old `FEATURES_VERSION` from the saved audio
+- `make db-up`, `make db-migrate`, `make db-revision msg="..."`: Postgres in Docker, `alembic upgrade head`, a new autogenerated migration
+- `make test`: identity of the engine (Node and wasmtime), Vitest for the frontend, pytest for the backend, Playwright E2E in Chromium (starts or reuses backend and Vite; the `setup` project creates the user `e2e@piezo.test` in the development database and logs in); `make test-backend` for the backend only
+- `make check`: format, lint (with `scripts/check-prose.py`), typecheck, build and tests; before every push
+- `make prod-smoke`, `make prod-up`: the production stack locally on https://localhost:4694, behind a Caddy that stands in for the server's shared proxy (images from `deploy/Dockerfile`)
+- `make selfhost-smoke`: `compose.selfhost.yml` as whoever self-hosts piezo starts it (first account and demo in Chromium with `frontend/e2e-selfhost`, an MCP client, a restart), in a Compose project of its own; `docs/SELF_HOSTING.md`. A `v*` tag publishes its images (`.github/workflows/release.yml`)
+- Production (`synth.esse.dev`, on the server with the SSH alias `terra`): automatic deploy at every push to `main` (`.github/workflows/deploy.yml`); `make terra-user-create email=... name="..."`, `make terra-logs`
 
-## Convenzioni
+## Conventions
 
-Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
+See `docs/CONVENTIONS.md`, which also has the glossary. The easiest to break:
 
-- La patch JSON è il contratto unico: un cambio di schema alza `schema_version` e aggiorna motore, frontend e backend nello stesso commit.
-- Nel percorso audio niente allocazioni, lock, eccezioni o I/O, in C++ come nel worklet.
-- Nessun DSP in JavaScript e nessun grafo Web Audio fra i blocchi: il grafo vive nel motore.
-- I pannelli si disegnano dalla definizione dei blocchi; stile solo nel tema.
-- Il canvas è derivato dalla patch: ogni modifica passa da un'operazione con il suo inverso (`frontend/src/features/patch/lib/operations.ts`), mai stato parallelo.
-- Una funzione opzionale nuova va in `FEATURES` (`frontend/src/features/preferences/lib/features.ts`) e da spenta sparisce da menu e barre.
-- Le operazioni esistono in TypeScript e in Python (`backend/app/patch/operations.py`): si cambiano insieme, con un caso in `contracts/operations/` che gira in Vitest e in pytest. Lo stesso vale per lo srotolamento delle sub-patch (`engine/bindings/js/unroll.ts`, `backend/app/patch/unroll.py`, casi in `contracts/unroll/`): il motore riceve sempre la patch srotolata, nella pagina (`AudioEngine.sync`) e nel backend (`app/render/engine.py`). Stessa regola per lo scivolamento delle scene (`glide.ts`, `glide.py`), per l'inserimento delle voci (`voice.ts`, `backend/app/patch/voice.py`) e per i brani in secondi (`engine/bindings/js/song.ts`, `backend/app/songs/timeline.py`).
+- The patch JSON is the only contract: a schema change raises `schema_version` and updates engine, frontend and backend in the same commit.
+- In the audio path no allocations, locks, exceptions or I/O, in C++ as in the worklet.
+- No DSP in JavaScript and no Web Audio graph between the blocks: the graph lives in the engine.
+- Panels are drawn from the definition of the blocks; style only in the theme.
+- The canvas is derived from the patch: every change goes through an operation with its inverse (`frontend/src/features/patch/lib/operations.ts`), never parallel state.
+- A new optional feature goes in `FEATURES` (`frontend/src/features/preferences/lib/features.ts`) and when off it disappears from menus and bars.
+- Logic that lives in TypeScript and in Python changes in both, with a case in `contracts/` that runs in Vitest and in pytest: operations (`operations.ts`, `backend/app/patch/operations.py`), unrolling of sub-patches (`engine/bindings/js/unroll.ts`, `backend/app/patch/unroll.py`), glide of scenes (`glide.ts`, `glide.py`), insertion of voices (`voice.ts`, `backend/app/patch/voice.py`), songs in seconds (`engine/bindings/js/song.ts`, `backend/app/songs/timeline.py`). The engine always receives the unrolled patch, in the page (`AudioEngine.sync`) and in the backend (`app/render/engine.py`).
 
-## Gotcha
+## Gotchas
 
-- Solo Chrome: Web MIDI non c'è su Safari.
-- SharedArrayBuffer richiede gli header COOP/COEP, anche sul dev server di Vite.
-- Il render del backend deve restare identico bit per bit a quello del browser: stesso `engine.wasm` (via wasmtime), mai un build nativo per i render. Se divergono, le misure sulle emozioni non valgono.
-- Un momento diventa campioni con `renderMoment` (binding JS) e `render_moment` (binding Python): conversione da secondi a campioni e ordine degli eventi (note e cambi di parametro) si cambiano insieme, con il caso `engine/tests/identity/moment.json`. Cambiare il calcolo di una feature audio alza `FEATURES_VERSION` (`backend/app/render/features.py`).
-- Vite serve la copia `frontend/public/engine.wasm`: dopo una modifica in `engine/` serve `make engine`, non c'è rebuild automatico.
-- Un modulo Faust nuovo va aggiunto anche a `PIEZO_FAUST_MODULES` in `engine/CMakeLists.txt`, con `declare piezo_inputs` e `piezo_outputs` coerenti con il DSP, ogni presa con il suo segnale (`id=Etichetta:audio|control|gate`): altrimenti `piezo_init` fallisce. Ogni modulo nuovo porta la sua scheda in `engine/modules/docs/`.
-- In un modulo Faust ogni manopola continua passa da `smooth` di `engine/modules/piezo.lib`, mai da `si.smoo`: quest'ultimo parte da zero, e la prima nota di un render esce fino a 18 dB più piano. Lo verifica `engine/tests/modules/modules.test.ts`.
-- Faust si compila con `-ftz 1`: `-ftz 2` in Faust 2.88 genera C++ non valido sui segnali ricorsivi negati.
-- La latenza mostrata viene dal dispositivo di uscita: con cuffie o casse Bluetooth sale intorno ai 240 ms, non è un problema del motore.
-- Gli id dei moduli sono ASCII minuscolo: il motore ordina calcoli e somme per id ordinati (rank), e l'ordine deve essere lo stesso in JS e in Python.
-- `/mcp` controlla l'header `Host` contro `PUBLIC_URL` (DNS rebinding): in sviluppo si chiama `http://localhost:4690/mcp`, non il backend su 4691, e il proxy di Vite per `/mcp` deve lasciare l'`Host` com'è (`changeOrigin: false`).
-- Nell'AudioWorklet mancano API comuni come `TextDecoder`: il binding JS (`engine/bindings/js`) usa solo ciò che c'è anche lì.
-- Senza `backend/models/clap/` il backend parte, ma i render si salvano senza embedding e la ricerca per descrizione risponde 503; i test di CLAP falliscono. `make dev-be` e `make test-backend` chiamano `make clap`; il backend tenta il caricamento una volta sola, quindi dopo `make clap` va riavviato. Le descrizioni per CLAP vanno in inglese: in italiano trova il suono giusto 2 volte su 10.
-- Il backend legge il catalogo dei moduli da `engine/build/engine.wasm` con il binding Python di `engine/bindings/python`: senza `make engine` non parte, e i suoi test nemmeno.
-- La pagina parla col backend solo attraverso il proxy di Vite (`/api`, `/ws`): stessa origine, così il cookie di sessione funziona. Senza backend su 4691 la pagina mostra l'errore e non arriva al login.
-- Le richieste non sicure sotto `/api` vogliono `Origin` fra `ALLOWED_ORIGINS` e un corpo JSON, altrimenti 403 (difesa CSRF in `backend/app/auth/origin.py`); anche il logout manda `{}`. Una feature che usa l'utente corrente importa `current_user` (HTTP) o `websocket_user` (handshake WebSocket) da `backend/app/auth/deps.py`.
-- I test del backend droppano e ricreano il database `piezo_test` sul Postgres di Compose: un solo `pytest` alla volta.
-- In `backend/` la cartella `alembic/` delle migrazioni ombreggia il pacchetto per l'isort di ruff: è dichiarato `known-third-party` in `pyproject.toml`.
-- `backend/app/clap/` è la chiave della cache dell'esportazione di CLAP (immagini e CI): toccare un file lì la fa rifare, quindi quello che riguarda CLAP ma non il modello sta fuori.
-- Una route nuova del backend fuori da `/api`, `/ws`, `/mcp`, `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` e `/health` va aggiunta anche a `deploy/Caddyfile`: altrimenti in produzione risponde la pagina.
-- Un file Python nuovo fuori da `backend/app` e `backend/alembic`, o un file del motore che il backend legge a runtime, va copiato anche in `deploy/Dockerfile`.
-- Il backend distribuisce le modifiche della sessione dal vivo in memoria e tiene in `app.state` i render dei brani in corso: gira come un processo solo (`--workers 1`), finché la distribuzione non passa da `LISTEN/NOTIFY` (`docs/features/live-session.md`) e i render da una coda.
-- La patch dal vivo e le preferenze dell'utente E2E stanno sul server e passano da un test all'altro: ogni spec parte da `resetLivePatch` (`frontend/e2e/live-patch.ts`), che riaccende anche tutte le funzioni, quelle sui momenti anche da `clearMoments` (`frontend/e2e/moments.ts`), e Playwright gira con un worker solo.
-- L'issuer OAuth è `PUBLIC_URL`, confrontato come stringa esatta: in sviluppo `http://localhost:4690`, l'origine di Vite, che inoltra al backend `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` e `/mcp`. Un client MCP in sviluppo usa `http://localhost:4690/mcp`, non la porta del backend. `/consent` invece è una pagina (`App.tsx` sceglie per percorso) e non va nel proxy.
-- Nei test dei Client ID Metadata Document si sostituiscono `cimd.resolve_host` e `cimd.open_transport`, mai il resolver del processo: lo scaricamento si connette all'IP già controllato, non al nome.
-- Le route OAuth parlano OAuth (form, `error`/`error_description`, niente cookie) e stanno fuori da `/api`, quindi fuori dal controllo dell'Origin; il consenso e i client collegati sono API della pagina sotto `/api/oauth`, con cookie e Origin.
-- Le demo stanno in `patches/demos/` (manifest più un file per demo), lette dal backend (`DEMOS_DIR`, copiate in `deploy/Dockerfile` in tutti e due gli stage) e dalla pagina (`templates.ts`, con la cartella in `server.fs.allow` di Vite): una demo nuova va nel manifest.
-- Le voci di fabbrica stanno in `patches/voices/` (manifest più un file per voce, `docs/features/subpatch.md` #Factory voices), lette solo dal backend (`VOICES_DIR`): una voce nuova o ritoccata passa da `backend/tests/test_factory_voices.py`, che la suona e la tiene al livello del suo ruolo.
-- L'ingombro dei moduli sul canvas lo calcola il backend (`backend/app/patch/footprint.py`) imitando `module-node.tsx`, `knob.tsx` e il tema: cambiare il disegno di un dispositivo (padding, altezze, font) vuol dire aggiornare la formula, e `frontend/e2e/footprint.spec.ts` lo verifica entro 1 px.
-- Le immagini di riferimento per la skin si generano con la skill `image` (API a pagamento: stima e conferma prima del batch).
+- Chrome only: Safari has no Web MIDI.
+- SharedArrayBuffer requires the COOP/COEP headers, on Vite's dev server too.
+- The backend's render must stay identical bit for bit to the browser's: the same `engine.wasm` (through wasmtime), never a native build for renders. If they diverge, the measures on emotions are worthless.
+- A moment becomes samples with `renderMoment` (JS binding) and `render_moment` (Python binding): the conversion from seconds to samples and the order of the events (notes and parameter changes) change together, with the case `engine/tests/identity/moment.json`. Changing how an audio feature is computed raises `FEATURES_VERSION` (`backend/app/render/features.py`).
+- Vite serves the copy `frontend/public/engine.wasm`: after a change in `engine/` run `make engine`, there is no automatic rebuild.
+- A new Faust module must also be added to `PIEZO_FAUST_MODULES` in `engine/CMakeLists.txt`, with `declare piezo_inputs` and `piezo_outputs` that match the DSP, every jack with its signal (`id=Label:audio|control|gate`): otherwise `piezo_init` fails. Every new module brings its Studio page in `engine/modules/docs/` and its English names in `engine/modules/labels.en.json`.
+- In a Faust module every continuous knob goes through `smooth` of `engine/modules/piezo.lib`, never `si.smoo`: the latter starts from zero, and the first note of a render comes out up to 18 dB quieter. `engine/tests/modules/modules.test.ts` checks it.
+- Faust compiles with `-ftz 1`: `-ftz 2` in Faust 2.88 generates invalid C++ on negated recursive signals.
+- The latency shown comes from the output device: with Bluetooth headphones or speakers it rises to about 240 ms, it is not a problem of the engine.
+- Module ids are lowercase ASCII: the engine orders calculations and sums by sorted ids (rank), and the order must be the same in JS and in Python.
+- `/mcp` checks the `Host` header against `PUBLIC_URL` (DNS rebinding): in development call `http://localhost:4690/mcp`, not the backend on 4691, and Vite's proxy for `/mcp` must leave the `Host` as it is (`changeOrigin: false`).
+- The AudioWorklet lacks common APIs such as `TextDecoder`: the JS binding (`engine/bindings/js`) uses only what is there too.
+- Without `backend/models/clap/` the backend starts, but renders are saved without an embedding and the search by description answers 503; the CLAP tests fail. `make dev-be` and `make test-backend` call `make clap`; the backend tries to load the model only once, so after `make clap` it must be restarted. Descriptions for CLAP must be in English: in Italian it finds the right sound 2 times out of 10.
+- The backend reads the module catalog from `engine/build/engine.wasm` with the Python binding of `engine/bindings/python`: without `make engine` it does not start, and neither do its tests.
+- The page talks to the backend only through Vite's proxy (`/api`, `/ws`): same origin, so the session cookie works. Without a backend on 4691 the page shows the error and does not reach the login.
+- Unsafe requests under `/api` want an `Origin` among `ALLOWED_ORIGINS` and a JSON body, otherwise 403 (CSRF defense in `backend/app/auth/origin.py`); logging out sends `{}` too. A feature that needs the current user imports `current_user` (HTTP) or `websocket_user` (WebSocket handshake) from `backend/app/auth/deps.py`.
+- The backend tests drop and recreate the database `piezo_test` on the Postgres of Compose: one `pytest` at a time.
+- In `backend/` the `alembic/` folder of the migrations shadows the package for ruff's isort: it is declared `known-third-party` in `pyproject.toml`.
+- `backend/app/clap/` is the cache key of the CLAP export (images and CI): touching a file there makes it run again, so what concerns CLAP but not the model stays outside.
+- A new backend route outside `/api`, `/ws`, `/mcp`, `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` and `/health` must also be added to `deploy/Caddyfile`: otherwise in production the page answers.
+- A new Python file outside `backend/app` and `backend/alembic`, or an engine file the backend reads at runtime, must also be copied in `deploy/Dockerfile`.
+- The backend distributes the changes of the live session in memory and keeps the running song renders in `app.state`: it runs as a single process (`--workers 1`), until the distribution goes through `LISTEN/NOTIFY` (`docs/features/live-session.md`) and the renders through a queue.
+- The live patch and the preferences of the E2E user are on the server and carry over from one test to the next: every spec starts from `resetLivePatch` (`frontend/e2e/live-patch.ts`), which also turns every feature back on, those on moments from `clearMoments` too (`frontend/e2e/moments.ts`), and Playwright runs with a single worker.
+- The OAuth issuer is `PUBLIC_URL`, compared as an exact string: in development `http://localhost:4690`, the origin of Vite, which proxies `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` and `/mcp` to the backend. `/consent` instead is a page (`App.tsx` chooses by path) and must not be in the proxy.
+- In the tests of Client ID Metadata Documents replace `cimd.resolve_host` and `cimd.open_transport`, never the resolver of the process: the download connects to the IP already checked, not to the name.
+- The OAuth routes speak OAuth (forms, `error`/`error_description`, no cookies) and are outside `/api`, so outside the Origin check; the consent and the connected clients are page API under `/api/oauth`, with cookie and Origin.
+- The demos are in `patches/demos/` (a manifest plus a file per demo), read by the backend (`DEMOS_DIR`, copied in both stages of `deploy/Dockerfile`) and by the page (`templates.ts`, with the folder in Vite's `server.fs.allow`): a new demo goes in the manifest.
+- The factory voices are in `patches/voices/` (a manifest plus a file per voice, `docs/features/subpatch.md` #Factory voices), read only by the backend (`VOICES_DIR`): a new or retouched voice goes through `backend/tests/test_factory_voices.py`, which plays it and holds it at the level of its role.
+- The footprint of modules on the canvas is computed by the backend (`backend/app/patch/footprint.py`), imitating `module-node.tsx`, `knob.tsx` and the theme: changing how a device is drawn (padding, heights, fonts) means updating the formula, and `frontend/e2e/footprint.spec.ts` checks it within 1 px.

@@ -1,5 +1,5 @@
-// A song in the page (docs/features/songs.md #La pagina): its timeline and the piano roll of the
-// clip chosen, written by hand and saved at each change, played by the page's engine.
+// A song in the page (docs/features/songs.md #The page (P5)): its timeline and the piano roll of
+// the clip chosen, written by hand and saved at each change, played by the page's engine.
 import { useEffect, useRef, useState } from "react";
 import type { Catalog } from "@engine/piezo_engine";
 import { songDuration } from "@engine/song";

@@ -1,9 +1,10 @@
-"""Wave 2 proof (docs/features/subpatch.md, docs/features/scenes.md): "Patch Test, Berlin
-minimal" written again with voices and scenes, next to the same song as it is in production.
+"""Wave 2 proof (docs/features/subpatch.md, docs/features/scenes.md): a techno song, "Patch
+Test, Berlin minimal", written again with voices and scenes, next to the same song as it is in
+production.
 
 The production song (read through the MCP server, read only, on 3/12/2026) is six tracks of
 flat patches and four hand-written curves. Here each track's sound becomes a voice of the
-library (a saved patch with Ingressi, an Uscita and a few exposed knobs), each track's patch is
+library (a saved patch with Inlets, an Outlet and a few exposed knobs), each track's patch is
 a keyboard, an instance of its voice and the speaker, and the curves become scene events. Both
 versions are rendered with the browser's engine; the tracks without scenes must be identical
 bit for bit, the two with scenes close bar by bar. The mixes go to out/ for listening.
@@ -13,7 +14,7 @@ local account without its password and goes through the real OAuth flow. From ba
 
     PYTHONPATH=. uv run python ../experiments/patch-test-voices/compose.py [email]
 
-The voices show in the page under "Voce dalla libreria…" for that account (default
+The voices show in the page under "Voice from the library…" for that account (default
 demo@piezo.local), the two songs among its songs.
 """
 
@@ -306,7 +307,7 @@ def flat_patch(key: str) -> dict[str, Any]:
 
 
 def voice_patch(key: str) -> dict[str, Any]:
-    """The sound as a voice: an Ingresso for each keyboard signal it hears, an Uscita."""
+    """The sound as a voice: an Inlet for each keyboard signal it hears, an Outlet."""
     s = SOUNDS[key]
     labels = {"gate": "Gate", "altezza": "Altezza", "forza": "Forza"}
     modules = [jack(i, "inlet", labels[i]) for i in s["inputs"]]

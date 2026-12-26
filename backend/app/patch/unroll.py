@@ -1,5 +1,5 @@
 """Unrolling: a patch with sub-patches becomes the modules and cables the engine knows
-(docs/features/subpatch.md#Srotolamento).
+(docs/features/subpatch.md#Unrolling).
 
 The Python twin of engine/bindings/js/unroll.ts: same modules, same cables in the same order,
 same errors; the shared cases in contracts/unroll run against both. The backend unrolls before

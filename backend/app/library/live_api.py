@@ -4,9 +4,9 @@
 changes; open, new, save and save-as change it (app/library/documents.py). Every write holds
 the user's hub lock from the first read to the broadcast, as the live socket and the MCP tools
 do, so the pages see changes and documents in order: a replace goes out as a `change`, a save
-as a `document` message (docs/features/live-session.md#Protocollo).
+as a `document` message (docs/features/live-session.md#Protocol).
 
-Problems the user can fix answer with a readable `detail` in Italian: 404 for a missing patch
+Problems the user can fix answer with a readable `detail`: 404 for a missing patch
 or demo, 409 for unsaved changes (with the document in `document`), for a save without a
 document and for a full library, 422 for an invalid name.
 """

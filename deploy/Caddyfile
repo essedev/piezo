@@ -1,16 +1,17 @@
 # The one public origin of piezo, inside the `proxy` image: the built page as static files with the
 # headers the audio needs, and the route table to the backend. It speaks plain HTTP on 4695. In
-# production it is reached only by terra's shared Caddy, on the docker network `web` (alias
-# `piezo`), which owns TLS, the Cloudflare allowlist and the origin secret (server-ops). Locally
-# `make prod-smoke` puts a stand-in for terra's Caddy in front (deploy/terra-edge.Caddyfile).
+# production it is reached only by the server's shared proxy, on the docker network `web` (alias
+# `piezo`), which owns TLS, the Cloudflare allowlist and the origin secret. Locally
+# `make prod-smoke` puts a stand-in for that proxy in front (deploy/terra-edge.Caddyfile).
 # Self-hosted (compose.selfhost.yml) it is published on a localhost port.
 {
 	servers {
-		# Who the client is. The hop in front is terra's Caddy, on a private docker address; behind it
-		# Cloudflare, which overwrites CF-Connecting-IP with the visitor's address on every request,
-		# and terra lets through only requests from our zone (origin secret). X-Forwarded-For is no
-		# use here: Cloudflare appends to whatever the visitor sent, and terra adds Cloudflare's own
-		# address after it. Without the header (no hop in front) the client is the peer itself.
+		# Who the client is. The hop in front is the server's shared proxy, on a private docker
+		# address; behind it Cloudflare, which overwrites CF-Connecting-IP with the visitor's address
+		# on every request, and the shared proxy lets through only requests from our zone (origin
+		# secret). X-Forwarded-For is no use here: Cloudflare appends to whatever the visitor sent,
+		# and the shared proxy adds Cloudflare's own address after it. Without the header (no hop in
+		# front) the client is the peer itself.
 		#
 		# A self-hosted piezo has no Cloudflare: PIEZO_CLIENT_IP_HEADER names the header of the
 		# proxy its owner puts in front, X-Forwarded-For, read from the right (strict), so only the
@@ -21,10 +22,10 @@
 	}
 }
 
-# PIEZO_SITE is unset in production: plain HTTP on 4695, any Host (the public name is terra's).
+# PIEZO_SITE is unset in production: plain HTTP on 4695, any Host (the shared proxy has
+# the public name).
 {$PIEZO_SITE::4695} {
-	# Everything the backend serves. The OAuth and MCP routes arrive in M4 and are routed now,
-	# so M4 does not touch the proxy. /mcp goes through as is: any redirect (307, never 301/302,
+	# Everything the backend serves. /mcp goes through as is: any redirect (307, never 301/302,
 	# which turn the POST into a GET) is the backend's. The Host header goes through unchanged,
 	# with the port when the client sends one: the MCP allowed hosts need both host and host:*.
 	@backend path /api/* /ws/* /mcp /mcp/* /authorize /token /register /revoke /.well-known/* /health

@@ -1,5 +1,5 @@
 """CLAP: audio and text embeddings in one space, to search moments by description and measure how
-close a render is to an intent (docs/ARCHITECTURE.md#Decisioni chiave).
+close a render is to an intent (docs/ARCHITECTURE.md#Key decisions).
 
 LAION's clap-htsat-unfused exported to ONNX (scripts/export_clap.py) and run with onnxruntime:
 no torch in the backend. This package imports nothing else of the app, so the export script can

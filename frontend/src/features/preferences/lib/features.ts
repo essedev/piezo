@@ -2,7 +2,7 @@
 // from menus, bars and panels. The list and the defaults live here; the server only keeps
 // what the user changed (app/users/preferences.py).
 
-/** An optional feature, as the Funzioni dialog shows it. */
+/** An optional feature, as the Features dialog shows it. */
 export interface Feature {
   id: string;
   label: string;

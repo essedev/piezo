@@ -1,5 +1,5 @@
-// The typed client of the document model (docs/features/live-session.md #API HTTP del
-// documento): "Le mie patch" under /api/patches, the demos, and the live document under
+// The typed client of the document model (docs/features/live-session.md #HTTP API of the
+// document): "My patches" under /api/patches, the demos, and the live document under
 // /api/live, which opens, starts, saves and saves as on the server. The page learns the
 // resulting patch and document from the live session, like every other page of the user.
 import type { Patch } from "@engine/patch";

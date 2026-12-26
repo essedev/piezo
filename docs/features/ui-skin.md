@@ -1,68 +1,68 @@
-# Skin della UI
+# UI skin
 
-Stato: esplorazione archiviata. Il tema attuale è un minimal tech provvisorio: moduli come dispositivi piatti grafite, neutri quasi neri, un accento arancione, Geist e Geist Mono, tutto in `frontend/src/index.css`; la skin definitiva si riprende quando motore, canvas e ciclo con l'LLM funzionano. Grazie alla UI guidata dai dati (vedi [ARCHITECTURE.md](../ARCHITECTURE.md)) la skin è un tema da applicare, non una riscrittura.
+The current theme is a provisional minimal tech one: modules as flat graphite devices, almost black neutrals, an orange accent, Geist and Geist Mono, all in `frontend/src/index.css`. The exploration of a definitive skin is archived below, to be resumed once engine, canvas and loop with the LLM work. Since the UI is driven by data ([ARCHITECTURE](../ARCHITECTURE.md) #Key decisions) the skin is a theme to apply, not a rewrite.
 
-## Colori del tema attuale
+## Colors of the current theme
 
-Scelti con il concept `docs/concepts/concept-b-colori.html` (variante D per i colori, alternativa 2 per il bottone info). Il perché è in [ARCHITECTURE.md](../ARCHITECTURE.md) #Decisioni chiave.
+Chosen with the concept `docs/concepts/concept-b-colori.html` (variant D for the colors, alternative 2 for the info button). The reasons are in [ARCHITECTURE](../ARCHITECTURE.md) #Key decisions.
 
-- **Un colore, un significato.** Il colore saturo è solo dei segnali, sui segni sottili: cavi e anelli delle prese. Audio `#ffd23f`, controllo `#4cc9f0`, gate `#ff5d8f` (`--color-signal-*`).
-- **Pannelli grafite** (`--color-device`) per tutti i moduli. La famiglia è il colore del nome, a bassa saturazione (`--color-family-*`, OKLCH con luminosità 0,78-0,82 e croma 0,09-0,1); ingressi e uscite restano nell'inchiostro del pannello.
-- **Cavi.** Il colore del cavo è il segnale della sua uscita, anche mentre lo si trascina (dall'uscita, o dall'ingresso da cui lo si stacca). Un cavo si stacca prendendone lo spinotto sull'ingresso, come su un modulare: sulla presa d'ingresso dove arriva un cavo il puntatore è una mano aperta, che si chiude mentre lo spinotto è tenuto; il cavo esce dall'ingresso e segue il puntatore restando attaccato alla sua uscita, con la stessa fune, che continua a oscillare senza scatti anche quando torna in una presa. Lasciato su un altro ingresso il cavo ci si sposta (un solo passo di annulla), sul vuoto o su una presa che non lo accetta si stacca, rimesso nel suo ingresso resta com'era. Su un ingresso con più cavi si prende l'ultimo collegato, quindi un cavo in più su un ingresso occupato si porta partendo dall'uscita; un'uscita, anche con dei cavi, è sempre il punto di partenza di un cavo nuovo. Un clic sullo spinotto seleziona il cavo come un clic sul nastro. La forma è un nastro stretto a due fili in un solo colore pieno, con un solco sottile più scuro fra i conduttori e uno spinotto mini dello stesso colore che segue la direzione del cavo (variante C1b di `docs/concepts/concept-a-cavi.html`). Gli impulsi che corrono mentre l'audio suona sono una tinta più chiara dello stesso colore, e oggi pulsano su tutti i cavi allo stesso modo: il livello per presa è nel [BACKLOG](../BACKLOG.md).
-- **Logo.** Il wordmark "piezo" con la gamba della p come cavo che finisce nello spinotto (variante F1 di `docs/concepts/concept-a-logo.html`), nel componente `Wordmark` di `frontend/src/features/workspace/components/chrome.tsx` con i colori del tema; la favicon (`frontend/public/favicon.svg`) è la sola p.
-- **Prese.** L'anello prende il segnale che la presa porta o si aspetta, smorzato verso il bordo del pannello; al passaggio del puntatore, o quando un cavo ci arriva, si accende pieno. Il titolo della presa dice etichetta e segnale.
-- **Legenda.** I tre segnali (audio, controllo, gate) in una striscia sopra la minimappa, larga quanto lei e con la stessa cornice, così le due si leggono come un blocco solo. Nella vista immersiva resta nascosta con la minimappa e compare con lei quando il puntatore arriva nell'angolo in basso a destra.
-- **Accento arancione** solo per LED, archi delle manopole e selezione. Nessun cavo e nessuna famiglia lo usano.
-- **Barra del workspace.** Una riga sola: a sinistra logo, menu e nome della patch (si accorcia per primo), a destra le note suonate, il bottone Avvia/Ferma e lo stato dell'audio (livello sottile e un pallino: verde in funzione con almeno una tastiera MIDI collegata; ambra con MIDI non disponibile o ancora in attesa del permesso, eventi persi o nessuna tastiera MIDI collegata, anche se la tastiera del computer suona; rosso in errore; `--color-ok` e `--color-warn` solo lì), che apre il pannello Audio con latenza, frequenza, MIDI e livelli. Il pallino segue le tastiere collegate e scollegate mentre l'audio suona. Nel menu principale la barra mostra solo lo stato dell'audio: l'audio si avvia dal bottone Ascolta della patch aperta, che mentre suona diventa Ferma. Niente piè di pagina: i comandi stanno in Aiuto e in "?", e con una Tastiera e l'audio acceso compare una riga sola su come suonare, che si chiude e resta chiusa nel browser.
-- **Scheda Studio.** Il tipo del modulo ("oscillatore") è il bottone che apre la sua scheda: sottolineato a puntini sempre, al passaggio o con il fuoco si schiarisce e la sottolineatura diventa piena e arancione. È un bottone vero, raggiungibile con Tab, con il nome accessibile "Apri la scheda di <nome> in Studio", e non trascina il modulo. Dal menu del tasto destro del modulo resta la voce "Studio".
+- **One color, one meaning.** Saturated color belongs to the signals only, on thin marks: cables and the rings of the jacks. Audio `#ffd23f`, control `#4cc9f0`, gate `#ff5d8f` (`--color-signal-*`).
+- **Graphite panels** (`--color-device`) for every module. The family is the color of the name, at low saturation (`--color-family-*`, OKLCH with lightness 0.78-0.82 and chroma 0.09-0.1); inputs and outputs stay in the panel's ink.
+- **Cables.** The color of a cable is the signal of its outlet, also while it is dragged (from the outlet, or from the inlet it is being detached from). A cable is detached by taking its plug at the inlet, as on a modular: over an inlet jack with a cable the pointer is an open hand, which closes while the plug is held; the cable leaves the inlet and follows the pointer while staying attached to its outlet, with the same rope, which keeps swinging without jumps even when it goes back into a jack. Dropped on another inlet the cable moves there (a single undo step), on empty space or on a jack that does not accept it it is disconnected, put back in its inlet it stays as it was. On an inlet with several cables the last connected one is taken, so an extra cable to a busy inlet is brought starting from the outlet; an outlet, even with cables, is always the start of a new cable. A click on the plug selects the cable like a click on the ribbon. The shape is a narrow two-wire ribbon in one solid color, with a thin darker groove between the conductors and a mini plug of the same color that follows the cable's direction (variant C1b of `docs/concepts/concept-a-cavi.html`). The pulses that run while the audio plays are a lighter tint of the same color, and today they pulse the same way on every cable: the level per jack is in the [BACKLOG](../BACKLOG.md).
+- **Logo.** The wordmark "piezo" with the stem of the p as a cable ending in its plug (variant F1 of `docs/concepts/concept-a-logo.html`), in the `Wordmark` component of `frontend/src/features/workspace/components/chrome.tsx` with the theme's colors; the favicon (`frontend/public/favicon.svg`) is the p alone.
+- **Jacks.** The ring takes the signal the jack carries or expects, dimmed towards the edge of the panel; under the pointer, or when a cable reaches it, it lights up fully. The jack's title says label and signal.
+- **Legend.** The three signals (audio, control, gate) in a strip above the minimap, as wide as it and with the same frame, so the two read as one block. In the immersive view it stays hidden with the minimap and appears with it when the pointer reaches the bottom right corner.
+- **Orange accent** only for LEDs, knob arcs and selection. No cable and no family uses it.
+- **Workspace bar.** A single row: on the left logo, menus and patch name (which shrinks first), on the right the notes being played, the Start/Stop button and the audio status (a thin level and a dot: green when running with at least one MIDI keyboard connected; amber with MIDI unavailable or still waiting for permission, lost events or no MIDI keyboard connected, even if the computer keyboard plays; red on error; `--color-ok` and `--color-warn` only there), which opens the Audio panel with latency, sample rate, MIDI and levels. The dot follows keyboards being plugged and unplugged while the audio plays. In the main menu the bar shows only the audio status: the audio starts from the Listen button of the open patch, which becomes Stop while it plays. No footer: the commands are under Help and "?", and with a Keyboard and the audio on a single line appears on how to play, which can be closed and stays closed in that browser.
+- **Studio page.** The type of the module ("oscillator") is the button that opens its Studio page: always underlined with dots, under the pointer or with focus it brightens and the underline becomes solid and orange. It is a real button, reachable with Tab, with an accessible name that says which page it opens, and it does not drag the module. The module's right button menu has the same entry.
 
-## Il modulo di partenza: il cristallo
+## The starting module: the crystal
 
-Il blocco che genera il segnale da cui parte tutto è un cristallo, e la metafora ha basi reali: nell'elettronica il riferimento di tempo è un cristallo di quarzo che vibra quando riceve corrente (effetto piezoelettrico, da cui il nome del progetto). Il cristallo non è decorazione: mostra il suono vero e, più avanti, l'emozione stimata (idee nel [BACKLOG](../BACKLOG.md)).
+The block that generates the signal everything starts from is a crystal, and the metaphor is grounded: in electronics the time reference is a quartz crystal that vibrates when it receives current (the piezoelectric effect, hence the name of the project). The crystal is not decoration: it shows the real sound and, later, the estimated emotion (ideas in the [BACKLOG](../BACKLOG.md)).
 
-## Le tre direzioni esplorate
+## The three directions explored
 
-Stesso modulo in tutte le immagini: cristallo al centro, quattro manopole (PITCH, SHAPE, DRIFT, LEVEL), un interruttore, jack IN e OUT. I prompt sono in `ui-skin/prompts/`.
+The same module in every image: a crystal at the center, four knobs (PITCH, SHAPE, DRIFT, LEVEL), a switch, IN and OUT jacks. The prompts are in `ui-skin/prompts/`.
 
-### A. Laboratorio alchemico-elettrico
+### A. Alchemical-electric laboratory
 
-Steampunk come materiale (ottone, rame, legno, vetro), cyberpunk solo come luce.
+Steampunk as material (brass, copper, wood, glass), cyberpunk only as light.
 
-![Immagine singola, direzione A](ui-skin/a1-single.jpg)
+![Single image, direction A](ui-skin/a1-single.jpg)
 
-![Trittico, direzione A](ui-skin/a-alchemical.jpg)
+![Triptych, direction A](ui-skin/a-alchemical.jpg)
 
-- La più coerente: tutte le varianti sono costruibili come UI.
-- La terza variante (avorio, ottone, cristallo sotto campana di vetro) è la più leggibile.
-- La seconda (rame con patina) ha le etichette poco leggibili.
+- The most coherent: every variant can be built as a UI.
+- The third variant (ivory, brass, crystal under a glass dome) is the most readable.
+- The second (copper with patina) has labels that are hard to read.
 
-### B. Cyberpunk dominante
+### B. Cyberpunk first
 
-![Trittico, direzione B](ui-skin/b-cyberpunk.jpg)
+![Triptych, direction B](ui-skin/b-cyberpunk.jpg)
 
-- Stile più freddo, ma con le idee funzionali migliori.
-- Variante centrale: display numerici sopra le manopole, risolvono la precisione.
-- Variante destra: forma d'onda proiettata intorno al cristallo, cioè il cristallo che mostra il suono.
+- A colder style, but with the best functional ideas.
+- Center variant: numeric displays above the knobs, which solve precision.
+- Right variant: a waveform projected around the crystal, that is the crystal showing the sound.
 
-### C. Pixel art in alta risoluzione
+### C. High resolution pixel art
 
-![Trittico, direzione C](ui-skin/c-pixel-art.jpg)
+![Triptych, direction C](ui-skin/c-pixel-art.jpg)
 
-- Identità fortissima, ma la terza variante ha errori (etichette sbagliate e duplicate): la pixel art generata non resta coerente, servirebbe mano d'artista.
-- La prima variante (calda) introduce un'idea utile: manopole su un lato, jack sull'altro.
+- A very strong identity, but the third variant has errors (wrong and duplicated labels): generated pixel art does not stay consistent, it would take an artist's hand.
+- The first variant (warm) brings a useful idea: knobs on one side, jacks on the other.
 
-## Combinazione proposta
+## Proposed combination
 
-Base A3 (avorio, ottone, cristallo sotto campana), con i display numerici di B2 resi come cifre nixie e la forma d'onda di B3 disegnata sulla campana. Steampunk come materiale, cyberpunk come informazione luminosa.
+Base A3 (ivory, brass, crystal under a dome), with the numeric displays of B2 rendered as nixie digits and the waveform of B3 drawn on the dome. Steampunk as material, cyberpunk as luminous information.
 
-## Come si riprende
+## How to resume
 
-1. Un'immagine singola della combinazione, per fissare il riferimento.
-2. Mock HTML con il cristallo come shader WebGL che reagisce a un oscillatore vero.
-3. Tema applicato al rack esistente; verifica con una decina di moduli affiancati.
+1. A single image of the combination, to fix the reference.
+2. An HTML mock with the crystal as a WebGL shader that reacts to a real oscillator.
+3. The theme applied to the existing rack; a check with a dozen modules side by side.
 
-## Note sul metodo
+## Notes on the method
 
-- Immagini generate con Nano Banana Pro via OpenRouter: circa 0,14 $ per un'immagine a 2K, circa 0,25 $ per un trittico a 4K.
-- I trittici (tre varianti dello stesso stile in un'immagine) risparmiano e aiutano il confronto; mai stili diversi nella stessa immagine, il modello li uniforma.
-- Le immagini servono a scegliere lo stile, non sono il progetto: i dettagli si verificano nel mock in codice.
+- Images generated with Nano Banana Pro through OpenRouter: about $0.14 for a 2K image, about $0.25 for a 4K triptych.
+- Triptychs (three variants of the same style in one image) save money and help comparison; never different styles in the same image, the model makes them uniform.
+- The images serve to choose the style, they are not the design: details are checked in the mock in code.

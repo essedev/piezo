@@ -1,5 +1,5 @@
 // The patch as a JSON file, in and out, and what an older piezo kept in this browser: the live
-// patch and the copies of "Le mie patch", both now on the server.
+// patch and the copies of "My patches", both now on the server.
 import type { Catalog } from "@engine/piezo_engine";
 import { parsePatch, type Patch } from "@engine/patch";
 import type { LegacyCopy, LegacyStore } from "./saved-patches";
@@ -55,7 +55,7 @@ function isLegacyCopy(value: unknown): value is LegacyCopy {
   );
 }
 
-/** The copies of "Le mie patch" an older piezo kept in this browser's storage. */
+/** The copies of "My patches" an older piezo kept in this browser's storage. */
 export const browserLegacyCopies: LegacyStore = {
   read: () => readArray(COPIES_KEY).filter(isLegacyCopy),
   moved: () => new Set(readArray(MOVED_KEY).filter((id) => typeof id === "string")),

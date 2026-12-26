@@ -15,7 +15,7 @@ interface Palette {
   ink: string;
 }
 
-// The picture of a display module (Oblò, Arcobaleno), redrawn every frame from what the
+// The picture of a display module (Porthole, Rainbow), redrawn every frame from what the
 // audio thread writes; a still grid and a hint while the audio is off.
 export function ModuleDisplay({ moduleId, spec }: { moduleId: string; spec: ModuleSpec }) {
   const read = useDisplayReader();

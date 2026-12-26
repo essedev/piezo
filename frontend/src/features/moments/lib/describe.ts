@@ -1,5 +1,5 @@
 // The features of a render in the user's words: a word for each quality and the measure behind
-// it. The thresholds follow the ranges in docs/features/moments.md #Feature; the words are a
+// it. The thresholds follow the ranges in docs/features/moments.md #Features; the words are a
 // reading aid, the numbers stay next to them.
 import type { Features } from "./api";
 

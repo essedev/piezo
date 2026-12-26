@@ -10,7 +10,7 @@ test.beforeEach(async () => {
 
 const BACKEND = "http://127.0.0.1:4691";
 
-// A voice: an oscillator heard through an Uscita.
+// A voice: an oscillator heard through an Outlet.
 const pad = {
   schema_version: 4,
   modules: [
@@ -79,7 +79,7 @@ test("a voice goes in the patch, is brought up to date and a sub-patch is saved 
   await insertFromPane(page, "Pad", 500);
   await expect(node(page, "pad-2")).toBeVisible();
 
-  // A change inside the copy, then "Aggiorna dalla libreria" brings back the saved voice.
+  // A change inside the copy, then "Update from the library" brings back the saved voice.
   await node(page, "pad-1").getByRole("heading", { name: "Pad" }).dblclick();
   const shape = node(page, "cristallo-1").getByRole("slider", { name: "Forma" });
   await expect(shape).toHaveAttribute("aria-valuenow", "0.2");

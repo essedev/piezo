@@ -1,4 +1,4 @@
-// A clip's notes on a grid of sixteenths (docs/features/songs.md #La pagina): a click on a step
+// A clip's notes on a grid of sixteenths (docs/features/songs.md #The page (P5)): a click on a step
 // puts a note there or takes it away; the clip's length in bars and its loop beside.
 import { useState } from "react";
 import { barBeats, type Clip, type Song } from "@engine/song";

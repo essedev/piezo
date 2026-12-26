@@ -1,55 +1,55 @@
-# Scene
+# Scenes
 
-Stato: fatto in M9 (S3 scene della patch, S4 scene nei brani, storia in [CYCLES](../CYCLES.md) #Ciclo 11). Fatti: scene e `tempo` nella patch v4, operazioni in TypeScript e Python con i casi condivisi, MCP, scivolamento nel worklet, barra delle scene (S3); eventi scena nelle tracce dei brani, nel render del backend (S4). La pagina li suonerà con i brani (M8b). Viene da una discussione del 20 novembre 2026 rimasta senza documento, ripresa nel [concept](../concepts/concept-d-musica.html) #Scene della patch.
+Built in M9 (S3 scenes of the patch, S4 scenes in songs; history in [CYCLES](../CYCLES.md) #Cycle 11). The [concept](../concepts/concept-d-musica.html) (in Italian) has the mockups.
 
-Patch diverse servono per mondi sonori diversi; dentro lo stesso mondo si usa una patch sola con delle scene. Una scena è un insieme di valori di manopole con un nome; richiamarla fa scivolare le manopole nel tempo scelto, mentre quelle a scatti, come la scala, cambiano alla battuta successiva. Con le sub-patch le scene restano piccole: tengono i valori delle manopole esposte, non quelli di ogni modulo interno.
+Different patches are for different worlds of sound; within the same world a single patch is used, with scenes. A scene is a set of knob values with a name; recalling it makes the knobs glide in the chosen time, while the stepped ones, such as the scale, change on the next bar. With sub-patches scenes stay small: they hold the values of the exposed knobs, not those of every inner module.
 
-## Il documento (patch v4)
+## The document (patch v4)
 
-- `scenes` (assente quando non ce ne sono) mappa un id (minuscole ASCII) a una scena: `name` (al più 60 caratteri) e `values`, che mappa `"<modulo>.<parametro>"` a un valore. I moduli sono quelli della patch, istanze di sub-patch comprese (il parametro è allora una manopola esposta); mai i moduli dentro una definizione.
-- `tempo` facoltativo: `{clock, beats_per_bar}`, il Pendolo che dà la battuta (un modulo `clock` della patch, o un id srotolato dentro una sub-patch, `struttura-1/pendolo-1`) e quante battute ha la misura (4 se manca). Senza, la pagina usa il primo Pendolo per id srotolato.
-- Al più 32 scene per patch e 256 valori per scena. Ogni valore sta nell'intervallo del suo parametro.
+- `scenes` (absent when there are none) maps an id (lowercase ASCII) to a scene: `name` (at most 60 characters) and `values`, which maps `"<module>.<parameter>"` to a value. The modules are those of the patch, sub-patch instances included (the parameter is then an exposed knob); never the modules inside a definition.
+- Optional `tempo`: `{clock, beats_per_bar}`, the Pendulum that gives the bar (a `clock` module of the patch, or an unrolled id inside a sub-patch, `struttura-1/pendolo-1`) and how many beats the bar has (4 if missing). Without it, the page uses the first Pendulum by unrolled id.
+- At most 32 scenes per patch and 256 values per scene. Every value is within the range of its parameter.
 
-## Operazioni
+## Operations
 
-- `set_scene {id, scene}` crea o sostituisce una scena, `remove_scene {id}` la toglie, come le cornici.
-- `recall_scene {id, morph_s}`: porta ogni parametro della scena al suo valore, come un gruppo di `set_param`; l'inverso rimette i valori di prima, senza scivolamento. `morph_s` (da 0 a 60, 0 se manca) non cambia la patch: dice a chi suona come arrivarci. La patch dopo il richiamo è la stessa con qualunque `morph_s`, quindi annulla, cronologia e salvataggi non dipendono dal tempo.
-- `set_tempo {tempo}` imposta il riferimento della battuta; senza `tempo` lo toglie (un campo assente, mai `null`, come `set_label` con `""`).
-- Dopo ogni operazione le scene tengono solo valori di manopole che la patch ha ancora, e `tempo` solo un Pendolo che c'è ancora: togliere un modulo toglie i suoi valori e, se era il Pendolo, il tempo, nella stessa operazione; l'inverso li rimette dopo il modulo.
-- "Salva la scena" nella pagina è un `set_scene` con i valori attuali dei parametri scelti (di default, tutte le manopole esposte e i parametri dei moduli fuori dalle sub-patch che differiscono dal default).
+- `set_scene {id, scene}` creates or replaces a scene, `remove_scene {id}` removes it, like the frames.
+- `recall_scene {id, morph_s}`: brings every parameter of the scene to its value, like a group of `set_param`; the inverse puts the previous values back, without a glide. `morph_s` (from 0 to 60, 0 if missing) does not change the patch: it tells whoever plays how to get there. The patch after the recall is the same with any `morph_s`, so undo, history and saves do not depend on the time.
+- `set_tempo {tempo}` sets the reference of the bar; without `tempo` it removes it (an absent field, never `null`, like `set_label` with `""`).
+- After every operation scenes hold only values of knobs the patch still has, and `tempo` only a Pendulum that is still there: removing a module removes its values and, if it was the Pendulum, the tempo, in the same operation; the inverse puts them back after the module.
+- "Save scene" in the page is a `set_scene` with the current values of the chosen parameters (by default, all the exposed knobs and the parameters of the modules outside the sub-patches that differ from the default).
 
-## Come suona un richiamo
+## How a recall sounds
 
-- **Parametri continui**: scivolano dal valore che hanno al valore della scena in `morph_s` secondi, in linea retta nella corsa della manopola, a gradini ogni 10 ms che il motore ammorbidisce, come le curve dei brani ([songs](songs.md) #Dai battiti al motore). Lo fa il worklet, blocco per blocco (`frontend/src/audio/knob-motion.ts`), con la funzione condivisa che genera i gradini (`glideSteps` in `engine/bindings/js/glide.ts`, `glide_steps` in `backend/app/patch/glide.py`, casi in `contracts/glide/`): nessun DSP in JavaScript, solo eventi di parametro, e i gradini si calcolano all'arrivo del messaggio, mai mentre il motore suona. Un parametro a passi interi scivola a passi. Lo scivolamento vale sui parametri della patch srotolata: una manopola esposta scivola nei parametri che muove.
-- **Parametri a scatti**: quelli con una scelta con nome (`options` nel catalogo: la scala del Pentagramma, la forma di un oscillatore) non scivolano: cambiano sul primo battito della battuta successiva. Il worklet conta i battiti del Pendolo del `tempo` (i fronti di salita della sua uscita, divisi per la suddivisione) da quando il modulo è nato nel motore: il primo battito di ogni gruppo di `beats_per_bar` è l'inizio di una battuta. Senza Pendolo, cambiano alla fine dello scivolamento.
-- **Annullare** un richiamo torna ai valori di prima subito, senza scivolare.
-- Un richiamo mentre ne scivola un altro riparte dai valori che i parametri hanno in quell'istante.
-- Il motore dal vivo non ha bisogno di saperlo: riceve cambi di parametro come da una manopola. La patch confermata ha già i valori di arrivo; la sessione dal vivo della pagina segna `glide` quando applica un `recall_scene` con `morph_s` (suo o di un altro client: la conferma del proprio non lo ripete), e `AudioEngine.sync` manda al worklet lo scivolamento al posto dei cambi immediati. Il Pendolo del `tempo` arriva al worklet a ogni cambio di struttura o di battuta.
+- **Continuous parameters**: they glide from the value they have to the scene's value in `morph_s` seconds, in a straight line along the knob's travel, in steps every 10 ms that the engine smooths, like the curves of songs ([songs](songs.md) #From beats to the engine). The worklet does it, block by block (`frontend/src/audio/knob-motion.ts`), with the shared function that generates the steps (`glideSteps` in `engine/bindings/js/glide.ts`, `glide_steps` in `backend/app/patch/glide.py`, cases in `contracts/glide/`): no DSP in JavaScript, only parameter events, and the steps are computed when the message arrives, never while the engine plays. An integer parameter glides in integer steps. The glide acts on the parameters of the unrolled patch: an exposed knob glides in the parameters it moves.
+- **Stepped parameters**: those with a named choice (`options` in the catalog: the scale of the Staff, the waveform of an oscillator) do not glide: they change on the first beat of the next bar. The worklet counts the beats of the `tempo` Pendulum (the rising edges of its output, divided by the subdivision) from when the module was born in the engine: the first beat of every group of `beats_per_bar` is the start of a bar. Without a Pendulum, they change at the end of the glide.
+- **Undoing** a recall goes back to the previous values at once, without gliding.
+- A recall while another one glides starts from the values the parameters have at that instant.
+- The live engine need not know: it receives parameter changes as from a knob. The confirmed patch already has the target values; the page's live session marks `glide` when it applies a `recall_scene` with `morph_s` (its own or another client's: the confirmation of its own does not repeat it), and `AudioEngine.sync` sends the worklet the glide in place of the immediate changes. The `tempo` Pendulum reaches the worklet at every change of structure or bar.
 
-## Pagina
+## Page
 
-La barra delle scene, una funzione spegnibile in `FEATURES` ("Scene"), in basso al centro del canvas della patch, fra i controlli dello zoom e la minimappa (non dentro una sub-patch né nella vista immersiva): un bottone per scena con il nome, "Salva scena", il tempo di scivolamento ("subito", 1, 2, 4 o 8 s) e "Battute da", il Pendolo del `tempo` fra quelli della patch e delle sue sub-patch. Clic su una scena la richiama; il tasto destro apre rinomina, "Riscrivi con le manopole di adesso" ed elimina. "Salva scena" tiene ogni manopola esposta delle sub-patch e ogni altra manopola lontana dal suo default, fuori le voci della Tastiera. È accesa la scena su cui stanno tutte le manopole che tiene: non c'è uno stato a parte, si ricava dalla patch (`frontend/src/features/scenes/`).
+The scenes bar, a feature that can be turned off in `FEATURES` ("Scenes"), at the bottom center of the patch's canvas, between the zoom controls and the minimap (not inside a sub-patch nor in the immersive view): a button per scene with its name, "Save scene", the glide time ("at once", 1, 2, 4 or 8 s) and "Bars from", the `tempo` Pendulum among those of the patch and of its sub-patches. A click on a scene recalls it; the right button opens rename, "Rewrite with the knobs as they are now" and delete. "Save scene" holds every exposed knob of the sub-patches and every other knob away from its default, except the voices of the Keyboard. The lit scene is the one whose values all the knobs it holds are at: there is no separate state, it is derived from the patch (`frontend/src/features/scenes/`).
 
-## Brani (S4)
+## Songs (S4)
 
-Una traccia ha `scenes`, eventi `{beat, scene, morph_beats}` in ordine di battito (al più 256, `morph_beats` da 0 a 256, 0 se manca), al posto delle curve scritte a mano per ogni manopola; la scena deve esistere nella patch della traccia. Nel render (`backend/app/songs/timeline.py`) un evento diventa cambi di parametro sulla patch srotolata, come un richiamo nella pagina:
+A track has `scenes`, events `{beat, scene, morph_beats}` in order of beat (at most 256, `morph_beats` from 0 to 256, 0 if missing), in place of curves written by hand for every knob; the scene must exist in the track's patch. Both in the backend's render (`backend/app/songs/timeline.py`) and in the page (`engine/bindings/js/song.ts`) an event becomes parameter changes on the unrolled patch, like a recall in the live patch:
 
-- i parametri continui scivolano con `glide_steps` dal valore che hanno in quell'istante al valore della scena in `morph_beats` battiti; una manopola esposta scivola nei parametri che muove;
-- i parametri a scatti cambiano sul primo battito della battuta successiva della griglia del brano (`meter`), o sul battito dell'evento se apre già una battuta;
-- ogni parametro è tenuto da quello che è partito per ultimo: un tratto di curva (da un battito con punti fino al successivo, o la tenuta dopo l'ultimo punto) o un evento scena (dal suo inizio, o dalla battuta per i parametri a scatti). Un evento che arriva mentre ne scivola un altro riparte dal valore raggiunto; un punto di curva dopo l'evento si riprende la manopola; sullo stesso istante vince la scena.
+- continuous parameters glide with `glide_steps` from the value they have at that instant to the scene's value in `morph_beats` beats; an exposed knob glides in the parameters it moves;
+- stepped parameters change on the first beat of the next bar of the song's grid (`meter`), or on the event's beat if it already opens a bar;
+- every parameter is held by whatever started last: a curve segment (from a beat with points to the next one, or the hold after the last point) or a scene event (from its start, or from the bar for stepped parameters). An event that arrives while another glides starts from the value reached; a curve point after the event takes the knob back; at the same instant the scene wins.
 
-Senza eventi scena le curve restano cambi sulle manopole della patch, come prima: i brani già scritti suonano identici. Un cue di Motio diventa un cambio di scena ([concept](../concepts/concept-d-musica.html) #Il ponte con Motio).
+Without scene events curves remain changes on the patch's knobs, as before: songs already written sound identical.
 
 ## MCP
 
-- `get_patch` riporta scene e `tempo`; le istruzioni del server spiegano che una scena è il modo di cambiare carattere a una patch nel tempo, e che in un brano si scrive come evento.
-- `apply_operations` accetta `set_scene`, `remove_scene`, `recall_scene`, `set_tempo`. Un richiamo da un client MCP scivola nella pagina come uno dalla pagina.
-- `set_track` accetta `scenes` sulle tracce dei brani.
+- `get_patch` gives scenes and `tempo`; the server's instructions explain that a scene is the way to change a patch's character over time, and that in a song it is written as an event.
+- `apply_operations` accepts `set_scene`, `remove_scene`, `recall_scene`, `set_tempo`. A recall from an MCP client glides in the page like one from the page.
+- `set_track` accepts `scenes` on the tracks of songs.
 
-## Test
+## Tests
 
-- `contracts/operations/`: le operazioni sulle scene, il richiamo e il suo inverso, i valori tolti con un modulo.
-- `contracts/glide/`: i gradini dello scivolamento (rette, passi interi, durata zero, scala logaritmica), in Vitest e in pytest.
-- Worklet (Vitest con il motore vero): lo scivolamento arriva al valore in `morph_s`, i parametri a scatti cambiano sul battito giusto di un Pendolo.
-- Backend (`backend/tests/test_song_scenes.py`): scivolamento, scelte sulla battuta, manopole esposte, richiamo durante uno scivolamento, curva contro scena, errori; un brano con eventi scena renderizzato identico allo stesso brano con le curve equivalenti scritte a mano; con Postgres e token veri un agente scrive gli eventi con `create_song` e `set_track` e renderizza.
-- E2E: salvare due scene, richiamarle con scivolamento, annullare.
+- `contracts/operations/`: the operations on scenes, the recall and its inverse, the values removed with a module.
+- `contracts/glide/`: the steps of the glide (straight lines, integer steps, zero duration, logarithmic scale), in Vitest and in pytest.
+- Worklet (Vitest with the real engine): the glide reaches the value in `morph_s`, stepped parameters change on the right beat of a Pendulum.
+- Backend (`backend/tests/test_song_scenes.py`): glide, choices on the bar, exposed knobs, a recall during a glide, curve against scene, errors; a song with scene events rendered identical to the same song with the equivalent curves written by hand; with real Postgres and tokens an agent writes the events with `create_song` and `set_track` and renders.
+- E2E: save two scenes, recall them with a glide, undo.

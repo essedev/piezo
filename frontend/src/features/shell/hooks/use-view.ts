@@ -1,46 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
+import { locationOf, pathOf, type Location, type Page } from "../lib/paths";
 
 /**
- * The screens after login: the main menu, the workspace on the live patch, a saved moment, a
- * round of drafts, a song.
+ * The screen the address names, and the ways to go to another: the browser's back button goes
+ * from the workspace, a moment, a round or a song to the main menu.
  */
-export type View = "home" | "patch" | "moment" | "round" | "song";
-
-type Item = "moment" | "round" | "song";
-type Page = Exclude<View, Item>;
-
-const PATHS: Record<Page, string> = { home: "/", patch: "/patch" };
-// The screens of one item: their address names the item.
-const ITEMS: Record<Item, string> = { moment: "momenti", round: "bozze", song: "brani" };
-const ITEM = /^\/(momenti|bozze|brani)\/([0-9a-f-]{36})$/;
-
-interface Location {
-  view: View;
-  // The moment or the round the view shows.
-  item: string | null;
-}
-
-function fromPath(path: string): Location {
-  const match = ITEM.exec(path);
-  if (match) {
-    const view = (Object.keys(ITEMS) as Item[]).find((key) => ITEMS[key] === match[1])!;
-    return { view, item: match[2] };
-  }
-  return { view: path === PATHS.patch ? "patch" : "home", item: null };
-}
-
-function pathOf({ view, item }: Location): string {
-  return view === "home" || view === "patch" ? PATHS[view] : `/${ITEMS[view]}/${item}`;
-}
-
-// The screen follows the address, so a reload keeps it and the browser's back button goes
-// from the workspace, a moment or a round to the main menu. Production serves the page for any
-// unknown path.
 export function useView() {
-  const [location, setLocation] = useState<Location>(() => fromPath(window.location.pathname));
+  const [location, setLocation] = useState<Location>(() => locationOf(window.location.pathname));
 
   useEffect(() => {
-    const onPop = () => setLocation(fromPath(window.location.pathname));
+    // The Italian address of an item becomes the current one, without a step in the history.
+    const here = locationOf(window.location.pathname);
+    if (here.item !== null && pathOf(here) !== window.location.pathname)
+      window.history.replaceState(null, "", pathOf(here));
+    const onPop = () => setLocation(locationOf(window.location.pathname));
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);

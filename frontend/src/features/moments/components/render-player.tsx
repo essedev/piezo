@@ -1,8 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { say } from "@engine/locale";
 import { errorMessage } from "../../../lib/api-client";
-import { useListening } from "../hooks/listening";
+import { useListeningTo } from "../hooks/listening";
 import { renderAudioQuery, useRenderAudio } from "../hooks/use-render-audio";
 import type { Playable } from "../lib/api";
 import type { Slice } from "../lib/waveform";
@@ -16,32 +15,24 @@ interface Props {
 
 /** Play and stop a render, with its outline filling as it plays (the full player only). */
 export function RenderPlayer({ render, label, compact = false }: Props) {
-  const listening = useListening();
+  const listening = useListeningTo(render.id);
   const client = useQueryClient();
   const audio = useRenderAudio(render, !compact);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  const playing = listening.playing === render.id;
+  const { playing } = listening;
 
   const toggle = async () => {
     if (playing) return listening.stop();
-    setLoading(true);
-    setFailed(null);
-    try {
+    await listening.play(async (engine, turn) => {
       const { buffer } = await client.ensureQueryData(renderAudioQuery(render));
-      await listening.play(render, buffer);
-    } catch (error) {
-      setFailed(errorMessage(error));
-    } finally {
-      setLoading(false);
-    }
+      return turn.wanted() ? engine.playBuffer(buffer, () => turn.onEnded(null)) : null;
+    });
   };
   const duration = render.frames / render.sample_rate;
   const button = (
     <button
       type="button"
       onClick={() => void toggle()}
-      disabled={loading}
+      disabled={listening.starting}
       aria-label={
         playing
           ? say(`Stop ${label}`, `Ferma ${label}`)
@@ -63,21 +54,17 @@ export function RenderPlayer({ render, label, compact = false }: Props) {
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-3">
         {button}
-        <Outline
-          slices={audio.data?.slices ?? []}
-          progress={playing ? listening.position / duration : 0}
-        />
+        <Outline slices={audio.data?.slices ?? []} progress={listening.position / duration} />
         <span className="shrink-0 font-mono text-[11px] text-ink-faint tabular-nums">
           {(playing ? listening.position : duration).toFixed(1)} s
         </span>
       </div>
-      {(audio.isError || failed) && (
+      {audio.isError && (
         <p role="alert" className="text-[12px] text-danger">
-          {say("Audio not available:", "Audio non disponibile:")}{" "}
-          {failed ?? errorMessage(audio.error)}.
+          {say("Audio not available:", "Audio non disponibile:")} {errorMessage(audio.error)}.
         </p>
       )}
-      {listening.error && (
+      {listening.error && !audio.isError && (
         <p role="alert" className="text-[12px] text-danger">
           {say("Cannot play:", "Non riesco a suonare:")} {listening.error}.
         </p>

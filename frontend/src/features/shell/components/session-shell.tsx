@@ -122,7 +122,6 @@ function Session({ engine, account, session }: Props & { session: PatchSession }
           catalog={catalog}
           audio={<AudioControls {...audioProps} toggle={false} />}
           message={message}
-          ensureEngine={playback.ensure}
           onHome={showSongs}
         />
       ) : view === "round" && item ? (

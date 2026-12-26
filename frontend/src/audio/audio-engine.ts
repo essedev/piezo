@@ -95,6 +95,7 @@ export class AudioEngine {
   // How to end each thing playing instead, for when the audio goes away under it.
   private readonly endings = new Set<() => void>();
   private closed = false;
+  private held = 0;
 
   private constructor(
     context: AudioContext,
@@ -318,23 +319,43 @@ export class AudioEngine {
     this.instead--;
     if (this.instead > 0 || this.closed) return;
     this.insteadLevels = null;
-    if (this.release) this.settle();
-    else void this.fadeTo(1, 120);
+    this.settle();
+    this.restoreLive(120);
   }
 
-  /** Gives the audio back shortly, if it was started only to listen and nothing plays: also for
-   * who asked for it and then played nothing. */
-  settle(): void {
+  /** Brings the live patch back to its level, unless it has to stay silent: something plays in
+   * its place, or the audio was started only for that. */
+  restoreLive(ms: number): void {
+    if (this.closed || this.release || this.instead > 0) return;
+    void this.fadeTo(1, ms);
+  }
+
+  // Gives the audio back shortly, if it was started only to listen and nothing plays or is about to.
+  private settle(): void {
     setTimeout(() => {
-      if (this.instead === 0) this.release?.();
+      if (this.instead === 0 && this.held === 0) this.release?.();
     }, RELEASE_AFTER_MS);
+  }
+
+  /** Keeps the audio on while something gets ready to play; the function it returns ends that. */
+  hold(): () => void {
+    this.held++;
+    return () => {
+      this.held--;
+      this.settle();
+    };
+  }
+
+  /** Whether the audio was given back: nothing sounds here any more. */
+  get off(): boolean {
+    return this.closed;
   }
 
   /** The audio started only to listen stays on, with the live patch in it. */
   keep(): void {
     if (!this.release) return;
     this.release = null;
-    if (this.instead === 0) void this.fadeTo(1, 120);
+    this.restoreLive(120);
   }
 
   // Plays decoded audio (a moment's render) on this context, straight to the output, with the
@@ -377,59 +398,66 @@ export class AudioEngine {
   ): Promise<Playback> {
     const telemetry = createTelemetry();
     const { peaks } = telemetryViews(telemetry);
-    this.playInstead(() => [peaks[Telemetry.PeakLeft], peaks[Telemetry.PeakRight]]);
-    try {
-      return await this.startSong(song, telemetry, onEnded);
-    } catch (error) {
-      this.backToLive();
-      throw error;
-    }
-  }
-
-  private async startSong(
-    song: { tracks: SongWorkletTrack[]; frames: number },
-    telemetry: SharedArrayBuffer,
-    onEnded: (error: string | null) => void,
-  ): Promise<Playback> {
-    this.songModule ??= this.context.audioWorklet.addModule(songWorkletUrl);
-    await this.songModule;
-    const processorOptions: SongProcessorOptions = { wasm: this.wasm, telemetry, ...song };
-    const node = new AudioWorkletNode(this.context, "piezo-song", {
-      numberOfInputs: 0,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
-      processorOptions,
-    });
-    await new Promise<void>((resolve, reject) => {
-      node.port.onmessage = (event: MessageEvent<FromSongProcessor>) => {
-        if (event.data.type === "ready") resolve();
-        else if (event.data.type === "error") reject(new Error(event.data.message));
-      };
-    });
+    const length = song.frames / this.context.sampleRate;
+    let node: AudioWorkletNode | null = null;
+    let startAt: number | null = null;
     let over = false;
-    const end = () => finish(null);
+    // Ends the wait for the processor: when it is ready, and when there is nothing to wait for.
+    let wake = () => {};
     const finish = (error: string | null) => {
       if (over) return;
       over = true;
       this.endings.delete(end);
-      node.disconnect();
-      node.port.onmessage = null;
+      node?.disconnect();
       this.backToLive();
       onEnded(error);
+      wake();
     };
-    node.port.onmessage = (event: MessageEvent<FromSongProcessor>) => {
-      if (event.data.type === "ended") finish(null);
-      else if (event.data.type === "error") finish(event.data.message);
-    };
+    const end = () => finish(null);
+    this.playInstead(() => [peaks[Telemetry.PeakLeft], peaks[Telemetry.PeakRight]]);
     this.endings.add(end);
-    await this.fadeTo(0, 120);
-    if (!over) node.connect(this.context.destination);
-    const startAt = this.context.currentTime;
-    const length = song.frames / this.context.sampleRate;
+    try {
+      await this.loadSongModule();
+      if (!over) {
+        const processorOptions: SongProcessorOptions = { wasm: this.wasm, telemetry, ...song };
+        node = new AudioWorkletNode(this.context, "piezo-song", {
+          numberOfInputs: 0,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+          processorOptions,
+        });
+        node.port.onmessage = (event: MessageEvent<FromSongProcessor>) => {
+          if (event.data.type === "ready") wake();
+          else if (event.data.type === "ended") finish(null);
+          else finish(event.data.message);
+        };
+        node.onprocessorerror = () => finish(processorStopped());
+        const timer = setTimeout(() => finish(noAnswer()), READY_TIMEOUT_MS);
+        await new Promise<void>((resolve) => (wake = resolve));
+        clearTimeout(timer);
+      }
+      if (!over) await this.fadeTo(0, 120);
+      if (!over) {
+        node?.connect(this.context.destination);
+        startAt = this.context.currentTime;
+      }
+    } catch (error) {
+      finish(error instanceof Error ? error.message : String(error));
+    }
     return {
-      position: () => Math.min(length, Math.max(0, this.context.currentTime - startAt)),
+      position: () =>
+        startAt === null ? 0 : Math.min(length, Math.max(0, this.context.currentTime - startAt)),
       stop: end,
     };
+  }
+
+  // Once per context; a failed load is tried again by the next song.
+  private loadSongModule(): Promise<void> {
+    this.songModule ??= this.context.audioWorklet.addModule(songWorkletUrl).catch((error) => {
+      this.songModule = null;
+      throw error;
+    });
+    return this.songModule;
   }
 
   noteOn(note: number, velocity: number): void {
@@ -482,20 +510,21 @@ export class AudioEngine {
   }
 }
 
+const noAnswer = () =>
+  say(
+    "The audio engine did not answer within 5 seconds.",
+    "Il motore audio non ha risposto entro 5 secondi.",
+  );
+
+const processorStopped = () =>
+  say(
+    "The audio processor stopped with an error.",
+    "Il processore audio si è fermato con un errore.",
+  );
+
 function waitForReady(node: AudioWorkletNode): Promise<void> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      () =>
-        reject(
-          new Error(
-            say(
-              "The audio engine did not answer within 5 seconds.",
-              "Il motore audio non ha risposto entro 5 secondi.",
-            ),
-          ),
-        ),
-      READY_TIMEOUT_MS,
-    );
+    const timer = setTimeout(() => reject(new Error(noAnswer())), READY_TIMEOUT_MS);
     node.port.onmessage = (event: MessageEvent<FromProcessor>) => {
       clearTimeout(timer);
       node.port.onmessage = null;
@@ -513,14 +542,7 @@ function waitForReady(node: AudioWorkletNode): Promise<void> {
     };
     node.onprocessorerror = () => {
       clearTimeout(timer);
-      reject(
-        new Error(
-          say(
-            "The audio processor stopped with an error.",
-            "Il processore audio si è fermato con un errore.",
-          ),
-        ),
-      );
+      reject(new Error(processorStopped()));
     };
   });
 }

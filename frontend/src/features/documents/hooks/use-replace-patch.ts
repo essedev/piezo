@@ -42,7 +42,7 @@ export function useReplacePatch(session: PatchSession, running: AudioEngine | nu
     try {
       setToast({ message, version: await run() });
     } finally {
-      if (running) setTimeout(() => void running.fadeTo(1, 160), 40);
+      if (running) setTimeout(() => void running.restoreLive(160), 40);
     }
   };
 

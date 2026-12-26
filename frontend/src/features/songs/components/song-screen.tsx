@@ -5,10 +5,8 @@ import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { songDuration } from "@engine/song";
 import { formatNumber } from "../../../lib/locale";
-import type { AudioEngine } from "../../../audio/audio-engine";
 import { errorMessage } from "../../../lib/api-client";
-import { useListeningSlot } from "../../engine/hooks/use-listening-slot";
-import { useListening } from "../../moments/hooks/listening";
+import { useListeningTo } from "../../moments/hooks/listening";
 import { SectionNote } from "../../home/components/section";
 import { Logo, Message, ToolButton } from "../../workspace/components/chrome";
 import { useSongEditor } from "../hooks/use-song";
@@ -33,7 +31,6 @@ interface Props {
   catalog: Catalog;
   audio: React.ReactNode;
   message: string | null;
-  ensureEngine: () => Promise<AudioEngine | null>;
   onHome: () => void;
 }
 
@@ -44,13 +41,12 @@ const seconds = (value: number) =>
   });
 
 /** A song, to write and play. */
-export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }: Props) {
-  const editor = useSongEditor(id);
+export function SongScreen({ id, catalog, audio, message, onHome }: Props) {
+  const player = useListeningTo(id);
+  const editor = useSongEditor(id, player.playing || player.starting);
   const { song } = editor;
   const [selected, setSelected] = useState<ClipRef | null>(null);
   const [adding, setAdding] = useState(false);
-  const player = useListeningSlot(ensureEngine);
-  const listening = useListening();
 
   const selectedTrack = selected ? song?.tracks.find((t) => t.id === selected.trackId) : undefined;
   const selectedClip = selected ? selectedTrack?.clips[selected.index] : undefined;
@@ -109,17 +105,17 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
                 onClick={() =>
                   player.playing
                     ? player.stop()
-                    : void player.play(id, (engine, onEnded) =>
+                    : void player.play((engine, { onEnded }) =>
                         engine.playSong(prepareSong(song, catalog, 48000), onEnded),
                       )
                 }
-                disabled={song.tracks.length === 0 || listening.playing !== null || player.starting}
+                disabled={player.starting || (song.tracks.length === 0 && !player.playing)}
                 className="cursor-pointer rounded-block border border-accent px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-accent hover:text-surface disabled:cursor-default disabled:border-line disabled:text-ink-faint disabled:hover:bg-transparent"
               >
                 {player.playing ? say("Stop", "Ferma") : say("Play", "Suona")}
               </button>
               <span className="font-mono text-[11.5px] text-ink-muted">
-                {seconds(player.position ?? 0)} / {seconds(songDuration(song))} s
+                {seconds(player.position)} / {seconds(songDuration(song))} s
               </span>
               <label className="flex items-center gap-1.5 text-[12px] text-ink-muted">
                 Tempo
@@ -163,7 +159,7 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
                 id={id}
                 version={editor.query.data.version}
                 disabled={
-                  editor.saving || !!editor.failure || !!player.playing || !song.tracks.length
+                  editor.saving || !!editor.failure || player.playing || !song.tracks.length
                 }
                 onReload={editor.reload}
               />
@@ -171,7 +167,7 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
             <Timeline
               song={song}
               selected={selected}
-              position={player.position}
+              position={player.playing ? player.position : null}
               onSelect={setSelected}
               onAddClip={(trackId, beat) => {
                 let index = -1;

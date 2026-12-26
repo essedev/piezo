@@ -54,7 +54,7 @@ export function useCopyExample() {
  * one save after the other, each on the version the previous one gave. A save refused (a
  * conflict, an invalid document) stops the saves and says why; reloading takes the server's.
  */
-export function useSongEditor(id: string) {
+export function useSongEditor(id: string, playing: boolean) {
   const client = useQueryClient();
   const query = useQuery({
     queryKey: [...SONGS_KEY, "document", id],
@@ -70,6 +70,8 @@ export function useSongEditor(id: string) {
   const latest = useRef<Song | null>(null);
   const version = useRef<number | null>(null);
   const chain = useRef<Promise<void>>(Promise.resolve());
+  // While the user takes the server's document there is nothing to edit: it replaces everything.
+  const reloading = useRef(false);
   const loaded = query.data;
   useEffect(() => {
     if (loaded && latest.current === null) {
@@ -83,7 +85,7 @@ export function useSongEditor(id: string) {
   const edit = useCallback(
     (change: (song: Song) => Song) => {
       const base = latest.current;
-      if (!base) return;
+      if (!base || reloading.current) return;
       const next = change(base);
       if (next === base) return;
       latest.current = next;
@@ -108,6 +110,12 @@ export function useSongEditor(id: string) {
 
   const reload = useMutation({
     mutationFn: () => fetchSongDocument(id),
+    onMutate: () => {
+      reloading.current = true;
+    },
+    onSettled: () => {
+      reloading.current = false;
+    },
     onSuccess: (fresh) => {
       client.setQueryData([...SONGS_KEY, "document", id], fresh);
       latest.current = fresh.document;
@@ -118,14 +126,17 @@ export function useSongEditor(id: string) {
   });
 
   // An agent may be changing the song meanwhile: its version is looked at now and then, and on
-  // coming back to the page. A newer one is loaded, unless there are edits of the page's own: those
-  // are saved, or refused, first.
+  // coming back to the page. A newer one is loaded, unless there are edits of the page's own (those
+  // are saved, or refused, first) or it is playing: what is on screen is what is heard.
   const listed = useQuery({
     queryKey: [...SONGS_KEY, "list"],
     queryFn: fetchSongs,
     refetchInterval: FOLLOW_EVERY_MS,
   });
   const { refetch } = listed;
+  // One document at a time, however slow, and only if it still fits when it arrives.
+  const following = useRef(false);
+  const held = useRef(false);
   useEffect(() => {
     const look = () => void refetch();
     window.addEventListener("focus", look);
@@ -133,13 +144,15 @@ export function useSongEditor(id: string) {
   }, [refetch]);
   const newest = listed.data?.find((s) => s.id === id)?.version;
   useEffect(() => {
-    if (newest === undefined || saving || failure) return;
+    held.current = saving || failure !== null || playing;
+    if (newest === undefined || held.current || following.current) return;
     if (version.current === null || newest <= version.current) return;
     const before = latest.current;
-    let current = true;
+    following.current = true;
     void fetchSongDocument(id).then(
       (fresh) => {
-        if (!current || latest.current !== before) return;
+        following.current = false;
+        if (held.current || reloading.current || latest.current !== before) return;
         if (version.current === null || fresh.version <= version.current) return;
         latest.current = fresh.document;
         version.current = fresh.version;
@@ -147,12 +160,11 @@ export function useSongEditor(id: string) {
         client.setQueryData([...SONGS_KEY, "document", id], fresh);
       },
       // Not reached: the next look tries again.
-      () => undefined,
+      () => {
+        following.current = false;
+      },
     );
-    return () => {
-      current = false;
-    };
-  }, [client, id, newest, saving, failure, listed.dataUpdatedAt]);
+  }, [client, id, newest, saving, failure, playing, listed.dataUpdatedAt]);
 
   return {
     query,

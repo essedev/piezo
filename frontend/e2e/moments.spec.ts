@@ -68,6 +68,29 @@ test("record a moment, find it in the library, listen, judge it and open its pat
   await expect(library.getByRole("button", { name: "Ascolta Tre note" })).toBeVisible({
     timeout: 1000,
   });
+  // Left while its audio is still on the way, it never plays: the audio goes off by itself.
+  await page.addInitScript(() => {
+    const played = Object.assign(window, { played: 0 });
+    window.AudioBufferSourceNode = class extends AudioBufferSourceNode {
+      constructor(context: BaseAudioContext, options?: AudioBufferSourceOptions) {
+        super(context, options);
+        played.played++;
+      }
+    };
+  });
+  await page.reload();
+  await page.route("**/renders/*/audio", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  const arrived = page.waitForResponse("**/renders/*/audio");
+  await library.getByRole("button", { name: "Ascolta Tre note" }).click();
+  await page.getByRole("button", { name: "Riprendi" }).click();
+  await arrived;
+  await expect(page.getByRole("button", { name: "Stato dell'audio: spento" })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { played: number }).played)).toBe(0);
+  await page.unroute("**/renders/*/audio");
+  await page.getByRole("button", { name: "Menu principale" }).click();
   await library.getByRole("button", { name: "Apri il momento Tre note" }).click();
   await expect(page).toHaveURL(/\/moments\/[0-9a-f-]{36}$/);
 

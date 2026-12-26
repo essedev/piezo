@@ -62,6 +62,7 @@ After the first version ([features/songs.md](features/songs.md) #The page (P5)):
 
 ## Emotions
 
+- A judgment that says "I like it" apart from valence: today the taste of a voice (`_taste` in `backend/app/library/voices.py`) counts a positive valence as liking, so a piece that was meant to be dark and came out right lowers the voices it plays
 - Measured features mapped to valence and arousal, as [ARCHITECTURE](ARCHITECTURE.md) #Key decisions plans (Emotions without fine-tuning): it was left out of wave 1
 - A baseline with the mood models of Essentia (trained on whole songs: on isolated sounds they are often wrong)
 - A small personal model trained on the judgments, when there are a few hundred of them

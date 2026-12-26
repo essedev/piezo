@@ -1,5 +1,5 @@
-// "Aggiungi traccia": a saved patch of the library becomes a new track of the song, a copy
-// linked to the patch it came from, as for an agent's set_track with patch_id.
+// "Aggiungi traccia": a voice between a keyboard and a speaker, or a saved patch of the library,
+// becomes a new track of the song, as for an agent's set_track with voice or patch_id.
 import { useState } from "react";
 import { parsePatch } from "@engine/patch";
 import type { Catalog } from "@engine/piezo_engine";
@@ -8,6 +8,9 @@ import { errorMessage } from "../../../lib/api-client";
 import { Dialog, DialogButton, DialogButtons } from "../../documents/components/dialog";
 import { useLibrary } from "../../documents/hooks/use-library";
 import { fetchSavedPatch } from "../../documents/lib/api";
+import { VoiceList } from "../../subpatch/components/voice-list";
+import { useVoices } from "../../subpatch/hooks/use-voices";
+import { fetchInstrument, type LibraryVoice } from "../../subpatch/lib/voices-api";
 import { addTrack } from "../lib/edit";
 
 interface Props {
@@ -16,21 +19,23 @@ interface Props {
   onClose: () => void;
 }
 
-/** Chooses a saved patch to play on a new track. */
+/** Chooses a voice or a saved patch to play on a new track. */
 export function AddTrackDialog({ catalog, onAdd, onClose }: Props) {
   const library = useLibrary();
-  const patches = library.query.data;
+  const voices = useVoices();
+  // A saved voice is in the list above, playable; on its own it has no speaker.
+  const voiceIds = new Set(voices.data?.map((v) => v.id));
+  const patches = library.query.data?.filter((patch) => !voiceIds.has(patch.id));
   const [loading, setLoading] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
-  const add = async (id: string, name: string) => {
+  const add = async (id: string, name: string, graph: () => Promise<unknown>, source = true) => {
     setLoading(id);
     setFailed(null);
     try {
-      const saved = await fetchSavedPatch(id);
-      const parsed = parsePatch(saved.graph, catalog);
+      const parsed = parsePatch(await graph(), catalog);
       if (!parsed.ok) throw new Error(parsed.errors.join("; "));
-      onAdd((song) => addTrack(song, name, parsed.patch, id));
+      onAdd((song) => addTrack(song, name, parsed.patch, source ? id : null));
       onClose();
     } catch (error) {
       setFailed(`«${name}»: ${errorMessage(error)}`);
@@ -38,39 +43,47 @@ export function AddTrackDialog({ catalog, onAdd, onClose }: Props) {
       setLoading(null);
     }
   };
+  // A factory voice is no saved patch: its definition says where the track comes from.
+  const addVoice = (voice: LibraryVoice) =>
+    add(voice.id, voice.name, async () => (await fetchInstrument(voice.id)).patch, !voice.factory);
 
   return (
     <Dialog title="Aggiungi traccia" onClose={onClose}>
       <p className="text-[12.5px] leading-relaxed text-ink-muted">
-        La traccia suona una copia della patch: cambiare la patch salvata dopo non cambia il brano.
+        La traccia suona una copia della voce o della patch: cambiare l&apos;originale dopo non
+        cambia il brano.
       </p>
-      {library.query.isPending && <p className="text-[12.5px] text-ink-muted">Carico le patch…</p>}
+      <VoiceList onChoose={(voice) => void addVoice(voice)} busy={loading} />
       {library.query.isError && (
         <p role="alert" className="text-[12px] text-danger">
           Patch non caricate: {errorMessage(library.query.error)}.
         </p>
       )}
-      {patches?.length === 0 && (
-        <p className="text-[12.5px] text-ink-muted">
-          Non hai patch salvate: salvane una dal canvas e torna qui.
-        </p>
-      )}
       {patches && patches.length > 0 && (
-        <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-          {patches.map((patch) => (
-            <li key={patch.id}>
-              <button
-                type="button"
-                disabled={loading !== null}
-                onClick={() => void add(patch.id, patch.name)}
-                className="w-full cursor-pointer rounded-block border border-line px-3 py-2 text-left text-[13px] text-ink hover:border-line-strong hover:bg-surface disabled:cursor-default"
-              >
-                {patch.name}
-                {loading === patch.id && <span className="ml-2 text-ink-faint">…</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <section className="flex flex-col gap-2">
+          <h3 className="text-[12px] text-ink-muted">Le tue patch</h3>
+          <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+            {patches.map((patch) => (
+              <li key={patch.id}>
+                <button
+                  type="button"
+                  disabled={loading !== null}
+                  onClick={() =>
+                    void add(
+                      patch.id,
+                      patch.name,
+                      async () => (await fetchSavedPatch(patch.id)).graph,
+                    )
+                  }
+                  className="w-full cursor-pointer rounded-block border border-line px-3 py-2 text-left text-[13px] text-ink hover:border-line-strong hover:bg-surface disabled:cursor-default"
+                >
+                  {patch.name}
+                  {loading === patch.id && <span className="ml-2 text-ink-faint">…</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {failed && (
         <p role="alert" className="text-[12px] text-danger">

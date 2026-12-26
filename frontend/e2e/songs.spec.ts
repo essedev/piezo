@@ -71,3 +71,20 @@ test("a song written by hand in the page: a track, a clip, notes, played and kep
   ).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });
+
+test("a factory voice becomes a track that plays, with nothing saved before", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nuovo brano" }).click();
+  await page.getByRole("button", { name: "Aggiungi traccia" }).click();
+  const dialog = page.getByRole("dialog", { name: "Aggiungi traccia" });
+  await dialog.getByRole("searchbox", { name: "Cerca una voce" }).fill("acid");
+  await picture(page, "voci-di-fabbrica");
+  await dialog.getByRole("button", { name: /^Acid bass/ }).click();
+  const lane = page.getByRole("group", { name: "Traccia Acid bass" });
+  await lane.click({ position: { x: 30, y: 30 } });
+  const roll = page.getByRole("region", { name: "Piano roll" });
+  await roll.getByRole("button", { name: "Do4 al passo 1", exact: true }).click();
+  await page.getByRole("button", { name: "Suona" }).click();
+  await expect(page.getByText(/^[1-9],\d \/ /)).toBeVisible();
+  await page.getByRole("button", { name: "Ferma" }).click();
+});

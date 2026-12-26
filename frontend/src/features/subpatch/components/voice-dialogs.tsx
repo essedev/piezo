@@ -9,7 +9,8 @@ import type { Operation } from "../../patch/lib/operations";
 import { useSaveVoice, useVoices } from "../hooks/use-voices";
 import { insideAsPatch } from "../lib/subpatch";
 import { NotAVoice, insertVoiceOps, refreshVoiceOps } from "../lib/voice";
-import type { LibraryVoice, VoiceTaste } from "../lib/voices-api";
+import type { LibraryVoice } from "../lib/voices-api";
+import { VoiceList } from "./voice-list";
 
 /** What the user asked of the library of voices, from the canvas menu. */
 export type VoiceRequest =
@@ -34,26 +35,7 @@ export function VoiceDialog(props: Props) {
   return <SaveVoice {...props} definition={request.definition} />;
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-function tasteText(taste: VoiceTaste): string {
-  if (taste.judged === 0) return "Mai giudicata";
-  const liked = `Piaciuta ${taste.liked === 1 ? "1 volta" : `${taste.liked} volte`} su ${taste.judged}`;
-  return taste.words.length > 0 ? `${liked} · ${taste.words.join(", ")}` : liked;
-}
-
-function faceText(voice: LibraryVoice): string {
-  return [
-    plural(voice.inputs.length, "ingresso", "ingressi"),
-    plural(voice.outputs.length, "uscita", "uscite"),
-    plural(voice.knobs.length, "manopola", "manopole"),
-  ].join(", ");
-}
-
 function InsertVoice({ patch, catalog, apply, onClose, at }: Props & { at: Position }) {
-  const voices = useVoices();
   const [failed, setFailed] = useState<string | null>(null);
   const insert = (voice: LibraryVoice) => {
     try {
@@ -67,37 +49,11 @@ function InsertVoice({ patch, catalog, apply, onClose, at }: Props & { at: Posit
   return (
     <Dialog title="Voci dalla libreria" onClose={onClose}>
       <p className="text-[12.5px] leading-relaxed text-ink-muted">
-        Le patch salvate con almeno un&apos;Uscita entrano qui come sub-patch. Prima le voci dei
-        momenti e dei brani che ti sono piaciuti.
+        Entrano nella patch come sub-patch: le voci di piezo, pronte da suonare, e le tue patch
+        salvate con almeno un&apos;Uscita. Prima quelle dei momenti e dei brani che ti sono
+        piaciuti.
       </p>
-      {voices.isPending && <p className="text-[12.5px] text-ink-muted">Carico le voci…</p>}
-      {voices.isError && (
-        <p role="alert" className="text-[12px] text-danger">
-          Voci non caricate: {errorMessage(voices.error)}.
-        </p>
-      )}
-      {voices.data?.length === 0 && (
-        <p className="text-[12.5px] text-ink-muted">
-          Nessuna voce in libreria: salva una sub-patch come voce dal suo menu.
-        </p>
-      )}
-      {voices.data && voices.data.length > 0 && (
-        <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-          {voices.data.map((voice) => (
-            <li key={voice.id}>
-              <button
-                type="button"
-                onClick={() => insert(voice)}
-                className="flex w-full cursor-pointer flex-col gap-0.5 rounded-block border border-line px-3 py-2 text-left hover:border-line-strong hover:bg-surface focus-visible:outline-1 focus-visible:outline-accent"
-              >
-                <span className="text-[13px] text-ink">{voice.name}</span>
-                <span className="text-[11.5px] text-ink-muted">{tasteText(voice.taste)}</span>
-                <span className="font-mono text-[10.5px] text-ink-faint">{faceText(voice)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <VoiceList onChoose={insert} />
       {failed && (
         <p role="alert" className="text-[12px] text-danger">
           Voce non inserita: {failed}.

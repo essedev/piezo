@@ -1,8 +1,8 @@
 """The mix of a song beyond each track's fixed gain and balance (docs/features/songs.md #Mix):
 a track's level curve, the limiter on the mix and the loudness it is brought to.
 
-Both act on the audio after the engine, as the gain does: a stem is still the track as the
-engine played it. The level curve moves in steps every AUTOMATION_STEP_S along its ramps, in
+The level and limiter act after the engine, as the gain does.
+The level curve moves in steps every AUTOMATION_STEP_S along its ramps, in
 dB, as the curves of the knobs do; its bottom (GAIN_DB_RANGE[0]) is silence. The limiter keeps
 the mix's peaks under a ceiling, looking a little ahead so the gain is down before a peak comes.
 """
@@ -49,8 +49,29 @@ def level_envelope(
     return envelope
 
 
+def wrap_tail(channel: NDArray[np.float32], frames: int, rate: int) -> NDArray[np.float32]:
+    """Add the continuation to the opening, with short cosine fades at both cut edges.
+
+    The first sample is the next one after the last, even for an oscillator that starts
+    away from zero. The fade at the tail cut avoids a second seam inside the loop.
+    """
+    body = channel[:frames].copy()
+    tail = channel[frames:].copy()
+    attack = min(frames, max(2, round(rate * 0.001)))
+    fade = min(len(tail), max(2, round(rate * 0.05)))
+    body[:attack] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, attack))
+    tail[-fade:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, fade))
+    body[: len(tail)] += tail
+    return body
+
+
 def limit(
-    left: NDArray[np.float32], right: NDArray[np.float32], ceiling_db: float, sample_rate: int
+    left: NDArray[np.float32],
+    right: NDArray[np.float32],
+    ceiling_db: float,
+    sample_rate: int,
+    *,
+    loop: bool = False,
 ) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
     """The mix with its peaks held under ceiling_db: the gain falls before a peak, by looking
     LIMITER_LOOKAHEAD_S ahead, and comes back over LIMITER_RELEASE_S."""
@@ -65,19 +86,25 @@ def limit(
     block_peak = padded.reshape(blocks, LIMITER_BLOCK).max(axis=1)
     # Each block needs the gain that holds every peak from it to the end of the lookahead.
     ahead = max(1, math.ceil(LIMITER_LOOKAHEAD_S * sample_rate / LIMITER_BLOCK))
+    if loop:
+        block_peak = np.pad(block_peak, (0, ahead), mode="wrap")
     window = np.array([block_peak[i : i + ahead + 1].max() for i in range(blocks)])
     wanted = np.minimum(1.0, ceiling / np.maximum(window, 1e-12))
     release = math.exp(-LIMITER_BLOCK / (LIMITER_RELEASE_S * sample_rate))
     gains = np.empty(blocks)
     gain = 1.0
-    for i, target in enumerate(wanted):
+    # Start at the deepest reduction. Its gain is independent of the previous block.
+    start = int(np.argmin(wanted)) if loop else 0
+    for offset in range(blocks):
+        i = (start + offset) % blocks
+        target = wanted[i]
         # Down at once, back up slowly.
         gain = target if target < gain else target + (gain - target) * release
         gains[i] = gain
     # From block to block in a straight line, never above what either end allows.
     centers = np.arange(blocks) * LIMITER_BLOCK
     per_sample = np.minimum(
-        np.interp(np.arange(frames), centers, gains),
+        np.interp(np.arange(frames), centers, gains, period=frames if loop else None),
         np.repeat(gains, LIMITER_BLOCK)[:frames],
     ).astype(np.float32)
     return left * per_sample, right * per_sample
@@ -93,6 +120,8 @@ def master(
     sample_rate: int,
     limiter_db: float | None,
     loudness_target: float | None,
+    *,
+    loop: bool = False,
 ) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
     """The mix as it leaves the song: brought to loudness_target LUFS, then limited. A target
     always limits (at limiter_db, or DEFAULT_CEILING_DB), since raising the level raises the
@@ -102,17 +131,21 @@ def master(
         limiter_db if limiter_db is not None or loudness_target is None else DEFAULT_CEILING_DB
     )
     if loudness_target is None:
-        return (left, right) if ceiling is None else limit(left, right, ceiling, sample_rate)
+        return (
+            (left, right)
+            if ceiling is None
+            else limit(left, right, ceiling, sample_rate, loop=loop)
+        )
     assert ceiling is not None
     measured = loudness_lufs(left, right, sample_rate)
     if measured is None:
         return left, right
     gain = 10.0 ** ((loudness_target - measured) / 20.0)
     out_left, out_right = limit(
-        left * np.float32(gain), right * np.float32(gain), ceiling, sample_rate
+        left * np.float32(gain), right * np.float32(gain), ceiling, sample_rate, loop=loop
     )
     reached = loudness_lufs(out_left, out_right, sample_rate)
     if reached is None:
         return out_left, out_right
     gain *= 10.0 ** ((loudness_target - reached) / 20.0)
-    return limit(left * np.float32(gain), right * np.float32(gain), ceiling, sample_rate)
+    return limit(left * np.float32(gain), right * np.float32(gain), ceiling, sample_rate, loop=loop)

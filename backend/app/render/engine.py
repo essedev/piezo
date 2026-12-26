@@ -65,7 +65,36 @@ def flac_of(left: NDArray[np.float32], right: NDArray[np.float32], sample_rate: 
 
 def samples_sha256(left: NDArray[np.float32], right: NDArray[np.float32]) -> str:
     """The SHA-256 of float32 samples, left channel then right, as the identity tests hash."""
-    return hashlib.sha256(left.tobytes() + right.tobytes()).hexdigest()
+    digest = hashlib.sha256()
+    for channel in (left, right):
+        digest.update(np.ascontiguousarray(channel))
+    return digest.hexdigest()
+
+
+def play(
+    patch: dict[str, Any],
+    notes: list[dict[str, Any]],
+    duration_s: float,
+    params: list[dict[str, Any]] | None,
+) -> tuple[NDArray[np.float32], NDArray[np.float32], str]:
+    """Raw engine samples, before a song applies track controls and measures the result."""
+    version = host.engine_version()
+    engine = host.configured_engine(RENDER_SAMPLE_RATE)
+    # The engine plays the patch with its sub-patches unrolled, as in the page.
+    parsed = Patch.model_validate(patch)
+    sound = unroll_patch(parsed, get_catalog()).sound
+    changes = [
+        {"time_s": p["time_s"], **change}
+        for p in params or []
+        for change in unrolled_params(parsed, get_catalog(), p["module"], p["param"], p["value"])
+    ]
+    try:
+        left_array, right_array = engine.render_moment(sound, notes, duration_s, changes)
+    except RuntimeError as error:  # EngineError: the queue cannot hold one instant's events
+        raise RenderFailed("troppe note nello stesso istante: il motore non le contiene") from error
+    left = np.frombuffer(left_array, dtype=np.float32)
+    right = np.frombuffer(right_array, dtype=np.float32)
+    return left, right, version
 
 
 def render(
@@ -84,22 +113,7 @@ def render(
     `params` are timed parameter changes {time_s, module, param, value} of modules of the
     patch, checked by the caller (a song's automation).
     """
-    version = host.engine_version()
-    engine = host.configured_engine(RENDER_SAMPLE_RATE)
-    # The engine plays the patch with its sub-patches unrolled, as in the page.
-    parsed = Patch.model_validate(patch)
-    sound = unroll_patch(parsed, get_catalog()).sound
-    changes = [
-        {"time_s": p["time_s"], **change}
-        for p in params or []
-        for change in unrolled_params(parsed, get_catalog(), p["module"], p["param"], p["value"])
-    ]
-    try:
-        left_array, right_array = engine.render_moment(sound, notes, duration_s, changes)
-    except RuntimeError as error:  # EngineError: the queue cannot hold one instant's events
-        raise RenderFailed("troppe note nello stesso istante: il motore non le contiene") from error
-    left = np.frombuffer(left_array, dtype=np.float32)
-    right = np.frombuffer(right_array, dtype=np.float32)
+    left, right, version = play(patch, notes, duration_s, params)
     digest = samples_sha256(left, right)
     starts = [n["time_s"] for n in notes] if keyboard_hears else None
     features = measure(left, right, RENDER_SAMPLE_RATE, note_starts=starts, tempo_bpm=tempo_bpm)

@@ -193,7 +193,7 @@ def song_summary(
     }
 
 
-async def _song(session: AsyncSession, user: CurrentUser, song_id: uuid.UUID) -> SavedSong:
+async def song_for(session: AsyncSession, user: CurrentUser, song_id: uuid.UUID) -> SavedSong:
     try:
         return await get_song(session, user.id, song_id)
     except SongNotFound:
@@ -226,7 +226,7 @@ async def get_songs(user: CurrentUser, session: SessionDep) -> list[SongSummary]
 @router.get("/{song_id}")
 async def get_one(song_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> SongDetail:
     """A song with its tracks (no patches), its listenable renders and its judgments."""
-    row = await _song(session, user, song_id)
+    row = await song_for(session, user, song_id)
     renders = (await taste.listenable_renders(session, [row.id])).get(row.id, [])
     judged = (await taste.judgments_of(session, [row.id])).get(row.id, [])
     song = Song.model_validate(row.document)
@@ -257,7 +257,7 @@ async def get_audio(
     song_id: uuid.UUID, render_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> Response:
     """The mix of a render, as FLAC; it never changes, so the browser may keep it."""
-    row = await _song(session, user, song_id)
+    row = await song_for(session, user, song_id)
     render = await render_for(session, row, render_id)
     audio = await taste.mix_audio(session, render)
     return Response(
@@ -280,7 +280,7 @@ async def judge(
 ) -> SongJudgmentView:
     """Records the user's judgment of a render of the song and keeps that render; 422 if the
     judgment says nothing, 409 when no more renders can be kept."""
-    row = await _song(session, user, song_id)
+    row = await song_for(session, user, song_id)
     render = await render_for(session, row, render_id)
     words = clean_words(body.words)
     note = clean_note(body.note)
@@ -310,7 +310,7 @@ async def deletejudged_view(
     song_id: uuid.UUID, annotation_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> None:
     """Deletes a judgment (soft); the render it kept stays kept."""
-    row = await _song(session, user, song_id)
+    row = await song_for(session, user, song_id)
     try:
         await taste.delete_judgment(session, row, annotation_id)
     except taste.JudgmentNotFound:
@@ -327,7 +327,7 @@ async def similar(
 ) -> list[SimilarSong]:
     """The other songs that sound most like this one, closest first; 409 while the song has
     no embedding (never rendered with the CLAP model)."""
-    row = await _song(session, user, song_id)
+    row = await song_for(session, user, song_id)
     if row.audio_embedding is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Il brano non ha ancora un render misurato con CLAP."
@@ -358,7 +358,7 @@ async def post_song(
 @router.get("/{song_id}/document")
 async def get_document(song_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> SongDocument:
     """A song whole, its patches brought to the current schema."""
-    row = await _song(session, user, song_id)
+    row = await song_for(session, user, song_id)
     document = Song.model_validate(row.document).to_json()
     return SongDocument(id=row.id, title=row.title, version=row.version, document=document)
 

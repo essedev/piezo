@@ -287,7 +287,7 @@ Un minuto di audio sono al più qualche MB; un momento di pochi secondi, qualche
 
 ### audio_file
 
-Un file FLAC dietro un link temporaneo, per i client MCP: il render di `render_audio` o il mix e le tracce di un render di brano (`song_render`). Il link è `PUBLIC_URL/api/audio/<token>` e si scarica senza sessione, con una GET qualsiasi. Scade dopo 24 ore; ogni nuovo file cancella prima quelli scaduti, e i file non scaduti di un utente pesano al più 1 GiB insieme.
+Un file audio dietro un link temporaneo, per i client MCP: il render di `render_audio` o il mix e le tracce di un render di brano (`song_render`). Il link è `PUBLIC_URL/api/audio/<token>` e si scarica senza sessione, con una GET qualsiasi. Scade dopo 24 ore; ogni nuovo file cancella prima quelli scaduti, e i file non scaduti di un utente pesano al più 1 GiB insieme.
 
 | Campo | Tipo | Note |
 |-------|------|------|
@@ -298,9 +298,10 @@ Un file FLAC dietro un link temporaneo, per i client MCP: il render di `render_a
 | token | TEXT | unico: la parte segreta del link (`token_urlsafe(32)`) |
 | link_expires_at | TIMESTAMPTZ | scadenza del link pubblico, anche quando il proprietario conserva il mix |
 | filename | TEXT | il nome del file scaricato |
-| media_type | TEXT | `audio/flac` |
+| media_type | TEXT | `audio/flac` per il mix e i render singoli, `audio/wav` per le tracce float32 |
+| wav | BYTEA | nullable, solo sui nuovi mix di brani. WAV a 24 bit ricavato dai campioni float, letto solo al download |
 | content | BYTEA | i byte del file |
-| byte_size | INT | la dimensione, per la quota senza leggere `content` |
+| byte_size | INT | dimensione di `content`. Per la quota si somma anche la lunghezza di `wav` |
 | sample_rate | INT | 48000 |
 | frames | INT | campioni per canale |
 | samples_sha256 | TEXT | SHA-256 dei campioni float32, come in `render` |
@@ -359,6 +360,8 @@ Un render di una versione di un brano: mix e, a richiesta, tracce separate, i cu
 | document | JSONB | copia del documento a quella versione: il brano può cambiare mentre si renderizza |
 | engine_version | TEXT | SHA-256 di `engine.wasm` |
 | stems | BOOLEAN | se tiene anche un file per traccia |
+| stems_token | TEXT | nullable, unico, token dello ZIP valido finché sono disponibili tutte le tracce |
+| loop | BOOLEAN | coda ripiegata sull’inizio, falso per i render precedenti |
 | status | TEXT | `queued`, `rendering`, `done` o `failed` (vincolo `CHECK`), indice: all'avvio quelli in attesa o in corso diventano `failed` |
 | progress | DOUBLE | da 0 a 1 (vincolo `CHECK`) |
 | error | TEXT | nullable: perché è fallito, in italiano |

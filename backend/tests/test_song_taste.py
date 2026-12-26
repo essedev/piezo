@@ -213,6 +213,10 @@ async def test_retention_neither_renews_a_link_nor_reuses_missing_stems(
                 .values(link_expires_at=past)
             )
         assert (await page.get(mix["url"])).status_code == 404
+        assert (await page.get(first["wav_url"])).status_code == 404
+        assert (await page.get(first["stems_zip_url"])).status_code == 404
+        assert (await page.get(f"{url}/download/wav")).status_code == 200
+        assert (await page.get(f"{url}/download/stems.zip")).status_code == 404
         assert (await page.get(f"{url}/audio")).status_code == 200
         _, old = await call_tool(page, token, "get_song_render", {"render_id": rid})
         assert old["mix"]["audio"] is None

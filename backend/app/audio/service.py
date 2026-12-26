@@ -1,8 +1,8 @@
 """Audio files behind temporary links: stored when a render is asked for, served by token until
 they expire, then deleted.
 
-Every store deletes the expired files first, so the table holds at most a day of renders, and
-caps what one user keeps at once.
+Every store deletes expired files first and caps temporary storage per user. Kept mixes
+stay available to the owner beyond the lifetime of the public token.
 """
 
 import secrets
@@ -94,16 +94,20 @@ async def store_audio(
     expires_at: datetime | None = None,
     song_render_id: uuid.UUID | None = None,
     track_id: str | None = None,
+    wav: bytes | None = None,
 ) -> AudioFile:
     """A new file of the user with a fresh link, flushed; AudioQuota when it does not fit."""
     now = datetime.now(UTC)
     await purge_expired(session, now)
     used = await session.scalar(
-        select(func.coalesce(func.sum(AudioFile.byte_size), 0)).where(
-            AudioFile.user_id == user_id, AudioFile.expires_at > now
-        )
+        select(
+            func.coalesce(
+                func.sum(AudioFile.byte_size + func.coalesce(func.octet_length(AudioFile.wav), 0)),
+                0,
+            )
+        ).where(AudioFile.user_id == user_id, AudioFile.expires_at > now)
     )
-    if (used or 0) + len(content) > MAX_BYTES_PER_USER:
+    if (used or 0) + len(content) + len(wav or b"") > MAX_BYTES_PER_USER:
         raise AudioQuota
     row = AudioFile(
         user_id=user_id,
@@ -113,6 +117,7 @@ async def store_audio(
         filename=filename,
         media_type=media_type,
         content=content,
+        wav=wav,
         byte_size=len(content),
         sample_rate=sample_rate,
         frames=frames,

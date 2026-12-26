@@ -1,8 +1,7 @@
 """Table of the audio files an MCP client downloads by a temporary link (audio_file).
 
-A file is a render made on request (render_audio, a song's mix or tracks), not part of the
-user's library: it expires, and expired rows are deleted, because the same engine renders the
-same samples again from what made them (docs/DATABASE_SCHEMA.md#audio_file).
+A file is a render made on request (render_audio, a song's mix or tracks). Its public token
+expires independently of the owner's retained audio (docs/DATABASE_SCHEMA.md#audio_file).
 """
 
 import uuid
@@ -15,7 +14,7 @@ from app.core.db import Record
 
 
 class AudioFile(Record):
-    """One FLAC file behind a temporary link."""
+    """A FLAC or a floating-point WAV stem behind a temporary link."""
 
     __tablename__ = "audio_file"
     __table_args__ = (
@@ -38,6 +37,8 @@ class AudioFile(Record):
     filename: Mapped[str] = mapped_column(Text)
     media_type: Mapped[str] = mapped_column(Text)
     content: Mapped[bytes] = mapped_column(LargeBinary)
+    # The mix in 24-bit PCM, encoded from the master alongside its 16-bit listening copy.
+    wav: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     byte_size: Mapped[int] = mapped_column(Integer)
     sample_rate: Mapped[int] = mapped_column(Integer)
     frames: Mapped[int] = mapped_column(Integer)

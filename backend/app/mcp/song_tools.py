@@ -14,8 +14,10 @@ from typing import Annotated, Any
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.audio.service import AUDIO_PATH
 from app.clap.encoder import ClapUnavailable
 from app.clap.runtime import text_embedding
+from app.core.config import get_settings
 from app.engine.catalog import get_catalog
 from app.library.given import given_patch
 from app.library.names import InvalidName, checked_name
@@ -722,6 +724,7 @@ async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
         "status": row.status,
         "progress": row.progress,
         "stems": row.stems,
+        "loop": row.loop,
         "engine_version": row.engine_version,
         "expires_at": None if row.expires_at is None else row.expires_at.isoformat(),
         "kept": row.expires_at is None,
@@ -738,6 +741,15 @@ async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
     mix = report["mix"]
     mix_link = files.get(None)
     data["duration_s"] = report["duration_s"]
+    if "frames" in report:
+        data["frames"] = report["frames"]
+        data["sample_rate"] = report["sample_rate"]
+        if mix_link:
+            data["wav_url"] = f"{mix_link.url}/wav"
+        if row.stems_token and all(t["id"] in files for t in report["tracks"]):
+            base = f"{get_settings().public_url}{AUDIO_PATH}"
+            data["stems_zip_url"] = f"{base}/{row.stems_token}/stems.zip"
+        data["stems"] = "stems_zip_url" in data
     data["mix"] = {
         "audio": mix_link.to_json() if mix_link else None,
         "samples_sha256": mix["samples_sha256"],
@@ -773,24 +785,27 @@ async def _render_state(call: McpCall, row: SongRender) -> dict[str, Any]:
 async def render_song_tool(
     song_id: SongId,
     stems: Annotated[
-        bool, Field(description="Also a FLAC of each track, as heard in the mix but alone.")
+        bool,
+        Field(description="ZIP of aligned float WAVs with gain, pan and level, before master."),
     ] = False,
     wait_s: Wait = DEFAULT_WAIT_S,
     window: SongWindow = None,
+    loop: Annotated[
+        bool, Field(description="Wrap releases onto the start at the same length.")
+    ] = False,
 ) -> str:
     """Renders a song's current version with the engine the browser runs: every unmuted track
-    on its own, summed into a stereo mix with its gain and balance. When done: a FLAC link for
-    the mix (and each track with stems), downloadable without login for a day, the measures
+    mixed in stereo. mix.audio is FLAC, wav_url is 24-bit WAV at 48 kHz. With stems,
+    stems_zip_url contains the pre-master tracks. Links expire after one day. Includes measures
     of the mix (clipping included) and of each track, and over time: mix.curve has a point per
     bar (level, peak, brightness, onsets), each track its levels_dbfs per bar, and
     mix.features.attack.onset_times_s when each sound starts. Polyphonic patches render at
     about real time, so a long song takes minutes: this waits up to wait_s seconds, then
-    answers with the progress; follow it with get_song_render. The same version is rendered
-    once: asking again returns the same render."""
+    answers with progress. Follow with get_song_render. Reuses matching unexpired files."""
     call = current_call(scopes.READ)
     try:
         row, _ = await request_render(
-            call.app, call.sessions, call.access.user_id, song_id, stems=stems
+            call.app, call.sessions, call.access.user_id, song_id, stems=stems, loop=loop
         )
     except SongNotFound:
         raise ToolError("No song with this id: see list_songs.") from None
@@ -815,8 +830,8 @@ async def get_song_render_tool(
     ] = None,
 ) -> str:
     """The state of a song render: its progress while it runs (waiting up to wait_s seconds
-    for it to end), its links and measures when done (with a point per bar), why it failed
-    otherwise."""
+    for it to end), FLAC, 24-bit WAV, optional stems ZIP and measures when done, or why it
+    failed. Links expire in one day even for kept mixes."""
     call = current_call(scopes.READ)
     return await _follow(call, render_id, wait_s, window, cues)
 

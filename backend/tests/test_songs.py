@@ -18,9 +18,10 @@ from app.library.service import create_patch
 from app.patch.models import LivePatch
 from app.render.engine import render
 from app.songs.models import SongRender
-from app.songs.render import INTERRUPTED, fail_interrupted, track_gains
+from app.songs.render import INTERRUPTED, fail_interrupted
 from app.songs.schema import Song, song_errors
 from app.songs.timeline import AUTOMATION_STEP_S, track_notes, track_params
+from app.songs.tracks import track_gains
 from tests.mcp_support import access_token, browser, call_tool, mcp_app, rpc
 from tests.moment_support import played_patch
 from tests.test_mcp_tools import sessions
@@ -213,9 +214,8 @@ async def test_an_agent_makes_changes_and_renders_a_song(
         lead = await download(client, rendered["tracks"][0]["audio"]["url"])
         bass = await download(client, rendered["tracks"][1]["audio"]["url"])
         assert mix.shape == lead.shape == (round(3.5 * 48000), 2)
-        # The mix is the sum of the stems by gain and balance, within the 16-bit steps.
-        gain_left, gain_right = track_gains(-6, -0.5)
-        expected = lead + bass * np.array([gain_left, gain_right], dtype=np.float32)
+        # Gain, balance and level are already in the stems.
+        expected = lead + bass
         assert np.abs(mix - expected).max() < 4 / 32767
         assert np.abs(bass).max() > 0.01
 

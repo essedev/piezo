@@ -141,6 +141,8 @@ class SongRender(Record):
     engine_version: Mapped[str] = mapped_column(Text)
     # Whether each track's audio is kept besides the mix.
     stems: Mapped[bool]
+    stems_token: Mapped[str | None] = mapped_column(Text, unique=True)
+    loop: Mapped[bool] = mapped_column(server_default=text("false"))
     status: Mapped[str] = mapped_column(Text)
     progress: Mapped[float] = mapped_column(Double)
     # Why it failed, in Italian, for the user.

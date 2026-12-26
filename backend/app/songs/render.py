@@ -11,7 +11,7 @@ untouched, so a song of one track mixes to that track's samples.
 
 The engine renders polyphonic patches at about real time, so a song takes minutes: the render
 is a task of this process, its state in song_render (queued, rendering with its progress, done
-or failed), and its files expire with it. One render per song version, engine and stems. The
+or failed), and its files expire with it. One render per version, engine, loop and stems. The
 backend runs as one process (CLAUDE.md), so the tasks live in app.state; a restart fails the
 renders it interrupts (fail_interrupted).
 """
@@ -19,6 +19,7 @@ renders it interrupts (fail_interrupted).
 import asyncio
 import io
 import logging
+import secrets
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -45,9 +46,7 @@ from app.audio.service import (
 from app.clap import EMBEDDING_MODEL
 from app.clap.runtime import get_clap
 from app.engine import host
-from app.engine.catalog import get_catalog
-from app.moments.sequence import notes_sound
-from app.render.curve import beat_segments, curve, levels
+from app.render.curve import beat_segments, curve
 from app.render.embedding import audio_embedding, embed_flac
 from app.render.engine import (
     AUDIO_MEDIA_TYPE,
@@ -55,17 +54,16 @@ from app.render.engine import (
     RenderFailed,
     flac_of,
     one_at_a_time,
-    render_in_worker,
     samples_sha256,
 )
 from app.render.features import measure
 from app.render.loudness import balance_warnings, band_shares, loudness_lufs
-from app.songs.mixing import level_envelope, master
+from app.songs.mixing import frames_of, master
 from app.songs.models import SavedSong, SongRender
 from app.songs.novelty import measure_novelty
 from app.songs.schema import Song
-from app.songs.service import get_song
-from app.songs.timeline import track_notes, track_params
+from app.songs.service import SongConflict, get_song
+from app.songs.tracks import render_track, wav_of
 
 logger = logging.getLogger(__name__)
 
@@ -85,12 +83,6 @@ class SongFailed(Exception):
     """A song that cannot be rendered as it is; the message is for the user, in Italian."""
 
 
-def track_gains(gain_db: float, pan: float) -> tuple[float, float]:
-    """The left and right factors of a track in the mix: its gain and its balance."""
-    gain = 10.0 ** (gain_db / 20.0)
-    return gain * min(1.0, 1.0 - pan), gain * min(1.0, 1.0 + pan)
-
-
 def tasks_of(app: Starlette) -> dict[uuid.UUID, asyncio.Task[None]]:
     """The song renders running in this process, by render id."""
     state = app.state
@@ -106,6 +98,9 @@ async def request_render(
     song_id: uuid.UUID,
     *,
     stems: bool,
+    loop: bool = False,
+    expected_version: int | None = None,
+    public_links: bool = True,
 ) -> tuple[SongRender, bool]:
     """The render of the song's current version, started if needed; True if it was there.
 
@@ -118,10 +113,13 @@ async def request_render(
     async with sessions() as session, session.begin():
         await session.execute(delete(SongRender).where(SongRender.expires_at <= now))
         song = await get_song(session, user_id, song_id, for_update=True)
+        if expected_version is not None and song.version != expected_version:
+            raise SongConflict(expected_version, song.version)
         query = select(SongRender).where(
             SongRender.song_id == song.id,
             SongRender.song_version == song.version,
             SongRender.engine_version == engine,
+            SongRender.loop == loop,
             SongRender.status != "failed",
             unexpired(SongRender.expires_at, now),
         )
@@ -131,9 +129,13 @@ async def request_render(
         if existing is not None:
             if existing.status in PENDING:
                 return existing, True
-            files = await render_files(session, existing.id)
+            files = await render_files(session, existing.id, public_links=public_links)
             tracks = (existing.report or {}).get("tracks", [])
-            if None in files and (not stems or all(t["id"] in files for t in tracks)):
+            if (
+                (existing.report or {}).get("frames")
+                and None in files
+                and (not stems or all(t["id"] in files for t in tracks))
+            ):
                 return existing, True
         pending = await session.scalar(
             select(func.count())
@@ -149,6 +151,8 @@ async def request_render(
             document=song.document,
             engine_version=engine,
             stems=stems,
+            stems_token=secrets.token_urlsafe(32) if stems else None,
+            loop=loop,
             status="queued",
             progress=0.0,
             expires_at=now + LINK_LIFETIME,
@@ -171,18 +175,19 @@ async def wait_render(app: Starlette, render_id: uuid.UUID, seconds: float) -> N
         await asyncio.wait({task}, timeout=seconds)
 
 
-async def render_files(session: AsyncSession, render_id: uuid.UUID) -> dict[str | None, AudioLink]:
-    """Public links still usable, keyed by track id, with the mix under None."""
+async def render_files(
+    session: AsyncSession, render_id: uuid.UUID, *, public_links: bool = True
+) -> dict[str | None, AudioLink]:
+    """Available files by track id, with the mix under None. Public links expire separately."""
     now = datetime.now(UTC)
-    rows = await session.execute(
+    query = (
         select(AudioFile)
         .options(defer(AudioFile.content))
-        .where(
-            AudioFile.song_render_id == render_id,
-            AudioFile.link_expires_at > now,
-            unexpired(AudioFile.expires_at, now),
-        )
+        .where(AudioFile.song_render_id == render_id, unexpired(AudioFile.expires_at, now))
     )
+    if public_links:
+        query = query.where(AudioFile.link_expires_at > now)
+    rows = await session.execute(query)
     return {row.track_id: AudioLink.of(row) for row in rows.scalars()}
 
 
@@ -227,7 +232,8 @@ async def run_render(sessions: async_sessionmaker[AsyncSession], render_id: uuid
             sessions,
             render_id,
             status="failed",
-            error="troppo audio in attesa di essere scaricato: i link scadono dopo un giorno",
+            error="spazio temporaneo esaurito. Prova senza tracce separate o attendi "
+            "la scadenza dei file dopo un giorno",
         )
     except Exception:
         logger.exception("song render %s failed", render_id)
@@ -241,18 +247,21 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
             return
         row.status = "rendering"
         title = await session.scalar(select(SavedSong.title).where(SavedSong.id == row.song_id))
-        user_id, stems = row.user_id, row.stems
+        user_id, stems, loop = row.user_id, row.stems, row.loop
         # A render is kept only once done: while it renders it has an expiry.
         expires_at = row.expires_at or datetime.now(UTC) + LINK_LIFETIME
         engine = row.engine_version
         song = Song.model_validate(row.document)
     duration = song.duration_s()
-    if duration <= 0:
+    frames = frames_of(duration, RENDER_SAMPLE_RATE)
+    if frames <= 0:
         raise SongFailed("il brano non ha note: dagli una durata con length_beats")
     playing = [t for t in song.tracks if not t.muted]
     if not playing:
         raise SongFailed("nessuna traccia da suonare: sono tutte mute o non ce ne sono")
     name = title or "brano"
+    if loop:
+        name += " - loop"
     left: NDArray[np.float32] | None = None
     right: NDArray[np.float32] | None = None
     tracks: list[dict[str, Any]] = []
@@ -265,61 +274,37 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
         song.meter.bar_beats(),
     )
     for index, track in enumerate(playing):
-        patch = track.patch.to_json()
-        rendered = await render_in_worker(
-            patch,
-            track_notes(song, track),
-            duration,
-            keyboard_hears=notes_sound(patch),
-            tempo_bpm=song.tempo_bpm,
-            params=track_params(song, track, duration, get_catalog()),
+        stem_left, stem_right, details = await one_at_a_time(
+            partial(render_track, song, track, duration, frames, loop, bars, engine)
         )
-        if rendered.engine_version != engine:
-            raise SongFailed("il motore è cambiato durante il render: rifallo")
-        gain_left, gain_right = track_gains(track.gain_db, track.pan)
-        scaled_left = rendered.left * np.float32(gain_left)
-        scaled_right = rendered.right * np.float32(gain_right)
-        # The level curve rides on the fixed gain, in the mix only: the stem stays as played.
-        envelope = level_envelope(song, track, len(scaled_left), RENDER_SAMPLE_RATE)
-        if envelope is not None:
-            scaled_left = scaled_left * envelope
-            scaled_right = scaled_right * envelope
-        left = scaled_left if left is None else left + scaled_left
-        right = scaled_right if right is None else right + scaled_right
-        tracks.append(
-            {
-                "id": track.id,
-                "name": track.name,
-                "gain_db": track.gain_db,
-                "pan": track.pan,
-                "samples_sha256": rendered.samples_sha256,
-                "features": rendered.features,
-                "levels_dbfs": levels(rendered.left, rendered.right, RENDER_SAMPLE_RATE, bars),
-                # As heard in the mix: after its gain, balance and level curve.
-                "loudness_lufs": _rounded(
-                    loudness_lufs(scaled_left, scaled_right, RENDER_SAMPLE_RATE)
-                ),
-                "bands": band_shares(scaled_left, scaled_right, RENDER_SAMPLE_RATE),
-            }
-        )
+        tracks.append(details)
         if stems:
-            flac = await one_at_a_time(rendered.flac)
+            content = await one_at_a_time(partial(wav_of, stem_left, stem_right, stem=True))
             await _store(
                 sessions,
                 user_id,
                 render_id,
                 track.id,
-                file_name(f"{name} - {track.name}"),
-                flac,
-                rendered.frames,
-                rendered.samples_sha256,
+                file_name(f"{name} - {track.name}").removesuffix(".flac") + ".wav",
+                content,
+                frames,
+                details["samples_sha256"],
                 engine,
                 expires_at,
             )
+            del content
+        if left is None or right is None:
+            left, right = stem_left, stem_right
+        else:
+            left += stem_left
+            right += stem_right
+        del stem_left, stem_right
         await _progress(sessions, render_id, (index + 1) / (len(playing) + 1))
     assert left is not None and right is not None
     mix_left, mix_right = await one_at_a_time(
-        lambda: master(left, right, RENDER_SAMPLE_RATE, song.limiter_db, song.loudness_target)
+        lambda: master(
+            left, right, RENDER_SAMPLE_RATE, song.limiter_db, song.loudness_target, loop=loop
+        )
     )
     mix_lufs = await one_at_a_time(lambda: loudness_lufs(mix_left, mix_right, RENDER_SAMPLE_RATE))
     mix_bands = await one_at_a_time(lambda: band_shares(mix_left, mix_right, RENDER_SAMPLE_RATE))
@@ -328,7 +313,8 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
     )
     bar_curve = await one_at_a_time(lambda: curve(mix_left, mix_right, RENDER_SAMPLE_RATE, bars))
     flac = await one_at_a_time(lambda: flac_of(mix_left, mix_right, RENDER_SAMPLE_RATE))
-    digest_mix = samples_sha256(mix_left, mix_right)
+    wav = await one_at_a_time(partial(wav_of, mix_left, mix_right))
+    digest_mix = await one_at_a_time(partial(samples_sha256, mix_left, mix_right))
     await _store(
         sessions,
         user_id,
@@ -340,10 +326,13 @@ async def _render(sessions: async_sessionmaker[AsyncSession], render_id: uuid.UU
         digest_mix,
         engine,
         expires_at,
+        wav=wav,
     )
+    del wav
     embedding = await audio_embedding(flac)
     report = {
-        "duration_s": round(duration, 3),
+        "frames": frames,
+        "duration_s": frames / RENDER_SAMPLE_RATE,
         "sample_rate": RENDER_SAMPLE_RATE,
         "mix": {
             "samples_sha256": digest_mix,
@@ -370,13 +359,15 @@ async def _store(
     digest_value: str,
     engine: str,
     expires_at: datetime,
+    wav: bytes | None = None,
 ) -> None:
     async with sessions() as session, session.begin():
         await store_audio(
             session,
             user_id,
             filename=filename,
-            media_type=AUDIO_MEDIA_TYPE,
+            media_type=AUDIO_MEDIA_TYPE if track_id is None else "audio/wav",
+            wav=wav,
             content=content,
             sample_rate=RENDER_SAMPLE_RATE,
             frames=frames,
@@ -415,6 +406,10 @@ async def _finish(
             row.embedding_model = EMBEDDING_MODEL
 
     await _update(sessions, render_id, finish)
+    if status == "failed":
+        # A partial set of stems is unusable and can fill the temporary quota on its own.
+        async with sessions() as session, session.begin():
+            await session.execute(delete(AudioFile).where(AudioFile.song_render_id == render_id))
     if embedding is not None:
         await _sound_of_song(sessions, render_id, embedding)
 

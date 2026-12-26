@@ -1,22 +1,27 @@
 """Time in a rendered signal: where sounds start (onsets), how fast they rise (attack) and the
 pulse they make (tempo).
 
-Onsets come from a 5 ms RMS envelope: a rise of at least ONSET_RISE_DB within 20 ms, above
-the silence threshold. Synth sounds start with a level jump, which this catches without a
-spectral onset detector; two notes tied without a new attack count as one, as they sound.
+Onsets come from a 5 ms RMS envelope: a rise of at least ONSET_RISE_DB within 20 ms over the
+loudest point just before, above the silence threshold. Synth sounds start with a level jump,
+which this catches without a spectral onset detector; two notes tied without a new attack count
+as one, as they sound.
 """
 
 from itertools import pairwise
 from typing import Any
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 
 from app.render.spectrum import SILENCE_DBFS, Floats, db
 
 ENVELOPE_MS = 5.0
 ONSET_RISE_DB = 9.0
 ONSET_RISE_MS = 20.0
-# Where in the rise window the sound starts: the first step this far above the level before.
+# How far back "just before" reaches: half a cycle of the lowest note. A 5 ms envelope follows the
+# wave itself under 100 Hz, and its dips must not pass for the quiet before a new sound.
+ONSET_HOLD_MS = 25.0
+# Where in the rise window the sound starts: from here on, this far above the level before.
 ONSET_LOCATE_DB = 3.0
 MIN_ONSET_GAP_MS = 60.0
 # The longest attack worth measuring: past this the sound is a swell, reported as this.
@@ -44,17 +49,19 @@ def onsets(env: Floats, step: float) -> Floats:
     level = db(env)
     lag = max(1, round(ONSET_RISE_MS / 1000 / step))
     # Before the render there is silence: a sound already there at the first sample starts.
-    before = np.concatenate([np.full(lag, SILENCE_DBFS), level[:-lag]])
+    hold = max(1, round(ONSET_HOLD_MS / 1000 / step))
+    held = sliding_window_view(np.pad(level, (hold - 1, 0), constant_values=SILENCE_DBFS), hold)
+    before = np.concatenate([np.full(lag, SILENCE_DBFS), held.max(axis=1)[:-lag]])
     rise = level - before
     candidates = np.flatnonzero((rise >= ONSET_RISE_DB) & (level > SILENCE_DBFS))
     gap = MIN_ONSET_GAP_MS / 1000 / step
     found: list[int] = []
     for index in candidates:
-        # The first step of a rise marks it; the onset is the first step of the rise window
-        # already ONSET_LOCATE_DB above where the window began, within one envelope step.
+        # The first step of a rise marks it; the onset is where the rise window goes
+        # ONSET_LOCATE_DB above where it began and stays there, within one envelope step.
         start = max(0, int(index) - lag)
-        above = np.flatnonzero(level[start : int(index) + 1] >= before[index] + ONSET_LOCATE_DB)
-        start += int(above[0]) if len(above) else 0
+        under = np.flatnonzero(level[start : int(index) + 1] < before[index] + ONSET_LOCATE_DB)
+        start += int(under[-1]) + 1 if len(under) else 0
         if found and start - found[-1] < gap:
             continue
         found.append(start)

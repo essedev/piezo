@@ -116,6 +116,18 @@ def test_attack_is_the_rise_from_ten_to_ninety_percent() -> None:
     assert measured["attack"]["attack_ms"] == pytest.approx(160, abs=12)
 
 
+def test_a_low_note_is_one_sound_and_not_one_per_wave() -> None:
+    # Two kicks at 31 Hz over a faint wash, fading: so low that the envelope
+    # follows the wave itself.
+    kicks = np.zeros_like(T)
+    for start in (0.5, 1.5):
+        local = T - start
+        kicks += np.where(local >= 0, np.exp(-local * 2) * np.sin(2 * np.pi * 31 * local), 0)
+    wash = 0.004 * np.sin(2 * np.pi * 311 * T) * (T >= 0.5)
+    measured = features(0.6 * kicks + wash)
+    assert measured["attack"]["onset_times_s"] == pytest.approx([0.5, 1.5], abs=0.01)
+
+
 def test_tempo_from_the_moment_the_notes_or_the_audio() -> None:
     gated = np.where((T % 0.5) < 0.15, sine(220), 0.0)
     from_audio = features(gated)["tempo"]

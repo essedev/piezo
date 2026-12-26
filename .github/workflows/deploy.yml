@@ -24,7 +24,7 @@ concurrency:
 env:
   # One repository for both images: `<sha>` is the backend, `<sha>-proxy` the page and its Caddy.
   # deploy.sh prunes the superseded tags of one repository per app.
-  IMAGE: ghcr.io/essedev/piezo
+  IMAGE: ghcr.io/essedev/piezo-app
   # The formatter decides what `format-check` accepts: the same version as in development.
   CLANG_FORMAT_VERSION: 23.1.5
 

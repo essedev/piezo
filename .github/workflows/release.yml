@@ -81,8 +81,8 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}-slim
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: |
-            type=registry,ref=ghcr.io/essedev/piezo:buildcache
-            type=registry,ref=ghcr.io/essedev/piezo:buildcache-proxy
+            type=registry,ref=ghcr.io/essedev/piezo-app:buildcache
+            type=registry,ref=ghcr.io/essedev/piezo-app:buildcache-proxy
 
       - name: backend image with CLAP
         uses: docker/build-push-action@v7
@@ -95,7 +95,7 @@ jobs:
           push: true
           tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}-clap
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
-          cache-from: type=registry,ref=ghcr.io/essedev/piezo:buildcache
+          cache-from: type=registry,ref=ghcr.io/essedev/piezo-app:buildcache
 
       - name: proxy image
         uses: docker/build-push-action@v7
@@ -108,8 +108,8 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}-proxy
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: |
-            type=registry,ref=ghcr.io/essedev/piezo:buildcache
-            type=registry,ref=ghcr.io/essedev/piezo:buildcache-proxy
+            type=registry,ref=ghcr.io/essedev/piezo-app:buildcache
+            type=registry,ref=ghcr.io/essedev/piezo-app:buildcache-proxy
 
       # The same patch must give the same samples everywhere: six images, one engine.wasm.
       - name: one engine in every image

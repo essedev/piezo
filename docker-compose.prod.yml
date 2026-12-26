@@ -19,7 +19,7 @@ x-backend: &backend
   # IMAGE_TAG is exported by deploy.sh: the sha of the run, so the images and this file belong to
   # the same commit and `~/deploy.sh piezo <sha>` is a complete rollback. One GHCR repository for
   # both images (`<sha>` and `<sha>-proxy`), so deploy.sh's image prune covers them both.
-  image: ghcr.io/essedev/piezo:${IMAGE_TAG:-latest}
+  image: ghcr.io/essedev/piezo-app:${IMAGE_TAG:-latest}
 
 x-database-url: &database-url
   # Composed here from its parts: the password has one source, the .env from Infisical.
@@ -106,7 +106,7 @@ services:
           memory: 2G
 
   proxy:
-    image: ghcr.io/essedev/piezo:${IMAGE_TAG:-latest}-proxy
+    image: ghcr.io/essedev/piezo-app:${IMAGE_TAG:-latest}-proxy
     restart: unless-stopped
     expose:
       - "4695"

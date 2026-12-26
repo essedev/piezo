@@ -79,7 +79,7 @@ The codes M1 to M9, G1 to G5, S1 to S5 and P1 to P5 in the docs, comments and te
 - A mixer declares `piezo_mixes_voices "true"`: the engine sums the voices it receives and runs it once, like the Speaker, so the effects after it are not multiplied per voice
 - A module with a random generator has a `seed` parameter: the engine shifts it by itself for every voice after the first (Faust in `faust_module.h`, C++ with `set_voice`), so voices do not repeat each other and a single voice sounds as before
 - Every type in the catalog must withstand its extremes: `engine/tests/modules` plays it with a signal in every inlet, with the knobs at default, minimum and maximum, and wants outputs that are finite, within wide limits, and not silent at the default
-- Every module, Faust or C++, has its Studio page in `engine/modules/docs/<type>.md`: title equal to the character name, technical name on the second line, and every control and jack explained in bold. A test checks it
+- Every module, Faust or C++, has its Studio page in both `engine/modules/docs/en/<type>.md` and `docs/it/<type>.md`, and its English names in `engine/modules/labels.en.json`; a fact changes in both pages in the same commit. In each page: title equal to the character name, technical name on the second line, and every control and jack explained in bold. A test checks it
 - In the audio path (`process()`): no allocations, locks, exceptions or I/O
 - Every parameter has a declared range and default, and is interpolated to avoid clicks
 - Bit-exact determinism: the same patch, sequence and seed produce the same samples in the browser and in the backend. Hence:

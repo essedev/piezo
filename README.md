@@ -1,57 +1,104 @@
 # piezo
 
-Synth modulare software che si suona nel browser e si co-crea con un LLM: blocchi come hardware da collegare, un motore audio unico e un modello che impara quali emozioni ti danno i suoni.
+**English** · [Italiano](README.it.md)
 
-## Stack
+A modular synth in your browser that your coding agent plays with you. Ask Claude Code for the soundtrack of a video or a loop for a game: it writes original electronic music with real instruments, as long as you say to the sample, with the hits on your cuts. You listen, say what to change, and only that changes.
 
-- Motore audio: C++ con blocchi DSP scritti in Faust, compilato in un unico WebAssembly che gira nel browser e nel backend (wasmtime)
-- Frontend: React + TypeScript + Vite, AudioWorklet, Web MIDI (solo Chrome)
-- Backend: Python, FastAPI, account con login, patch dal vivo condivisa via WebSocket fra le schede, server MCP su `/mcp` protetto da OAuth 2.1, render offline dei momenti con lo stesso motore ed embedding CLAP in ONNX, brani a tracce scritti dai client MCP o a mano nella pagina, suonati nella pagina e renderizzati in background, giri di bozze fra cui l'utente sceglie e giudica nella pagina; in arrivo LLM via OpenRouter
-- DB: PostgreSQL 18 con pgvector, in Docker
+![A song in piezo: tracks, clips and automation over the bars](docs/images/song.png)
 
-## Setup rapido
+## Listen
 
-Servono Chrome, Node 24 o più recente, `pnpm`, `faust`, `emscripten`, `cmake`, `uv`, `clang-format` e Docker (su Mac: `brew install node pnpm faust emscripten cmake uv clang-format` e Docker Desktop o OrbStack).
+Four songs that come with piezo, written as notes for its own voices and rendered by its own engine. No samples, no generated audio.
+
+| Song | What it is |
+|------|------------|
+| [First light](https://github.com/essedev/piezo/raw/main/docs/audio/first-light.mp3) | A 30-second product teaser: a drop at 8 s, a breath at 20 s, the last hit at 28 s |
+| [Undertow](https://github.com/essedev/piezo/raw/main/docs/audio/undertow.mp3) | 48 seconds of tension for a trailer, with the silence before the climax |
+| [Second cup](https://github.com/essedev/piezo/raw/main/docs/audio/second-cup.mp3) | A warm loop to put under a voice-over (played twice, find the seam) |
+| [Last bus home](https://github.com/essedev/piezo/raw/main/docs/audio/last-bus-home.mp3) | A synthwave loop for a game (played twice) |
+
+Each one is [a readable file](patches/songs) of tracks, notes and curves. Copy one into your library and take it apart.
+
+## Why
+
+A model that generates audio gives you a finished file: if the drop is half a second late, you roll the dice again. A music workstation gives you full control, and asks you to know how to use it.
+
+piezo sits in between. The agent writes a score, not a sound file, and an engine plays it:
+
+- **It lands on the picture.** An exact length in seconds, a tempo fitted to your cuts, and a check of how many milliseconds each hit is off.
+- **It can be edited.** "Less bass", "the bell only at the end", "a darker chord at 0:20" change one track and leave the rest as it was.
+- **It repeats.** The same song renders to the same samples every time, and the page runs the very engine that renders it.
+- **The agent hears in numbers.** Every render comes back with loudness, energy by band and the level of each bar, so it can fix a mix that is dull or all bass before you listen.
+- **You can put your hands on it.** Every sound is a patch: open it, turn the knobs, move the cables, play it from a MIDI keyboard.
+
+## What is inside
+
+- **A modular synth**: 50 modules on an endless canvas, from oscillators and ladder filters to reverbs, sequencers and chance. Sub-patches, scenes, several voices at once.
+- **32 ready voices**: kicks, basses, leads, pads, keys and effects, leveled to sit together, each with a few knobs that matter.
+- **Songs**: up to 16 tracks and 5 minutes, automation curves, a limiter and a loudness target. They export as WAV and FLAC, as separate tracks and as seamless loops.
+- **Drafts**: when you don't know what you want, the agent proposes two to four different directions and you pick by ear.
+- **An MCP server**: everything above, for any client that speaks MCP. What the agent does to an open patch appears on the canvas while it happens, and one key undoes it.
+- **The Studio**: a page for every module and a guide to synthesis from zero, in English and Italian. The agent reads the same pages.
+
+## Install
+
+You need [Docker](https://docs.docker.com/get-docker/) and Chrome.
+
+```bash
+git clone https://github.com/essedev/piezo.git && cd piezo
+docker compose -f compose.selfhost.yml up -d --wait
+```
+
+Open http://localhost:4696 and create your account: it stays on your computer. Then connect your agent, here Claude Code:
+
+```bash
+claude mcp add --transport http piezo http://localhost:4696/mcp
+```
+
+Run `/mcp` inside Claude Code, choose piezo and approve the access in the browser. Settings, updates, backups and a domain of your own are in [Self-hosting](docs/SELF_HOSTING.md).
+
+## Use
+
+Ask for music the way you would brief a person:
+
+> Write the music for a 24-second launch video with piezo. Cuts at 6, 14 and 21 seconds, the logo at 21. Minimal and confident, no melody until the second cut. Render it and give me the WAV.
+
+Then listen in the page and answer in plain words: "the kick is too dry", "more air in the first six seconds". The page has the song too: mute a track, change its notes, download it.
+
+Or leave the agent out: open a demo, press Play, pull a cable and hear what happens. The computer keyboard plays notes on `A S D F G H J K L`.
+
+## What it is not
+
+- It makes synthetic, instrumental music. There are no vocals, no samples and no recording.
+- It is not a full music workstation: no plugins, no mixing desk, one tempo per song.
+- There is no language model inside: the composer is the agent you connect, and the music is as good as the two of you make it.
+- It needs Chrome. Safari has no Web MIDI, and other browsers are not tested.
+
+## Status
+
+piezo is young and made by one person, with coding agents. Songs and patches carry a schema version, and an update migrates them. [Roadmap](docs/ROADMAP.md) and [backlog](docs/BACKLOG.md) say what comes next.
+
+## Development
+
+The audio engine is C++ and [Faust](https://faust.grame.fr/) compiled to a single WebAssembly file, which the page runs in an AudioWorklet and the backend with wasmtime. The page is React and TypeScript, the backend FastAPI on PostgreSQL.
+
+You need Chrome, Docker, Node 24 or later, `pnpm`, `uv`, `faust`, `emscripten`, `cmake` and `clang-format`. On a Mac: `brew install node pnpm uv faust emscripten cmake clang-format`.
 
 ```bash
 make install
-make user-create email=tu@example.com name="Il tuo nome"   # la registrazione è chiusa
-make dev      # backend (Postgres in Docker) e pagina su http://localhost:4690 in Chrome
-make check    # format, lint, typecheck, build e test
+make user-create email=you@example.com name="Your name"
+make dev      # http://localhost:4690
+make check    # format, lint, types, build and tests
 ```
 
-Dal menu principale, sotto "Nuova patch", si parte da una patch vuota o da una demo, da un giro che suona da solo a un pad da suonare con i tasti fino a una patch generativa in quattro cornici. Si suona con la tastiera del computer (tasti bianchi su A S D F G H J K L, neri su W E T Y U O P, Z e X per l'ottava) o con una tastiera MIDI.
+The first `make dev` also downloads and exports the CLAP model, about 600 MB, which finds sounds by description.
 
-Un client MCP come Claude Code lavora sulla stessa patch che hai aperto: `claude mcp add --transport http piezo http://localhost:4690/mcp` (in produzione `https://synth.esse.dev/mcp`), poi `/mcp` dentro Claude Code per il login e il consenso. Dettagli in [MCP con OAuth](docs/features/mcp.md).
+- [Architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) and [database schema](docs/DATABASE_SCHEMA.md)
+- [Conventions and glossary](docs/CONVENTIONS.md)
+- How things work: [songs](docs/features/songs.md), [MCP server](docs/features/mcp.md), [live session](docs/features/live-session.md), [sub-patches and voices](docs/features/subpatch.md), [scenes](docs/features/scenes.md), [drafts](docs/features/drafts.md), [moments](docs/features/moments.md)
 
-## Produzione
+## License
 
-piezo gira su `terra` all'indirizzo https://synth.esse.dev, con il giro di deploy degli altri progetti sul server (in `server-ops`, `docs/NEW-APP.md`). Ogni push su `main` passa da GitHub Actions: `make check`, poi le due immagini su GHCR (`ghcr.io/essedev/piezo`, tag `<sha>` per il backend e `<sha>-proxy` per la pagina), poi `~/deploy.sh piezo <sha>` su terra, che copia i file di `deploy/manifest`, decifra `.env.prod.enc` e ricrea lo stack: migrazioni, backend, proxy. Il motore, la pagina e il backend si compilano dentro le immagini, sul server non si builda niente.
+[MIT](LICENSE), the voices and the example songs included. What you make with piezo is yours.
 
-Davanti c'è Caddy di terra, condiviso fra le app: TLS, Cloudflare e header d'origine sono suoi. Raggiunge sulla rete Docker `web` il proxy di piezo, che serve la pagina con gli header che servono all'audio e passa al backend `/api`, `/ws`, `/health` e le route di MCP e OAuth; Postgres non è esposto. Il backend è un processo solo (la sessione dal vivo vive in memoria), quindi il deploy è `recreate`: durante il riavvio Caddy tiene in attesa le richieste e la pagina si ricollega da sola.
-
-```bash
-make prod-smoke                                    # lo stack di produzione in locale, dietro un Caddy che fa le veci di quello di terra, poi lo smonta
-make prod-up                                       # lo stesso, acceso su https://localhost:4694 (prod-logs, prod-down)
-make terra-user-create email=tu@example.com name="Il tuo nome"   # account su terra, la registrazione è chiusa
-make terra-logs                                    # log dello stack su terra
-make terra-embed-missing                           # embedding CLAP dei render che non l'hanno
-ssh terra "~/deploy.sh piezo <sha>"                # rollback a un commit con le immagini su GHCR
-```
-
-I segreti di produzione stanno in Infisical, ambiente `prod` del progetto in `.infisical.yaml` (oggi la sola password di Postgres); il modo di cambiarli è in `.env.example`. Il backup notturno del database lo fa terra, dichiarato in `deploy/backup.env`.
-
-## Documentazione
-
-- [Architettura](docs/ARCHITECTURE.md)
-- [Schema DB](docs/DATABASE_SCHEMA.md)
-- [Convenzioni di codice](docs/CONVENTIONS.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Cicli di lavoro](docs/CYCLES.md)
-- [Backlog e idee](docs/BACKLOG.md)
-- [Direzioni per la skin della UI](docs/features/ui-skin.md)
-- [Sessione dal vivo](docs/features/live-session.md)
-- [MCP con OAuth](docs/features/mcp.md)
-- [Momenti, render e feature](docs/features/moments.md)
-- [Brani](docs/features/songs.md)
-- Concept visivi di logo, cavi, colori e salvaschermo, con le varianti scartate: le pagine HTML in `docs/concepts/`
+The engine is built with the [Faust libraries](https://github.com/grame-cncm/faustlibraries), and the search by description uses [LAION's CLAP](https://huggingface.co/laion/clap-htsat-unfused) (Apache 2.0), downloaded when you build it. Each keeps its own license.

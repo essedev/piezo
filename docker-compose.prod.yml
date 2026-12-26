@@ -83,6 +83,8 @@ services:
       PUBLIC_URL: https://${PUBLIC_HOST:-synth.esse.dev}
       ALLOWED_ORIGINS: '["https://${PUBLIC_HOST:-synth.esse.dev}"]'
       COOKIE_SECURE: "true"
+      # onnxruntime reports usage to Microsoft unless told not to.
+      ORT_DISABLE_TELEMETRY: "1"
       # Only the proxy container may set X-Forwarded-For and X-Forwarded-Proto: the proxy
       # resolves the client (deploy/Caddyfile) and uvicorn takes it from there.
       FORWARDED_ALLOW_IPS: ${EDGE_SUBNET:-10.46.94.0/24}

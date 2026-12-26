@@ -1,0 +1,7 @@
+[
+  { "tempo_bpm": 121.154, "length_beats": 44.019, "frames": 1046393 },
+  { "tempo_bpm": 121.154, "length_beats": 44.019, "length_s": 21.8, "frames": 1046400 },
+  { "tempo_bpm": 86.538, "length_beats": 31.442, "length_s": 21.8, "frames": 1046400 },
+  { "tempo_bpm": 129.808, "length_beats": 47.163, "length_s": 21.8, "frames": 1046400 },
+  { "tempo_bpm": 120, "length_beats": null, "length_s": 0.00003125, "frames": 2 }
+]

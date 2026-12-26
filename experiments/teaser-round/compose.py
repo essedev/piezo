@@ -306,7 +306,7 @@ def dub_minimal() -> dict[str, Any]:
     return {
         "title": "Teaser, dub minimal",
         "tempo_bpm": round(g.bpm, 3),
-        "length_beats": round(L, 3),
+        "length_beats": TOTAL * round(g.bpm, 3) / 60,
         "commitments": [
             "dub techno minimale in re minore a 121,2 BPM",
             "un solo accordo di settima che rimbalza nell'eco, il filtro che si apre al taglio",
@@ -375,7 +375,7 @@ def dark_pulse() -> dict[str, Any]:
     return {
         "title": "Teaser, pulsazione scura",
         "tempo_bpm": round(g.bpm, 3),
-        "length_beats": round(L, 3),
+        "length_beats": TOTAL * round(g.bpm, 3) / 60,
         "commitments": [
             "colonna sonora scura a 86,5 BPM, senza cassa in quattro",
             "un bordone di re che si apre fino al taglio della velocità e si richiude",
@@ -459,7 +459,7 @@ def two_step() -> dict[str, Any]:
     return {
         "title": "Teaser, 2-step",
         "tempo_bpm": round(g.bpm, 3),
-        "length_beats": round(L, 3),
+        "length_beats": TOTAL * round(g.bpm, 3) / 60,
         "commitments": [
             "UK garage 2-step a 129,8 BPM, sedicesimi in shuffle",
             "organo sulle sincopi, accordi di nona: Fa minore, Re bemolle, Si bemolle minore",

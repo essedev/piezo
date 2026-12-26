@@ -199,6 +199,8 @@ class Song(SongModel):
     meter: Meter = Meter(beats=4, unit=4)
     # The song's length in beats; None lasts until the last note ends plus a release tail.
     length_beats: Annotated[float | None, Field(gt=0)] = None
+    # Exact running time for picture sync, independent of tempo or a rounded beat count.
+    length_s: Annotated[float | None, Field(ge=1 / 48000, le=MAX_SONG_S)] = None
     tracks: Annotated[list[Track], Field(max_length=MAX_TRACKS)] = []
     # The ceiling of a limiter on the mix, in dBFS; None leaves the mix as the tracks sum.
     limiter_db: Annotated[float | None, Field(ge=LIMITER_DB_RANGE[0], le=LIMITER_DB_RANGE[1])] = (
@@ -219,6 +221,8 @@ class Song(SongModel):
 
         Muted tracks count: muting a track does not shorten the song.
         """
+        if self.length_s is not None:
+            return self.length_s
         if self.length_beats is not None:
             return self.seconds(self.length_beats)
         ends = [end for track in self.tracks for clip in track.clips for end in _ends(clip)]

@@ -16,7 +16,7 @@ export function noteName(note: number): string {
 export function shownBeats(song: Song): number {
   const bar = barBeats(song);
   const clips = song.tracks.flatMap((t) => t.clips.map((c) => c.start_beat + c.length_beats));
-  const length = song.length_beats ?? (songDuration(song) * song.tempo_bpm) / 60;
+  const length = (songDuration(song) * song.tempo_bpm) / 60;
   const last = Math.max(length, ...clips, 4 * bar);
   return (Math.ceil(last / bar) + 1) * bar;
 }

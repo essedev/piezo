@@ -75,6 +75,7 @@ export interface Song {
   tempo_bpm: number;
   meter: { beats: number; unit: number };
   length_beats: number | null;
+  length_s?: number | null;
   tracks: SongTrack[];
   limiter_db?: number | null;
   // The loudness the backend's render brings the mix to; the page plays without it.
@@ -121,6 +122,7 @@ function ends(clip: Clip): number[] {
 
 /** How long a song lasts, in seconds: its length, or the last note's end plus a tail. */
 export function songDuration(song: Song): number {
+  if (song.length_s != null) return song.length_s;
   if (song.length_beats != null) return seconds(song, song.length_beats);
   const all = song.tracks.flatMap((t) => t.clips.flatMap(ends));
   if (all.length === 0) return 0;
@@ -137,7 +139,9 @@ export function trackNotes(song: Song, track: SongTrack): MomentNote[] {
       duration_s: seconds(song, n.length_beats),
     })),
   );
-  return notes.sort((a, b) => a.time_s - b.time_s);
+  return notes
+    .filter((n) => song.length_s == null || n.time_s < song.length_s)
+    .sort((a, b) => a.time_s - b.time_s);
 }
 
 type Step = [number, number];

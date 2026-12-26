@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from app.engine.catalog import get_catalog
+from app.songs.mixing import frames_of
 from app.songs.schema import Automation, Song
 from app.songs.timeline import curve_steps, track_notes, track_params
 
@@ -32,3 +33,9 @@ def test_song_timeline(case: dict[str, Any]) -> None:
         else None
     )
     assert level == expect["level"]
+
+
+@pytest.mark.parametrize("case", json.loads((CONTRACTS / "length.json").read_text()))
+def test_song_frames(case: dict[str, Any]) -> None:
+    song = Song.model_validate({k: v for k, v in case.items() if k != "frames"})
+    assert frames_of(song.duration_s(), 48000) == case["frames"]

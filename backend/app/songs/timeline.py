@@ -37,6 +37,7 @@ def track_notes(song: Song, track: Track) -> list[dict[str, Any]]:
         }
         for clip in track.clips
         for n in clip.played()
+        if song.length_s is None or song.seconds(clip.start_beat + n.beat) < song.length_s
     ]
     return sorted(notes, key=lambda n: n["time_s"])
 

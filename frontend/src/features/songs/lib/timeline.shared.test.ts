@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { MomentNote, MomentParam } from "@engine/piezo_engine";
 import { curveSteps, songDuration, trackNotes, trackParams, type Song } from "@engine/song";
 import { catalog } from "../../../test/catalog";
+import { prepareSong } from "./song-player";
 
 interface SongCase {
   name: string;
@@ -33,4 +34,12 @@ describe("song timeline", () => {
       expect(track.level ? curveSteps(c.song, track.level) : null).toEqual(c.expect.level);
     });
   }
+});
+
+const lengths = JSON.parse(
+  readFileSync(new URL("../../../../../contracts/songs/length.json", import.meta.url), "utf8"),
+) as (Pick<Song, "length_s" | "tempo_bpm" | "length_beats"> & { frames: number })[];
+
+it.each(lengths)("prepares $frames frames at $tempo_bpm bpm", ({ frames, ...length }) => {
+  expect(prepareSong({ ...cases[0].song, ...length }, catalog, 48000).frames).toBe(frames);
 });

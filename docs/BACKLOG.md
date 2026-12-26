@@ -55,7 +55,7 @@ Dopo la prima versione di M8b (P5, [features/songs.md](features/songs.md) #La pa
 - Suonare da una battuta: oggi un brano suona solo dall'inizio. Saltare le note prima e portare i parametri al loro valore è facile; il difficile è lo stato dei moduli che contano il tempo da soli (un Pendolo dentro una traccia partirebbe fuori fase rispetto al brano). Una via: rendere in fretta, senza suono, fino al punto scelto prima di partire
 - Trascinare clip e note sulla timeline e nel piano roll, allungare una nota, cambiarne la velocità
 - Scrivere a mano curve, livello ed eventi scena (oggi si vedono e basta, li scrive un agente)
-- Chiedere dalla pagina il render del backend di un brano scritto a mano, per ascoltarlo col limitatore e il volume finale e giudicarlo
+- Giudicare il render di un brano scritto a mano direttamente dalla pagina del brano, come si fa già per le bozze
 - Il limitatore nel worklet del brano, se la differenza fra pagina e render si sente
 
 ## Struttura delle patch

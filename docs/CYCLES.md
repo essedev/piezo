@@ -2,6 +2,12 @@
 
 Log delle unità di lavoro chiuse, dalla più recente. Tiene gli ultimi ~15 cicli; i più vecchi vanno in `docs/archive/`.
 
+## Ciclo 14: esportare un brano finito
+
+Il teaser di 654 fotogrammi a 30 fps perdeva da 5 a 13 campioni perché il client arrotondava sia i battiti sia il tempo. Con la durata in secondi il mix e le tracce durano 1.046.400 campioni per canale. I brani senza durata in secondi mantengono il calcolo precedente.
+
+Il render del server si avvia anche dalla pagina del brano e dalle bozze. Si scaricano il mix in FLAC e WAV a 24 bit, le tracce in uno ZIP e la versione in loop. Un giudizio conserva il mix per il proprietario e lascia scadere i link pubblici. La verifica della somma delle tracce e del punto di giunzione del loop è in [Brani](features/songs.md).
+
 ## Ciclo 13: l'equilibrio del mix misurato dal render
 
 **Obiettivo**: dare all'agente un modo per accorgersi che un mix non è equilibrato. Il primo ascolto delle bozze del teaser e di Berlin minimal, il 4 dicembre 2026, aveva trovato bassi che coprivano tutto e mix troppo piani, e il render non lo diceva.

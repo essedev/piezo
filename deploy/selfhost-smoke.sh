@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
 # A stranger's first day with compose.selfhost.yml, under its own project and port: start, headers,
 # what is reachable, the first account and a demo in Chromium (frontend/e2e-selfhost), an MCP
-# client, a restart that keeps the data. Then it removes the stack with its volumes. Needs the
-# frontend's dependencies (make install).
-#
-# The images are built from this checkout, or pulled when RELEASE names a published version:
-#   RELEASE=1.2.0 deploy/selfhost-smoke.sh
+# client, a restart that keeps the data. Then it removes the stack with its volumes and images (the
+# build cache stays). Needs the frontend's dependencies (make install).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . deploy/checks.sh
 
-export PIEZO_PORT=4697 PIEZO_VERSION=${RELEASE:-smoke} PIEZO_BACKEND=slim
+export PIEZO_PORT=4697 PIEZO_BACKEND=slim
 unset PIEZO_URL
 # --env-file: the .env of the checkout is the developer's, not part of what is tested.
 compose() { docker compose -p piezo-selfhost-smoke -f compose.selfhost.yml --env-file /dev/null "$@"; }
@@ -21,7 +18,7 @@ cleanup() {
 	if [ "$status" -ne 0 ] || [ "$failures" -ne 0 ]; then
 		compose logs --tail 40 || true
 	fi
-	compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+	compose down --volumes --rmi local --remove-orphans >/dev/null 2>&1 || true
 	exit "$status"
 }
 trap cleanup EXIT
@@ -35,13 +32,8 @@ browser() {
 	fi
 }
 
-echo "start (project piezo-selfhost-smoke, images ${RELEASE:-built here})"
-if [ -n "${RELEASE:-}" ]; then
-	compose pull --quiet
-	compose up --detach --wait --no-build
-else
-	compose up --detach --wait --build
-fi
+echo "start (project piezo-selfhost-smoke)"
+compose up --detach --wait --build
 
 echo "checks on $BASE"
 index=$(head_of "$BASE/")

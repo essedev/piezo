@@ -5,19 +5,18 @@
 # then open http://localhost:4696 in Chrome and create your account. docs/SELF_HOSTING.md has the
 # rest: connecting an MCP client, updating, backups, search by description, a domain with HTTPS.
 #
-# The images come from the releases (.github/workflows/release.yml); when there is none for this
-# version, Docker Compose builds them from this checkout, which takes some minutes the first time.
+# Docker Compose builds the images from this checkout the first time, which takes some minutes, and
+# again only with --build: after a `git pull`, or after changing PIEZO_BACKEND. They have no `image:`
+# name on purpose, so nothing looks for them in a registry.
 #
 # Settings, all optional, from the environment or a .env file next to this one:
 #   PIEZO_PORT     the port on localhost (4696)
 #   PIEZO_URL      the address people open, when it is not http://localhost:<port>
-#   PIEZO_VERSION  a release, like 1.2.0 (latest)
 #   PIEZO_BACKEND  slim, or clap for the image with the model of the search by description (slim)
 
 name: piezo-selfhost
 
 x-backend: &backend
-  image: ghcr.io/essedev/piezo-selfhost:${PIEZO_VERSION:-latest}-${PIEZO_BACKEND:-slim}
   build:
     context: .
     dockerfile: deploy/Dockerfile
@@ -114,7 +113,6 @@ services:
     stop_grace_period: 15s
 
   proxy:
-    image: ghcr.io/essedev/piezo-selfhost:${PIEZO_VERSION:-latest}-proxy
     build:
       context: .
       dockerfile: deploy/Dockerfile

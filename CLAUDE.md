@@ -28,7 +28,7 @@ Ports: Vite 4690, FastAPI 4691, Postgres 4692, production stack locally 4694, se
 - `make test`: identity of the engine (Node and wasmtime), Vitest for the frontend, pytest for the backend, Playwright E2E in Chromium (starts or reuses backend and Vite; the `setup` project creates the user `e2e@piezo.test` in the development database and logs in); `make test-backend` for the backend only
 - `make check`: format, lint (with `scripts/check-prose.py`), typecheck, build and tests; before every push
 - `make prod-smoke`, `make prod-up`: the production stack locally on https://localhost:4694, behind a Caddy that stands in for the server's shared proxy (images from `deploy/Dockerfile`)
-- `make selfhost-smoke`: `compose.selfhost.yml` as whoever self-hosts piezo starts it (first account and demo in Chromium with `frontend/e2e-selfhost`, an MCP client, a restart), in a Compose project of its own; `docs/SELF_HOSTING.md`. A `v*` tag publishes its images (`.github/workflows/release.yml`)
+- `make selfhost-smoke`: `compose.selfhost.yml` as whoever self-hosts piezo starts it (first account and demo in Chromium with `frontend/e2e-selfhost`, an MCP client, a restart), in a Compose project of its own; `docs/SELF_HOSTING.md`.
 - Production (`synth.esse.dev`, on the server with the SSH alias `terra`): automatic deploy at every push to `main` (`.github/workflows/deploy.yml`); `make terra-user-create email=... name="..."`, `make terra-logs`
 
 ## Conventions

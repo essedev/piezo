@@ -1,6 +1,6 @@
 # Third-party notices
 
-piezo is under the [MIT license](LICENSE). What it carries from others keeps its own license, listed here with the notices those licenses ask to pass on. This file, the license and the texts in [`licenses/`](licenses) are in both published images: in `/srv` of the page's (a running piezo serves this file at `/THIRD_PARTY_NOTICES.md`) and in `/app` of the backend's.
+piezo is under the [MIT license](LICENSE). What it carries from others keeps its own license, listed here with the notices those licenses ask to pass on. This file, the license and the texts in [`licenses/`](licenses) are in both images: in `/srv` of the page's (a running piezo serves this file at `/THIRD_PARTY_NOTICES.md`) and in `/app` of the backend's.
 
 ## In the audio engine (`engine.wasm`)
 

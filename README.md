@@ -51,7 +51,7 @@ git clone https://github.com/essedev/piezo.git && cd piezo
 docker compose -f compose.selfhost.yml up -d --wait
 ```
 
-The first start downloads the images. If there are none for your version it builds them from the sources, which takes several minutes and about 7 GB of disk.
+The first start builds everything from the sources: it takes several minutes and about 7 GB of disk. The next ones take seconds.
 
 Open http://localhost:4696 and create your account, with a password of at least 12 characters: it stays on your computer. Then connect your agent, here Claude Code:
 

@@ -14,7 +14,7 @@ docker compose -f compose.selfhost.yml up -d --wait
 
 Then open http://localhost:4696.
 
-The images are downloaded from the releases. When there is no published image for the version you ask for, Compose prints an error from the registry (`denied` or `not found`) and goes on to build it from the checkout, compiling the audio engine and its compiler: expect several minutes and about 7 GB of free disk the first time.
+The first start builds piezo from the checkout, the audio engine and its compiler included: expect several minutes and about 7 GB of free disk. The next ones reuse what was built and take seconds.
 
 The stack comes back by itself after a restart of the computer, as long as Docker starts. `docker compose -f compose.selfhost.yml down` stops it and keeps your data; the same `up` starts it again.
 
@@ -30,8 +30,7 @@ The address becomes http://localhost:8080. Every setting below goes in the same 
 |---------|---------|------------|
 | `PIEZO_PORT` | `4696` | The port on this computer |
 | `PIEZO_URL` | `http://localhost:<port>` | The address people open, when it is another one ([HTTPS on a domain](#https-on-a-domain)) |
-| `PIEZO_VERSION` | `latest` | A release to stay on, like `1.2.0` |
-| `PIEZO_BACKEND` | `slim` | `clap` adds the [search by description](#search-by-description-clap) |
+| `PIEZO_BACKEND` | `slim` | `clap` adds the [search by description](#search-by-description-clap); a change needs `--build` |
 
 ## The first account
 
@@ -65,16 +64,6 @@ Use exactly the address the page has. `127.0.0.1` in place of `localhost` is ref
 ## Update
 
 [Back up](#back-up-and-restore) first: an update may change the database, and there is no way back to an older version without a backup.
-
-With the published images:
-
-```bash
-git pull
-docker compose -f compose.selfhost.yml pull
-docker compose -f compose.selfhost.yml up -d --wait
-```
-
-With images built on your computer:
 
 ```bash
 git pull
@@ -121,11 +110,11 @@ PIEZO_BACKEND=clap
 then start again and compute what is missing for the sounds you already have:
 
 ```bash
-docker compose -f compose.selfhost.yml up -d --wait
+docker compose -f compose.selfhost.yml up -d --wait --build
 docker compose -f compose.selfhost.yml exec backend python -m app.render.cli embed-missing
 ```
 
-Without a published image this build also exports the model, which downloads a few gigabytes. To go back, remove the line and start again: nothing is lost.
+This build also exports the model, which downloads a few gigabytes. To go back, remove the line and run the same `up` with `--build`: nothing is lost.
 
 ## HTTPS on a domain
 
@@ -156,8 +145,7 @@ From then on use only the public address, on that computer too. MCP clients conn
 This removes piezo **with everything you made in it**; take a [backup](#back-up-and-restore) if you may want it back:
 
 ```bash
-docker compose -f compose.selfhost.yml down --volumes
-docker image rm $(docker image ls -q ghcr.io/essedev/piezo-selfhost)
+docker compose -f compose.selfhost.yml down --volumes --rmi local
 ```
 
-Without `--volumes` the data stays, and a later `up` finds it again. If the images were built on your computer, `docker builder prune` frees the build cache too, that of your other projects included.
+Without `--volumes` the data stays, and a later `up` finds it again. `docker builder prune` frees the build cache too, that of your other projects included.

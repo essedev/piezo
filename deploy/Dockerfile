@@ -1,16 +1,13 @@
 # syntax=docker/dockerfile:1.7
 # The images of piezo, built from the repo root: production's by .github/workflows/deploy.yml (and
 # locally by docker-compose.prod.yml with deploy/docker-compose.local.yml), the self-hosted ones by
-# .github/workflows/release.yml or, without a release, by compose.selfhost.yml on the spot:
+# compose.selfhost.yml on the computer that runs them:
 #   proxy    Caddy with the built page (static files, COOP/COEP) in front of the backend, plain
 #            HTTP on 4695 behind the server's shared proxy, or on a localhost port when self-hosted
 #   backend  FastAPI + uvicorn, also used one-shot for `alembic upgrade head`; with the CLAP model
 #            by default (BACKEND_VARIANT=clap), without its 620 MB with BACKEND_VARIANT=slim
 # Both take engine.wasm from the same `engine` stage: browser and backend must run the very
 # same binary (bit-identical sound), so the engine is built once, here, with a pinned toolchain.
-# The stages whose output runs on any processor (engine.wasm, the page, the ONNX model) are pinned
-# to $BUILDPLATFORM: a build for two architectures runs them once, natively, and both images
-# carry the same files.
 
 ARG EMSDK_VERSION=7.0.0
 ARG FAUST_VERSION=2.88.0
@@ -24,12 +21,11 @@ ARG CADDY_IMAGE=caddy:2.11.9-alpine
 ARG BACKEND_VARIANT=clap
 
 FROM ${UV_IMAGE} AS uv
-FROM --platform=$BUILDPLATFORM ${UV_IMAGE} AS uv-build
 
 # Faust compiler, from the release tarball (checksum pinned). Only the C++ backend matters:
 # the DSP blocks become C++ that emcc compiles with the rest of the engine. The "regular" targets
 # minus the OSC and HTTP libraries, which piezo does not use and which want extra system packages.
-FROM --platform=$BUILDPLATFORM emscripten/emsdk:${EMSDK_VERSION} AS faust
+FROM emscripten/emsdk:${EMSDK_VERSION} AS faust
 ARG FAUST_VERSION
 ARG FAUST_SHA256
 RUN curl -fsSL -o /tmp/faust.tar.gz \
@@ -45,7 +41,7 @@ RUN curl -fsSL -o /tmp/faust.tar.gz \
  && /opt/faust/bin/faust --version
 
 # engine.wasm: the same CMake build as `make engine`, with the same Emscripten as development.
-FROM --platform=$BUILDPLATFORM emscripten/emsdk:${EMSDK_VERSION} AS engine
+FROM emscripten/emsdk:${EMSDK_VERSION} AS engine
 COPY --from=faust /opt/faust /opt/faust
 ENV PATH=/opt/faust/bin:${PATH}
 WORKDIR /src
@@ -57,7 +53,7 @@ RUN emcmake cmake -S engine -B build -G "Unix Makefiles" \
  && sha256sum build/engine.wasm
 
 # The page: Vite build with the engine of the stage above in public/.
-FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS frontend
+FROM ${NODE_IMAGE} AS frontend
 ARG PNPM_VERSION
 RUN npm install --global "pnpm@${PNPM_VERSION}"
 WORKDIR /src/frontend
@@ -88,8 +84,8 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
 # pinned revision, every file checked by SHA-256, exported to ONNX and checked against torch by
 # the same script as `make clap`. Only the ONNX files move on: torch stays in this stage. The
 # registry cache keeps it, so it runs again only when the script, app/clap or the probes change.
-FROM --platform=$BUILDPLATFORM ${PYTHON_IMAGE} AS clap
-COPY --from=uv-build /uv /usr/local/bin/uv
+FROM ${PYTHON_IMAGE} AS clap
+COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /src/backend
 COPY backend/scripts/export_clap.py scripts/

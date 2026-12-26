@@ -11,12 +11,13 @@ declare piezo_outputs "left=Sinistra:audio,right=Destra:audio";
 declare piezo_normals "in_right=in";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
-size = hslider("[1]size[label:Ampiezza]", 1, 0.1, 2, 0.001) : si.smoo;
-diffusion = hslider("[2]diffusion[label:Diffusione]", 0.6, 0, 0.8, 0.001) : si.smoo;
+size = hslider("[1]size[label:Ampiezza]", 1, 0.1, 2, 0.001) : smooth;
+diffusion = hslider("[2]diffusion[label:Diffusione]", 0.6, 0, 0.8, 0.001) : smooth;
 stages = hslider("[3]stages[label:Stadi]", 6, 1, 8, 1);
-motion = hslider("[4]motion[label:Movimento]", 0.3, 0, 1, 0.001) : si.smoo;
-mix = hslider("[5]mix[label:Mix]", 0.8, 0, 1, 0.001) : si.smoo;
+motion = hslider("[4]motion[label:Movimento]", 0.3, 0, 1, 0.001) : smooth;
+mix = hslider("[5]mix[label:Mix]", 0.8, 0, 1, 0.001) : smooth;
 
 // The longest stage at size 2 and 96 kHz is about 3400 samples.
 MAX = 4096;
@@ -36,7 +37,7 @@ with {
 // swings each delay by up to 0.4% of itself: enough to keep the cloud from ringing metallic.
 stage(base, i, offset) = _ <: *(1 - on), (fi.allpass_fcomb(MAX, n, diffusion) : *(on)) :> _
 with {
-  on = (i < stages) : si.smoo;
+  on = (i < stages) : smooth;
   swing = motion * 0.004 * base(i) * wobble(0.11 + 0.07 * i + offset);
   n = (base(i) * size + swing) * ma.SR / 48000 : max(1) : min(MAX - 2);
 };

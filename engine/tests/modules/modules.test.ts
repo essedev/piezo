@@ -84,3 +84,54 @@ for (const spec of catalog.modules) {
     }
   });
 }
+
+// The first hit of a song is as loud as the ones after it: every knob starts at its value, not
+// at zero. A module that echoes or spreads the sound in time is left out, its peak varies.
+const IN_LINE = [
+  "vca",
+  "mixer",
+  "ladder",
+  "svf",
+  "sallenkey",
+  "drive",
+  "folder",
+  "crusher",
+  "width",
+  "panner",
+  "compressor",
+  "crossfade",
+];
+
+for (const type of IN_LINE) {
+  test(`${type} plays a hit on the very first sample as loud as a later one`, () => {
+    const spec = catalog.modules.find((m) => m.type === type)!;
+    const audioIn = spec.inputs.find((p) => p.signal === "audio")!.id;
+    const audioOut = spec.outputs[0]!.id;
+    const patch: PatchSound = {
+      modules: [
+        { id: "keys-1", type: "keyboard", params: {} },
+        { id: "hit-1", type: "drum", params: {} },
+        { id: "line-1", type, params: params(spec, "default") },
+        { id: "out-1", type: "output", params: { volume: 1 } },
+      ],
+      cables: [
+        ["keys-1.gate", "hit-1.gate"],
+        ["hit-1.out", `line-1.${audioIn}`],
+        [`line-1.${audioOut}`, "out-1.left"],
+        ...(type === "vca" ? [["keys-1.velocity", "line-1.cv"]] : []),
+      ].map(([from, to]) => {
+        const [module, port] = from!.split(".");
+        const [target, input] = to!.split(".");
+        return { from: { module: module!, port: port! }, to: { module: target!, port: input! } };
+      }),
+    };
+    const peakOfHitAt = (time_s: number): number => {
+      const engine = PiezoEngine.fromModule(wasm, SAMPLE_RATE);
+      const notes = [{ time_s, note: 60, velocity: 1, duration_s: 0.1 }];
+      const [left] = engine.renderMoment(patch, notes, time_s + 0.5);
+      return left.reduce((peak, s) => Math.max(peak, Math.abs(s)), 0);
+    };
+    const difference = 20 * Math.log10(peakOfHitAt(0) / peakOfHitAt(1));
+    assert.ok(Math.abs(difference) < 0.5, `the first hit is ${difference.toFixed(1)} dB off`);
+  });
+}

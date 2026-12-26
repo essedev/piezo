@@ -11,12 +11,13 @@ declare piezo_outputs "left=Sinistra:audio,right=Destra:audio";
 declare piezo_normals "in_right=in";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
-rate = hslider("[1]rate[label:Velocità][unit:Hz][scale:log]", 0.4, 0.02, 8, 0.001) : si.smoo;
-depth = hslider("[2]depth[label:Profondità]", 0.4, 0, 1, 0.001) : si.smoo;
-delay = hslider("[3]delay[label:Ritardo][unit:ms][scale:log]", 12, 2, 40, 0.01) : si.smoo;
-feedback = hslider("[4]feedback[label:Ritorno]", 0, 0, 0.9, 0.001) : si.smoo;
-mix = hslider("[5]mix[label:Mix]", 0.5, 0, 1, 0.001) : si.smoo;
+rate = hslider("[1]rate[label:Velocità][unit:Hz][scale:log]", 0.4, 0.02, 8, 0.001) : smooth;
+depth = hslider("[2]depth[label:Profondità]", 0.4, 0, 1, 0.001) : smooth;
+delay = hslider("[3]delay[label:Ritardo][unit:ms][scale:log]", 12, 2, 40, 0.01) : smooth;
+feedback = hslider("[4]feedback[label:Ritorno]", 0, 0, 0.9, 0.001) : smooth;
+mix = hslider("[5]mix[label:Mix]", 0.5, 0, 1, 0.001) : smooth;
 
 // 40 ms swung up by half at 96 kHz fits.
 MAX = 8192;

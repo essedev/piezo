@@ -1,0 +1,8 @@
+// Shared by piezo's Faust modules.
+si = library("signals.lib");
+ma = library("maths.lib");
+
+// The smoothing of every knob: si.smoo, but starting at the knob's value instead of rising from
+// 0. A module plays its very first sample with its level, cutoff and mix already there: with
+// si.smoo the first note of a render came out up to 18 dB too quiet.
+smooth = si.smooth((1 - 44.1 / ma.SR) * 1');

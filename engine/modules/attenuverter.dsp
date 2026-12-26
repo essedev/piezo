@@ -10,9 +10,10 @@ declare piezo_inputs "in=Ingresso:control";
 declare piezo_outputs "out=Uscita:control";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
-amount = hslider("[0]amount[label:Quantità]", 1, -2, 2, 0.001) : si.smoo;
+amount = hslider("[0]amount[label:Quantità]", 1, -2, 2, 0.001) : smooth;
 // In semitones, as the Crystal's tuning: 12 make one unit of control, an octave of pitch.
-shift = hslider("[1]shift[label:Spostamento][unit:st]", 0, -48, 48, 0.01) : si.smoo;
+shift = hslider("[1]shift[label:Spostamento][unit:st]", 0, -48, 48, 0.01) : smooth;
 
 process(x) = x * amount + shift / 12;

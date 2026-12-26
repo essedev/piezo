@@ -11,12 +11,13 @@ declare piezo_outputs "left=Sinistra:audio,right=Destra:audio";
 declare piezo_normals "in_right=in";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
-threshold = hslider("[1]threshold[label:Soglia][unit:dB]", -18, -60, 0, 0.1) : si.smoo;
-ratio = hslider("[2]ratio[label:Rapporto][scale:log]", 4, 1, 20, 0.01) : si.smoo;
-attack = hslider("[3]attack[label:Attacco][unit:ms][scale:log]", 10, 0.1, 100, 0.01) : si.smoo;
-release = hslider("[4]release[label:Rilascio][unit:ms][scale:log]", 150, 10, 2000, 0.1) : si.smoo;
-makeup = hslider("[5]makeup[label:Guadagno][unit:dB]", 0, 0, 18, 0.1) : si.smoo;
+threshold = hslider("[1]threshold[label:Soglia][unit:dB]", -18, -60, 0, 0.1) : smooth;
+ratio = hslider("[2]ratio[label:Rapporto][scale:log]", 4, 1, 20, 0.01) : smooth;
+attack = hslider("[3]attack[label:Attacco][unit:ms][scale:log]", 10, 0.1, 100, 0.01) : smooth;
+release = hslider("[4]release[label:Rilascio][unit:ms][scale:log]", 150, 10, 2000, 0.1) : smooth;
+makeup = hslider("[5]makeup[label:Guadagno][unit:dB]", 0, 0, 18, 0.1) : smooth;
 
 // A soft knee 6 dB wide around the threshold, so compression sets in gradually.
 KNEE = 6;

@@ -153,7 +153,7 @@ ModuleType Output::type() {
 
 void Output::init(float sample_rate) {
   smoothing_ = 1.0f - std::exp(-1.0f / (0.02f * sample_rate));
-  volume_ = volume_target_;
+  started_ = false;
 }
 
 void Output::set_param(int index, float value) {
@@ -165,6 +165,9 @@ void Output::set_connected(const std::vector<bool>& inputs) {
 }
 
 void Output::process(const float* const* in, float* const* /*out*/) {
+  // The knob's value arrives after init: the first block starts at it, as every other knob does.
+  if (!started_) volume_ = volume_target_;
+  started_ = true;
   const float* right = right_connected_ ? in[1] : in[0];
   for (int i = 0; i < kBlock; ++i) {
     volume_ += (volume_target_ - volume_) * smoothing_;

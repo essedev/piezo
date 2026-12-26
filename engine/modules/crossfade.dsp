@@ -10,8 +10,9 @@ declare piezo_inputs "a=A:audio,b=B:audio";
 declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
-mix = hslider("[0]mix[label:Miscela]", 0.5, 0, 1, 0.001) : si.smoo;
+mix = hslider("[0]mix[label:Miscela]", 0.5, 0, 1, 0.001) : smooth;
 curve = hslider("[1]curve[label:Curva][style:menu{'lineare':0;'a potenza costante':1}]", 0, 0, 1, 1);
 
 process(a, b) = a * gain_a + b * gain_b

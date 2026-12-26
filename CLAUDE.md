@@ -48,6 +48,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Un momento diventa campioni con `renderMoment` (binding JS) e `render_moment` (binding Python): conversione da secondi a campioni e ordine degli eventi (note e cambi di parametro) si cambiano insieme, con il caso `engine/tests/identity/moment.json`. Cambiare il calcolo di una feature audio alza `FEATURES_VERSION` (`backend/app/render/features.py`).
 - Vite serve la copia `frontend/public/engine.wasm`: dopo una modifica in `engine/` serve `make engine`, non c'è rebuild automatico.
 - Un modulo Faust nuovo va aggiunto anche a `PIEZO_FAUST_MODULES` in `engine/CMakeLists.txt`, con `declare piezo_inputs` e `piezo_outputs` coerenti con il DSP, ogni presa con il suo segnale (`id=Etichetta:audio|control|gate`): altrimenti `piezo_init` fallisce. Ogni modulo nuovo porta la sua scheda in `engine/modules/docs/`.
+- In un modulo Faust ogni manopola continua passa da `smooth` di `engine/modules/piezo.lib`, mai da `si.smoo`: quest'ultimo parte da zero, e la prima nota di un render esce fino a 18 dB più piano. Lo verifica `engine/tests/modules/modules.test.ts`.
 - Faust si compila con `-ftz 1`: `-ftz 2` in Faust 2.88 genera C++ non valido sui segnali ricorsivi negati.
 - La latenza mostrata viene dal dispositivo di uscita: con cuffie o casse Bluetooth sale intorno ai 240 ms, non è un problema del motore.
 - Gli id dei moduli sono ASCII minuscolo: il motore ordina calcoli e somme per id ordinati (rank), e l'ordine deve essere lo stesso in JS e in Python.

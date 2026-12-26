@@ -10,10 +10,11 @@ declare piezo_inputs "reset=Reset:gate";
 declare piezo_outputs "out=Uscita:control";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
 rate = hslider("[0]rate[label:Velocità][unit:Hz][scale:log]", 0.5, 0.01, 20, 0.001);
-shape = hslider("[1]shape[label:Forma]", 0, 0, 1, 0.001) : si.smoo;
-amount = hslider("[2]amount[label:Ampiezza]", 1, 0, 1, 0.001) : si.smoo;
+shape = hslider("[1]shape[label:Forma]", 0, 0, 1, 0.001) : smooth;
+amount = hslider("[2]amount[label:Ampiezza]", 1, 0, 1, 0.001) : smooth;
 seed = hslider("[3]seed[label:Seme]", 1, 0, 9999, 1);
 
 process(reset) = wave * amount

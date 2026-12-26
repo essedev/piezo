@@ -10,8 +10,9 @@ declare piezo_inputs "in=Ingresso:audio";
 declare piezo_outputs "left=Sinistra:audio,right=Destra:audio";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
-pan = hslider("[1]pan[label:Posizione]", 0, -1, 1, 0.001) : si.smoo;
+pan = hslider("[1]pan[label:Posizione]", 0, -1, 1, 0.001) : smooth;
 
 // Cosine and sine of the same angle: the two powers always add up to one.
 process(x) = x * cos(angle), x * sin(angle)

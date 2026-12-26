@@ -80,6 +80,7 @@ class Output final : public Module {
   std::array<float, kBlock> right_{};
   float volume_ = 0;
   float volume_target_ = 0.8f;
+  bool started_ = false;
   float smoothing_ = 0;
   bool right_connected_ = false;
 };

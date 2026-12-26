@@ -36,6 +36,7 @@ foreach(name IN LISTS PIEZO_FAUST_MODULES)
     COMMAND ${FAUST} -lang cpp -single -ftz 1 -cn ${CLASS}
             ${CMAKE_CURRENT_SOURCE_DIR}/modules/${name}.dsp -o ${GEN_DIR}/${name}_dsp.hpp
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/modules/${name}.dsp
+            ${CMAKE_CURRENT_SOURCE_DIR}/modules/piezo.lib
     COMMENT "Faust: ${name}.dsp"
     VERBATIM)
   set(NAME ${name})

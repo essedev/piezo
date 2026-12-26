@@ -43,7 +43,7 @@ ENV PATH=/opt/faust/bin:${PATH}
 WORKDIR /src
 COPY engine/CMakeLists.txt engine/
 COPY engine/src engine/src
-COPY engine/modules/*.dsp engine/modules/
+COPY engine/modules/*.dsp engine/modules/piezo.lib engine/modules/
 RUN emcmake cmake -S engine -B build -G "Unix Makefiles" \
  && cmake --build build -j"$(nproc)" \
  && sha256sum build/engine.wasm

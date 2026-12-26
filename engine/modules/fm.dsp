@@ -10,10 +10,7 @@ declare piezo_inputs "pitch=Altezza:control,fm=FM:audio";
 declare piezo_outputs "out=Uscita:audio";
 
 import("stdfaust.lib");
-
-// si.smoo, but starting at the knob's value instead of rising from 0: a hit on the very first
-// sample already has its decay, level and color.
-smooth = si.smooth((1 - 44.1 / ma.SR) * 1');
+import("piezo.lib");
 
 tune = hslider("[0]tune[label:Intonazione][unit:st]", 0, -24, 24, 0.01) : smooth;
 ratio = hslider("[1]ratio[label:Rapporto][scale:log]", 1, 0.25, 16, 0.001) : snap : smooth;

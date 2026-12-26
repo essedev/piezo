@@ -10,8 +10,9 @@ declare piezo_inputs "a=A:control,b=B:control";
 declare piezo_outputs "out=Uscita:control,product=Prodotto:control,minimum=Minimo:control,maximum=Massimo:control";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
-scale = hslider("[0]scale[label:Scala]", 1, -2, 2, 0.001) : si.smoo;
-offset = hslider("[1]offset[label:Spostamento]", 0, -5, 5, 0.001) : si.smoo;
+scale = hslider("[0]scale[label:Scala]", 1, -2, 2, 0.001) : smooth;
+offset = hslider("[1]offset[label:Spostamento]", 0, -5, 5, 0.001) : smooth;
 
 process(a, b) = (a + b) * scale + offset, a * b, min(a, b), max(a, b);

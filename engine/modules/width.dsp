@@ -11,9 +11,10 @@ declare piezo_outputs "left=Sinistra:audio,right=Destra:audio";
 declare piezo_normals "in_right=in";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
-width = hslider("[1]width[label:Larghezza]", 1, 0, 2, 0.001) : si.smoo;
-balance = hslider("[2]balance[label:Bilanciamento]", 0, -1, 1, 0.001) : si.smoo;
+width = hslider("[1]width[label:Larghezza]", 1, 0, 2, 0.001) : smooth;
+balance = hslider("[2]balance[label:Bilanciamento]", 0, -1, 1, 0.001) : smooth;
 
 // Balance only turns down the side it moves away from: at the center both stay as they are.
 process(l, r) = (mid + side) * min(1, 1 - balance), (mid - side) * min(1, 1 + balance)

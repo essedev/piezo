@@ -10,10 +10,11 @@ declare piezo_inputs "in=Ingresso:audio,cutoff_cv=CV taglio:control";
 declare piezo_outputs "lowpass=Passa-basso:audio,bandpass=Passa-banda:audio,highpass=Passa-alto:audio,notch=Notch:audio";
 
 import("stdfaust.lib");
+import("piezo.lib");
 
-cutoff = hslider("[0]cutoff[label:Taglio][unit:Hz][scale:log]", 1000, 20, 20000, 1) : si.smoo;
-resonance = hslider("[1]resonance[label:Risonanza]", 0.2, 0, 1, 0.001) : si.smoo;
-cv_amount = hslider("[2]cv_amount[label:Quantità modulazione][unit:oct]", 0, -5, 5, 0.01) : si.smoo;
+cutoff = hslider("[0]cutoff[label:Taglio][unit:Hz][scale:log]", 1000, 20, 20000, 1) : smooth;
+resonance = hslider("[1]resonance[label:Risonanza]", 0.2, 0, 1, 0.001) : smooth;
+cv_amount = hslider("[2]cv_amount[label:Quantità modulazione][unit:oct]", 0, -5, 5, 0.01) : smooth;
 
 process(x, cv) = x : (step ~ (_, _)) : (!, !, _, _, _, _)
 with {

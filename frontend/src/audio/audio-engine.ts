@@ -56,14 +56,9 @@ function sameStructure(a: PatchSound, b: PatchSound): boolean {
   );
 }
 
-/** A recording playing on the page's context: where it is, in seconds, and the way to stop it. */
-export interface BufferPlayback {
-  position(): number;
-  stop(): void;
-}
-
-/** A song playing on the page's context: where it is, in seconds, and the way to stop it. */
-export interface SongPlayback {
+/** A recording or a song playing on the page's context: where it is, in seconds, and the way to
+ * stop it. */
+export interface Playback {
   position(): number;
   stop(): void;
 }
@@ -97,6 +92,9 @@ export class AudioEngine {
   private insteadLevels: (() => [number, number]) | null = null;
   // Set when the audio was started only for that: called once nothing plays any more.
   private release: (() => void) | null = null;
+  // How to end each thing playing instead, for when the audio goes away under it.
+  private readonly endings = new Set<() => void>();
+  private closed = false;
 
   private constructor(
     context: AudioContext,
@@ -318,18 +316,31 @@ export class AudioEngine {
   // a render and the next one the user clicks.
   private backToLive(): void {
     this.instead--;
-    if (this.instead > 0) return;
+    if (this.instead > 0 || this.closed) return;
     this.insteadLevels = null;
-    if (!this.release) return void this.fadeTo(1, 120);
+    if (this.release) this.settle();
+    else void this.fadeTo(1, 120);
+  }
+
+  /** Gives the audio back shortly, if it was started only to listen and nothing plays: also for
+   * who asked for it and then played nothing. */
+  settle(): void {
     setTimeout(() => {
       if (this.instead === 0) this.release?.();
     }, RELEASE_AFTER_MS);
   }
 
+  /** The audio started only to listen stays on, with the live patch in it. */
+  keep(): void {
+    if (!this.release) return;
+    this.release = null;
+    if (this.instead === 0) void this.fadeTo(1, 120);
+  }
+
   // Plays decoded audio (a moment's render) on this context, straight to the output, with the
   // live engine faded out meanwhile so only the recording is heard; onEnded runs once, when it
   // ends or is stopped, after the engine is back.
-  playBuffer(buffer: AudioBuffer, onEnded: () => void): BufferPlayback {
+  playBuffer(buffer: AudioBuffer, onEnded: () => void): Playback {
     const source = new AudioBufferSourceNode(this.context, { buffer });
     source.connect(this.context.destination);
     void this.fadeTo(0, 60);
@@ -338,13 +349,16 @@ export class AudioEngine {
       Math.min(buffer.duration, Math.max(0, this.context.currentTime - startAt));
     this.playInstead(() => bufferPeaks(buffer, position()));
     let ended = false;
-    source.onended = () => {
+    const finish = () => {
       if (ended) return;
       ended = true;
+      this.endings.delete(finish);
       source.disconnect();
       this.backToLive();
       onEnded();
     };
+    source.onended = finish;
+    this.endings.add(finish);
     source.start(startAt);
     return {
       position,
@@ -360,7 +374,7 @@ export class AudioEngine {
   async playSong(
     song: { tracks: SongWorkletTrack[]; frames: number },
     onEnded: (error: string | null) => void,
-  ): Promise<SongPlayback> {
+  ): Promise<Playback> {
     const telemetry = createTelemetry();
     const { peaks } = telemetryViews(telemetry);
     this.playInstead(() => [peaks[Telemetry.PeakLeft], peaks[Telemetry.PeakRight]]);
@@ -376,7 +390,7 @@ export class AudioEngine {
     song: { tracks: SongWorkletTrack[]; frames: number },
     telemetry: SharedArrayBuffer,
     onEnded: (error: string | null) => void,
-  ): Promise<SongPlayback> {
+  ): Promise<Playback> {
     this.songModule ??= this.context.audioWorklet.addModule(songWorkletUrl);
     await this.songModule;
     const processorOptions: SongProcessorOptions = { wasm: this.wasm, telemetry, ...song };
@@ -393,9 +407,11 @@ export class AudioEngine {
       };
     });
     let over = false;
+    const end = () => finish(null);
     const finish = (error: string | null) => {
       if (over) return;
       over = true;
+      this.endings.delete(end);
       node.disconnect();
       node.port.onmessage = null;
       this.backToLive();
@@ -405,13 +421,14 @@ export class AudioEngine {
       if (event.data.type === "ended") finish(null);
       else if (event.data.type === "error") finish(event.data.message);
     };
+    this.endings.add(end);
     await this.fadeTo(0, 120);
-    node.connect(this.context.destination);
+    if (!over) node.connect(this.context.destination);
     const startAt = this.context.currentTime;
     const length = song.frames / this.context.sampleRate;
     return {
       position: () => Math.min(length, Math.max(0, this.context.currentTime - startAt)),
-      stop: () => finish(null),
+      stop: end,
     };
   }
 
@@ -453,6 +470,8 @@ export class AudioEngine {
   }
 
   async close(): Promise<void> {
+    this.closed = true;
+    for (const end of [...this.endings]) end();
     this.node.disconnect();
     this.master.disconnect();
     await this.context.close();

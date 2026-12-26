@@ -1,12 +1,13 @@
 // A song in the page (docs/features/songs.md #The page (P5)): its timeline and the piano roll of
 // the clip chosen, written by hand and saved at each change, played by the page's engine.
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { say } from "@engine/locale";
 import type { Catalog } from "@engine/piezo_engine";
 import { songDuration } from "@engine/song";
 import { formatNumber } from "../../../lib/locale";
-import type { AudioEngine, SongPlayback } from "../../../audio/audio-engine";
+import type { AudioEngine } from "../../../audio/audio-engine";
 import { errorMessage } from "../../../lib/api-client";
+import { useListeningSlot } from "../../engine/hooks/use-listening-slot";
 import { useListening } from "../../moments/hooks/listening";
 import { SectionNote } from "../../home/components/section";
 import { Logo, Message, ToolButton } from "../../workspace/components/chrome";
@@ -48,7 +49,7 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
   const { song } = editor;
   const [selected, setSelected] = useState<ClipRef | null>(null);
   const [adding, setAdding] = useState(false);
-  const player = usePlayer(ensureEngine);
+  const player = useListeningSlot(ensureEngine);
   const listening = useListening();
 
   const selectedTrack = selected ? song?.tracks.find((t) => t.id === selected.trackId) : undefined;
@@ -108,9 +109,11 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
                 onClick={() =>
                   player.playing
                     ? player.stop()
-                    : void player.play(prepareSong(song, catalog, 48000))
+                    : void player.play(id, (engine, onEnded) =>
+                        engine.playSong(prepareSong(song, catalog, 48000), onEnded),
+                      )
                 }
-                disabled={song.tracks.length === 0 || listening.playing !== null}
+                disabled={song.tracks.length === 0 || listening.playing !== null || player.starting}
                 className="cursor-pointer rounded-block border border-accent px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-accent uppercase hover:bg-accent hover:text-surface disabled:cursor-default disabled:border-line disabled:text-ink-faint disabled:hover:bg-transparent"
               >
                 {player.playing ? say("Stop", "Ferma") : say("Play", "Suona")}
@@ -160,7 +163,7 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
                 id={id}
                 version={editor.query.data.version}
                 disabled={
-                  editor.saving || !!editor.failure || player.playing || !song.tracks.length
+                  editor.saving || !!editor.failure || !!player.playing || !song.tracks.length
                 }
                 onReload={editor.reload}
               />
@@ -227,52 +230,4 @@ export function SongScreen({ id, catalog, audio, message, ensureEngine, onHome }
       )}
     </div>
   );
-}
-
-// The song playing on the page's engine, and where it is, a frame at a time.
-function usePlayer(ensureEngine: () => Promise<AudioEngine | null>) {
-  const current = useRef<SongPlayback | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [position, setPosition] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!playing) return;
-    let frame = requestAnimationFrame(function tick() {
-      setPosition(current.current?.position() ?? null);
-      frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [playing]);
-
-  // Leaving the song stops it.
-  useEffect(() => () => current.current?.stop(), []);
-
-  const play = async (prepared: ReturnType<typeof prepareSong>) => {
-    current.current?.stop();
-    setError(null);
-    try {
-      const engine = await ensureEngine();
-      if (!engine) return setError(say("the audio did not start", "l'audio non si è avviato"));
-      const playback = await engine.playSong(prepared, (failure) => {
-        if (current.current !== playback) return;
-        current.current = null;
-        setPlaying(false);
-        setPosition(null);
-        if (failure) setError(failure);
-      });
-      current.current = playback;
-      setPlaying(true);
-    } catch (failure) {
-      setError(errorMessage(failure));
-    }
-  };
-
-  return {
-    playing,
-    position,
-    error,
-    play,
-    stop: () => current.current?.stop(),
-  };
 }

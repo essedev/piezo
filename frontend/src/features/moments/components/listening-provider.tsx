@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { say } from "@engine/locale";
-import type { AudioEngine, BufferPlayback } from "../../../audio/audio-engine";
+import { useCallback, useMemo } from "react";
+import type { AudioEngine } from "../../../audio/audio-engine";
+import { useListeningSlot } from "../../engine/hooks/use-listening-slot";
 import { ListeningContext } from "../hooks/listening";
 import type { Playable } from "../lib/api";
 
@@ -16,43 +16,17 @@ export function ListeningProvider({
   ensureEngine: () => Promise<AudioEngine | null>;
   children: React.ReactNode;
 }) {
-  const current = useRef<BufferPlayback | null>(null);
-  const [playing, setPlaying] = useState<string | null>(null);
-  const [position, setPosition] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-
-  const stop = useCallback(() => current.current?.stop(), []);
+  const { play: begin, stop, playing, position, error } = useListeningSlot(ensureEngine);
 
   const play = useCallback(
-    async (render: Playable, buffer: AudioBuffer) => {
-      current.current?.stop();
-      const engine = await ensureEngine();
-      if (!engine) return setError(say("the audio did not start", "l'audio non si è avviato"));
-      setError(null);
-      const playback = engine.playBuffer(buffer, () => {
-        if (current.current !== playback) return;
-        current.current = null;
-        setPlaying(null);
-        setPosition(0);
-      });
-      current.current = playback;
-      setPlaying(render.id);
-    },
-    [ensureEngine],
+    (render: Playable, buffer: AudioBuffer) =>
+      begin(render.id, (engine, onEnded) => engine.playBuffer(buffer, () => onEnded(null))),
+    [begin],
   );
 
-  useEffect(() => {
-    if (playing === null) return;
-    let frame = requestAnimationFrame(function tick() {
-      setPosition(current.current?.position() ?? 0);
-      frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [playing]);
-
-  useEffect(() => () => current.current?.stop(), []);
-
-  return (
-    <ListeningContext value={{ playing, position, play, stop, error }}>{children}</ListeningContext>
+  const listening = useMemo(
+    () => ({ playing, position: position ?? 0, play, stop, error }),
+    [playing, position, play, stop, error],
   );
+  return <ListeningContext value={listening}>{children}</ListeningContext>;
 }

@@ -61,6 +61,13 @@ test("record a moment, find it in the library, listen, judge it and open its pat
   await expect(library).toContainText("da giudicare");
   await library.getByRole("listitem").scrollIntoViewIfNeeded();
   await picture(page, "3-libreria", true);
+  // It plays from there too, and the audio turned off under it ends it at once.
+  await library.getByRole("button", { name: "Ascolta Tre note" }).click();
+  await expect(library.getByRole("button", { name: "Ferma Tre note" })).toBeVisible();
+  await page.getByRole("button", { name: "Ferma l'audio" }).click();
+  await expect(library.getByRole("button", { name: "Ascolta Tre note" })).toBeVisible({
+    timeout: 1000,
+  });
   await library.getByRole("button", { name: "Apri il momento Tre note" }).click();
   await expect(page).toHaveURL(/\/moments\/[0-9a-f-]{36}$/);
 

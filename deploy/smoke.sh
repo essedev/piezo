@@ -5,6 +5,7 @@
 # proxies, then tears it down with its volumes. The dev compose (project "piezo") is never touched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. deploy/checks.sh
 
 compose() {
 	docker compose -p piezo-smoke -f docker-compose.prod.yml -f deploy/docker-compose.local.yml \
@@ -12,7 +13,6 @@ compose() {
 }
 BASE=https://localhost:4694
 ORIGIN=$BASE
-failures=0
 
 cleanup() {
 	status=$?
@@ -23,16 +23,6 @@ cleanup() {
 	exit "$status"
 }
 trap cleanup EXIT
-
-pass() { printf '  ok    %s\n' "$1"; }
-fail() { printf '  FAIL  %s\n' "$1"; failures=$((failures + 1)); }
-expect() { # description, actual, expected (extended regex)
-	if [[ "$2" =~ $3 ]]; then pass "$1"; else fail "$1 (got: ${2:-nothing})"; fi
-}
-# Status and headers of a request, lowercased header names: `head_of URL [curl args...]`.
-head_of() { local url=$1; shift; curl -sk --max-time 10 -o /dev/null -D - "$@" "$url" | tr -d '\r'; }
-header() { grep -i "^$1:" | head -1 | cut -d' ' -f2- || true; }
-status() { head -1 | cut -d' ' -f2; }
 
 echo "build and start (project piezo-smoke)"
 compose up --detach --build --wait --wait-timeout 300

@@ -1,0 +1,143 @@
+# piezo on your own computer, with nothing but Docker:
+#
+#   docker compose -f compose.selfhost.yml up -d --wait
+#
+# then open http://localhost:4696 in Chrome and create your account. docs/SELF_HOSTING.md has the
+# rest: connecting an MCP client, updating, backups, search by description, a domain with HTTPS.
+#
+# The images come from the releases (.github/workflows/release.yml); when there is none for this
+# version, Docker Compose builds them from this checkout, which takes some minutes the first time.
+#
+# Settings, all optional, from the environment or a .env file next to this one:
+#   PIEZO_PORT     the port on localhost (4696)
+#   PIEZO_URL      the address people open, when it is not http://localhost:<port>
+#   PIEZO_VERSION  a release, like 1.2.0 (latest)
+#   PIEZO_BACKEND  slim, or clap for the image with the model of the search by description (slim)
+
+name: piezo-selfhost
+
+x-backend: &backend
+  image: ghcr.io/essedev/piezo-selfhost:${PIEZO_VERSION:-latest}-${PIEZO_BACKEND:-slim}
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+    target: backend
+    args:
+      BACKEND_VARIANT: ${PIEZO_BACKEND:-slim}
+
+x-environment: &environment
+  # The password is not here: `secrets` generates it, and the backend reads it from the file.
+  DATABASE_URL: postgresql+asyncpg://piezo@db:5432/piezo
+  DATABASE_PASSWORD_FILE: /run/piezo/db-password
+  # onnxruntime, which runs the CLAP model, has telemetry towards Microsoft built in: off.
+  ORT_DISABLE_TELEMETRY: "1"
+
+services:
+  # Runs once: a random database password in a volume of its own, kept across restarts. The
+  # database is not published, but on Linux every user of the computer can reach a container's
+  # address, so a password written in this file would protect nothing.
+  secrets:
+    image: pgvector/pgvector:pg18
+    network_mode: none
+    entrypoint: ["sh", "-euc"]
+    command:
+      - |
+        cd /run/piezo
+        if [ ! -s db-password ]; then
+          umask 077
+          od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > db-password.new
+          mv db-password.new db-password
+        fi
+        # Root's (Postgres reads it before dropping privileges), readable by the backend's group.
+        chown 0:10001 db-password
+        chmod 440 db-password
+    volumes:
+      - secrets:/run/piezo
+    restart: "no"
+
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: piezo
+      POSTGRES_DB: piezo
+      POSTGRES_PASSWORD_FILE: /run/piezo/db-password
+    volumes:
+      - db-data:/var/lib/postgresql
+      - secrets:/run/piezo:ro
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    networks: [db]
+    healthcheck:
+      # Over TCP: during the first start the server answers on its socket before it is ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U piezo -d piezo"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  # Runs once at every `up`, before the backend: an update brings its migrations.
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *environment
+    volumes:
+      - secrets:/run/piezo:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [db]
+    restart: "no"
+
+  backend:
+    <<: *backend
+    restart: unless-stopped
+    environment:
+      <<: *environment
+      # The OAuth issuer, the address of the MCP server and the page allowed to use the session
+      # cookie, which travels over HTTPS only when this is an https address.
+      PUBLIC_URL: ${PIEZO_URL:-http://localhost:${PIEZO_PORT:-4696}}
+      ALLOWED_ORIGINS: '["http://127.0.0.1:${PIEZO_PORT:-4696}"]'
+      # No account yet: the page creates the first one, then never again.
+      FIRST_ACCOUNT_SETUP: "true"
+      # Only the proxy below shares a network with this service.
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - secrets:/run/piezo:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    networks: [edge, db]
+    stop_grace_period: 15s
+
+  proxy:
+    image: ghcr.io/essedev/piezo-selfhost:${PIEZO_VERSION:-latest}-proxy
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: proxy
+    restart: unless-stopped
+    environment:
+      PIEZO_CLIENT_IP_HEADER: X-Forwarded-For
+    ports:
+      # This computer only. To reach it from elsewhere put an HTTPS proxy in front: over plain HTTP
+      # a browser gives audio threads to localhost alone.
+      - "127.0.0.1:${PIEZO_PORT:-4696}:4695"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [edge]
+
+networks:
+  # Page and backend, and the backend's way out: it fetches the metadata of the MCP clients.
+  edge:
+  # Backend, migrations and Postgres; no route outside.
+  db:
+    internal: true
+
+volumes:
+  db-data:
+  secrets:

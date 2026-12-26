@@ -13,7 +13,7 @@ Synth modulare software per Chrome, co-creato con un LLM: blocchi DSP posati e c
 - `contracts/`: casi di test condivisi fra TypeScript e Python, una cartella per ogni logica che vive nelle due lingue (`ls contracts`)
 - `experiments/`: prove fuori dal prodotto, ognuna con il comando per lanciarla in testa allo script e l'output in `out/` non versionato (`video-intro`: l'intro di un video suonata da piezo, il pad e la colonna Vetro, a confronto in `ab.html`; `teaser-round`: un client MCP compone il teaser di Motio come giro di tre bozze sui suoi cue, la prova dell'ondata 1, e `balance.py` le bilancia con le misure del render; `patch-test-voices`: Berlin minimal riscritto con voci e scene accanto all'originale, la prova dell'ondata 2; `song-load`: quanto costa al thread audio un motore per traccia)
 
-Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
+Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692, installazione in proprio 4696 (4697 nel suo smoke).
 
 ## Comandi
 
@@ -26,6 +26,7 @@ Porte (portsage): Vite 4690, FastAPI 4691, Postgres 4692.
 - `make test`: identità del motore (Node e wasmtime), test Vitest del frontend, test pytest del backend, E2E Playwright in Chromium (avvia o riusa backend e Vite; il progetto `setup` crea l'utente `e2e@piezo.test` nel database di sviluppo e fa login); `make test-backend` solo il backend
 - `make check`: format, lint, typecheck, build e test; prima di ogni push
 - `make prod-smoke`, `make prod-up`: lo stack di produzione in locale su https://localhost:4694, dietro un Caddy che fa le veci di quello di terra (immagini da `deploy/Dockerfile`)
+- `make selfhost-smoke`: `compose.selfhost.yml` come lo avvia chi installa piezo in proprio (primo account e demo in Chromium con `frontend/e2e-selfhost`, client MCP, riavvio), in un progetto Compose suo; `docs/SELF_HOSTING.md`. Un tag `v*` pubblica le sue immagini (`.github/workflows/release.yml`)
 - Produzione su terra (`synth.esse.dev`): deploy automatico al push su `main` (`.github/workflows/deploy.yml`); `make terra-user-create email=... name="..."`, `make terra-logs`
 
 ## Convenzioni
@@ -60,6 +61,7 @@ Vedi `docs/CONVENTIONS.md`. Le più facili da violare:
 - Le richieste non sicure sotto `/api` vogliono `Origin` fra `ALLOWED_ORIGINS` e un corpo JSON, altrimenti 403 (difesa CSRF in `backend/app/auth/origin.py`); anche il logout manda `{}`. Una feature che usa l'utente corrente importa `current_user` (HTTP) o `websocket_user` (handshake WebSocket) da `backend/app/auth/deps.py`.
 - I test del backend droppano e ricreano il database `piezo_test` sul Postgres di Compose: un solo `pytest` alla volta.
 - In `backend/` la cartella `alembic/` delle migrazioni ombreggia il pacchetto per l'isort di ruff: è dichiarato `known-third-party` in `pyproject.toml`.
+- `backend/app/clap/` è la chiave della cache dell'esportazione di CLAP (immagini e CI): toccare un file lì la fa rifare, quindi quello che riguarda CLAP ma non il modello sta fuori.
 - Una route nuova del backend fuori da `/api`, `/ws`, `/mcp`, `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known` e `/health` va aggiunta anche a `deploy/Caddyfile`: altrimenti in produzione risponde la pagina.
 - Un file Python nuovo fuori da `backend/app` e `backend/alembic`, o un file del motore che il backend legge a runtime, va copiato anche in `deploy/Dockerfile`.
 - Il backend distribuisce le modifiche della sessione dal vivo in memoria e tiene in `app.state` i render dei brani in corso: gira come un processo solo (`--workers 1`), finché la distribuzione non passa da `LISTEN/NOTIFY` (`docs/features/live-session.md`) e i render da una coda.

@@ -1,8 +1,9 @@
 # The one public origin of piezo, inside the `proxy` image: the built page as static files with the
-# headers the audio needs, and the route table to the backend. It speaks plain HTTP on 4695 and is
-# reached only by terra's shared Caddy, on the docker network `web` (alias `piezo`), which owns TLS,
-# the Cloudflare allowlist and the origin secret (server-ops). Locally `make prod-smoke` puts a
-# stand-in for terra's Caddy in front (deploy/terra-edge.Caddyfile).
+# headers the audio needs, and the route table to the backend. It speaks plain HTTP on 4695. In
+# production it is reached only by terra's shared Caddy, on the docker network `web` (alias
+# `piezo`), which owns TLS, the Cloudflare allowlist and the origin secret (server-ops). Locally
+# `make prod-smoke` puts a stand-in for terra's Caddy in front (deploy/terra-edge.Caddyfile).
+# Self-hosted (compose.selfhost.yml) it is published on a localhost port.
 {
 	servers {
 		# Who the client is. The hop in front is terra's Caddy, on a private docker address; behind it
@@ -10,8 +11,13 @@
 		# and terra lets through only requests from our zone (origin secret). X-Forwarded-For is no
 		# use here: Cloudflare appends to whatever the visitor sent, and terra adds Cloudflare's own
 		# address after it. Without the header (no hop in front) the client is the peer itself.
+		#
+		# A self-hosted piezo has no Cloudflare: PIEZO_CLIENT_IP_HEADER names the header of the
+		# proxy its owner puts in front, X-Forwarded-For, read from the right (strict), so only the
+		# address that proxy saw counts and not what the visitor wrote before it.
 		trusted_proxies static private_ranges
-		client_ip_headers CF-Connecting-IP
+		trusted_proxies_strict
+		client_ip_headers {$PIEZO_CLIENT_IP_HEADER:CF-Connecting-IP}
 	}
 }
 

@@ -16,10 +16,12 @@ RUFF := uvx ruff@0.15.2
 BACKEND := cd backend && uv run
 
 install:
-	@for tool in faust emcc cmake uv node pnpm clang-format; do \
-		command -v $$tool >/dev/null || { echo "manca $$tool (vedi README)"; exit 1; }; \
-	done
-	@command -v docker >/dev/null || { echo "manca docker (vedi README)"; exit 1; }
+	@missing=; for tool in faust emcc cmake uv node pnpm clang-format docker; do \
+		command -v $$tool >/dev/null || missing="$$missing $$tool"; \
+	done; \
+	test -z "$$missing" || { echo "missing tools:$$missing (see the README)" >&2; exit 1; }
+	@node -e 'process.exit(process.versions.node.split(".")[0] >= 24 ? 0 : 1)' \
+		|| { echo "Node 24 or later is needed, this is $$(node --version)" >&2; exit 1; }
 	cd frontend && pnpm install && pnpm exec playwright install chromium
 	cd backend && uv sync
 
@@ -57,12 +59,12 @@ db-migrate: db-up
 	$(BACKEND) alembic upgrade head
 
 db-revision: db-migrate
-	@test -n "$(msg)" || { echo 'uso: make db-revision msg="..."'; exit 1; }
+	@test -n "$(msg)" || { echo 'usage: make db-revision msg="..."'; exit 1; }
 	$(BACKEND) alembic revision --autogenerate -m "$(msg)"
 
 # Registration is closed: accounts come from here. The password is asked without echo.
 user-create: db-migrate
-	@test -n "$(email)" -a -n "$(name)" || { echo 'uso: make user-create email=... name="..."'; exit 1; }
+	@test -n "$(email)" -a -n "$(name)" || { echo 'usage: make user-create email=... name="..."'; exit 1; }
 	$(BACKEND) python -m app.users.cli create --email "$(email)" --name "$(name)"
 
 test: test-engine test-frontend test-backend test-e2e
@@ -121,7 +123,7 @@ clean:
 PROD := docker compose -p piezo-prod -f docker-compose.prod.yml -f deploy/docker-compose.local.yml \
 	--env-file deploy/smoke.env
 TERRA_APP := cd ~/apps/piezo && docker compose
-.PHONY: prod-build prod-up prod-down prod-logs prod-user-create prod-smoke terra-logs \
+.PHONY: selfhost-smoke prod-build prod-up prod-down prod-logs prod-user-create prod-smoke terra-logs \
 	terra-user-create terra-embed-missing terra-refresh-features
 
 prod-build:
@@ -139,7 +141,7 @@ prod-logs:
 	$(PROD) logs --follow --tail 200
 
 prod-user-create:
-	@test -n "$(email)" -a -n "$(name)" || { echo 'uso: make prod-user-create email=... name="..."'; exit 1; }
+	@test -n "$(email)" -a -n "$(name)" || { echo 'usage: make prod-user-create email=... name="..."'; exit 1; }
 	$(PROD) exec backend python -m app.users.cli create --email "$(email)" --name "$(name)"
 
 # Builds and starts the stack under its own project (piezo-smoke), checks headers, routes, the
@@ -147,12 +149,18 @@ prod-user-create:
 prod-smoke:
 	deploy/smoke.sh
 
+# compose.selfhost.yml as a stranger starts it, under its own project (piezo-selfhost-smoke) and
+# port: the first account and a demo in Chromium, an MCP client, a restart; then it takes that
+# stack down with its volumes.
+selfhost-smoke:
+	deploy/selfhost-smoke.sh
+
 terra-logs:
 	ssh terra '$(TERRA_APP) logs --follow --tail 200'
 
 # An account on terra (registration is closed); the password is asked without echo.
 terra-user-create:
-	@test -n "$(email)" -a -n "$(name)" || { echo 'uso: make terra-user-create email=... name="..."'; exit 1; }
+	@test -n "$(email)" -a -n "$(name)" || { echo 'usage: make terra-user-create email=... name="..."'; exit 1; }
 	ssh -t terra "$(TERRA_APP) exec backend python -m app.users.cli create --email $$(printf %q '$(email)') --name $$(printf %q '$(name)')"
 
 # CLAP embeddings of the renders that have none (made while the model was missing, or by an older

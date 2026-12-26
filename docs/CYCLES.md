@@ -10,7 +10,7 @@ Log of the closed units of work, from the most recent. The codes in brackets (M1
 ## Cycle 13: the mix balance measured by the render
 
 - **Built**: loudness in LUFS, energy in five bands and balance warnings in the report of a song render, for the mix and for every track; `loudness_target`, the final loudness reached before the limiter; MCP instructions that ask to balance a mix before delivering it ([features/songs.md](features/songs.md) #Mix balance).
-- **Learned**: the first listening of the drafts, on December 4, 2026, had found basses that covered everything and mixes that were too quiet, and the render did not say so. Balancing copies of those drafts with a written rule (`experiments/teaser-round/balance.py`) fixes the loudness and some of the bass, not the dull sound: it takes other voices, not other gains.
+- **Learned**: the first listening of the drafts, on December 4, 2026, had found basses that covered everything and mixes that were too quiet, and the render did not say so. Balancing copies of those drafts with a written rule fixes the loudness and some of the bass, not the dull sound: it takes other voices, not other gains.
 - **Decided**: the final loudness acts after the engine and only on the mix; the page does not apply it, and the render has the last word.
 
 ## Cycle 12: wave 3, the comfort of production (P1-P5, M8b)
@@ -23,13 +23,13 @@ Log of the closed units of work, from the most recent. The codes in brackets (M1
 ## Cycle 11: wave 2, the structure of patches (M9)
 
 - **Built**: sub-patches in patch v4, with definitions copied into the patch and unrolled before the engine (S1); exposed knobs, which move one or more inner parameters (S2) ([features/subpatch.md](features/subpatch.md)); scenes of the patch with a glide in the worklet (S3) and scene events in songs (S4) ([features/scenes.md](features/scenes.md)); the library of voices, with their taste taken from the judgments (S5).
-- **Learned**: a real song of six flat tracks, written again with voices and scenes (`experiments/patch-test-voices/compose.py`), went from 54 modules to 16 at the top of its tracks and from 32 curve points to 10 scene events. The four tracks without scenes are identical bit for bit, the lead within 0.0 dB per bar, the riser within 1.8 dB.
+- **Learned**: a real song of six flat tracks, written again with voices and scenes, went from 54 modules to 16 at the top of its tracks and from 32 curve points to 10 scene events. The four tracks without scenes are identical bit for bit, the lead within 0.0 dB per bar, the riser within 1.8 dB.
 - **Decided**: definitions as copies and the type `sub:<id>`; the engine does not know sub-patches; the glide is not in the patch; on a knob moved by a curve and a scene, whatever started last is in charge; the taste of a voice is derived, without a table.
 
 ## Cycle 10: wave 1, taste (G2-G5 and M1 of the video bridge)
 
 - **Built**: measurements over time, with onset times within 5 ms and a curve per bar (G2, features version 2); songs you can judge, whose judged render is kept and whose mix carries a CLAP embedding (G3); rounds of drafts with declared commitments, chosen in the page (G4); novelty, which discards by itself a draft too close to a song already made (G5); the bridge with a video tool, from the cue sheet to the check of the accents (M1) ([features/drafts.md](features/drafts.md)).
-- **Learned**: the diagnosis of December 3, 2026 was that piezo could produce a song but could not choose what to produce. In the proof (`experiments/teaser-round/compose.py`) an MCP client composed a teaser as three drafts on its cues: accents within 13 ms by piezo's measure and within 5 ms by the video tool's, mixes very dark (spectral centroid between 88 and 123 Hz). Without a phase for the beat grid the best tempo missed an accent by 211 ms, with it all three fall within 5 ms.
+- **Learned**: the diagnosis of December 3, 2026 was that piezo could produce a song but could not choose what to produce. In the proof an MCP client composed a teaser as three drafts on its cues: accents within 13 ms by piezo's measure and within 5 ms by the video tool's, mixes very dark (spectral centroid between 88 and 123 Hz). Without a phase for the beat grid the best tempo missed an accent by 211 ms, with it all three fall within 5 ms.
 - **Decided**: taste is built through rounds of drafts composed by an MCP client; one table of judgments; likeness measured audio against audio.
 
 ## Cycle 9: listening to layers, features per account and the song without a UI (M8a)

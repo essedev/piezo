@@ -18,10 +18,10 @@ describe("library groups", () => {
   it("groups by folder in name order, keeps the library's order inside, empty folders too", () => {
     const groups = groupLibrary(
       [patch("c", "t"), patch("b", null), patch("a", "t"), patch("x", "gone")],
-      [folder("t", "motio teaser"), folder("p", "Prove")],
+      [folder("t", "video teaser"), folder("p", "Prove")],
     );
     expect(groups.folders.map((g) => [g.folder.name, g.patches.map((p) => p.id)])).toEqual([
-      ["motio teaser", ["c", "a"]],
+      ["video teaser", ["c", "a"]],
       ["Prove", []],
     ]);
     // A folder the list does not know yet (deleted meanwhile) leaves its patch loose.

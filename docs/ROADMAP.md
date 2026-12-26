@@ -14,7 +14,7 @@ The diagnosis of December 3, 2026 ([concept](concepts/concept-d-musica.html), in
 
 - [ ] **Wave 1, taste**
   - [ ] G1: thirty moments judged by ear by the user, from the demos, the generative patches and the kit of the teaser
-  - [ ] The proof (`experiments/teaser-round/compose.py`): listening to the three drafts against the music the video was made with, choosing and judging one in the page, tuning the novelty threshold (0.12, never tuned). A first listening, on December 4, found them full of bass and low in volume: `balance.py` makes balanced copies next to the first ones
-- [ ] **Wave 2, structure of patches**: listening to the two mixes of the proof (`experiments/patch-test-voices/compose.py`)
+  - [ ] The proof: listening to the three drafts against the music the video was made with, choosing and judging one in the page, tuning the novelty threshold (0.12, never tuned). A first listening, on December 4, found them full of bass and low in volume
+- [ ] **Wave 2, structure of patches**: listening to the two mixes of the proof
 - [ ] **Wave 3, comfort of production**: writing a song by hand in the page and listening to it
 - [ ] **Manual tests**: M5 in production ([features/moments.md](features/moments.md) #Manual test), M4 with a real Claude Code ([features/mcp.md](features/mcp.md) #Connecting a client), detaching cables by the plug with mouse and trackpad, a real MIDI keyboard

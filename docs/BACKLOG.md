@@ -37,7 +37,7 @@ From two real uses in November 2026, an agent making the music of a video teaser
 
 ## Mix balance
 
-After the listening of December 4, 2026 (basses too loud, volumes low) and the measures in [features/songs.md](features/songs.md) #Mix balance. Balancing the teaser drafts with a fixed rule (`experiments/teaser-round/balance.py`) brought the loudness to -12 LUFS and removed some bass, but not the dull sound: every melodic voice of those drafts sits below 500 Hz, and neither the gain nor a filter opened by three octaves brightens it.
+After the listening of December 4, 2026 (basses too loud, volumes low) and the measures in [features/songs.md](features/songs.md) #Mix balance. Balancing the teaser drafts with a fixed rule brought the loudness to -12 LUFS and removed some bass, but not the dull sound: every melodic voice of those drafts sits below 500 Hz, and neither the gain nor a filter opened by three octaves brightens it.
 
 - Composing with brighter voices: the agent reads the warnings of the render and changes the patches (waveforms, filters, voices of the library), not only the gains. To be tried with a new round of drafts
 - Tuning the thresholds of the warnings (65% of bass, 5% above 500 Hz) with the user's judgments

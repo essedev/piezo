@@ -1,23 +1,17 @@
 """The songs piezo comes with (patches/songs): each one lasts what it promises, warns about
 nothing, sounds like a finished mix and lands on its cues; the MCP tools and the page copy them."""
 
-import multiprocessing
-from concurrent.futures import ProcessPoolExecutor
-from functools import reduce
-from typing import Any
-
 import numpy as np
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.engine import host
 from app.library.factory import factory_voices
 from app.render.engine import RENDER_SAMPLE_RATE as RATE
 from app.render.loudness import balance_warnings, band_shares, loudness_lufs
 from app.songs.examples import ExampleSong, example_songs
 from app.songs.instrument import arrangement_warnings
-from app.songs.mixing import frames_of, master
-from app.songs.tracks import render_track
+from app.songs.mixing import frames_of
+from scripts.render_examples import mix
 from tests.mcp_support import access_token, browser, call_tool, mcp_app
 from tests.test_auth import log_in
 from tests.test_mcp_tools import sessions
@@ -25,33 +19,6 @@ from tests.test_mcp_tools import sessions
 __all__ = ["sessions"]  # fixture
 
 EXAMPLES = list(example_songs().values())
-
-
-def _track(example_id: str, index: int) -> tuple[Any, Any]:
-    example = example_songs()[example_id]
-    song, duration = example.song, example.song.duration_s()
-    left, right, _ = render_track(
-        song,
-        song.tracks[index],
-        duration,
-        frames_of(duration, RATE),
-        example.use == "loop",
-        [],
-        host.engine_version(),
-    )
-    return left, right
-
-
-def mix(example: ExampleSong) -> tuple[Any, Any]:
-    """The mastered mix, its tracks played on every core."""
-    count = len(example.song.tracks)
-    with ProcessPoolExecutor(mp_context=multiprocessing.get_context("spawn")) as pool:
-        tracks = list(pool.map(_track, [example.id] * count, range(count)))
-    left = reduce(np.add, (t[0] for t in tracks))
-    right = reduce(np.add, (t[1] for t in tracks))
-    song = example.song
-    loop = example.use == "loop"
-    return master(left, right, RATE, song.limiter_db, song.loudness_target, loop=loop)
 
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=lambda e: e.id)

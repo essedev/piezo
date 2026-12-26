@@ -1,5 +1,5 @@
 """The Studio pages the MCP server hands to the model: the guide (general pages in
-engine/modules/docs/guide, in the order of its order.json) and one page per module type.
+engine/modules/docs/it/guide, in the order of its order.json) and one page per module type.
 
 They are the Markdown files the page shows. A page is looked up by id among the known ones, never
 by joining a path, so an id cannot reach outside the docs directory.
@@ -14,8 +14,12 @@ from app.engine.catalog import Catalog
 INDEX = "index"
 
 
+def _pages_dir() -> Path:
+    return get_settings().module_docs / "it"
+
+
 def _guide_dir() -> Path:
-    return get_settings().module_docs / "guide"
+    return _pages_dir() / "guide"
 
 
 def guide_ids() -> list[str]:
@@ -33,7 +37,7 @@ def _source(page: str, catalog: Catalog) -> str | None:
     if page in guide_ids():
         return (_guide_dir() / f"{page}.md").read_text(encoding="utf-8")
     if catalog.module(page) is not None:
-        return (get_settings().module_docs / f"{page}.md").read_text(encoding="utf-8")
+        return (_pages_dir() / f"{page}.md").read_text(encoding="utf-8")
     return None
 
 

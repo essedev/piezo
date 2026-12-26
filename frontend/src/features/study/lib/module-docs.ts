@@ -1,7 +1,8 @@
 // The study page of each module: Markdown files next to the engine's modules, one per type,
-// bundled at build time. The LLM will read the same files.
+// bundled at build time. The MCP server reads the same files. Italian only for now: the English
+// pages are in docs/en, with the same names.
 
-const files = import.meta.glob<string>("@module-docs/*.md", {
+const files = import.meta.glob<string>("@module-docs/it/*.md", {
   query: "?raw",
   import: "default",
   eager: true,

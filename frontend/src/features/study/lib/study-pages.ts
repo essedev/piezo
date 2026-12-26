@@ -1,15 +1,15 @@
-// Every page of Studio: the guide (general pages in engine/modules/docs/guide, in the order of
+// Every page of Studio: the guide (general pages in engine/modules/docs/it/guide, in the order of
 // its order.json) and one page per module type. The MCP server reads the same files.
 import type { Catalog } from "@engine/piezo_engine";
 import { FAMILIES, type Family } from "../../catalog/lib/characteristics";
 import { documentedTypes, moduleDoc } from "./module-docs";
 
-const guideFiles = import.meta.glob<string>("@module-docs/guide/*.md", {
+const guideFiles = import.meta.glob<string>("@module-docs/it/guide/*.md", {
   query: "?raw",
   import: "default",
   eager: true,
 });
-const orderFiles = import.meta.glob<string[]>("@module-docs/guide/order.json", {
+const orderFiles = import.meta.glob<string[]>("@module-docs/it/guide/order.json", {
   import: "default",
   eager: true,
 });

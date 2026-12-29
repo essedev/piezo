@@ -28,9 +28,12 @@ x-database-url: &database-url
 services:
   db:
     # pgvector on PostgreSQL 18, the major of the nightly restore check of the backups
-    # (pgvector/pgvector:pg18): pg_restore refuses dumps from a newer major. Fixed major, raised by
-    # hand together with the check's image.
-    image: pgvector/pgvector:pg18
+    # (pgvector/pgvector:pg18-trixie): pg_restore refuses dumps from a newer major. Fixed major,
+    # raised by hand together with the check's image. The Debian release is in the tag too: it brings
+    # glibc, hence the order of texts the indexes are built on. Plain `pg18` moved from bookworm to
+    # trixie by itself; changing release means rebuilding the text indexes, then
+    # `ALTER DATABASE ... REFRESH COLLATION VERSION`.
+    image: pgvector/pgvector:pg18-trixie
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-piezo}
